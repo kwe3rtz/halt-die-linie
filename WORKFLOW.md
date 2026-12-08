@@ -51,9 +51,12 @@ Issues mit `bereit`, `in-arbeit`, `frage`.
 
 **2. Genau eine Sache tun, in dieser Reihenfolge:**
 
-1. **Freigaben mergen.** Pull Request mit Freigabe von Maximilian (Approve oder
-   Kommentar „freigegeben“/„passt“) und grüner CI → Squash-Merge auf `main`,
-   Issue schließen, Zweig löschen, `CHANGELOG.md` ergänzen. Das zählt nicht
+1. **Freigaben mergen.** Pull Request mit Freigabe von Maximilian und grüner
+   CI → Squash-Merge auf `main`. Freigabe = Review oder Kommentar von
+   `kwe3rtz` nach dem letzten Commit, der zustimmt („gut“, „passt“, „ok“,
+   „freigegeben“, 👍) und keine Mängel nennt. Approve geht nicht, weil die
+   Pull Requests über Maximilians Konto laufen. Im Zweifel nicht mergen und
+   im PR nachfragen. Danach Issue schließen, Zweig löschen, `CHANGELOG.md` ergänzen. Das zählt nicht
    als die „eine Sache“, danach geht es weiter.
 2. **Rückmeldung einarbeiten.** Hat Maximilian in einem offenen Pull Request
    etwas bemängelt, wird das zuerst behoben. Spieltest-Rückmeldung geht vor
