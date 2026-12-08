@@ -15,7 +15,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Aufgabe für Maximilian:** Settings → Pages → Source „Deploy from a branch“, Branch `gh-pages`, Ordner `/ (root)` (Anleitung im PR #33). Erst danach gehen die Vorschau-Links.
 - **Aufgabe für Maximilian:** Tag `konzept-v0.3` setzen und pushen (fehlt noch auf GitHub; aus der Cloud nicht möglich).
 - **Offene Fragen an Maximilian:** –
-- **Als Nächstes:** HL-02 Der Grabenabschnitt bei Nacht (`bereit`, hängt an HL-01 → startet nach dem Merge von #33)
+- **Als Nächstes:** [#34](https://github.com/kwe3rtz/halt-die-linie/issues/34) Fehler: Linksklick schießt oft nicht (`bug`, `bereit`, vor HL-02), danach HL-02 Der Grabenabschnitt bei Nacht (`bereit`, hängt an HL-01 → startet nach dem Merge von #33)
 
 ## Version 1 – Pakete
 

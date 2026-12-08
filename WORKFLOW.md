@@ -59,9 +59,11 @@ Issues mit `bereit`, `in-arbeit`, `frage`.
    etwas bemängelt, wird das zuerst behoben. Spieltest-Rückmeldung geht vor
    neuem Code.
 3. **Angefangenes Paket fortsetzen** (`in-arbeit`).
-4. **Nächstes Paket beginnen:** das niedrigste Issue mit `bereit`, dessen
+4. **Fehler mit `bug` und `bereit`** vor neuen Paketen beheben (eigener
+   Zweig `fix-<nr>-<kurzname>`, eigener Pull Request, gleicher Ablauf).
+5. **Nächstes Paket beginnen:** das niedrigste Issue mit `bereit`, dessen
    „Abhängig von“-Pakete alle auf `main` gemergt sind.
-5. Nichts davon möglich → nur `STATUS.md` aktualisieren und beenden. Das ist
+6. Nichts davon möglich → nur `STATUS.md` aktualisieren und beenden. Das ist
    kein Fehler.
 
 **3. Ein Paket bauen** (superpowers-Ablauf):
