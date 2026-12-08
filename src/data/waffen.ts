@@ -27,8 +27,8 @@ export const langgewehrM98: WeaponDef = {
 
 /**
  * Sturm-MP 18 — Vollauto-Maschinenpistole (WAFFEN.md „Sturm-MP 18", dort eine
- * Wandwaffe). Im Zielbild NICHT die Startwaffe; AP6-06 reicht sie nur im
- * Spielpfad (`src/main.ts`) als Testwaffe an `createSim`, damit sich der
+ * Wandwaffe). Im Zielbild NICHT die Startwaffe; sie wird nur über `?mp18`
+ * (`src/startwaffe.ts`) als Testwaffe an `createSim` gereicht, damit sich der
  * Nacht-Sektor mit etwas Automatischem anspielen lässt. Sim-Default und alle
  * Tests hängen weiter an `standardWaffe` (dem Langgewehr) → Golden-Anker
  * unberührt. Zahlen sind Platzhalter fürs Feel, kein Balancing.
