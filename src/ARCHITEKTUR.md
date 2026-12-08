@@ -49,10 +49,8 @@ bleibt es sichtbar und lesbar — Pointer-Lock betrifft nur den Cursor und die
 Maus-Deltas, nicht das DOM; F3 (`keydown` auf `window`) wird weiter zugestellt.
 
 Dasselbe Muster: `src/ui/hud.ts` (HP / Munition / Welle / Nachschub / Finale-
-Text), `src/ui/kompass.ts` (AP4-05 — Peil-Band oben: HOME-Marker + je Linie ein
-Zustands-Marker, **Farbe UND Glyph** redundant, **keine Gegner-Marker**;
-`relPeilung()` rein), `src/ui/lagekarte.ts` (AP4-05 — statisches Sektor-Schema
-mit den Linien-Zuständen, Umschalten **M**; kein Echtzeit-Nav). Alle bekommen
+Text). Kompass und Lagekarte (AP4-05) sind seit HL-01 geparkt und nur noch in
+der Git-Historie (Tag `konzept-v0.3`). Alle UI-Teile bekommen
 den State pro Frame, pollen nichts.
 
 ## Audio

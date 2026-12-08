@@ -5,7 +5,7 @@ name: Pages Vorschau
 # - Push auf `main`      → Wurzelverzeichnis  https://kwe3rtz.github.io/halt-die-linie/
 # - Pull Request (offen) → Unterordner pr-<n> https://kwe3rtz.github.io/halt-die-linie/pr-<n>/
 # - Pull Request zu      → Unterordner pr-<n> wird gelöscht
-# PRs aus Forks bekommen keine Vorschau (kein Schreibrecht auf `gh-pages`).
+# PRs aus Forks und von Dependabot bekommen keine Vorschau (nur Lese-Token).
 
 on:
   push:
@@ -17,9 +17,10 @@ permissions:
   contents: write
   pull-requests: write
 
-# Alle Deploys schreiben in denselben Branch → nacheinander, nie abbrechen.
+# Eine Gruppe je Ziel (main bzw. pr-<n>): GitHub hält je Gruppe nur einen
+# wartenden Lauf, eine gemeinsame Gruppe würde Deploys anderer Ziele verwerfen.
 concurrency:
-  group: gh-pages
+  group: gh-pages-${{ github.event.pull_request.number || 'main' }}
   cancel-in-progress: false
 
 env:
@@ -30,6 +31,7 @@ jobs:
     if: >-
       github.event_name == 'push' ||
       (github.event.action != 'closed' &&
+       github.event.pull_request.user.login != 'dependabot[bot]' &&
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     steps:
@@ -82,14 +84,26 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       github.event.action == 'closed' &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
+      - name: Gibt es gh-pages schon?
+        id: zweig
+        run: |
+          if git ls-remote --exit-code "https://github.com/${{ github.repository }}" gh-pages >/dev/null; then
+            echo "da=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "da=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.zweig.outputs.da == 'true'
         with:
           ref: gh-pages
 
       - name: Ordner pr-${{ github.event.number }} löschen
+        if: steps.zweig.outputs.da == 'true'
         run: |
           ordner="pr-${{ github.event.number }}"
           if [ -d "$ordner" ]; then
