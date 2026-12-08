@@ -61,7 +61,24 @@ jobs:
           VITE_BASE: ${{ steps.ziel.outputs.base }}
 
       # keep_files: andere PR-Ordner (bzw. beim PR der main-Stand) bleiben stehen.
-      - uses: peaceiris/actions-gh-pages@v4
+      # Ein paralleler Deploy (andere Gruppe) kann den Push abweisen → ein
+      # zweiter Versuch nach kurzer Pause.
+      - id: versuch1
+        continue-on-error: true
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: dist
+          destination_dir: ${{ steps.ziel.outputs.ordner }}
+          keep_files: true
+          commit_message: "Vorschau: ${{ steps.ziel.outputs.ordner || 'main' }}"
+
+      - if: steps.versuch1.outcome == 'failure'
+        run: sleep 20
+
+      - if: steps.versuch1.outcome == 'failure'
+        uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_branch: gh-pages
@@ -111,7 +128,12 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git rm -rq "$ordner"
             git commit -m "Vorschau entfernt: $ordner"
-            git push origin gh-pages
+            for i in 1 2 3; do
+              git push origin gh-pages && exit 0
+              sleep 10
+              git pull --rebase origin gh-pages
+            done
+            exit 1
           else
             echo "Kein Ordner $ordner – nichts zu tun."
           fi
