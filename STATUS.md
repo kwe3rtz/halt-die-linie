@@ -1,7 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 8. Dezember 2026 · Cloud-Ablauf eingerichtet, Bau von Version 1
-beginnt mit HL-01.
+**Stand:** 8. Dezember 2026 · HL-01 gebaut, wartet auf Test (PR #33).
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -11,18 +10,19 @@ Ticket-Loop, AP1 bis AP6) liegt im Tag `konzept-v0.3`.
 ## Jetzt
 
 - **Läuft:** –
-- **Wartet auf Test durch Maximilian:** –
+- **Wartet auf Test durch Maximilian:** HL-01 – [PR #33](https://github.com/kwe3rtz/halt-die-linie/pull/33), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-33/
+- **Aufgabe für Maximilian:** Settings → Pages → Source „Deploy from a branch“, Branch `gh-pages`, Ordner `/ (root)` (Anleitung im PR #33). Erst danach gehen die Vorschau-Links.
 - **Offene Fragen an Maximilian:** –
-- **Als Nächstes:** HL-01 Aufräumen und Vorschau pro Pull Request (`bereit`)
+- **Als Nächstes:** HL-02 Der Grabenabschnitt bei Nacht (`bereit`, hängt an HL-01 → startet nach dem Merge von #33)
 
 ## Version 1 – Pakete
 
 | Nr. | Paket | Stand |
 | --- | --- | --- |
-| HL-01 | Aufräumen und Vorschau pro Pull Request | bereit |
-| HL-02 | Der Grabenabschnitt bei Nacht | offen |
-| HL-03 | Treffer, die sich gut anfühlen | offen |
-| HL-04 | Der Grabenspaten | offen |
+| HL-01 | Aufräumen und Vorschau pro Pull Request | zum Testen (#33) |
+| HL-02 | Der Grabenabschnitt bei Nacht | bereit |
+| HL-03 | Treffer, die sich gut anfühlen | bereit |
+| HL-04 | Der Grabenspaten | bereit |
 | HL-05 | Die Etappe: vier Wellen, dann bricht sie | offen |
 | HL-06 | Die Brüstung | offen |
 | HL-07 | Die Toten bekommen Körper | offen |
@@ -43,6 +43,7 @@ Ticket-Loop, AP1 bis AP6) liegt im Tag `konzept-v0.3`.
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-08 | Bau-Lauf: HL-01 gebaut (Archiv, Kompass/Lagekarte geparkt, MP 18 nur über `?mp18`, Vorschau pro PR auf `gh-pages`), PR #33 zum Testen; `gh-pages` mit `main`-Stand vorbefüllt |
 | 2026-12-08 | Phase 4: `arbeitspaket-6` nach `main`, Tag `konzept-v0.3`, Design und Plan ins Repo, `WORKFLOW.md`/`STATUS.md` neu, Issues HL-01 bis HL-19, geplanter Bau-Lauf |
 
 ## Code in Zahlen
