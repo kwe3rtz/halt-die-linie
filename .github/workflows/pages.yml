@@ -1,23 +1,36 @@
-name: Pages Preview
+name: Pages Vorschau
+
+# Deploy nach dem Branch `gh-pages` (Pages-Quelle: „Deploy from a branch“,
+# `gh-pages`, `/ (root)`):
+# - Push auf `main`      → Wurzelverzeichnis  https://kwe3rtz.github.io/halt-die-linie/
+# - Pull Request (offen) → Unterordner pr-<n> https://kwe3rtz.github.io/halt-die-linie/pr-<n>/
+# - Pull Request zu      → Unterordner pr-<n> wird gelöscht
+# PRs aus Forks bekommen keine Vorschau (kein Schreibrecht auf `gh-pages`).
 
 on:
   push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
 
-# TODO(Rückfrage): Der offizielle GitHub-Pages-Deploy kennt nur EINE Live-Seite.
-# Ein Push auf irgendeinen Branch überschreibt daher den aktuellen Preview.
-# Für echte Previews pro Branch bräuchte es einen anderen Ansatz (z. B. Deploy
-# in Unterordner via peaceiris/actions-gh-pages). Vorerst: letzter Push gewinnt.
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
+  pull-requests: write
 
+# Alle Deploys schreiben in denselben Branch → nacheinander, nie abbrechen.
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: gh-pages
+  cancel-in-progress: false
+
+env:
+  PAGES_URL: https://kwe3rtz.github.io/halt-die-linie
 
 jobs:
-  build:
+  deploy:
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.action != 'closed' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,21 +42,69 @@ jobs:
 
       - run: npm ci
 
-      - name: Build with Pages base path
+      - name: Ziel bestimmen
+        id: ziel
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "ordner=pr-${{ github.event.number }}" >> "$GITHUB_OUTPUT"
+            echo "base=/halt-die-linie/pr-${{ github.event.number }}/" >> "$GITHUB_OUTPUT"
+          else
+            echo "ordner=" >> "$GITHUB_OUTPUT"
+            echo "base=/halt-die-linie/" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build mit Pages-Basispfad
         run: npm run build
         env:
-          VITE_BASE: /halt-die-linie/
+          VITE_BASE: ${{ steps.ziel.outputs.base }}
 
-      - uses: actions/upload-pages-artifact@v3
+      # keep_files: andere PR-Ordner (bzw. beim PR der main-Stand) bleiben stehen.
+      - uses: peaceiris/actions-gh-pages@v4
         with:
-          path: dist
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: dist
+          destination_dir: ${{ steps.ziel.outputs.ordner }}
+          keep_files: true
+          commit_message: "Vorschau: ${{ steps.ziel.outputs.ordner || 'main' }}"
 
-  deploy:
-    needs: build
+      - name: Link am Pull Request
+        if: github.event_name == 'pull_request'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: vorschau
+          message: |
+            🎮 **Vorschau zum Spielen:** ${{ env.PAGES_URL }}/pr-${{ github.event.number }}/
+
+            Stand `${{ github.event.pull_request.head.sha }}`. GitHub Pages braucht nach dem Deploy oft ein bis zwei Minuten.
+
+  aufraeumen:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+
+      - name: Ordner pr-${{ github.event.number }} löschen
+        run: |
+          ordner="pr-${{ github.event.number }}"
+          if [ -d "$ordner" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git rm -rq "$ordner"
+            git commit -m "Vorschau entfernt: $ordner"
+            git push origin gh-pages
+          else
+            echo "Kein Ordner $ordner – nichts zu tun."
+          fi
+
+      - name: Kommentar aktualisieren
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: vorschau
+          message: |
+            Vorschau entfernt, der Pull Request ist geschlossen.
