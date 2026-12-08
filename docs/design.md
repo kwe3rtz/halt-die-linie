@@ -1,0 +1,437 @@
+# Halt die Linie – Design Version 1
+
+**Stand:** 8. Dezember 2026 · **Status:** von Maximilian freigegeben am 8. Dezember 2026 („wir starten und schauen, wie es sich entwickelt“)
+**Löst ab:** `KONZEPT.md` (v0.3, wandert nach `docs/archiv/`)
+**Quellen:** Projektstand „First Game“ (Richtungs-Interview, 12 Fragen, 8. Dezember 2026), Code auf Branch `arbeitspaket-6`, Rechenmodell `tools/rechenmodell.ts` (Entwurf im Anhang)
+
+**Kennzeichnung:** **[M]** bedeutet „von Maximilian entschieden“. **[C]** bedeutet „Claudes Setzung“: Sie gilt, bis Maximilian oder ein Spieltest sie ändert. Zahlen ohne Kennzeichnung sind Startwerte für das Balancing und werden nach Spieltests nachgezogen.
+
+---
+
+## 1. Absicht und Warum
+
+Halt die Linie ist ein Zombie-Survival im Ersten Weltkrieg. Es läuft im Browser und ist sofort spielbar, so wie krunker.io oder cryzen.io. Übernommen wird das Format, nicht PvP. **[M]**
+
+Version 1 ist ein **Einzelspieler-Spiel, das man von vorn bis hinten spielen kann**. Du rüstest dich im Unterstand aus, hältst im Einsatz Etappe um Etappe einen Grabenabschnitt gegen die Toten und entscheidest nach jeder Etappe: Beute sichern oder vorrücken. Zwischen den Einsätzen kaufst du dauerhafte Upgrades, wie bei Earn to Die. Jedes Upgrade bringt dich ein Stück tiefer. **[M]**
+
+**Warum das Projekt:** Es ist ein Hobby ohne Geldziel. Das eigentliche Ziel ist auszuprobieren, wie weit man mit KI kommt. **[M]** Das erste Halt die Linie stand still, weil die Motivation fehlte, weil Maximilian jede Sitzung selbst anstoßen musste und weil die sichtbaren Sprünge zu klein waren. **[M]** Daraus folgen drei Anforderungen an jedes Arbeitspaket:
+
+- Jedes Paket bringt einen **sichtbaren oder spürbaren Sprung**: neuer Effekt, neues Upgrade, neuer Gegnertyp.
+- Der Bau läuft **in der Cloud ohne Anstoßen**. Maximilian testet abends über einen Vorschau-Link und gibt frei.
+- Der Kern ist **schlank genug**, dass Version 1 fertig wird.
+
+## 2. Ziele, Nicht-Ziele, Anti-Ziele
+
+**Ziele Version 1**
+
+- Kern-Schleife komplett: Unterstand → Einsatz in Etappen → Stopp mit Wahl → zurück oder tiefer → Upgrades kaufen. **[M]**
+- Zwei **spürbar verschiedene Spielweisen**: Schütze und Grabenkämpfer. **[M]**
+- Bis alles aus Version 1 gekauft ist, vergehen **20 bis 25 gehaltene Etappen** **[M]** (Tempo, am 8. Dezember bestätigt). Laut Modell sind das rund 60 bis 75 Minuten reine Spielzeit (Abschnitt 16). Den ersten Kauf gibt es nach dem ersten Einsatz.
+- **Waffengefühl** mit Gegnerreaktion trägt schon auf Kapseln (Reihenfolge der Lebendigkeit, Abschnitt 13). **[M]**
+- Läuft mit **60 Bildern pro Sekunde** in Chrome oder Edge auf einem Büro-Laptop mit integrierter Grafik. **[M]**
+- Spielstand bleibt erhalten: als Gast lokal, mit Konto über alle Rechner. **[M]**
+
+**Nicht-Ziele Version 1** (kommen später oder nie)
+
+- Koop und Mehrspieler (Version 2). **[M]**
+- Mehrere verschiedene Abschnitte, feindliche Soldaten, Gas und Gasmaske, Grabenpanzer, Wandwaffen, Skins. **[M]**/**[C]**
+- Handy, Tablet, Gamepad. **[M]**
+- Begehbarer Unterstand: In Version 1 ist er ein Menü-Bildschirm. **[M]**
+- Ranglisten mit anderen Spielern. **[C]**
+- Ideen aus Konzept v0.3: Zermürbungs-Uhr, Home-Line, Lagekarte, Kompass, Klassen, Nationen. **[M]**
+
+**Anti-Ziele** (Version 1 ist gescheitert, auch wenn alles technisch läuft, wenn …)
+
+- … sich Treffen nicht befriedigend anfühlt. Upgrades retten kein totes Spielgefühl.
+- … ein Spieler stundenlang dieselbe Etappe grinden muss, oder wenn nach 30 Minuten schon alles gekauft ist.
+- … eine Spielweise die andere klar schlägt. Dann gibt es nur noch eine Meta.
+- … ein Tod den Fortschritt löscht. Upgrades gehen **nie** verloren. **[M]**
+- … es auf dem Büro-Laptop ruckelt.
+- … Maximilian wieder anstoßen und weiterreichen muss, damit es vorangeht.
+
+## 3. Rahmen
+
+- **Technik:** TypeScript, Vite, Vitest, Babylon.js, so wie bisher. Die CI mit Pages-Deploy bleibt. **[M]**
+- **Goldene Regel:** Die Simulation (`src/sim`) ist deterministisch und läuft ohne Babylon. Zeit kommt nur als `dt`, Zufall nur aus dem injizierten `Rng`. Wirtschaft und Fortschritt gehören ebenfalls in die Simulation. **[M]** (bestehend)
+- **Repo:** `kwe3rtz/halt-die-linie`. `main` ist immer spielbar, Features laufen auf eigenen Zweigen mit Pull Request und Vorschau-Link über GitHub Pages. **[M]**
+- **Eingabe:** nur Maus und Tastatur. **[M]**
+- **Grafikstil:** Mid-Poly, also erkennbare Körper mit Gliedmaßen und Gesicht, aber wenig Details. **[M]**
+- **Veröffentlichung:** kein itch.io. Vorschau über GitHub Pages, später vielleicht Maximilians eigene Webseite. **[M]**
+- **Rhythmus:** Maximilian testet Mo, Di und Do. Rückfragen müssen innerhalb eines Tages beantwortbar sein. **[M]**
+- **Cloud-Ablauf** (Wer startet Sitzungen, darf auf ungeprüften Paketen weitergebaut werden, wer merged, Vorschau-Links pro Pull Request): Das regelt `WORKFLOW.md` in Fahrplan-Schritt 4, nicht dieses Dokument. Der Plan muss nur so schneiden, dass jedes Paket allein testbar ist. **[M]**/**[C]**
+
+## 4. Kern-Schleife
+
+```
+ ┌──────────── Unterstand (Menü) ────────────┐
+ │ Upgrades kaufen · Ausrüsten · Funde         │
+ │ instand setzen/verkaufen · Rekord           │
+ └───────────────┬─────────────────────────────┘
+                 │ „In den Graben“
+                 ▼
+        Etappe 1 ──► Welle bricht ──► Stopp-Bildschirm
+                                         │
+                   ┌─────────────────────┴───────────────────┐
+           „Zurück in den Unterstand“                  „Vorrücken“
+           Sold und Funde gesichert              Verbindungsgraben mit
+                   │                             Nachzüglern → Etappe n+1
+                   ▼                                         │
+               Unterstand ◄──── gefallen: Funde weg, ────────┘
+                                halber Einsatz-Sold weg
+```
+
+- **Jeder Einsatz beginnt bei Etappe 1.** **[M]** (Wahl A am 8. Dezember) Mit Upgrades mähst du die frühen Etappen schneller weg. Die Welle bricht dann früher, und genau das macht den Fortschritt spürbar.
+- **Etappe** = einen Abschnitt halten, bis die Welle bricht. Ziel: 3 bis 4 Minuten an der Leistungsgrenze, 2 bis 2,5 Minuten bei klarer Überlegenheit. **[M]**/**[C]**
+- **Stopp** nach jeder Etappe: zurück oder vorrücken. **[M]** Vorrücken bringt mehr Sold pro Etappe und mehr Risiko.
+- **Was bleibt und was verloren geht:** **[M]**
+  - Gekauftes und Freigeschaltetes bleibt immer.
+  - Sold und Funde aus dem Einsatz sind erst sicher, wenn du in den Unterstand zurückkehrst.
+  - Wer fällt, verliert alle Funde aus diesem Einsatz und **50 % des in diesem Einsatz verdienten Solds**. **[C]** (Höhe)
+- **Rekord** = tiefste gehaltene Etappe. Er wird im Unterstand und auf dem Stopp-Bildschirm angezeigt. **[M]**
+- **Abbruch:** Wer den Tab während eines Einsatzes schließt oder neu lädt, gilt als gefallen. Sonst ließe sich der Tod umgehen. Grundlage ist der Einsatzstand vom letzten Stopp-Bildschirm (Abschnitt 15): Funde aus dem Brotbeutel und getragene Funde sind weg, die Hälfte des bis dahin verdienten Einsatz-Solds wird gutgeschrieben. **[C]**
+
+## 5. Der Abschnitt
+
+**Ein einziger, kompakter Grabenabschnitt in Version 1** **[M]**. Vorlage ist der gezähnte Feuergraben aus dem bestehenden Sektor: 4 Feuernischen, Erd-Traversen dazwischen, Laufgang dahinter. Er wird aus dem Baukasten `data/module.ts` gebaut. `data/sektor.ts` wird auf diesen Abschnitt zurückgeschnitten. **[M]**
+
+- **Nacht, Tote** **[M]**. Das Licht muss hell genug sein, um zu zielen (Erkenntnis aus dem Spieltest vom 8. September). Die Leuchtrakete ist ein Upgrade, keine Pflicht.
+- **Vor dem Graben:** ein schmales Niemandsland mit Trichtern, aus dem die Toten in die Nischen anrennen. Spawnpunkte liegen außer Sicht am Rand des Niemandslands. **[C]**
+- **Brüstung als Barrikade** **[M]** (ersetzt die Breschen aus `sim/front`):
+  - 4 Segmente, eins pro Feuernische, jedes mit **300 Haltepunkten** (Sandsäcke). **[C]**
+  - Ein Toter an der Brüstung schlägt mit 20 Punkten pro Sekunde darauf ein. Bei 0 ist das Segment offen, und die Toten klettern in den Graben. Klettern dauert 1,5 s, in dieser Zeit ist der Tote verwundbar. **[C]**
+  - **Kampf über die intakte Brüstung** (Prinzip der Barrikaden aus CoD Zombies) **[C]**: Steht der Spieler direkt an einem Segment (höchstens 1,6 m), schlagen die Toten dort über die Brüstung nach ihm statt auf die Sandsäcke. Der Spieler trifft sie mit Nahkampf über die Brüstungskrone hinweg, dabei gelten die normalen Reichweiten. Folge: Der Grabenkämpfer arbeitet an den Segmenten entlang, der Schütze im Vorfeld. Brüstung und Stacheldraht helfen beiden Spielweisen.
+  - **Instand setzen:** Taste E am Segment halten legt alle 1,2 s eine Sandsack-Lage nach (+60 Punkte). Unter Druck geht das nicht. Dafür gibt es keinen Sold, sonst ließe es sich ausnutzen. **[C]**
+  - Zu Beginn jeder Etappe sind alle Segmente wieder voll. **[C]**
+- **Munitionskiste** im Laufgang füllt die Reserve auf. Das ist das bestehende Depot aus AP5-02. **[C]**
+- **3 Fundstellen pro Etappe** (Leiche, Kiste, Tornister), zufällig verteilt aus festen Kandidaten-Plätzen. Plündern: E 1 s halten. **[C]**
+- **Vorrücken (Übergang):** Ein Pfiff, dann 20 bis 30 s Weg durch ein kurzes Stück Verbindungsgraben mit 3 bis 5 Nachzüglern (Schlurfer). Danach steht der Spieler im „nächsten“ Abschnitt: dieselbe Geometrie, aber neu gewürfelte Requisiten, Fundstellen und Lichtstimmung. **[C]** Für Version 1 reicht das. Echte neue Abschnitte kommen in Version 2.
+- Aus dem alten Sektor fallen weg: Home-Line, Hinterland und Verbindungsgräben als begehbare Zonen, Lagekarte, Kompass. **[M]**
+
+## 6. Gegner
+
+Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehenden Varianten in `data/gegner.ts` und bekommen nur Nacht-Namen und -Verhalten (Nahkampf, kein Fernkampf). **[C]**
+
+| Typ           | HP (Etappe 1) | Tempo         | Schaden pro Treffer | ab Etappe | Gewicht in der Mischung |
+| ------------- | ------------- | ------------- | ------------------- | --------- | ----------------------- |
+| **Schlurfer** | 100           | 1,0 × 2,6 m/s | 10                  | 1         | 60                      |
+| **Läufer**    | 60            | 1,5 ×         | 7                   | 2         | 25                      |
+| **Brocken**   | 180           | 0,65 ×        | 16                  | 4         | 15                      |
+
+- Ein neuer Typ in Etappe 2 und 4 ist selbst ein sichtbarer Sprung. **[C]**
+- Ein Nahkampfschlag kommt alle 1,1 s, so wie bisher.
+- **Kopf** ist eine eigene Trefferzone. Kopftreffer mit Schusswaffen machen **×2 Schaden** und haben einen eigenen Effekt. **[M]**/**[C]**
+- **HP-Faktor je Etappe:** `1 + 0,20 × (n − 1)`. Im Code bisher je Welle +12 %, jetzt je Etappe +20 %. **[C]**
+- Feindliche Soldaten, Gas-Tote und weitere Typen kommen später. **[M]**
+
+**Wellen innerhalb einer Etappe** (Umbau von `sim/wave`): **[C]**
+
+- Gegner pro Etappe: `G(n) = 24 + 6 × (n − 1)`. Sie kommen in 4 Wellen mit 15 / 20 / 30 / 35 % der Gegner.
+- Pro Welle wird gestaffelt gespawnt, alle 2,5 s (±25 % Streuung). Der Anmarsch dauert etwa 15 s.
+- Die nächste Welle kommt 4 s nachdem die vorige tot ist, spätestens aber 45 s nach ihrem Beginn. Starke Spieler sind dadurch schneller durch.
+- **„Die Welle bricht“**, wenn die 4. Welle komplett tot ist. Dann ertönt das Signalhorn, und der Stopp-Bildschirm erscheint.
+- Die Zermürbungs-Uhr fällt weg. **[M]**
+
+## 7. Der Mann
+
+- **Lebenspunkte:** 100. Im Kampf gibt es keine Selbstheilung. Am Stopp-Bildschirm kommt eine **Atempause** dazu: +30 LP, höchstens bis 100. **[C]**
+- **Bewegung:** Gehen 4,5 m/s, Sprint 7,0 m/s, Sprung wie bisher (`sim/player`).
+- **Ausdauer:** Sprint geht 6 s, Erholung in 4 s. Die Ausdauer läuft bei Gewicht schneller ab (siehe unten). **[C]**
+- **Gewicht** **[M]** (bremst, damit die Spielweisen sich unterscheiden):
+  - Tempo-Faktor = `clamp(1,10 − 0,03 × Gewicht in kg, 0,80, 1,10)`. Er gilt für Gehen und Sprint. **[C]**
+  - Der Ausdauerverbrauch steigt um 4 % pro kg über 3 kg. **[C]**
+  - Gewichte: M98 4,1 kg · P08 0,9 kg · Grabenspaten 1,4 kg · Grabendolch 0,3 kg · Stahlhelm 1,3 kg. **[C]**
+  - Beispiele: Start (M98 und Spaten) 5,5 kg ergibt 0,94. Schütze voll (M98, P08, Dolch, Helm) 6,6 kg ergibt 0,90. Grabenkämpfer (P08, Dolch, Helm) 2,5 kg ergibt 1,03.
+  - Der schnellste Läufer (bis 4,5 m/s) holt einen gehenden Schützen (4,05 m/s) ein, einen sprintenden aber nicht. Das ist gewollt, denn Gewicht hat einen Preis. **[C]**
+
+## 8. Waffen
+
+| Waffe                      | Platz      | Schaden | Takt                              | Magazin / Nachladen    | Reserve | Besonderes                                                                            |
+| -------------------------- | ---------- | ------- | --------------------------------- | ---------------------- | ------- | ------------------------------------------------------------------------------------- |
+| **Langgewehr M98** (Start) | Langwaffe  | 85      | 50 Schuss/min inkl. Kammerstängel | 5 / Ladestreifen 1,6 s | 45      | sehr präzise; bewusst langsam als Lernkurve **[M]**                                   |
+| **Pistole P08** (Kauf)     | Nebenwaffe | 34      | Halbauto, höchstens 3 Schuss/s    | 8 / Magazin 1,6 s      | 48      | schnell ziehen                                                                        |
+| **Grabenspaten** (Start)   | Nahkampf   | 70      | 1 Schlag / 0,8 s, 1,8 m           | –                      | –       | **Wucht:** stößt den Gegner 1,5 m zurück und betäubt ihn kurz (0,4 s) **[M]**/**[C]** |
+| **Grabendolch** (Kauf)     | Nahkampf   | 45      | 1 Stich / 0,4 s, 1,4 m            | –                      | –       | schnell, leicht                                                                       |
+
+- Werte des M98 wie in `data/waffen.ts`. Andere Zahlen sind Startwerte. **[C]**
+- Die Sturm-MP 18 bleibt als Testwaffe nur im Debug-Pfad. Als Wandwaffe kommt sie in Version 2. **[C]**
+- Nahkampf ist immer dabei. Ist kein Nahkampf-Platz belegt, gilt der Spaten. **[C]**
+
+**Waffengefühl** (erste Priorität der Lebendigkeit) **[M]**: Schuss-Sound pro Waffe, Mündungsfeuer mit Lichtblitz, Rückstoß als Kamerastoß, Treffer-Zucken am Gegner, Umfallen statt Verschwinden, eigener Kopftreffer-Effekt (Ton und Partikel), Spatenwucht (Rückstoß, kurzer Bildschirmruck, dumpfer Ton), Trefferanzeige am Fadenkreuz mit Ton. **[C]** (Liste im Einzelnen)
+
+## 9. Ausrüstung und Inventar
+
+**Feste Plätze statt Raster** **[M]**:
+
+| Bereich                           | Plätze                                   | Wo                              |
+| --------------------------------- | ---------------------------------------- | ------------------------------- |
+| **Ausrüstung** (getragen)         | Langwaffe · Nebenwaffe · Nahkampf · Kopf | Unterstand und Stopp-Bildschirm |
+| **Brotbeutel** (Funde im Einsatz) | 4                                        | nur im Einsatz                  |
+| **Lager**                         | 12                                       | Unterstand                      |
+
+- Jeder Platz darf leer bleiben. Grabenkämpfer lassen die Langwaffe weg und sind dadurch leicht. **[M]**/**[C]**
+- **Gekaufte** Ausrüstung ist freigeschaltet. Sie liegt immer im Lager bereit, hat 100 % Zustand und geht nie verloren. Sie belegt keinen Lagerplatz. **[C]**
+- **Gefundene** Ausrüstung kommt in den Brotbeutel. Am Stopp-Bildschirm kannst du umrüsten. Geht ein Fund mit dir sicher heim, liegt er im Lager. Gefundene Ausrüstung, die du trägst, ist bei einem Tod weg. **[M]**/**[C]**
+- Der Platz „Körper“ (Grabenpanzer) folgt in Version 2. **[C]**
+
+## 10. Funde und Zustand
+
+**Nur wenige Fundsorten in Version 1** **[M]**:
+
+| Fund                                              | Anteil | Zustand | Nutzen                                                                            |
+| ------------------------------------------------- | ------ | ------- | --------------------------------------------------------------------------------- |
+| **Wertsachen** (Taschenuhr, Feldpostbrief, Orden) | 60 %   | –       | Werden zu Sold, wenn du heimkehrst: 5–10 % des Etappen-Grundsolds der Fund-Etappe |
+| **Pistole P08**                                   | 15 %   | 30–70 % | Früher Vorgeschmack auf den Grabenkämpfer                                         |
+| **Grabendolch**                                   | 10 %   | 30–70 % | dto.                                                                              |
+| **Stahlhelm (verbeult)**                          | 15 %   | 30–70 % | Schutz vor dem Kauf                                                               |
+
+- **Quellen:** Es gibt 3 Fundstellen pro Etappe. Ein Brocken lässt mit 5 % Chance zusätzlich etwas fallen. **[C]**
+- **Zustand wirkt auf Werte:** Schaden bzw. Schutz × `(0,5 + 0,5 × Zustand)`. Ein Fund ist also immer schwächer als Gekauftes. **[M]**/**[C]**
+- **Instand setzen** im Unterstand auf höchstens 90 % kostet `0,4 × Kaufpreis × fehlender Zustand`. **[M]** (Idee) / **[C]** (Formel)
+- **Verkaufen** bringt `0,25 × Kaufpreis × Zustand`. Damit lohnt es sich, Funde heimzubringen, auch wenn du das Teil schon gekauft hast. **[C]**
+
+## 11. Upgrades
+
+Drei Stränge (**Waffe**, **Stellung**, **Mann**). Version 1 hat 10 Upgrades mit 18 Stufen. **[M]** (Stränge, Umfang 8–10, Inhalte aus Frage 5) / **[C]** (Stufen, Werte, Preise)
+
+| Upgrade                 | Strang                | Stufen | Wirkung je Stufe                                                | Preise (Sold)  |
+| ----------------------- | --------------------- | ------ | --------------------------------------------------------------- | -------------- |
+| **Spitzgeschoss**       | Waffe · Schütze       | 3      | M98 +15 % Schaden (85 → 98 → 110 → 123)                         | 50 · 120 · 220 |
+| **Ladedrill**           | Waffe · Schütze       | 2      | M98 +12 % Takt, −20 % Nachladezeit                              | 90 · 190       |
+| **Pistole P08**         | Waffe · Grabenkämpfer | 1      | schaltet die P08 frei                                           | 40             |
+| **Grabendolch**         | Waffe · Grabenkämpfer | 1      | schaltet den Dolch frei                                         | 50             |
+| **Nahkampfdrill**       | Waffe · Grabenkämpfer | 2      | Nahkampf +20 % Schaden und +15 % Tempo, P08 −20 % Nachladezeit  | 90 · 200       |
+| **Brüstung verstärken** | Stellung              | 3      | Brüstung +30 % Haltepunkte                                      | 40 · 110 · 200 |
+| **Stacheldraht**        | Stellung              | 2      | Draht vor der Brüstung: Gegner −30 % / −45 % Tempo, 5 Schaden/s | 80 · 170       |
+| **Leuchtraketen**       | Stellung              | 1      | 2 Raketen pro Etappe (Taste G), erhellen das Vorfeld 20 s       | 80             |
+| **Stahlhelm**           | Mann                  | 1      | −25 % erlittener Schaden                                        | 100            |
+| **Ausdauer**            | Mann                  | 2      | +40 % Sprintdauer, Erholung −20 %                               | 50 · 120       |
+
+Summe aller Preise: **2.000 Sold**.
+
+- Upgrades gelten für den **Waffentyp**, also auch für eine gefundene P08. **[C]**
+- „Empfohlen“-Hinweise statt Sperren **[M]**: Der Stopp-Bildschirm zeigt vor dem Vorrücken einen Hinweis, wenn das Rechenmodell die nächste Etappe für die aktuelle Ausrüstung als zu schwer einschätzt, zum Beispiel „Etappe 5: empfohlen Stahlhelm oder Brüstung II“. **[C]**
+
+## 12. Spielweisen
+
+Spielweisen entstehen nur durch echte Abwägung. Die Grenze, die bleibt, auch wenn alles gekauft ist, sind **Plätze und Gewicht**. **[M]**
+
+|                                        | **Schütze**                             | **Grabenkämpfer**                          |
+| -------------------------------------- | --------------------------------------- | ------------------------------------------ |
+| Ausrüstung                             | M98 · P08 · Dolch oder Spaten · Helm    | ohne Langwaffe · P08 · Dolch · Helm        |
+| Kern                                   | Distanz, Kopftreffer, One-Hits **[M]**  | Tempo, Nahkampf im Graben, Pistole **[M]** |
+| Tempo-Faktor                           | 0,90                                    | 1,03                                       |
+| Upgrades, die zählen                   | Spitzgeschoss, Ladedrill, Leuchtraketen | Nahkampfdrill, Ausdauer, Stahlhelm         |
+| Tiefste Etappe bei Vollausbau (Modell) | 8                                       | 9                                          |
+
+Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand im Spieltest wird nachjustiert. Schrotflinte, Granaten und weitere Spielweisen kommen später. **[M]**
+
+## 13. Darstellung, Ton und Leistung
+
+- **Reihenfolge der Lebendigkeit** **[M]**: (1) Waffengefühl mit Gegnerreaktion, (2) animierte Mid-Poly-Zombies statt Kapseln, (3) Atmosphäre (Licht, Nebel, Leuchtrakete, Geräuschkulisse).
+- **Zombie-Modelle:** höchstens etwa 4.000 Dreiecke pro Modell, eine Textur, Animationen für Gehen, Rennen, Schlagen, Klettern, Treffer-Zucken und Sterben. **[C]**
+- **Asset-Quellen** **[C]** (auf Grundlage von Teil 1):
+  - Nur kostenlose Quellen, kein Geld für Assets.
+  - Bevorzugt CC0 (Quaternius, Kenney, Sonniss).
+  - CC-BY ist erlaubt, mit Nennung in `CREDITS.md`.
+  - Mixamo-Animationen sind erlaubt. Dafür braucht Maximilian ein kostenloses Adobe-Konto, Claude sagt rechtzeitig Bescheid.
+  - KI-erzeugte Modelle und Texturen sind erlaubt, solange nichts veröffentlicht wird. Hunyuan3D ist ausgeschlossen, weil es in der EU nicht lizenziert ist.
+  - Fehlt eine Animation wie Klettern, darf sie aus vorhandenen zusammengesetzt oder in Blender (Blender-MCP) nachgebaut werden.
+  - Jede Herkunft wird in `CREDITS.md` festgehalten.
+- **Leistung** **[M]**: 60 Bilder pro Sekunde in Chrome oder Edge auf einem Büro-Laptop mit integrierter Grafik. Budget **[C]**:
+  - höchstens 30 lebende Gegner gleichzeitig. Mehr hält der Spawner zurück.
+  - Gegner werden instanziert bzw. ihre Skelette geteilt.
+  - höchstens 1 Schatten werfende Lichtquelle.
+  - Bundle ohne Assets höchstens 2 MB gzip. Assets werden nachgeladen.
+  - Eine Leistungsanzeige (FPS, Draw Calls) bleibt im Debug-Overlay.
+- **Ton:** Signalhorn und Pfiff für Etappenbeginn und -ende, je Waffe Schuss, Nachladen und Leer-Klick, Treffer- und Kopftreffer-Ton, Zombie-Laute nach Typ. **[C]**
+
+## 14. Bildschirme
+
+**Unterstand** (Menü) **[M]**
+
+```
+┌ UNTERSTAND ────────────────────── Sold 340 · Rekord: Etappe 6 ┐
+│ AUSRÜSTUNG          │ UPGRADES                 │ LAGER (5/12)   │
+│ Langwaffe: M98      │ Waffe  ▸ Spitzgeschoss II │ P08 (62 %)     │
+│ Neben:     P08      │          120 Sold [Kaufen]│ Helm (48 %)    │
+│ Nahkampf:  Dolch    │ Stellung ▸ …              │ [Instand: 18]  │
+│ Kopf:      –        │ Mann   ▸ …                │ [Verkaufen: 6] │
+│ Gewicht 5,3 kg  Tempo 0,94                                      │
+│                    [ IN DEN GRABEN ]                            │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**Im Einsatz (HUD):** LP, Ausdauer, Munition (Magazin/Reserve), Etappe und Welle („Etappe 3 · Welle 2/4“), Sold des Einsatzes, Zustand der 4 Brüstungs-Segmente als kleine Balken, Brotbeutel-Belegung. **[C]**
+
+**Stopp-Bildschirm** nach „Die Welle bricht“ **[M]** (Inhalt **[C]**):
+
+```
+┌ ETAPPE 3 GEHALTEN ──────────────────────────────┐
+│ Sold dieser Etappe  +118   Einsatz gesamt  291    │
+│ Funde: Taschenuhr · P08 (55 %)   Brotbeutel 2/4   │
+│ LP 64 → 94 (Atempause)                            │
+│ Nächste: Etappe 4 · neu: Brocken · ~143 Sold      │
+│ ⚠ empfohlen: Brüstung II                          │
+│ [Umrüsten]  [ZURÜCK IN DEN UNTERSTAND] [VORRÜCKEN]│
+└───────────────────────────────────────────────────┘
+```
+
+**Gefallen-Bildschirm:** Was verloren ging (Funde, halber Sold), was bleibt (alle Upgrades), erreichte Etappe und Rekord. **[C]**
+
+## 15. Spielstand und Konto
+
+- **Gast** spielt sofort, sein Fortschritt liegt lokal im Browser. **[M]**
+- **Konto** speichert den Fortschritt über alle Rechner. Anmeldung per Klick über Google, Discord oder GitHub über einen fertigen Dienst (Vorschlag: Supabase, kostenlose Stufe). Es gibt keine eigenen Passwörter. Beim Anlegen des Kontos wird der Gast-Fortschritt übernommen. **[M]**
+- Der Spielstand liegt **von Anfang an hinter einer Schnittstelle** `SpielstandSpeicher` (laden, speichern). Erst kommt die lokale Umsetzung, das Konto ist ein spätes Paket in Version 1. **[M]**
+- **Inhalt** (nur das Nötigste) **[C]**: Formatversion, Sold, Upgrade-Stufen, Lager mit Zustand, Rekord, Einstellungen und, solange ein Einsatz läuft, der Einsatzstand (für die Abbruch-Regel).
+- Gespeichert wird beim Betreten des Unterstands, beim Kauf, beim Start eines Einsatzes und an **jedem Stopp-Bildschirm**. Dort wird der Einsatzstand gesichert: Etappe, Einsatz-Sold, Brotbeutel und getragene Funde. Während einer Etappe wird nichts gespeichert. **[C]**
+- Bevor jemand außer Maximilian und eingeladenen Testern spielt, braucht es **Datenschutzerklärung und Impressum**. **[M]**
+
+## 16. Wirtschaft und Rechenmodell
+
+### 16.1 Sold **[C]**
+
+```
+Etappen-Grundsold  S(n) = 40 × 1,25^(n−1)
+Kill-Sold          1 je Kill, +1 bei Kopftreffer- oder Nahkampf-Kill (Modell: 30 % der Kills)
+Wertsachen         3 Fundstellen × 60 % Wertsachen × Ø 7,5 % von S(n)  ≈ +13 % von S(n)
+Etappen-Sold       S(n) + Kill-Sold + Wertsachen     (gerundet; Tabelle 16.3)
+Tod                −50 % des im Einsatz verdienten Solds, Funde weg
+```
+
+Weil der Sold mit der Tiefe wächst, lohnt sich das Vorrücken (Push your luck). Etappe 6 zahlt fast das Dreifache von Etappe 1.
+
+**Wofür Sold, wenn alles gekauft ist?** In Version 1 bleibt nur das Instandsetzen von Funden. Danach geht es um den Rekord. Was übrig bleibt, wird in Version 2 für neue Inhalte gebraucht. Das ist gewollt und keine Lücke. **[C]**
+
+### 16.2 Druck gegen Leistung **[C]**
+
+Das Modell rechnet grob, mit Absicht. Es entscheidet, ob eine Etappe „haltbar“ ist:
+
+```
+Druck D(n)     = Gegner-HP der Etappe / Haltezeit
+                 Gegner-HP = G(n) × Ø-HP der Mischung × HP-Faktor(n)
+                 Haltezeit = 120 s × (1 + 0,10·Brüstung + 0,12·Draht
+                                       + 0,12·Stahlhelm + 0,04·Ausdauer)
+Leistung L(n)  = Kills/s der Spielweise × Ø-HP × Licht (+6 % mit Leuchtraketen) × Können
+                 Kills/s je Waffe = Schuss/s (inkl. Nachladen) × Trefferquote × Risiko
+                                    / erwartete Treffer bis zum Kill (Kopfanteil, Überschuss verfällt)
+                 Schütze        = M98 + 0,25 × beste Nebenwaffe/Nahkampf
+                 Grabenkämpfer  = (0,55 × P08 + 0,55 × Nahkampf) × (1 + 0,04·Ausdauer)
+haltbar        wenn L/D ≥ 1; „knapp“ wenn 1 ≤ L/D < 1,2
+Dauer T(n)     = 75 s + max(G(n) × 2,5 s, Gegner-HP / L)
+```
+
+Annahmen für einen Durchschnittsspieler (Können 1,0): Trefferquote M98 70 % mit 25 % Kopftreffern, P08 60 % mit 20 % Kopftreffern, Nahkampf 85 %. Weil Nahkampf den Spieler aussetzt, fließt der Spaten nur zu 55 % und der Dolch nur zu 60 % in die Rechnung ein. Geometrie, Gewicht und Laufwege bildet das Modell nicht ab. Dafür gibt es die Spieltests.
+
+**Referenzspieler:** Er rückt vor, solange die nächste Etappe bequem haltbar ist. Eine knappe Etappe wagt er noch, dort fällt er mit 25 % Wahrscheinlichkeit. Danach kehrt er um und kauft in fester Reihenfolge (P08 → Brüstung I → Spitzgeschoss I → Dolch → Helm → Ausdauer I → Draht I → Spitzgeschoss II → …). Gerechnet wird mit Erwartungswerten, deshalb ist das Ergebnis deterministisch.
+
+### 16.3 Ergebnis
+
+| Etappe | Gegner | HP-Faktor | Sold | Start: L/D | Dauer Start | Vollausbau: L/D | Dauer voll |
+| ------ | ------ | --------- | ---- | ---------- | ----------- | --------------- | ---------- |
+| 1      | 24     | 1,0       | 77   | 1,68       | 2:26        | 7,5             | 2:15       |
+| 2      | 30     | 1,2       | 96   | 1,58       | 2:31        | 6,0             | 2:30       |
+| 3      | 36     | 1,4       | 118  | 1,31       | 2:46        | 3,7             | 2:45       |
+| 4      | 42     | 1,6       | 143  | 0,85       | 3:37        | 2,9             | 3:00       |
+| 5      | 48     | 1,8       | 173  | 0,62       | –           | 2,5             | 3:15       |
+| 6      | 54     | 2,0       | 209  | –          | –           | 2,1             | 3:30       |
+| 7      | 60     | 2,2       | 251  | –          | –           | 1,6             | 3:45       |
+| 8      | 66     | 2,4       | 302  | –          | –           | 1,4             | 4:00       |
+| 9      | 72     | 2,6       | 364  | –          | –           | 1,07            | 4:31       |
+| 10     | 78     | 2,8       | 440  | –          | –           | 0,97            | 4:51       |
+
+- **Start** (M98 und Spaten) hält Etappe 1 bis 3. Der Repetierer bleibt zäh, so wie gewollt. **[M]**
+- **Vollausbau** hält etwa Etappe 8 bis 9, das ist der erwartbare Rekord in Version 1.
+
+**Verlauf des Referenzspielers (Können 1,0):**
+
+| Einsatz | erreicht         | Sold (Erwartung) | Käufe danach                                                                      |
+| ------- | ---------------- | ---------------- | --------------------------------------------------------------------------------- |
+| 1       | Etappe 3         | +291             | P08, Brüstung I, Spitzgeschoss I, Dolch, Stahlhelm                                |
+| 2       | Etappe 4         | +434             | Ausdauer I, Draht I, Spitzgeschoss II, Nahkampfdrill I                            |
+| 3       | Etappe 6 (knapp) | +714             | Brüstung II, Ladedrill I, Leuchtraketen, Draht II, Spitzgeschoss III, Ausdauer II |
+| 4       | Etappe 8 (knapp) | +1.198           | Nahkampfdrill II, Brüstung III, Ladedrill II                                      |
+
+| Können          | Etappen bis alles gekauft | Spielzeit   | Einsätze | Rekord |
+| --------------- | ------------------------- | ----------- | -------- | ------ |
+| 0,8 (schwächer) | 24                        | ~74 min     | 5        | 7      |
+| **1,0**         | **21**                    | **~63 min** | **4**    | **8**  |
+| 1,2 (stärker)   | 17                        | ~51 min     | 3        | 8      |
+
+Das liegt im Zielkorridor von 20 bis 25 Etappen. Gute Spieler sind schneller fertig, schwächere brauchen länger, aber nie mehr als 25 Etappen.
+
+**Was man wissen sollte:**
+
+- **Eingekauft wird im Block.** Pro Rückkehr kauft man 3 bis 6 Sachen, im Schnitt also gut ein Kauf pro gehaltener Etappe. Der Unterstand ist der Laden, und auch bei Earn to Die kauft man zwischen den Läufen mehrere Upgrades auf einmal. **[C]**
+- **Folge von Wahl A:** Ein Rekordlauf bis Etappe 8 oder 9 dauert am Stück etwa 25 Minuten. Ist das in Spieltests zu lang, kommen Sprungpunkte (Wahl B) in Version 2.
+
+### 16.4 Werkzeug und Regeln **[C]** (Weg A, Abschnitt 18)
+
+- Formeln und Tabellen stehen **an einer Stelle**: Daten in `src/data/` (`upgrades.ts`, `funde.ts`, Wirtschaftskonstanten), Rechnung in `src/sim/wirtschaft.ts`. Spiel und Modell importieren beide dieselben Funktionen.
+- `tools/rechenmodell.ts` gibt die Tabellen aus 16.3 aus. Ein Vitest-Test prüft:
+  - Bei Können 1,0 sind es 20 bis 25 Etappen, bei Können 0,8 höchstens 28.
+  - Mehr Können braucht nie mehr Etappen.
+  - Beide Spielweisen liegen bei Vollausbau innerhalb von ±1 Etappe.
+  - Die Startausrüstung hält Etappe 2, aber nicht Etappe 4.
+    Bricht eine Preisänderung den Korridor, wird die CI rot.
+- Nach jedem Spieltest wird **Können** kalibriert: die tatsächlich erreichte Etappe gegen die Vorhersage. Danach werden Preise und Sold angepasst, nicht das Modell verbogen.
+- Der Entwurf des Skripts aus dieser Design-Runde liegt bei, ist aber nur zum Kalibrieren gedacht und nicht als Code-Vorlage.
+
+## 17. Was aus dem alten Code wird
+
+Die Sortierung wurde am 8. Dezember freigegeben. **[M]**
+
+- **Bleibt:** Stack, CI und Pages-Deploy, goldene Regel, `sim/math`, `sim/rng`, `sim/player`, `sim/collision`, `sim/navgraph`, `sim/weapon`, `sim/enemies`, `input`, `audio` (Basis), Teile von `ui/hud` und der Graben-Baukasten `data/module.ts`.
+- **Wird umgebaut:**
+  - `sim/wave`: 4 Wellen pro Etappe, „Welle bricht“.
+  - `sim/einsatz`: Etappen-Stopp mit Zurück oder Vorrücken, Tod, Abbruch.
+  - `data/sektor`: kompakter Abschnitt.
+  - `sim/front`: Brüstung mit 4 Segmenten.
+  - `data/waffen`, `data/gegner`.
+  - `render`: Kapseln raus, Modelle und Effekte rein.
+- **Geparkt** (bleibt in der Git-Historie): Zermürbungs-Uhr, Home-Line, Hinterland, Lagekarte, Kompass, `probe-graben`, `testlevel`, AP6-03 bis 05.
+- **Weg:** Sparring-, Audit- und Ticket-Dateien wandern nach `docs/archiv/`, `KONZEPT.md` wird von diesem Dokument abgelöst.
+- **Vorgehen:** `arbeitspaket-6` nach `main`, Tag `konzept-v0.3`, dann Aufräumen im ersten Paket.
+- **Golden-Anker** (deterministische Referenzläufe) werden während des Umbaus übersprungen (`skip`, mit Verweis aufs Paket) und danach neu gesetzt. Die CI bleibt grün. **[C]**
+
+## 18. Ansätze
+
+**Etappenstart** (am 8. Dezember entschieden, **[M]**):
+
+- **A, immer ab Etappe 1** (gewählt): einfach, Fortschritt direkt spürbar. Nachteil: Rekordläufe werden lang.
+- **B, Sprungpunkte alle 3 Etappen:** ohne Leerlauf, aber mehr Bau und eine Regel mehr. Vorgemerkt für Version 2.
+
+**Wie Sold, Preise und Tempo gebaut werden** (am 8. Dezember entschieden, **[M]**):
+
+- **A, gemeinsame Formeln für Spiel und Rechenskript** (gewählt): Die Zahlen können nicht auseinanderlaufen, jede Änderung ist sofort nachgerechnet. Nachteil: Das Können des Spielers wird nur grob geschätzt, Spieltests bleiben der Maßstab.
+- **B, das Modell nur als Tabelle im Dokument:** am schnellsten, aber nach wenigen Anpassungen stimmen Spiel und Tabelle nicht mehr überein.
+- **C, ein Bot spielt die echte Simulation:** am genauesten, aber ein eigenes Projekt. Vorgemerkt für Version 2 (Agent „balancing-sim“), wenn das Spielgefühl steht.
+
+## 19. Fertig, wenn … (Abnahme Version 1)
+
+1. Ein neuer Gast kommt ohne Erklärung vom Unterstand in den Einsatz und zurück.
+2. Alle 10 Upgrades (18 Stufen) lassen sich kaufen und wirken spürbar. Funde lassen sich finden, heimbringen, instand setzen und verkaufen.
+3. Beide Spielweisen sind spielbar und fühlen sich verschieden an. Maximilian bestätigt das im Spieltest.
+4. Der Rechenmodell-Test ist grün (Abschnitt 16.4).
+5. 60 Bilder pro Sekunde auf dem Referenz-Laptop bei 30 Gegnern.
+6. Der Spielstand übersteht Neuladen. Mit Konto folgt er auf einen zweiten Rechner, und der Gast-Fortschritt wird übernommen.
+7. Kapseln sind durch animierte Mid-Poly-Zombies ersetzt, Waffengefühl und Ton nach Abschnitt 8 und 13 sind vorhanden.
+8. Tor aus Teil 1: Tester spielen es freiwillig ein zweites Mal.
+
+## 20. Dem Bauenden überlassen
+
+- Paketschnitt und Reihenfolge der Arbeit (Plan). Vorgabe: jedes Paket ein sichtbarer Sprung, Reihenfolge der Lebendigkeit beachten, Spielstand-Schnittstelle früh, Konto spät.
+- Struktur von Modulen und Typen innerhalb der goldenen Regel, Tastenbelegung außer E (Interagieren) und G (Leuchtrakete), UI-Gestaltung im Rahmen der Skizzen.
+- Wahl der Asset-Quellen innerhalb der Lizenzregeln und konkrete Effekt-Umsetzung.
+- Feinwerte (Partikel, Kamerastoß, Lautstärken).
+
+## 21. Offen (nicht blockierend)
+
+- Tester für Version 1 benennen. **[M]** offen
+- Referenz-Laptop festlegen. Bis dahin gilt ein Laptop mit integrierter Intel- oder AMD-Grafik aus den Jahren 2020 bis 2022, in Chrome. **[C]**
+- Konto-Dienst endgültig wählen (Supabase oder Alternative) mit Datenschutz und Impressum, vor dem ersten öffentlichen Link.
+- Schreibzugriff für Claude auf das Repo und `WORKFLOW.md` für den Cloud-Ablauf (Fahrplan Schritt 4).
+
+## 22. Später (Version 2 und danach)
+
+Koop · weitere Abschnitte mit eigener Geometrie und Sprungpunkten · feindliche Soldaten · Gas-Tote, Gasgranate und Gasmaske · Grabenpanzer (Platz „Körper“) · Wandwaffen (Sturm-MP 18 u. a.) · Schrotflinte und Granaten als weitere Spielweisen · Skins als Rekord-Belohnung · begehbarer Unterstand · Bot-Simulation fürs Balancing · Konzept v0.3 als eigener Modus.

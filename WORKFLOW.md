@@ -1,182 +1,139 @@
-# Halt die Linie — Arbeitsweise
+# Halt die Linie – Arbeitsweise (Cloud-Ablauf)
 
-Wie an diesem Projekt gebaut wird. Für Menschen **und** für frische
-Claude-Sessions ohne Vorwissen.
+Gilt ab dem 8. Dezember 2026 für Version 1. Löst den alten Ticket-Loop mit
+Planer-, Worker- und Copilot-Sitzungen ab (steht im Tag `konzept-v0.3`).
+
+Die Idee in einem Satz: **Claude baut selbstständig in der Cloud, Maximilian
+spielt abends den Vorschau-Link und gibt frei.** Niemand muss Sitzungen
+anstoßen oder Nachrichten weiterreichen.
 
 ## Rollen
 
-- **Planer-Claude** (Chat-Session, Peer-Name z. B. `ki-game-f1`): führt
-  Design-Runden mit dem Nutzer, schreibt `KONZEPT/WAFFEN/TECHNIK/BACKLOG.md` und
-  die Ticket-Specs, **reviewt jedes gebaute Ticket**, pflegt `STATUS.md` +
-  `CHANGELOG.md` + die Memory-Datei, archiviert erledigte Tickets.
-- **Worker-Claude** (VS-Code-Session, Peer wechselt, z. B. `ki-game-e6`): baut
-  Ticket für Ticket, schreibt Code + Tests, committet, pusht. `/clear` **vor**
-  großen Tickets (der Kickoff-Prompt sagt es an).
-- **GitHub Copilot** (im VS-Code-Editor des Nutzers): **rein lesend** —
-  unabhängige Audits nach AP-Abschluss, Diff-Review vor dem Planer-Review,
-  Spec-Checks gegen den echten Code. **Kein Schreiber im Ticket-Loop**, nichts
-  was in `git log` oder `tickets/erledigt/` landet. Ergebnisse gehen an den
-  Planer (über den Nutzer), der entscheidet, was Ticket wird.
-- **Externe LLMs** (`SPARRING*.md`): Konzept-Sparring, Inspiration nicht Beschluss.
-- **Nutzer**: entscheidet Design-Fragen, spielt Meilensteine, mergt PRs, ist der
-  Nachrichten-Bus zwischen den Sessions.
+- **Maximilian:** Ideen, Spieltests, Abnahme. Setzt das Label `bereit`, testet
+  die Vorschau-Links, gibt Rückmeldung im Pull Request und gibt frei.
+- **Claude (Cloud-Sitzung):** plant das Paket im Detail, baut mit Tests, prüft,
+  öffnet den Pull Request mit Vorschau-Link, pflegt `STATUS.md`, merged nach
+  Freigabe.
 
-**Achtung — geteiltes Arbeitsverzeichnis:** Planer, Worker und Copilot arbeiten
-im selben Ordner mit *einem* git-Checkout. Es wechselt immer nur eine Session
-den Branch / schreibt zur Zeit. Wer git anfasst, sagt's den anderen.
+## Wo was steht
 
-## Der Ticket-Loop
+| Datei | Inhalt |
+| --- | --- |
+| `STATUS.md` | Wo wir gerade stehen. Wird bei jedem Lauf aktualisiert. Zuerst lesen. |
+| `docs/design.md` | Spec von Version 1 (§-Nummern). [M] = Maximilian, [C] = Claudes Setzung. |
+| `docs/superpowers/plans/2026-12-08-version-1.md` | Plan mit 19 Paketen HL-01 bis HL-19, Global Constraints, Review Focus. |
+| GitHub-Issues HL-01 bis HL-19 | Ein Issue je Paket, Text = Paket-Abschnitt aus dem Plan. |
+| `TECHNIK.md` | Technik und goldene Regel. |
+| `CHANGELOG.md` | Was in welchem Paket dazukam. |
+| `CREDITS.md` | Herkunft jedes Assets (ab HL-01). |
 
-1. Worker liest die Ticket-Datei `tickets/AP<x>-<nn>-*.md` + die dort genannten
-   Doks. Baut **nur dieses eine Ticket**.
-2. Worker: `git pull --rebase`, dann Code + Tests. Prüft alle
-   Akzeptanzkriterien.
-3. Worker hängt seinen **Bericht** (Vorlage unten) unten an die Ticket-Datei,
-   setzt `Status: review`, committet alles zusammen (`AP<x>-<nn> <Titel>`),
-   pusht, wartet auf CI.
-4. Worker schickt eine kurze Nachricht an den Planer und **wartet**.
-5. Planer: `git pull`, `git diff --stat` dann gezielt die relevanten Diffs,
-   prüft die **CI auf GitHub** (grün = Checks liefen schon — nicht alles lokal
-   nachstellen, ein gezielter Spot-Check reicht), liest den kritischen Code.
-   Fokus: Golden-Anker-Rebaselines (Begründung + Gegenprobe da?), Abweichungen
-   vom Ticket, die TODO(Rückfrage).
-   - **Grünes Licht:** Planer hängt einen `## Review`-Block an die Ticket-Datei,
-     verschiebt sie per `git mv` nach `tickets/erledigt/`, ergänzt
-     `CHANGELOG.md` und `STATUS.md`, committet
-     (`docs: AP<x>-<nn> reviewed + archiviert`), pusht, schickt dem Worker das
-     Go + den nächsten Ticket-Hinweis.
-   - **Nachbesserung:** Planer schickt dem Worker die Punkte; Ticket bleibt
-     liegen; zurück zu Schritt 2.
-6. Während der Planer reviewt, ist der Worker **untätig** (wartet) — es schreibt
-   also nie mehr als eine Session gleichzeitig ins Repo.
+## Labels
 
-**Token sparen:** Planer **und** Worker `/clear` zwischen Tickets — jeder Review
-und jedes Ticket ist self-contained über `STATUS.md` + die Ticketdatei +
-`git diff`. Lange Sessions kosten auch gecacht viel. Der Worker-Kickoff-Prompt
-ist bewusst so gebaut, dass eine frische Session alles Nötige liest.
+| Label | Bedeutung | Wer setzt es |
+| --- | --- | --- |
+| `paket` | Arbeitspaket aus dem Plan | Claude (beim Anlegen) |
+| `bereit` | Darf als Nächstes gebaut werden | Maximilian (oder Claude nach Absprache) |
+| `in-arbeit` | Ein Lauf baut gerade daran (Paket über mehrere Läufe) | Claude |
+| `zum-testen` | Pull Request steht, Vorschau-Link wartet auf Maximilian | Claude |
+| `frage` | Claude braucht eine Entscheidung von Maximilian | Claude |
+| `aufgabe-maximilian` | Im Paket muss Maximilian selbst etwas tun | Claude |
+| `größe-S/M/L` | Schätzung: ein, zwei oder drei und mehr Läufe | Claude |
 
-## Bericht-Vorlage (Worker)
+## Ein Lauf
 
-```
-## Bericht — AP<x>-<nn>
+Ein Lauf ist eine Cloud-Sitzung, gestartet von der geplanten Aufgabe
+„Halt die Linie – Bau-Lauf“ (Mo, Di, Do am frühen Nachmittag, damit der
+Vorschau-Link am Abend steht). Maximilian kann einen Lauf auch jederzeit von
+Hand anstoßen.
 
-COMMIT: <hash> (Branch <branch>)
-CI: <CI-Status> / <Pages-Status> auf <hash>
-TODO(Rückfrage): <neue offene Fragen — oder "keine">
+**1. Lage lesen.** `STATUS.md`, offene Pull Requests mit ihren Kommentaren,
+Issues mit `bereit`, `in-arbeit`, `frage`.
 
-Checks: typecheck / lint / format:check / test:coverage / build — <Ergebnis>
-Tests: <Anzahl> · Coverage src/sim: <Prozent> · Bundle: <Größe> (Δ <Änderung>)
+**2. Genau eine Sache tun, in dieser Reihenfolge:**
 
-Umsetzung: <was gebaut, welche Dateien>
-Entscheidungen / Abweichungen vom Ticket: <nummeriert, mit Begründung>
-Manuell geprüft: <was im Browser getestet — oder warum nicht>
-```
+1. **Freigaben mergen.** Pull Request mit Freigabe von Maximilian (Approve oder
+   Kommentar „freigegeben“/„passt“) und grüner CI → Squash-Merge auf `main`,
+   Issue schließen, Zweig löschen, `CHANGELOG.md` ergänzen. Das zählt nicht
+   als die „eine Sache“, danach geht es weiter.
+2. **Rückmeldung einarbeiten.** Hat Maximilian in einem offenen Pull Request
+   etwas bemängelt, wird das zuerst behoben. Spieltest-Rückmeldung geht vor
+   neuem Code.
+3. **Angefangenes Paket fortsetzen** (`in-arbeit`).
+4. **Nächstes Paket beginnen:** das niedrigste Issue mit `bereit`, dessen
+   „Abhängig von“-Pakete alle auf `main` gemergt sind.
+5. Nichts davon möglich → nur `STATUS.md` aktualisieren und beenden. Das ist
+   kein Fehler.
 
-## Review-Block (Planer)
+**3. Ein Paket bauen** (superpowers-Ablauf):
 
-```
-## Review — AP<x>-<nn>  ·  <Datum>
+- Zweig `hl-<nr>-<kurzname>` von `main`, Label `in-arbeit`.
+- **writing-plans:** die TDD-Schritte für dieses Paket gegen den aktuellen Code
+  schreiben, Werte und Tests aus dem Issue übernehmen. Der Detailplan kommt als
+  `docs/superpowers/plans/<datum>-hl-<nr>.md` in den Zweig.
+- **subagent-driven-development:** Umsetzer und Prüfer als getrennte Agenten.
+  Test zuerst, dann Code. Häufig committen.
+- Vor jedem Push: `npm run typecheck && npm run lint && npm run format:check && npm test && npm run build`.
+- Pull Request früh als Entwurf öffnen, damit der Vorschau-Link schon steht.
+  Reicht ein Lauf nicht, steht im PR-Text eine Checkliste, was fertig ist und
+  was der nächste Lauf tut.
+- Fertig → **finishing-a-development-branch** und **requesting-code-review**,
+  dann PR auf „bereit zur Prüfung“, Label `zum-testen` statt `in-arbeit`.
 
-Verdikt: grünes Licht / Nachbesserung
-Geprüft: <Checks lokal, CI, kritischer Code>
-Anmerkungen: <nicht blockierende Punkte, Merk-Posten>
-Folge-Ticket: AP<x>-<nn+1>
-```
+**4. Abschluss jedes Laufs:** `STATUS.md` aktualisieren (direkt auf `main`, nur
+diese Datei, Commit `docs(status): …`). Kein Lauf endet mit rotem `main`.
 
-## Dokumenten-Karte
+## Der Pull Request
 
-| Datei | Zweck | Wer pflegt |
-|---|---|---|
-| `STATUS.md` | Ein-Blick-Stand, offene Fäden, Entscheidungs-Log — **kurz halten** | Planer |
-| `STATUS-ARCHIV.md` | ausgelagerte Historie (alte Spieltests, ältere Log-Einträge) — nicht standardmäßig lesen | Planer |
-| `CHANGELOG.md` | kuratiert, ein Eintrag pro Ticket (git = Ground Truth) | Planer |
-| `AUDIT-*.md` | unabhängige Voll-Kontext-Audits (Copilot / Firmen-Account) | wer den Audit fährt |
-| `KONZEPT.md` | Spielkonzept — beschlossen / offen / verworfen | Planer, in Design-Runden |
-| `WAFFEN.md` | Waffenmodell + v1-Arsenal + WW1-Rohrecherche | Planer |
-| `TECHNIK.md` | Stack, Architektur-Prinzipien, „warum kein Unity/C++" | Planer |
-| `BACKLOG.md` | bewusst zurückgestellte Ideen | Planer |
-| `AUFGABEN.md` | Regeln, Konventionen, Arbeitspaket-Übersicht | Planer |
-| `tickets/AP*.md` | offene Ticket-Specs | Planer |
-| `tickets/erledigt/AP*.md` | Spec + Worker-Bericht + Review, je erledigtem Ticket | Planer archiviert |
-| `src/ARCHITEKTUR.md` | Code-Struktur, goldene Regel, offene Code-Rückfragen | Worker |
-| git-History + CI | Ground Truth | Worker |
-| Memory `halt-die-linie-konzept.md` | Auto-Briefing für neue Sessions | Planer |
-
-## Neu hier? (frische Claude-Session)
-
-Egal welche Rolle, immer zuerst:
-
-1. **`STATUS.md`** ganz lesen (ist kurz) — Stand, offene Fäden, Entscheidungs-
-   Log. `STATUS-ARCHIV.md` nur bei Bedarf.
-2. **`KONZEPT.md`** — was das Spiel ist. (`WAFFEN.md`/`TECHNIK.md` bei Bedarf.)
-3. Bau-Stand: **`CHANGELOG.md`** (nur laufendes + voriges Arbeitspaket) +
-   `tickets/` (offen) + das zuletzt erledigte Ticket in `tickets/erledigt/`.
-4. **Diese Datei** (Ablauf) + **`AUFGABEN.md`** (Regeln, Konventionen, goldene
-   Regel).
-5. `git log --oneline -15` für die letzten Schritte.
-
-### Frische Planer-Session
-
-Übernimmt Design-Runden mit dem Nutzer + Review. Nach der Lektüre oben:
-`git status` / `git branch` prüfen, letzten offenen Punkt aus `STATUS.md`
-aufgreifen. Wenn ein Ticket auf `review` steht: reviewen (Schritt 5 im
-Ticket-Loop). Sonst mit dem Nutzer weiterplanen.
-
-### Frische Worker-Session — Kickoff
-
-Der **Planer** schreibt den Kickoff-Prompt pro Ticket und schickt ihn dem
-Worker (per Session-Message, oder der Nutzer reicht ihn weiter). Er ist
-self-contained — die frische Session braucht kein Vorwissen. Muster:
+Titel wie das Issue (`HL-05: Die Etappe: vier Wellen, dann bricht sie`), Text
+nach dieser Vorlage:
 
 ```
-Du bist die Worker-Session am Projekt "Halt die Linie" (Repo-Root = aktuelles
-Verzeichnis). Frischer Context — lies dich neu ein.
+Schließt #<issue>
 
-LIES IN DIESER REIHENFOLGE:
-1. STATUS.md (ganz — kurz gehalten)
-2. WORKFLOW.md (ganz — "Der Ticket-Loop" + "Bericht-Vorlage")
-3. AUFGABEN.md (Arbeitsweise + Konventionen + goldene Regel + aktuelles Arbeitspaket)
-4. KONZEPT.md §1/§3/§5/§6 (§3 = der Sektor), WAFFEN.md wenn Waffen dran sind
-5. tickets/AP<x>-<nn>-*.md — DEIN TICKET, ganz lesen
-6. tickets/erledigt/AP<x>-<nn-1>-*.md (## Bericht + ## Review des Vorgänger-Tickets)
-7. AUDIT-*.md soweit im Ticket referenziert
-8. git log --oneline -10 && git branch --show-current
+## Was ist neu
+<2–4 Sätze, was man sieht oder spürt>
 
-BRANCH: git checkout arbeitspaket-<x> && git pull  (NICHT neu branchen, außer das Ticket sagt es).
+## Bitte testen
+<aus dem Issue, ggf. ergänzt>
+Vorschau: <Link, steht auch im Bot-Kommentar>
 
-DEIN AUFTRAG: NUR AP<x>-<nn>. <2-3 Sätze Kurzfassung + was ausdrücklich NICHT
-dazugehört (spätere Tickets / AP7).>
+## Setzungen von Claude
+<Werte oder Regeln, die nicht im Design stehen; sonst „keine“>
 
-REGELN:
-- NUR dieses eine Ticket. Kein Scope-Creep über die Ticket-Datei hinaus.
-- Goldene Regel strikt: src/sim/** ohne Babylon/window/document/performance/
-  Date.now/Math.random/requestAnimationFrame. Zeit via dt, Zufall via src/sim/rng.ts.
-- Tests neben der Quelle (foo.ts -> foo.test.ts). Sim-Tests laufen node-env.
-- Golden-/Replay-Anker (src/sim/sim.test.ts) nur mit Begründung am Test +
-  Gegenprobe neu baselinen — nie stillschweigend.
-- Alle Akzeptanzkriterien prüfen. Visuell verifizieren wenn UI/Render dran ist
-  (Playwright/headless, Screenshots nach tickets/erledigt/AP<x>-<nn>-screenshots/).
-- Bei echter Unklarheit: // TODO(Rückfrage): ... an die Stelle + im Bericht
-  auflisten, konservativ weiterbauen (nicht raten, keine Architektur-Alleingänge).
-
-ABSCHLUSS:
-- Ticket-Status auf "review". Bericht nach der WORKFLOW.md-Vorlage anhängen.
-- EIN Commit ("AP<x>-<nn> <Titel>"). git push. Auf CI warten.
-- Kurze Nachricht an den Planer (<Peer-Name>) mit Commit-Hash + CI-Status +
-  TODO(Rückfrage). Dann WARTEN auf grünes Licht + nächstes Ticket. Nicht selbst
-  weitermachen.
-
-Ausgabe von: npm run typecheck && npm run lint && npm run format:check &&
-npm run test:coverage && npm run build  gehört in den Bericht.
-
-<Modell/Effort-Ansage für dieses Ticket.>
+## Technik
+<kurz: neue Dateien, Tests, Golden-Anker, Abweichungen vom Plan mit Grund>
 ```
 
-**`/clear` vor großen Tickets:** Ist das Ticket groß (neue Subsysteme, viel
-Fläche, Golden-Anker betroffen), sagt der Planer im Kickoff „mach zuerst
-`/clear`" — bzw. der Nutzer löst es aus, bevor er den Kickoff-Prompt gibt.
-Faustregel: nach jedem abgeschlossenen Ticket `/clear`, dann den nächsten
-Kickoff.
+Jeder Pull Request bekommt seinen eigenen Spiel-Link unter
+`https://kwe3rtz.github.io/halt-die-linie/pr-<nummer>/` (ab HL-01). `main`
+bleibt unter `https://kwe3rtz.github.io/halt-die-linie/`.
 
-> Peer-Namen per `/agents` bzw. der Agentenliste ermitteln. Hakt das
-> Session-Messaging, ist der Nutzer der Nachrichten-Bus.
+## Regeln
+
+- **`main` ist immer spielbar.** Gemergt wird nur mit grüner CI und Freigabe
+  von Maximilian. Ausnahmen ohne Pull Request: `STATUS.md` und `CHANGELOG.md`.
+- **Nicht auf ungeprüften Paketen bauen.** Ein Paket startet erst, wenn alle
+  Pakete, von denen es abhängt, auf `main` sind. Unabhängige Pakete dürfen
+  parallel offen sein, höchstens **zwei** Pull Requests mit `zum-testen`
+  gleichzeitig, damit Maximilian nicht hinterherhängt. **[C]**
+- **Rückfragen:** Steht eine Entscheidung weder im Design noch im Plan, trifft
+  Claude eine vernünftige Setzung, nennt sie im PR unter „Setzungen von Claude“
+  und baut weiter. Nur wenn eine Entscheidung schwer umkehrbar ist, Label
+  `frage` mit einer konkreten Frage und zwei bis drei Antwortmöglichkeiten, dann
+  an etwas anderem weiterarbeiten. Rückfragen müssen innerhalb eines Tages
+  beantwortbar sein.
+- **Aufgaben für Maximilian** (Label `aufgabe-maximilian`): kurz und konkret,
+  als Schritt-für-Schritt-Anleitung im PR oder Issue, rechtzeitig vorher.
+- **Goldene Regel, Budget, Assets, Sprache:** siehe „Global Constraints“ im
+  Plan. Balancing-Zahlen nur aus `src/data`.
+- **Design-Änderungen:** Ändert ein Spieltest einen [C]-Wert, wird
+  `docs/design.md` im selben Pull Request nachgezogen. [M]-Entscheidungen ändert
+  nur Maximilian.
+- **Kontingent:** Ein Lauf hört auf, bevor er ausfranst. Lieber ein sauberer
+  Zwischenstand mit Checkliste im PR als ein halbes Paket ohne Notiz.
+
+## Für frische Sitzungen
+
+Diese Datei und `STATUS.md` lesen, dann das Issue des Pakets. `docs/design.md`
+nur in den Abschnitten, die das Issue nennt. Nichts neu erfragen, was dort
+steht.
