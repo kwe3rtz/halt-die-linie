@@ -5,13 +5,15 @@
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
 `docs/superpowers/plans/2026-12-08-version-1.md`. Der alte Stand (Konzept v0.3,
-Ticket-Loop, AP1 bis AP6) liegt im Tag `konzept-v0.3`.
+Ticket-Loop, AP1 bis AP6) kommt in den Tag `konzept-v0.3` (setzt Maximilian),
+die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
 - **Läuft:** –
 - **Wartet auf Test durch Maximilian:** HL-01 – [PR #33](https://github.com/kwe3rtz/halt-die-linie/pull/33), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-33/
 - **Aufgabe für Maximilian:** Settings → Pages → Source „Deploy from a branch“, Branch `gh-pages`, Ordner `/ (root)` (Anleitung im PR #33). Erst danach gehen die Vorschau-Links.
+- **Aufgabe für Maximilian:** Tag `konzept-v0.3` setzen und pushen (fehlt noch auf GitHub; aus der Cloud nicht möglich).
 - **Offene Fragen an Maximilian:** –
 - **Als Nächstes:** HL-02 Der Grabenabschnitt bei Nacht (`bereit`, hängt an HL-01 → startet nach dem Merge von #33)
 
@@ -43,6 +45,7 @@ Ticket-Loop, AP1 bis AP6) liegt im Tag `konzept-v0.3`.
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-08 | Bau-Lauf (von Hand): nichts bereit – HL-01 wartet in #33 auf Test, HL-02 bis HL-04 hängen daran; fehlender Tag `konzept-v0.3` notiert |
 | 2026-12-08 | Bau-Lauf: HL-01 gebaut (Archiv, Kompass/Lagekarte geparkt, MP 18 nur über `?mp18`, Vorschau pro PR auf `gh-pages`), PR #33 zum Testen; `gh-pages` mit `main`-Stand vorbefüllt |
 | 2026-12-08 | Phase 4: `arbeitspaket-6` nach `main`, Tag `konzept-v0.3`, Design und Plan ins Repo, `WORKFLOW.md`/`STATUS.md` neu, Issues HL-01 bis HL-19, geplanter Bau-Lauf |
 
