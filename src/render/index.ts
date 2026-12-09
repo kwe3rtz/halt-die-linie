@@ -22,6 +22,7 @@ import { brescheTag, zoneAt } from "../sim";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
+import { NACHT, type Rgb } from "./nachtlicht";
 
 const SHOT_EFFECT_MS = 50;
 const ENEMY_HIT_FLASH_MS = 90;
@@ -35,11 +36,13 @@ const ENEMY_HEIGHT = 1.8;
 // Tönung unterscheidet die Klasse — dezent, Greybox-Niveau. Basis in
 // gesichtslosem Feldgrau, die schnelle Klasse heller und sandfarben, die
 // schwere dunkler und kühler. Unbekannte Ids fallen auf Feldgrau zurück.
-const ENEMY_FELDGRAU = new Color3(0.34, 0.36, 0.31);
+// HL-02: alle drei heller als der Niemandsland-Boden (Werte in `nachtlicht.ts`).
+const farbe3 = (c: Rgb): Color3 => new Color3(c[0], c[1], c[2]);
+const ENEMY_FELDGRAU = farbe3(NACHT.gegnerFeldgrau);
 const ENEMY_KLASSEN_FARBE: ReadonlyMap<string, Color3> = new Map([
   [schlurfer.id, ENEMY_FELDGRAU],
-  [laeufer.id, new Color3(0.6, 0.54, 0.34)],
-  [brocken.id, new Color3(0.2, 0.21, 0.26)],
+  [laeufer.id, farbe3(NACHT.gegnerLaeufer)],
+  [brocken.id, farbe3(NACHT.gegnerBrocken)],
 ]);
 // Im Angriff halb zur alten Rotbraun-Tönung hin gemischt: der Zustand bleibt
 // lesbar, die Klasse auch.
@@ -93,9 +96,9 @@ function lerpAngle(a: number, b: number, t: number): number {
 // am hellsten (Bezugsanker). Hinterland und Home-Line sind seit HL-02 weg.
 // AP6-06: jeder Kanal ~+0,06 — die Greybox fiel im Spieltest an lichtfernen
 // Stellen ins Schwarze; die Relativabstände (Zonen-Lesbarkeit) bleiben.
-const ZONEN_TON: Record<ZonenId, [number, number, number]> = {
+const ZONEN_TON: Record<ZonenId, Rgb> = {
   feindseite: [0.18, 0.15, 0.16],
-  niemandsland: [0.19, 0.18, 0.16],
+  niemandsland: NACHT.niemandslandBoden,
   frontlinie: [0.26, 0.25, 0.22],
 };
 
@@ -106,17 +109,22 @@ export function createRenderer(
 ): Renderer {
   const engine = new Engine(canvas, true, { stencil: true });
   const scene = new Scene(engine);
-  // Nacht (AP6-01): dunkelblauer Nachthimmel. Kein „Tag mit Fog", aber hell
-  // genug, dass die Grabenstruktur lesbar bleibt.
-  scene.clearColor = new Color4(0.07, 0.08, 0.12, 1);
-  // Sichtweite: dunkler Dunst — die Nacht schluckt die Außenkante, aber der
-  // Feuergraben und das Vorfeld bleiben klar lesbar. AP6-06: Ende von 68 → 88 m, damit die
-  // Grabenstruktur über ~25–30 m trägt statt schon bei ~15 m ins Schwarze zu
-  // fallen. Fog-Farbe = Nachthimmel, nie reines Schwarz.
+  // Jedes Material sieht Himmel, Mond und alle Laternen (Babylon-Standard
+  // wären nur 4 Lichter — dann blieben die Vorfeld-Laternen wirkungslos).
+  scene.onNewMaterialAddedObservable.add((m) => {
+    if (m instanceof StandardMaterial) {
+      m.maxSimultaneousLights = NACHT.lichterJeMaterial;
+    }
+  });
+  // Nacht (AP6-01, HL-02): dunkelblauer Nachthimmel. Alle Werte in
+  // `nachtlicht.ts` — Ziele müssen auf 40 m erkennbar sein (design.md §5),
+  // deshalb beginnt der Nebel erst bei 40 m. Nebelfarbe = Nachthimmel.
+  const [hr, hg, hb] = NACHT.himmel;
+  scene.clearColor = new Color4(hr, hg, hb, 1);
   scene.fogMode = Scene.FOGMODE_LINEAR;
-  scene.fogColor = new Color3(0.07, 0.08, 0.12);
-  scene.fogStart = 28;
-  scene.fogEnd = 88;
+  scene.fogColor = farbe3(NACHT.himmel);
+  scene.fogStart = NACHT.nebelStart;
+  scene.fogEnd = NACHT.nebelEnde;
 
   // Mondlicht (AP6-06 neu abgestimmt): der Hemispheric ist der globale Boden —
   // kräftig genug, dass KEINE Fläche als reines Schwarz rendert, auch ohne
@@ -125,12 +133,12 @@ export function createRenderer(
   // Kanten. Die warmen Akzente kommen von den statischen Lichtern
   // (`meta.lichter`) — die sind jetzt Akzent, nicht Scheinwerfer.
   const sky = new HemisphericLight("sky", new Vector3(0, 1, 0), scene);
-  sky.intensity = 0.9;
-  sky.diffuse = new Color3(0.55, 0.6, 0.75);
-  sky.groundColor = new Color3(0.26, 0.28, 0.34);
+  sky.intensity = NACHT.himmelIntensitaet;
+  sky.diffuse = farbe3(NACHT.himmelFarbe);
+  sky.groundColor = farbe3(NACHT.himmelBodenFarbe);
   const sun = new DirectionalLight("mond", new Vector3(-0.3, -1, 0.4), scene);
-  sun.intensity = 0.4;
-  sun.diffuse = new Color3(0.6, 0.65, 0.82);
+  sun.intensity = NACHT.mondIntensitaet;
+  sun.diffuse = farbe3(NACHT.mondFarbe);
 
   const camera = new FreeCamera("player", new Vector3(0, EYE_HEIGHT, 0), scene);
   camera.minZ = 0.1;
@@ -662,11 +670,11 @@ export function createRenderer(
       new Vector3(pos.x, pos.y + 0.45, pos.z),
       scene,
     );
-    licht.diffuse = new Color3(1, 0.7, 0.4);
-    // AP6-06: Intensität 14 → 2,4 und Reichweite 26 → 15 — warmer Akzent-Schein
-    // über dem globalen Ambient-Boden, kein Scheinwerfer (kein Washout).
-    licht.intensity = 2.4;
-    licht.range = 15;
+    licht.diffuse = farbe3(NACHT.laterneFarbe);
+    // Warmer Akzent-Schein über dem globalen Ambient-Boden, kein Scheinwerfer
+    // (kein Washout). Kein Schatten (design.md §13).
+    licht.intensity = NACHT.laterneIntensitaet;
+    licht.range = NACHT.laterneReichweite;
     licht.falloffType = PointLight.FALLOFF_GLTF;
     nachtLichter.push(licht);
   };

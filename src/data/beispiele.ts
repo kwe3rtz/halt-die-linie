@@ -42,7 +42,7 @@ export const schuetzeStub: ClassDef = {
     name: "Zielmarke",
     nachschubKosten: 1,
     questHinweis:
-      "Beim Feldkommandeur an der Home-Line melden, dann X markierte Ziele ausschalten.",
+      "Beim Unteroffizier im Laufgang melden, dann X markierte Ziele ausschalten.",
   },
   passive: {
     id: "kaltbluetig",

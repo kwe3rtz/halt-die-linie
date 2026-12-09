@@ -481,6 +481,24 @@ und macht den globalen Schnitt (Golden-Rebaseline).
   hinauf, kein Durchfallen). `sim.test.ts`-Golden-Anker + alle Sektor-Tests
   **unverändert grün**.
 
+### Nachtlicht (HL-02) — Ziele auf 40 m erkennbar
+
+- **`src/render/nachtlicht.ts`** (rein, kein Babylon-Import) hält alle Werte
+  der Nacht: Himmel-/Nebelfarbe, linearer Nebel (`nebelStart` 40 / `nebelEnde`
+  110), Hemisphären-Himmel (1,05), Mond (0,5, Richtungslicht ohne Schatten),
+  Laternen (2,4 / 15 m), Niemandsland-Boden und die Gegner-Tönung je Klasse
+  (heller und kühler als der Boden). `sichtAnteil(distanz)` bildet den
+  linearen Nebel nach. `src/render/index.ts` liest nur noch von dort.
+- **Lichter je Material:** Babylons `StandardMaterial` nimmt standardmäßig nur
+  4 Lichter (Himmel, Mond, zwei Laternen) — die Vorfeld-Laternen leuchteten
+  ins Leere. Der Renderer setzt `maxSimultaneousLights` = 8 für jedes neue
+  `StandardMaterial` (`onNewMaterialAddedObservable`). Kein Licht wirft
+  Schatten (design.md §13: höchstens eines, frei für die Leuchtrakete).
+- **Tests:** `src/render/nachtlicht.test.ts` — 40 m mindestens 75 % sichtbar,
+  Nebel nicht vor 40 m, Randwerte, höchstens 6 Laternen im Abschnitt, jedes
+  Material sieht alle Laternen, alle Gegnerklassen mindestens 1,6× so hell wie
+  der Niemandsland-Boden.
+
 ## Bundle-Größe
 
 Produktions-Build (`npm run build`), gemessen 2026-09-02, nur `src/main.ts`
