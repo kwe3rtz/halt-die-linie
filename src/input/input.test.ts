@@ -11,20 +11,24 @@ function release(code: string): void {
 
 // jsdom setzt movementX/movementY nicht aus dem Event-Init — manuell ergänzen.
 function mouseMove(target: EventTarget, dx: number, dy: number): void {
-  const event = new MouseEvent("mousemove");
+  const event = new MouseEvent("pointermove");
   Object.defineProperty(event, "movementX", { value: dx });
   Object.defineProperty(event, "movementY", { value: dy });
   target.dispatchEvent(event);
 }
 
-// Maus-Ereignis mit Taste und Tastenmaske (`buttons`: Bit 1 = links, Bit 2 = rechts).
-function mouse(
+// Pointer-Ereignis mit Taste und Tastenmaske (`buttons`: Bit 1 = links,
+// Bit 2 = rechts). jsdom kennt kein `PointerEvent`; entscheidend ist nur der
+// Ereignistyp, darum genügt ein `MouseEvent` mit Pointer-Typnamen.
+function pointer(
   target: EventTarget,
   type: string,
   button: number,
   buttons: number,
 ): void {
-  target.dispatchEvent(new MouseEvent(type, { button, buttons }));
+  target.dispatchEvent(
+    new MouseEvent(type, { button, buttons, bubbles: true }),
+  );
 }
 
 describe("input layer", () => {
@@ -106,39 +110,60 @@ describe("input layer", () => {
   });
 
   it("kurzer klick zwischen zwei polls ergibt genau eine schuss-flanke", () => {
-    mouse(canvas, "mousedown", 0, 1);
-    mouse(canvas, "mouseup", 0, 0);
+    pointer(canvas, "pointerdown", 0, 1);
+    pointer(canvas, "pointerup", 0, 0);
     expect(input.poll().buttons.fire).toBe(true);
     expect(input.poll().buttons.fire).toBe(false);
   });
 
   it("gedrückt halten bleibt über mehrere polls gedrückt", () => {
-    mouse(canvas, "mousedown", 0, 1);
+    pointer(canvas, "pointerdown", 0, 1);
     expect(input.poll().buttons.fire).toBe(true);
     expect(input.poll().buttons.fire).toBe(true);
     expect(input.poll().buttons.fire).toBe(true);
-    mouse(canvas, "mouseup", 0, 0);
+    pointer(canvas, "pointerup", 0, 0);
     expect(input.poll().buttons.fire).toBe(false);
   });
 
-  it("verpasstes mouseup klemmt die taste nicht", () => {
-    mouse(canvas, "mousedown", 0, 1);
+  it("verpasstes pointerup klemmt die taste nicht", () => {
+    pointer(canvas, "pointerdown", 0, 1);
     expect(input.poll().buttons.fire).toBe(true);
-    mouse(canvas, "mousemove", 0, 0);
+    pointer(canvas, "pointermove", 0, 0);
     expect(input.poll().buttons.fire).toBe(false);
   });
 
   it("blur setzt den klick-merker zurück", () => {
-    mouse(canvas, "mousedown", 0, 1);
-    mouse(canvas, "mouseup", 0, 0);
+    pointer(canvas, "pointerdown", 0, 1);
+    pointer(canvas, "pointerup", 0, 0);
     window.dispatchEvent(new Event("blur"));
     expect(input.poll().buttons.fire).toBe(false);
   });
 
   it("kurzer rechtsklick zwischen zwei polls ergibt einmal aim", () => {
-    mouse(canvas, "mousedown", 2, 2);
-    mouse(canvas, "mouseup", 2, 0);
+    pointer(canvas, "pointerdown", 2, 2);
+    pointer(canvas, "pointerup", 2, 0);
     expect(input.poll().buttons.aim).toBe(true);
     expect(input.poll().buttons.aim).toBe(false);
+  });
+
+  it("linksklick bei gehaltener rechter taste kommt über pointermove an", () => {
+    pointer(canvas, "pointerdown", 2, 2);
+    // Zweite Taste bei schon gedrückter erster: kein pointerdown, nur pointermove.
+    pointer(canvas, "pointermove", -1, 3);
+    let cmd = input.poll();
+    expect(cmd.buttons.fire).toBe(true);
+    expect(cmd.buttons.aim).toBe(true);
+    pointer(canvas, "pointermove", -1, 2);
+    cmd = input.poll();
+    expect(cmd.buttons.fire).toBe(false);
+    expect(cmd.buttons.aim).toBe(true);
+  });
+
+  it("pointermove mit gehaltener taste lässt sie gedrückt", () => {
+    pointer(canvas, "pointerdown", 0, 1);
+    expect(input.poll().buttons.fire).toBe(true);
+    pointer(canvas, "pointermove", -1, 1);
+    expect(input.poll().buttons.fire).toBe(true);
+    expect(input.poll().buttons.fire).toBe(true);
   });
 });

@@ -293,6 +293,22 @@ describe("weapon — Vormerkung (#34)", () => {
     expect(state.reloading).toBe(true);
   });
 
+  it("echter klick während des ladestreifen-nachladens bricht ab und der vorgemerkte schuss fällt im nächsten tick", () => {
+    const def = makeDef({ nachladeArt: "ladestreifen" });
+    const state = createWeaponState(def);
+    state.imLauf = 2;
+    reload(state, def);
+    expect(state.reloading).toBe(true);
+    // Echter Klick: bricht das Nachladen ab, in diesem Tick kein Schuss.
+    const res = shoot(state, def, PRESS);
+    expect(res.schuss).toBe(false);
+    expect(state.reloading).toBe(false);
+    // Nächster Tick ohne neuen Klick: die Vormerkung löst aus.
+    advanceWeapon(state, def, DT);
+    expect(shoot(state, def, NICHTS).schuss).toBe(true);
+    expect(state.imLauf).toBe(1);
+  });
+
   it("klick auf leeres magazin wird nicht vorgemerkt", () => {
     const def = makeDef();
     const state = createWeaponState(def);

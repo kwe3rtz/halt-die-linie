@@ -1,4 +1,4 @@
-// Input-Layer: übersetzt Tastatur- und Maus-Ereignisse in ein pro Frame
+// Input-Layer: übersetzt Tastatur- und Pointer-Ereignisse der Maus in ein pro Frame
 // abgeholtes, JSON-serialisierbares Kommando-Objekt für die Sim.
 //
 // Der Kommando-Typ ist Teil der öffentlichen Sim-Schnittstelle (die goldene
@@ -87,32 +87,37 @@ export function createInput(target: HTMLElement): Input {
     seitPollGedrueckt.clear();
   };
 
-  // Gleicht mit der Tastenmaske des Ereignisses ab: ein verpasstes mouseup
-  // (z. B. außerhalb des Fensters losgelassen) darf die Taste nicht klemmen.
-  // Nur entfernen, nie hinzufügen.
+  // #34: Maustasten kommen über Pointer-Ereignisse und werden allein aus der
+  // Tastenmaske `buttons` abgeleitet (Bit 1 = links, Bit 2 = rechts). Ein Bit
+  // 0→1 ist ein Druck, 1→0 ein Loslassen – egal in welchem Ereignis. So kommt
+  // auch eine zweite Taste an, die der Browser nur als pointermove meldet
+  // (gedrückt, während die andere schon gehalten wird), und ein verpasstes
+  // pointerup (außerhalb des Fensters losgelassen) klemmt die Taste nicht.
   const gleicheTastenAb = (event: MouseEvent) => {
-    if ((event.buttons & 1) === 0) {
-      pressedMouseButtons.delete(MOUSE_BUTTON_FIRE);
-    }
-    if ((event.buttons & 2) === 0) {
-      pressedMouseButtons.delete(MOUSE_BUTTON_AIM);
+    const tasten: ReadonlyArray<[number, number]> = [
+      [1, MOUSE_BUTTON_FIRE],
+      [2, MOUSE_BUTTON_AIM],
+    ];
+    for (const [bit, taste] of tasten) {
+      if ((event.buttons & bit) !== 0) {
+        if (!pressedMouseButtons.has(taste)) {
+          pressedMouseButtons.add(taste);
+          seitPollGedrueckt.add(taste);
+        }
+      } else {
+        pressedMouseButtons.delete(taste);
+      }
     }
   };
 
-  const onMouseDown = (event: MouseEvent) => {
-    gleicheTastenAb(event);
-    pressedMouseButtons.add(event.button);
-    seitPollGedrueckt.add(event.button);
-  };
-  const onMouseUp = (event: MouseEvent) => {
-    pressedMouseButtons.delete(event.button);
+  const onPointerButtons = (event: MouseEvent) => {
     gleicheTastenAb(event);
   };
   const onContextMenu = (event: Event) => {
     // Rechtsklick = zielen, kein Browser-Kontextmenü über dem Canvas.
     event.preventDefault();
   };
-  const onMouseMove = (event: MouseEvent) => {
+  const onPointerMove = (event: MouseEvent) => {
     gleicheTastenAb(event);
     if (!isLocked()) {
       return;
@@ -142,10 +147,10 @@ export function createInput(target: HTMLElement): Input {
   win.addEventListener("keydown", onKeyDown);
   win.addEventListener("keyup", onKeyUp);
   win.addEventListener("blur", onBlur);
-  target.addEventListener("mousedown", onMouseDown);
-  target.addEventListener("mouseup", onMouseUp);
+  target.addEventListener("pointerdown", onPointerButtons);
+  target.addEventListener("pointerup", onPointerButtons);
   target.addEventListener("contextmenu", onContextMenu);
-  target.addEventListener("mousemove", onMouseMove);
+  target.addEventListener("pointermove", onPointerMove);
   target.addEventListener("click", onClick);
   target.ownerDocument.addEventListener(
     "pointerlockchange",
@@ -192,10 +197,10 @@ export function createInput(target: HTMLElement): Input {
       win.removeEventListener("keydown", onKeyDown);
       win.removeEventListener("keyup", onKeyUp);
       win.removeEventListener("blur", onBlur);
-      target.removeEventListener("mousedown", onMouseDown);
-      target.removeEventListener("mouseup", onMouseUp);
+      target.removeEventListener("pointerdown", onPointerButtons);
+      target.removeEventListener("pointerup", onPointerButtons);
       target.removeEventListener("contextmenu", onContextMenu);
-      target.removeEventListener("mousemove", onMouseMove);
+      target.removeEventListener("pointermove", onPointerMove);
       target.removeEventListener("click", onClick);
       target.ownerDocument.removeEventListener(
         "pointerlockchange",
