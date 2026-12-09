@@ -82,8 +82,8 @@ export interface GegnerAnteil {
 }
 
 /**
- * Klassen-Mischung der Wellen (AP5-06): drei Statistik-Varianten der Linien-
- * infanterie (`src/data/gegner.ts`), gleiches Verhalten. Gewichte sind relativ
+ * Klassen-Mischung der Wellen (AP5-06): drei Gegner-Klassen (Schlurfer, Läufer,
+ * Brocken; `src/data/gegner.ts`), gleiches Verhalten. Gewichte sind relativ
  * und PLATZHALTER — die Basis bleibt die Mehrheit, schnell und schwer sind die
  * Würze. Hauptwellen und Reservewellen ziehen aus derselben Mischung.
  */

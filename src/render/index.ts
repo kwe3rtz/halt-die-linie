@@ -105,12 +105,6 @@ export function createRenderer(
   canvas: HTMLCanvasElement,
   level: LevelData,
   meta?: SektorMeta,
-  /**
-   * Nur die isolierte `?probe`-Dev-Szene (AP6-01c): hart platzierte
-   * Nacht-Lichter, weil sie kein `SektorMeta` mitbringt. Im echten Spiel
-   * `undefined` — die Lichter kommen dort aus `meta.lichter`.
-   */
-  probe?: { lichter?: readonly Vec3[] },
 ): Renderer {
   const engine = new Engine(canvas, true, { stencil: true });
   const scene = new Scene(engine);
@@ -634,7 +628,7 @@ export function createRenderer(
   // (Spieltest-Korrektur 2): statt eines 0,5-m-Würfels („Feuertonne") eine
   // **4-Box-Greybox-Laterne** — Fuß-Tank, emissiver Glaszylinder, Deckel,
   // Bügel; ~0,25 × 0,5 m, ohne Kollider. Ein echtes Laternen-Modell ist
-  // Backlog. Genutzt für `meta.lichter` (Sektor) wie für `probe.lichter`.
+  // Backlog. Genutzt für `meta.lichter` (Sektor).
   let glasMat: StandardMaterial | null = null;
   let blechMat: StandardMaterial | null = null;
   const baueNachtLicht = (pos: Vec3, i: number): void => {
@@ -758,9 +752,6 @@ export function createRenderer(
     // Nacht-Lichter (AP6-01): statische Feuertonnen / Leuchtfeuer.
     meta.lichter.forEach(baueNachtLicht);
   }
-
-  // Probe-Szene (AP6-01c): hart platzierte Lichter statt `meta.lichter`.
-  probe?.lichter?.forEach(baueNachtLicht);
 
   const resize = () => engine.resize();
   window.addEventListener("resize", resize);

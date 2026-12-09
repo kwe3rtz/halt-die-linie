@@ -361,7 +361,7 @@ describe("wave director — Eskalation (AP5-04)", () => {
   });
 });
 
-// AP5-06: Gegner-Klassen — drei Statistik-Varianten der Linieninfanterie,
+// AP5-06: Gegner-Klassen — drei Gegner-Klassen (Schlurfer, Läufer, Brocken),
 // gewichtet aus dem Director-Rng gezogen (kein eigener Zufall).
 describe("wave director — Gegner-Klassen (AP5-06)", () => {
   const summe = GEGNER_MISCHUNG.reduce((s, a) => s + a.gewicht, 0);

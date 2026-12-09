@@ -1,4 +1,4 @@
-// Gegner-Klassen (AP5-06): drei Statistik-Varianten der Linieninfanterie im
+// Gegner-Klassen (AP5-06): drei Gegner-Klassen (Schlurfer, Läufer, Brocken) im
 // Zusammenspiel mit Waffe, Marsch-Streuung und dem echten Labyrinth. Prüft,
 // dass die Klassen spürbar sind (Treffer bis zum Tod, Tempo-Bänder ohne
 // Überlappung), fair bleiben (kein Einholen eines gehenden Spielers) und die
@@ -54,7 +54,7 @@ describe("Gegner-Klassen — Werte im Zusammenspiel (AP5-06)", () => {
     expect(normal.max).toBeLessThan(schnell.min);
   });
 
-  it("fair: auch die schnellste schnelle Linieninfanterie holt einen gehenden Spieler nicht ein", () => {
+  it("fair: auch der schnellste Läufer holt einen gehenden Spieler nicht ein", () => {
     expect(BASIS_TEMPO * laeufer.tempo * (1 + TEMPO_STREUUNG)).toBeLessThan(
       WALK_SPEED,
     );

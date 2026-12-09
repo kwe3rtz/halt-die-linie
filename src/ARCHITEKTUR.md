@@ -65,10 +65,11 @@ Truppen-Ruf. Default leise, stummschaltbar mit **T**. Eine Callout-Grammatik
 über die realen Linien-/Zonennamen kommt mit dem VO-Paket (AP7) — die alten
 Platzhalter-Konstanten sind mit AP6-02 raus.
 
-## First-Person-Controller, Kollision, Test-Level
+## First-Person-Controller, Kollision, Level-Daten
 
-- `src/data/testlevel.ts` beschreibt ein Grabenstück als reine Quader-Liste
-  (`{ center, size }`, Vec3) plus Spawn-Punkte. **Eine Quelle** für Render-Meshes
+- Level sind reine Quader-Listen (`LevelData`: `{ center, size }`, Vec3) plus
+  Spawn-Punkte; `src/data/sektor.ts` ist die Quelle (`testlevel.ts` und die
+  `?probe`-Szene sind mit HL-02 entfernt). **Eine Quelle** für Render-Meshes
   (`src/render`) und Sim-Collider (`src/sim/collision`). Keine Babylon-Typen.
   Render-Hinweise je Box: `tag` (schaltbar, AP4-06) und `unsichtbar` (nur
   Kollision, AP5-03).
@@ -94,7 +95,7 @@ Platzhalter-Konstanten sind mit AP6-02 raus.
   Gegner: eine Kapsel je Id (Hitbox = Sichtbares), Tönung je `defId`
   (Gegner-Klasse, AP5-06), HP-Balken als Billboard.
 - Regressionsschutz: Golden-/Replay-Test in `src/sim/sim.test.ts`
-  (Seed + Kommandosequenz → identischer End-State; nutzt ein Inline-Testlevel,
+  (Seed + Kommandosequenz → identischer End-State; nutzt ein Inline-Level,
   nicht den Sektor).
 
 ## Sektor (AP4)
@@ -107,8 +108,7 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   Baukasten ist für den späteren Labyrinth-Generator gedacht.**
 - `src/data/sektor.ts` — `sektorGreybox: SektorData`, der handgebaute Sektor aus
   KONZEPT.md §3 (seit AP6-01 der Nacht-Sektor, s. u.), aus `modul(...)` +
-  Roh-Quadern. EINE Quelle für Render + Sim. `main.ts` fährt den Sektor;
-  `testlevel.ts` bleibt für AP1–AP3-Tests.
+  Roh-Quadern. EINE Quelle für Render + Sim. `main.ts` fährt den Sektor.
 - `src/sim/sektor.ts` — Typen (`ZonenId`, `SektorMeta`,
   `SektorData extends LevelData`, `FrontLinie`, `NavGraph`, `SpineRoute` …) +
   reine Helfer `zoneAt` / `frontLinieAt` / `inBoundsXZ` / `pruefeSektorMeta`.
@@ -272,15 +272,15 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   „stehen im Boden", Symbole allein würden schweben). `SpineRoute` /
   `meta.spineRouten` bleiben als Daten für eine spätere Lesbarkeits-Lösung;
   A/B/C-Schilder, Zonen-Tore und Kompass sind unverändert.
-- **AP5-06 Gegner-Klassen.** Drei `EnemyDef`s der Linieninfanterie in
-  `src/data/gegner.ts` — normal (Tempo 1 / 100 HP / 10 Schaden), schnell
-  (`linieninfanterie-schnell`: 1,5 / 60 / 7) und schwer
-  (`linieninfanterie-schwer`: 0,65 / 180 / 16) — reine Statistik-Varianten:
-  derselbe `verhaltensTag`, dieselbe Bewegungs-/Nahkampflogik in `enemies.ts`
+- **AP5-06 Gegner-Klassen.** Drei `EnemyDef`s in
+  `src/data/gegner.ts` (Felder `id`, `name`, `hp`, `tempo`, `schaden`,
+  `schlagIntervall`) — `schlurfer` (Tempo 1 / 100 HP / 10 Schaden), `laeufer`
+  (1,5 / 60 / 7) und `brocken` (0,65 / 180 / 16), Schlag alle 1,1 s — reine
+  Statistik-Varianten: dieselbe Bewegungs-/Nahkampflogik in `enemies.ts`
   (dort wirkt nur `def.tempo`/`def.hp`/`def.schaden`, keine Verzweigung nach
   Klasse). HP auf das Langgewehr M98 (85) gerechnet: 1 · 2 · 3 Treffer bis
   Welle 4; die Tempo-Bänder überlappen auch mit ±15 % Marsch-Streuung nicht,
-  und die schnellste schnelle (4,49 m/s) holt einen gehenden Spieler
+  und der schnellste Läufer (4,49 m/s) holt einen gehenden Spieler
   (`WALK_SPEED` 4,5) nicht ein. Der Wave-Director (`wave.ts`) zieht die Klasse
   je geplantem Gegner gewichtet aus `GEGNER_MISCHUNG` (60/20/20, Platzhalter)
   über `waehleGegner(ctx.rng)` — beim Planen der Haupt- **und** Reservewellen
@@ -437,7 +437,7 @@ gebaut), `src/data/module.ts` (neue Bauteile) und ein Renderer-Feinschliff.
 
 **Der echte Sektor (`sektor.ts`) und die Golden-Anker sind unberührt.** Alles
 neu ist additiv: neue Exporte in `module.ts`, ein optionales `oberflaeche`-Feld,
-eine isolierte `?probe`-Dev-Szene. AP6-01d rollt den Look auf den ganzen Sektor
+eine isolierte `?probe`-Dev-Szene (mit HL-02 entfernt). AP6-01d rollt den Look auf den ganzen Sektor
 und macht den globalen Schnitt (Golden-Rebaseline).
 
 - **`LevelBox.oberflaeche?: Oberflaeche`** (`src/sim/collision.ts`) — reine
@@ -445,10 +445,9 @@ und macht den globalen Schnitt (Golden-Rebaseline).
   die Sim/Kollision liest es nie. Ungesetzt bzw. `erde` = heutiges Verhalten.
 - **`src/render/index.ts`:** `Map<Oberflaeche, StandardMaterial>` (flache
   Nacht-Farben, `specularColor` 0). `boxMaterial` prüft `box.oberflaeche` zuerst,
-  sonst exakt der alte Pfad (Zonen-Ton / Greybox). Vierter Parameter
-  `probe?: { lichter }` — nur die `?probe`-Szene bringt so ihre Nacht-Lichter
-  mit (sie hat kein `SektorMeta`); der Feuertonnen-Bauer ist in `baueNachtLicht`
-  herausgezogen und dient beiden Pfaden. Keine Texturen (KONZEPT.md §9.10).
+  sonst exakt der alte Pfad (Zonen-Ton / Greybox). Der Feuertonnen-Bauer ist in
+  `baueNachtLicht` herausgezogen. (Der damalige vierte Parameter `probe` ist mit
+  HL-02 entfernt.) Keine Texturen (KONZEPT.md §9.10).
 - **`src/data/module.ts` — neue Helfer (lokale Kennwerte `SOHLE_TIEF` −2,7 /
   `BRUSTWEHR_TIEF` 0,58 / `PARAPET_KRONE_TIEF` 0,70 / `FEUERTRITT_TIEF` −0,90 /
   `PARADOS_KRONE_TIEF` 0,30):**
@@ -463,14 +462,14 @@ und macht den globalen Schnitt (Golden-Rebaseline).
     `abstiegUnterstandLoch(...)` liefert die XZ-Aussparung im Auffangboden. Der
     AP6-01b-Rückstand `unterstand()` (flacher Fallback) ist damit gelöst —
     `unterstand()` selbst bleibt bis AP6-01d im Ist (Sektor nutzt es noch).
-- **`src/data/probe-graben.ts` (neu):** eine isolierte `LevelData` (kein `meta`)
+- **`src/data/probe-graben.ts` (Historie, mit HL-02 gelöscht):** eine isolierte `LevelData` (kein `meta`)
   — 1 tiefe Feuernische (verkleidet, 4-Stufen-Feuertritt, Sandsack-Krone,
   Laufrost) + 1 Erd-Traverse (teilt die Feuerlinie) + ~8 m
   Verbindungsgraben-Stumpf + 1 Abstiegs-Unterstand. `?probe` in `main.ts`
-  (kleiner geguardeter Zweig, `starteProbe`) lädt sie statt des Sektors, ohne
+  (`starteProbe`) lud sie statt des Sektors, ohne
   HUD/Kompass/Wellen.
-- **Tests:** `src/data/probe-graben.test.ts` — Baukasten-Einheitstests +
-  Begehbarkeit der Probe-Szene (Feuertritt-Stufen, Parapet-Krone nicht
+- **Tests:** `probe-graben.test.ts` (Historie) — Baukasten-Einheitstests
+  (heute in `src/data/module.test.ts`) + Begehbarkeit der Probe-Szene (Feuertritt-Stufen, Parapet-Krone nicht
   begehbar, durchgehender Boden, Treppe hinab → Raumboden mit Kopffreiheit →
   hinauf, kein Durchfallen). `sim.test.ts`-Golden-Anker + alle Sektor-Tests
   **unverändert grün**.
