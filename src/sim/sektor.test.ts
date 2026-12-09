@@ -721,16 +721,17 @@ describe("Nacht-Sektor — Munitions-Nachschub (AP5-02)", () => {
     expect(sim.getState().player.tot).toBe(false);
   });
 
-  it("eine gefallene Linie hat ihr Depot verloren; zurückgesetzt ist es wieder da", () => {
+  it("munitionskiste füllt auch nach dem fall der front auf", () => {
+    // HL-02: die Kiste ist die einzige Munitionsquelle und Rückeroberung ist
+    // geparkt — fällt die Front, bleibt die Kiste (Brüstung kommt in HL-06).
     const sim = createSim(mittlererSeed(), sektorGreybox, {});
     laufeZu(sim, depotFront);
     sim._setLinieVerloren("front", true);
     sim._setReserve(0);
     sim.tick(command(), DT);
-    expect(depotNah(sim)).toBeNull();
-
-    sim._setLinieVerloren("front", false);
-    sim.tick(command(), DT);
+    expect(sim.getState().front.find((f) => f.id === "front")?.zustand).toBe(
+      "verloren",
+    );
     expect(depotNah(sim)).toBe("front");
     sim.tick(command({ interact: true }), DT);
     expect(reserve(sim)).toBe(RESERVE);

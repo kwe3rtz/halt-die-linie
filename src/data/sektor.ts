@@ -314,9 +314,11 @@ const boxes: LevelBox[] = [
   deckung(-25, 51, 6, 5, 1.4),
   deckung(26, 51, 6, 5, 1.4),
   deckung(7, 50, 5, 5, 1.5),
-  // Deckung, hinter der der verdeckte `reinforcement-front`-Knoten liegt
-  // (westlich davon, außerhalb aller Nav-Kanten).
-  deckung(-2, 33.5, 5, 3, 1.6),
+  // Mauerrest, hinter dem der verdeckte `reinforcement-front`-Knoten liegt
+  // (nördlich davon, feindseitig bei (−2 · 35,75), außerhalb aller Nav-Kanten).
+  // 2,0 m hoch: verdeckt auch den Kopf (y + 1,7) vor allen Nischen-Augen —
+  // geprüft in `src/data/sektor.test.ts`.
+  deckung(-2, 33.5, 5, 3, 2.0),
   // Draht / flache Trichter (≤ 0,45 m — überschreitbar, dürfen auf Bahnen).
   deckung(-16, 32, 4, 3, 0.4),
   deckung(0, 33, 4, 3, 0.4),
@@ -549,9 +551,9 @@ const navKnoten: NavKnoten[] = [
   nk("nm-e2", 16, 37, "niemandsland"),
   // Verdeckter Verstärkungs-/Watchdog-Reloc-Knoten (nie im Sichtfeld) — nah an
   // der „Pumpenstand"-Bresche: nach einem Linienfall infiltriert der Feind
-  // genau dort, wo die Krise sitzt (der Knoten liegt hinter der Ruine bei
-  // (−2 · 33,5)).
-  nk("reinforcement-front", 2, 34, "niemandsland"),
+  // genau dort, wo die Krise sitzt (der Knoten liegt feindseitig hinter dem
+  // Mauerrest bei (−2 · 33,5) — von keiner Nische aus sichtbar).
+  nk("reinforcement-front", -2, 35.75, "niemandsland"),
   // Direkt vor der Frontlinie: die zwei Sap-Köpfe (Horchposten am Rampenkopf)
   // und der Anmarschpunkt vor der Pumpenstand-Bresche.
   nk("vorfront-w", SAP_X[0]!, 34.5, "niemandsland"),
@@ -626,8 +628,9 @@ const navKanten: NavKante[] = [
   // Niemandsland → die drei Anmarschpunkte vor der Linie. Bewusst KEINE
   // Querkante zwischen ihnen: die drei Bahnen bleiben getrennt, und der Raum
   // dazwischen kann Deckung tragen.
+  // Verstärkungs-Knoten: Sackgasse hinter dem Mauerrest, nur über nm-m2
+  // angebunden (eine Kante nach `vorfront` liefe durch den Mauerrest).
   auf("nm-m2", "reinforcement-front"),
-  auf("reinforcement-front", "vorfront"),
   auf("nm-w2", "vorfront-w"),
   auf("nm-m2", "vorfront"),
   auf("nm-e2", "vorfront-e"),

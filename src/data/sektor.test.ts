@@ -161,46 +161,61 @@ describe("Grabenabschnitt (HL-02)", () => {
     }
   });
 
-  it("kein Spawnpunkt ist vom Laufgang aus sichtbar", () => {
-    // Augen: auf jedem Laufgang-Knoten (y + 1,6) und auf dem Feuertritt jeder
-    // Nische — dort liegt das Auge auf Kronenhöhe und sieht über die Brust-
-    // wehr. Je Nische zwei Standplätze links/rechts der Lücke (Sap/Bresche).
-    const augen: { name: string; p: Vec3 }[] = [
-      ...meta.navGraph.knoten
-        .filter((k) => k.id.startsWith("rl-"))
-        .map((k) => ({
-          name: k.id,
-          p: { x: k.pos.x, y: k.pos.y + PLAYER_EYE, z: k.pos.z },
-        })),
-      ...abschnitt.nischen.flatMap((n) =>
-        [-3, 3].map((dx) => ({
-          name: `${n.id} Feuertritt ${dx > 0 ? "Ost" : "West"}`,
-          p: {
-            x: (n.bruestungsLinie.a.x + n.bruestungsLinie.b.x) / 2 + dx,
-            y: FEUERTRITT_OBERKANTE + PLAYER_EYE,
-            z: 24.2 - R, // Kapsel an der Brustwehr-Innenfläche
-          },
-        })),
-      ),
-    ];
-    expect(augen.length).toBeGreaterThanOrEqual(7 + 8);
-    // Gegenprobe: das Feuertritt-Auge liegt wirklich auf Kronenhöhe.
-    expect(FEUERTRITT_OBERKANTE + PLAYER_EYE).toBeCloseTo(PARAPET_OBERKANTE, 6);
+  /**
+   * Augen: auf jedem Laufgang-Knoten (y + 1,6) und auf dem Feuertritt jeder
+   * Nische — dort liegt das Auge auf Kronenhöhe und sieht über die Brust-
+   * wehr. Je Nische zwei Standplätze links/rechts der Lücke (Sap/Bresche).
+   */
+  const augen = (): { name: string; p: Vec3 }[] => [
+    ...meta.navGraph.knoten
+      .filter((k) => k.id.startsWith("rl-"))
+      .map((k) => ({
+        name: k.id,
+        p: { x: k.pos.x, y: k.pos.y + PLAYER_EYE, z: k.pos.z },
+      })),
+    ...abschnitt.nischen.flatMap((n) =>
+      [-3, 3].map((dx) => ({
+        name: `${n.id} Feuertritt ${dx > 0 ? "Ost" : "West"}`,
+        p: {
+          x: (n.bruestungsLinie.a.x + n.bruestungsLinie.b.x) / 2 + dx,
+          y: FEUERTRITT_OBERKANTE + PLAYER_EYE,
+          z: 24.2 - R, // Kapsel an der Brustwehr-Innenfläche
+        },
+      })),
+    ),
+  ];
+
+  /** Wer von `augen()` sieht Brust (y + 1,2) oder Kopf (y + 1,7) an `s`? */
+  const werSieht = (s: Vec3): string[] => {
     const sichtbar: string[] = [];
-    for (const s of abschnitt.spawnPunkte) {
-      for (const [teil, dy] of [
-        ["Brust", 1.2],
-        ["Kopf", 1.7],
-      ] as const) {
-        const ziel = { x: s.x, y: s.y + dy, z: s.z };
-        for (const auge of augen) {
-          if (sichtlinie(world, auge.p, ziel)) {
-            sichtbar.push(`${auge.name} sieht ${teil} von (${s.x}, ${s.z})`);
-          }
+    for (const [teil, dy] of [
+      ["Brust", 1.2],
+      ["Kopf", 1.7],
+    ] as const) {
+      const ziel = { x: s.x, y: s.y + dy, z: s.z };
+      for (const auge of augen()) {
+        if (sichtlinie(world, auge.p, ziel)) {
+          sichtbar.push(`${auge.name} sieht ${teil} von (${s.x}, ${s.z})`);
         }
       }
     }
-    expect(sichtbar).toEqual([]);
+    return sichtbar;
+  };
+
+  it("kein Spawnpunkt ist vom Laufgang aus sichtbar", () => {
+    expect(augen().length).toBeGreaterThanOrEqual(7 + 8);
+    // Gegenprobe: das Feuertritt-Auge liegt wirklich auf Kronenhöhe.
+    expect(FEUERTRITT_OBERKANTE + PLAYER_EYE).toBeCloseTo(PARAPET_OBERKANTE, 6);
+    expect(abschnitt.spawnPunkte.flatMap(werSieht)).toEqual([]);
+  });
+
+  it("verstärkungs-knoten ist von keiner nische aus sichtbar", () => {
+    // Nach dem Fall der Front tauchen Verstärkungen am verdeckten Knoten auf
+    // (src/sim/index.ts) — nie im Blickfeld vom Laufgang oder Feuertritt.
+    const id = meta.frontLinie.reinfKnoten;
+    const k = meta.navGraph.knoten.find((n) => n.id === id);
+    expect(k, id).toBeDefined();
+    expect(werSieht(k!.pos)).toEqual([]);
   });
 
   it("mindestens 8 Fund-Kandidaten, alle begehbar", () => {

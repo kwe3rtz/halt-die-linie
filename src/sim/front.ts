@@ -52,8 +52,8 @@ export interface LinienFront {
    * zurück Richtung `stabil` bei `T3_ERHOLUNG`. Nie aus `verloren`.
    */
   ruheTimer: number;
-  /** Depot (Munitionskiste) der Linie verloren (AP5-02). */
-  depotVerloren: boolean;
+  // HL-02: kein `depotVerloren` mehr — die Kiste bleibt auch nach dem Fall der
+  // Front nutzbar (einzige Munitionsquelle); die Brüstung kommt in HL-06.
 }
 
 // --- Schwellen / Zeiten: PLATZHALTER (Spieltest — Ticket „Offene Rückfragen"). --
@@ -93,13 +93,9 @@ export interface FrontKontext {
 
 /**
  * Baut den Anfangszustand einer Linie (`stabil`, Breschen heil) aus ihrer Meta.
- * `brescheHpFaktor > 1` = befestigt (AP4-04; derzeit nutzt es keine Linie).
  */
-export function createFrontState(
-  linie: FrontLinie,
-  brescheHpFaktor = 1,
-): LinienFront {
-  const hp = BRESCHE_MAX_HP * brescheHpFaktor;
+export function createFrontState(linie: FrontLinie): LinienFront {
+  const hp = BRESCHE_MAX_HP;
   return {
     id: linie.id,
     zustand: "stabil",
@@ -113,7 +109,6 @@ export function createFrontState(
     angriffTimer: 0,
     verlorenTimer: 0,
     ruheTimer: 0,
-    depotVerloren: false,
   };
 }
 
@@ -203,7 +198,6 @@ export function updateFront(
     f.verlorenTimer = 0;
   } else if (f.zustand === "gebrochen" && f.verlorenTimer >= T2_VERLOREN) {
     f.zustand = "verloren";
-    f.depotVerloren = true;
     for (const b of f.breschen) {
       b.offen = true;
     }

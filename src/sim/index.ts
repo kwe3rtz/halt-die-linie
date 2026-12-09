@@ -85,8 +85,8 @@ export type {
   NavKante,
   NavGraph,
 } from "./sektor";
-export { zoneAt, frontLinieAt, inBoundsXZ, brescheTag } from "./sektor";
-export { kuerzesterPfad, naechsterKnoten, imSichtkegel } from "./navgraph";
+export { zoneAt, inBoundsXZ, brescheTag } from "./sektor";
+export { kuerzesterPfad, naechsterKnoten } from "./navgraph";
 export type { LinienZustand, LinienFront, BreschenZustand } from "./front";
 export type { EinsatzPhase, EinsatzErgebnis, EinsatzWahl } from "./einsatz";
 
@@ -493,13 +493,11 @@ export function createSim(
     const f = linieState(id);
     if (f && verloren) {
       f.zustand = "verloren";
-      f.depotVerloren = true;
       for (const b of f.breschen) {
         b.offen = true;
       }
     } else if (f) {
       f.zustand = "stabil";
-      f.depotVerloren = false;
       f.druck = 0;
       f.angriffTimer = 0;
       f.verlorenTimer = 0;
@@ -528,7 +526,8 @@ export function createSim(
     const a = linie ?? frontMeta?.id ?? "";
     let p = pos;
     // Infiltration: verlorene Linie → verdeckter Verstärkungs-Knoten. Der
-    // Knoten liegt per Daten verdeckt im Niemandsland (hinter einer Ruine);
+    // Knoten liegt per Daten verdeckt im Niemandsland (feindseitig hinter
+    // dem Mauerrest, von keiner Nische aus sichtbar — `src/data/sektor.ts`);
     // die alte Hinterland-Sichtkegel-Sperre ist mit dem Hinterland geparkt
     // (HL-02) — sie griff für diesen Knoten nie.
     const reinf = linieMeta(a)?.reinfKnoten;
@@ -735,15 +734,11 @@ export function createSim(
 
     // Munitionsdepot in Reichweite (AP5-02)? Nur lebendig — nach den Gegner-
     // Treffern dieses Ticks geprüft, damit HUD-Hinweis und Tod nie zusammen
-    // stehen. Eine gefallene Linie hat ihr Depot verloren (`depotVerloren`).
+    // stehen. HL-02: Kiste bleibt, Brüstung kommt in HL-06 — auch nach dem
+    // Fall der Front füllt die Kiste auf (einzige Munitionsquelle).
     depotInReichweite = combat.tot
       ? null
-      : naechstesDepot(
-          linien,
-          player.pos,
-          DEPOT_REICHWEITE,
-          (id) => linieState(id)?.depotVerloren === false,
-        );
+      : naechstesDepot(linien, player.pos, DEPOT_REICHWEITE);
 
     // Finale-Entscheidung als Eingabe-Kommando (AP4-06, Audit H4): nach
     // „Entsatz eingetroffen" beendet `interact` (E) den Einsatz, `ability` (Q)

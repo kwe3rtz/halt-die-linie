@@ -229,7 +229,10 @@ ergebnis`). **HL-02:** die Zermürbungs-Uhr (`zermuerbungProKill`) und der
   auffüllen"). `E` (Flanke, wie `entscheide`) setzt die Reserve auf
   `WeaponDef.reserve` — außer im Finale nach `gewonnen`, wo `E` weiter
   extrahiert. Ein gefallener Abschnitt hat sein Depot verloren (KONZEPT §3 „die
-  Uhr"), `rueckerobern` gibt es zurück; im Tod kein Auffüllen (der Respawn
+  Uhr"), `rueckerobern` gibt es zurück. **Seit HL-02 überholt:** kein
+  `depotVerloren` mehr — die Munitionskiste bleibt auch nach dem Fall der
+  Front nutzbar (einzige Munitionsquelle, Rückeroberung geparkt; die Brüstung
+  kommt in HL-06). Im Tod kein Auffüllen (der Respawn
   füllt ohnehin). Renderer: Kiste je Depot, ohne Kollision. Testeingang
   `_setReserve`. Keine Kosten/Budgets — die Nachschub-Ökonomie (§9.6) bleibt
   ein eigenes Paket.
@@ -331,12 +334,10 @@ ergebnis`). **HL-02:** die Zermürbungs-Uhr (`zermuerbungProKill`) und der
   Feuertritt-Stufe + Bank** zusammen ab (drei Lücken-Stücke, dasselbe Etikett)
   — sonst blockiert die Bank den Feind, der durch die offene Bresche kommt.
   `unterstand()` hat jetzt einen Boden (man fällt nicht durch).
-- **Renderer (`src/render/index.ts`) Nacht:** fast schwarzer Himmel, dichter
-  dunkler Dunst (`fogStart` 14, `fogEnd` 58), Mond-Ambient ~0,16; je
-  `meta.lichter` ein statischer `PointLight` + emissives „Feuertonne"-Mesh
-  (keine dynamischen Lichter). Zonen-Farbtöne durchweg dunkel, aber
-  unterscheidbar; Linien-Schilder FRONT/HOME, Zonen-Tore + Instand-Marker aus
-  den Meta-Bounds abgeleitet.
+- **Renderer (`src/render/index.ts`) Nacht:** Himmel, Dunst, Ambient und
+  Lichter siehe Abschnitt „Nachtlicht (HL-02)“ weiter unten (dort die
+  aktuellen Werte); je `meta.lichter` ein statischer `PointLight` + emissives
+  „Feuertonne"-Mesh (keine dynamischen Lichter).
 - **Tests:** `navgraph-begehbarkeit.test.ts` auf den neuen Graphen umgestellt
   (Pflicht-Sicherheitsnetz — jede Kante beidseitig begehbar, Ist + „alles
   offen"). `sektor.test.ts` komplett neu (Wohlgeformtheit, `zoneAt`,

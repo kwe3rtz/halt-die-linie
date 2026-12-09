@@ -24,7 +24,7 @@ export const RASTER = 4;
 //     AP6-01c ist jetzt global (vorher lokale `*_TIEF`-Konstanten neben den
 //     alten Werten). Zielvorlage: `tickets/erledigt/AP6-01c-*.md` §1. ---
 
-/** Geländeoberkante: Feld, Niemandsland, Parados-Rücken, Home-Feld. */
+/** Geländeoberkante: Feld, Niemandsland, Parados-Rücken, Hinterland. */
 export const OBERFLAECHE = 0;
 /**
  * Grabensohle: 2,7 m unter Feld (AP6-01d, war 1,8). Man steht *unten drin*,
@@ -334,8 +334,8 @@ function segAchsen(seg: WandSegment): SegAchsen {
  * ein Stück vor der Basiswand-Fläche. Alles `nurRender` (AP6-01d): der
  * Kollider ist die Basiswand dahinter, hier hängt niemand mehr an einer Kante.
  * `opt.vonY` hebt den Ansatz an (z. B. über den Feuertritt, damit die Pfosten
- * die Bank nicht verstellen), `opt.material` schaltet auf den Beton-Verbau der
- * Home-Line um.
+ * die Bank nicht verstellen), `opt.material` schaltet auf ein anderes
+ * Verbau-Material um (z. B. Beton).
  */
 export function verkleidung(
   seg: WandSegment,

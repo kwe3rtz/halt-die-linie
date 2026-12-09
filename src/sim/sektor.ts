@@ -254,8 +254,8 @@ export const DEPOT_REICHWEITE = 2.0;
 /**
  * Nächstes verfügbares Munitionsdepot in Reichweite (AP5-02): die Id der
  * Linie, deren `depot` höchstens `reichweite` (3D) entfernt liegt und für die
- * `verfuegbar(id)` gilt — eine gefallene Linie hat ihr Depot verloren
- * (`LinienFront.depotVerloren`).
+ * `verfuegbar(id)` gilt (Standard: immer — seit HL-02 bleibt die Kiste auch
+ * nach dem Fall der Front).
  * `null`, wenn keins passt. Rein.
  */
 export function naechstesDepot(
