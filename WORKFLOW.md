@@ -88,6 +88,29 @@ Issues mit `bereit`, `in-arbeit`, `frage`.
 diese Datei, Commit `docs(status): …`). Kein Lauf endet mit rotem `main`.
 Lagebericht zu Beginn und Abschlussbericht am Ende: siehe `CLAUDE.md`.
 
+**Stapel-Modus** (wenn Maximilian ihn ausruft, z. B. „heute so viel wie
+möglich“; zuerst am 9. Dezember 2026): Pakete dürfen auf noch ungetesteten
+Vorgängern aufbauen.
+
+- Zweig vom Zweig des Vorgängers abzweigen, nicht von `main` (bei zwei
+  Vorgängern beide hineinmergen). PR-Basis bleibt `main`, erste Zeile im PR-Text
+  zusätzlich „Baut auf #<PR> auf“. Die Vorschau enthält dann alles darunter.
+- Die Grenze von zwei PRs mit `zum-testen` gilt nicht. Nicht auf Tests warten.
+- „Bitte testen“ im PR besonders konkret: was neu ist und woran man es im Spiel
+  erkennt, in Schritten.
+- Rückmeldung zu einem unteren Paket geht vor. Nach der Korrektur den Fix in die
+  darauf aufbauenden Zweige mergen (`git merge`, kein Rebase).
+- Gemergt wird von unten nach oben und nur mit Freigabe, gestapelte PRs per
+  Merge-Commit statt Squash, damit die oberen Zweige konfliktfrei bleiben.
+
+**Maximilian macht kein Git.** Er testet den Vorschau-Link und gibt Rückmeldung,
+entweder als Kommentar im PR oder einfach im Chat mit Claude. Rückmeldung aus
+dem Chat schreibt Claude sofort als Kommentar in den PR („Rückmeldung von
+Maximilian (Chat): …“), damit der nächste Lauf sie sieht. Sagt er im Chat
+„passt“/„freigegeben“, merged Claude direkt (Squash) oder vermerkt die Freigabe
+im PR. Mergen, Issues schließen, Zweige, Labels und `STATUS.md` erledigt immer
+Claude.
+
 **Von Hand anschieben:** Maximilian kann den Bau-Lauf in der Claude-App jederzeit
 mit „Jetzt ausführen“ starten, optional mit einer Nachricht wie „bau zuerst
 #34“. Eine solche Nachricht geht der Reihenfolge oben vor. Was als Nächstes
@@ -100,7 +123,7 @@ Titel wie das Issue (`HL-05: Die Etappe: vier Wellen, dann bricht sie`), Text
 nach dieser Vorlage:
 
 ```
-Schließt #<issue>
+Closes #<issue>
 
 ## Was ist neu
 <2–4 Sätze, was man sieht oder spürt>
@@ -115,6 +138,9 @@ Vorschau: <Link, steht auch im Bot-Kommentar>
 ## Technik
 <kurz: neue Dateien, Tests, Golden-Anker, Abweichungen vom Plan mit Grund>
 ```
+
+Die erste Zeile bleibt englisch (`Closes #<issue>`): Nur dann schließt GitHub das
+Issue beim Merge automatisch, „Schließt“ kennt GitHub nicht.
 
 Jeder Pull Request bekommt seinen eigenen Spiel-Link unter
 `https://kwe3rtz.github.io/halt-die-linie/pr-<nummer>/` (ab HL-01). `main`

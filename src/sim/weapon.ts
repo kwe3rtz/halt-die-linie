@@ -7,6 +7,7 @@
 import type { Vec3 } from "./math";
 import { raycast, raycastCylinder, type CollisionWorld } from "./collision";
 import type { NachladeArt, WeaponDef } from "../data/schema";
+import { FEUER_PUFFER_S } from "../data/waffen";
 
 export interface WeaponState {
   defId: string;
@@ -19,6 +20,11 @@ export interface WeaponState {
   /** Sekunden bis der laufende Nachlade-Block fertig ist. */
   reloadRest: number;
   reloading: boolean;
+  /**
+   * Restzeit (s) eines vorgemerkten Klicks (#34): Repetierer feuern, sobald die
+   * Waffe bereit ist, solange die Vormerkung läuft. Vollauto: immer 0.
+   */
+  vorgemerkt: number;
 }
 
 const STREIFEN = 5;
@@ -53,6 +59,7 @@ export function createWeaponState(def: WeaponDef): WeaponState {
     cooldown: 0,
     reloadRest: 0,
     reloading: false,
+    vorgemerkt: 0,
   };
 }
 
@@ -98,28 +105,43 @@ export function fire(
   buttons: FireButtons,
   ziele: readonly AimTarget[] = [],
 ): FireResult {
-  const wantShot =
-    def.feuerModus === "vollauto" ? buttons.gedrueckt : buttons.flanke;
+  const vollauto = def.feuerModus === "vollauto";
+  // Echter Tastenwunsch in diesem Tick (Vollauto: gehalten, sonst Flanke).
+  const echt = vollauto ? buttons.gedrueckt : buttons.flanke;
+  if (!vollauto && buttons.flanke) {
+    // #34: Klick vormerken, falls die Waffe gerade nicht bereit ist.
+    state.vorgemerkt = FEUER_PUFFER_S;
+  }
+  const wantShot = echt || state.vorgemerkt > 0;
   if (!wantShot) {
     return { schuss: false };
   }
 
   if (state.reloading) {
-    // Unterbrechbare Nachlade-Arten: Feuern bricht ab (dieser Tick ohne Schuss),
-    // bereits fertig geladene Blöcke bleiben.
-    if (istUnterbrechbar(def.nachladeArt)) {
+    // Unterbrechbare Nachlade-Arten: nur ein echter Klick bricht ab (dieser
+    // Tick ohne Schuss), bereits fertig geladene Blöcke bleiben. Die
+    // Vormerkung bleibt stehen und löst im nächsten Tick aus; allein bricht
+    // sie nie ab.
+    if (echt && istUnterbrechbar(def.nachladeArt)) {
       state.reloading = false;
       state.reloadRest = 0;
     }
     return { schuss: false };
   }
 
-  if (state.cooldown > 0 || state.imLauf <= 0) {
+  if (state.imLauf <= 0) {
+    // Leeres Magazin: nichts vormerken.
+    state.vorgemerkt = 0;
+    return { schuss: false };
+  }
+
+  if (state.cooldown > 0) {
     return { schuss: false };
   }
 
   state.imLauf -= 1;
   state.cooldown = 60 / def.kadenz;
+  state.vorgemerkt = 0;
 
   const maxD = def.handling.reichweiteMax;
   const levelHit = raycast(world, origin, richtung, maxD);
@@ -167,7 +189,7 @@ export function reload(state: WeaponState, def: WeaponDef): void {
   state.reloadRest = BLOCK_DAUER[def.nachladeArt];
 }
 
-/** Zählt Cooldown/Nachladen um `dt` herunter und schließt fertige Blöcke ab. */
+/** Zählt Cooldown/Vormerkung/Nachladen um `dt` herunter und schließt fertige Blöcke ab. */
 export function advanceWeapon(
   state: WeaponState,
   def: WeaponDef,
@@ -175,6 +197,10 @@ export function advanceWeapon(
 ): void {
   if (state.cooldown > 0) {
     state.cooldown = Math.max(0, state.cooldown - dt);
+  }
+  // Vormerkung (#34) verfällt — auch während des Nachladens.
+  if (state.vorgemerkt > 0) {
+    state.vorgemerkt = Math.max(0, state.vorgemerkt - dt);
   }
   if (!state.reloading) {
     return;

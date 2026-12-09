@@ -109,6 +109,10 @@ export function createRenderer(
 ): Renderer {
   const engine = new Engine(canvas, true, { stencil: true });
   const scene = new Scene(engine);
+  // #34: Die Scene hängt sich sonst selbst an den Canvas und unterdrückt per
+  // preventDefault auf pointerdown die Maus-Ereignisse – Linksklicks gingen
+  // verloren. Eingaben liest allein `src/input`.
+  scene.detachControl();
   // Jedes Material sieht Himmel, Mond und alle Laternen (Babylon-Standard
   // wären nur 4 Lichter — dann blieben die Vorfeld-Laternen wirkungslos).
   scene.onNewMaterialAddedObservable.add((m) => {

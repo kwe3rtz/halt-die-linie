@@ -1,4 +1,4 @@
-// Input-Layer: übersetzt Tastatur- und Maus-Ereignisse in ein pro Frame
+// Input-Layer: übersetzt Tastatur- und Pointer-Ereignisse der Maus in ein pro Frame
 // abgeholtes, JSON-serialisierbares Kommando-Objekt für die Sim.
 //
 // Der Kommando-Typ ist Teil der öffentlichen Sim-Schnittstelle (die goldene
@@ -65,6 +65,10 @@ export function createInput(target: HTMLElement): Input {
 
   const pressedKeys = new Set<string>();
   const pressedMouseButtons = new Set<number>();
+  // Tasten, die seit dem letzten poll() gedrückt wurden – auch wenn sie schon
+  // wieder losgelassen sind. So geht ein kurzer Klick zwischen zwei Ticks nicht
+  // verloren; die Sim wertet nur die Flanke aus.
+  const seitPollGedrueckt = new Set<number>();
   let lookDx = 0;
   let lookDy = 0;
 
@@ -80,19 +84,41 @@ export function createInput(target: HTMLElement): Input {
     // Fokusverlust: sonst „klemmt“ eine Taste, deren keyup wir nie sehen.
     pressedKeys.clear();
     pressedMouseButtons.clear();
+    seitPollGedrueckt.clear();
   };
 
-  const onMouseDown = (event: MouseEvent) => {
-    pressedMouseButtons.add(event.button);
+  // #34: Maustasten kommen über Pointer-Ereignisse und werden allein aus der
+  // Tastenmaske `buttons` abgeleitet (Bit 1 = links, Bit 2 = rechts). Ein Bit
+  // 0→1 ist ein Druck, 1→0 ein Loslassen – egal in welchem Ereignis. So kommt
+  // auch eine zweite Taste an, die der Browser nur als pointermove meldet
+  // (gedrückt, während die andere schon gehalten wird), und ein verpasstes
+  // pointerup (außerhalb des Fensters losgelassen) klemmt die Taste nicht.
+  const gleicheTastenAb = (event: MouseEvent) => {
+    const tasten: ReadonlyArray<[number, number]> = [
+      [1, MOUSE_BUTTON_FIRE],
+      [2, MOUSE_BUTTON_AIM],
+    ];
+    for (const [bit, taste] of tasten) {
+      if ((event.buttons & bit) !== 0) {
+        if (!pressedMouseButtons.has(taste)) {
+          pressedMouseButtons.add(taste);
+          seitPollGedrueckt.add(taste);
+        }
+      } else {
+        pressedMouseButtons.delete(taste);
+      }
+    }
   };
-  const onMouseUp = (event: MouseEvent) => {
-    pressedMouseButtons.delete(event.button);
+
+  const onPointerButtons = (event: MouseEvent) => {
+    gleicheTastenAb(event);
   };
   const onContextMenu = (event: Event) => {
     // Rechtsklick = zielen, kein Browser-Kontextmenü über dem Canvas.
     event.preventDefault();
   };
-  const onMouseMove = (event: MouseEvent) => {
+  const onPointerMove = (event: MouseEvent) => {
+    gleicheTastenAb(event);
     if (!isLocked()) {
       return;
     }
@@ -113,6 +139,7 @@ export function createInput(target: HTMLElement): Input {
       lookDx = 0;
       lookDy = 0;
       pressedMouseButtons.clear();
+      seitPollGedrueckt.clear();
     }
   };
 
@@ -120,10 +147,10 @@ export function createInput(target: HTMLElement): Input {
   win.addEventListener("keydown", onKeyDown);
   win.addEventListener("keyup", onKeyUp);
   win.addEventListener("blur", onBlur);
-  target.addEventListener("mousedown", onMouseDown);
-  target.addEventListener("mouseup", onMouseUp);
+  target.addEventListener("pointerdown", onPointerButtons);
+  target.addEventListener("pointerup", onPointerButtons);
   target.addEventListener("contextmenu", onContextMenu);
-  target.addEventListener("mousemove", onMouseMove);
+  target.addEventListener("pointermove", onPointerMove);
   target.addEventListener("click", onClick);
   target.ownerDocument.addEventListener(
     "pointerlockchange",
@@ -145,8 +172,12 @@ export function createInput(target: HTMLElement): Input {
         },
         look: { dx: lookDx, dy: lookDy },
         buttons: {
-          fire: pressedMouseButtons.has(MOUSE_BUTTON_FIRE),
-          aim: pressedMouseButtons.has(MOUSE_BUTTON_AIM),
+          fire:
+            pressedMouseButtons.has(MOUSE_BUTTON_FIRE) ||
+            seitPollGedrueckt.has(MOUSE_BUTTON_FIRE),
+          aim:
+            pressedMouseButtons.has(MOUSE_BUTTON_AIM) ||
+            seitPollGedrueckt.has(MOUSE_BUTTON_AIM),
           sprint: pressedKeys.has(bindings.sprint),
           interact: pressedKeys.has(bindings.interact),
           ability: pressedKeys.has(bindings.ability),
@@ -156,6 +187,7 @@ export function createInput(target: HTMLElement): Input {
       };
       lookDx = 0;
       lookDy = 0;
+      seitPollGedrueckt.clear();
       return command;
     },
     setBinding: (action, code) => {
@@ -165,10 +197,10 @@ export function createInput(target: HTMLElement): Input {
       win.removeEventListener("keydown", onKeyDown);
       win.removeEventListener("keyup", onKeyUp);
       win.removeEventListener("blur", onBlur);
-      target.removeEventListener("mousedown", onMouseDown);
-      target.removeEventListener("mouseup", onMouseUp);
+      target.removeEventListener("pointerdown", onPointerButtons);
+      target.removeEventListener("pointerup", onPointerButtons);
       target.removeEventListener("contextmenu", onContextMenu);
-      target.removeEventListener("mousemove", onMouseMove);
+      target.removeEventListener("pointermove", onPointerMove);
       target.removeEventListener("click", onClick);
       target.ownerDocument.removeEventListener(
         "pointerlockchange",
@@ -176,6 +208,7 @@ export function createInput(target: HTMLElement): Input {
       );
       pressedKeys.clear();
       pressedMouseButtons.clear();
+      seitPollGedrueckt.clear();
     },
   };
 }
