@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 9. Dezember 2026 · Fehler #34 (PR #35) und HL-02 (PR #36) warten auf Test.
+**Stand:** 9. Dezember 2026 · Fehler #34 auf `main` (#35), HL-02 wartet auf Test (PR #36).
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -12,12 +12,10 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 - **Läuft:** –
 - **Wartet auf Test durch Maximilian:**
-  - Fehler #34 Linksklick – [PR #35](https://github.com/kwe3rtz/halt-die-linie/pull/35), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-35/
   - HL-02 Der Grabenabschnitt bei Nacht – [PR #36](https://github.com/kwe3rtz/halt-die-linie/pull/36), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-36/
-- **Hinweis:** #35 und #36 überschneiden sich in `src/render/index.ts` und `src/sim/sim.test.ts`. Nach dem Merge des einen bringt der nächste Lauf den anderen auf den neuen Stand.
-- **Aufgabe für Maximilian:** Zweig `hl-01-aufraeumen` auf GitHub löschen (Branches → Mülleimer); Zweige löschen ist aus der Cloud gesperrt.
+- **Aufgabe für Maximilian:** Zweige `hl-01-aufraeumen` und `fix-34-linksklick` auf GitHub löschen (Seite „Branches“ → Mülleimer-Symbol); Zweige löschen ist aus der Cloud gesperrt,.
 - **Offene Fragen an Maximilian:** In #36: Auge auf dem Feuertritt genau auf Kronenhöhe – passt das oder höher stehen (sonst in HL-06)?
-- **Als Nächstes:** zwei PRs warten auf Test (Höchstgrenze erreicht). Danach HL-03 Treffer, die sich gut anfühlen (`bereit`, hängt an HL-02).
+- **Als Nächstes:** HL-03 Treffer, die sich gut anfühlen (`bereit`, hängt an HL-02 → startet nach dem Merge von #36, im Stapel-Modus auch vorher auf dem HL-02-Zweig).
 
 ## Version 1 – Pakete
 
@@ -47,7 +45,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 | Datum | Was |
 | --- | --- |
-| 2026-12-09 | Zusatzlauf: HL-02 gebaut (kompakter Feuergraben, 4 Nischen, Niemandsland, Schlurfer/Läufer/Brocken, helleres Nachtlicht; Home-Line, Uhr, Probe geparkt), PR #36 zum Testen |
+| 2026-12-09 | Zusatzlauf: #35 (Fehler #34) war inzwischen gemergt → in #36 zusammengeführt; HL-02 gebaut (kompakter Feuergraben, 4 Nischen, Niemandsland, Schlurfer/Läufer/Brocken, helleres Nachtlicht; Home-Line, Uhr, Probe geparkt), PR #36 zum Testen |
 | 2026-12-09 | Bau-Lauf: #33 (HL-01) gemergt; Fehler #34 gebaut – Ursache war Babylons automatisches `attachControl`, das Linksklicks schluckte; dazu Klick-Merker und 0,2 s Vormerkung; PR #35 zum Testen |
 | 2026-12-08 | Bau-Lauf (von Hand): nichts bereit – HL-01 wartet in #33 auf Test, HL-02 bis HL-04 hängen daran; fehlender Tag `konzept-v0.3` notiert |
 | 2026-12-08 | Bau-Lauf: HL-01 gebaut (Archiv, Kompass/Lagekarte geparkt, MP 18 nur über `?mp18`, Vorschau pro PR auf `gh-pages`), PR #33 zum Testen; `gh-pages` mit `main`-Stand vorbefüllt |

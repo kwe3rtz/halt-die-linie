@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Fehler #34** · #35 · **Linksklick schießt zuverlässig.** Ursache: Babylons
+  Scene hängte sich selbst an den Canvas und schluckte per `preventDefault` die
+  Maus-Ereignisse. Jetzt `scene.detachControl()`, Eingabe über
+  Pointer-Ereignisse mit Klick-Merker zwischen zwei Ticks, und ein Klick während
+  Repetieren/Nachladen wird 0,2 s vorgemerkt (`FEUER_PUFFER_S`).
 - **HL-01** · #33 · **Aufräumen und Vorschau pro Pull Request.** Kompass und
   Lagekarte geparkt, Start wieder mit dem Langgewehr M98, Sturm-MP 18 nur über
   `?mp18`. Jeder Pull Request bekommt einen eigenen Spiel-Link unter
