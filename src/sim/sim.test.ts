@@ -50,6 +50,14 @@ function run(script: InputCommand[], seed = 1) {
   return sim;
 }
 
+/** Das `schuss`-Ereignis des letzten Ticks (HL-03), sonst `undefined`. */
+function schussIm(sim: ReturnType<typeof createSim>) {
+  for (const e of sim.getState().ereignisse) {
+    if (e.art === "schuss") return e;
+  }
+  return undefined;
+}
+
 function repeat(n: number, cmd: InputCommand): InputCommand[] {
   return Array.from({ length: n }, () => cmd);
 }
@@ -172,36 +180,42 @@ describe("first-person controller", () => {
 });
 
 describe("first-person controller — weapon", () => {
-  it("linksklick feuert einen Schuss (Repetierer: nur Flanke) und meldet lastShot", () => {
+  it("linksklick feuert einen Schuss (Repetierer: nur Flanke) und meldet ein schuss-Ereignis", () => {
     const sim = createSim(1, testWorld);
     const startAmmo = sim.getState().player.weapon.imLauf;
 
     // Taste halten: erster Tick = Flanke -> ein Schuss, danach kein weiterer.
+    const schussTicks: number[] = [];
+    let ersterSchuss: ReturnType<typeof schussIm>;
     for (let i = 0; i < 40; i += 1) {
       sim.tick(command({ fire: true }), DT);
+      const schuss = schussIm(sim);
+      if (schuss) {
+        schussTicks.push(sim.getState().tick);
+        ersterSchuss ??= schuss;
+      }
     }
     const s = sim.getState();
     expect(s.player.weapon.imLauf).toBe(startAmmo - 1);
-    expect(s.lastShot).not.toBeNull();
-    expect(s.lastShot?.tick).toBe(1);
-    // die Wand bei z ~ 4.5 wird getroffen
-    expect(s.lastShot?.treffer).toBe(true);
+    expect(schussTicks).toEqual([1]);
+    // die Wand bei z ~ 4.5 wird getroffen (Endpunkt vor der Reichweite)
+    expect(ersterSchuss?.nach.z).toBeCloseTo(4.5, 3);
   });
 
-  it("lastShot trägt Ursprung, Richtung und Endpunkt konsistent zum Hitscan", () => {
+  it("schuss-Ereignis trägt Ursprung, Richtung und Endpunkt konsistent zum Hitscan", () => {
     const sim = createSim(1, testWorld);
     // Nach rechts und leicht nach unten schauen, dann feuern.
     sim.tick(command({ look: { dx: 300, dy: 120 } }), DT);
     sim.tick(command({ fire: true }), DT);
     const s = sim.getState();
-    const shot = s.lastShot;
-    expect(shot).not.toBeNull();
+    const shot = schussIm(sim);
+    expect(shot).toBeDefined();
     if (!shot) return;
 
     // Ursprung = Augpunkt (Fußpunkt + Augenhöhe 1.6).
-    expect(shot.von.x).toBeCloseTo(s.player.pos.x, 5);
-    expect(shot.von.y).toBeCloseTo(s.player.pos.y + 1.6, 5);
-    expect(shot.von.z).toBeCloseTo(s.player.pos.z, 5);
+    expect(shot.pos.x).toBeCloseTo(s.player.pos.x, 5);
+    expect(shot.pos.y).toBeCloseTo(s.player.pos.y + 1.6, 5);
+    expect(shot.pos.z).toBeCloseTo(s.player.pos.z, 5);
 
     // Richtung = dieselbe wie der Hitscan (dirFromYawPitch), normiert.
     const erwartet = dirFromYawPitch(s.player.yaw, s.player.pitch);
@@ -210,11 +224,11 @@ describe("first-person controller — weapon", () => {
     expect(shot.richtung.z).toBeCloseTo(erwartet.z, 6);
     expect(length(shot.richtung)).toBeCloseTo(1, 6);
 
-    // nach - von ist parallel zur Richtung (Endpunkt liegt auf dem Strahl).
+    // nach - pos ist parallel zur Richtung (Endpunkt liegt auf dem Strahl).
     const delta = {
-      x: shot.nach.x - shot.von.x,
-      y: shot.nach.y - shot.von.y,
-      z: shot.nach.z - shot.von.z,
+      x: shot.nach.x - shot.pos.x,
+      y: shot.nach.y - shot.pos.y,
+      z: shot.nach.z - shot.pos.z,
     };
     const dist = length(delta);
     expect(dist).toBeGreaterThan(0);
@@ -254,24 +268,27 @@ describe("first-person controller — weapon", () => {
     expect(sim.getState().player.weapon.imLauf).toBe(0);
 
     sim.tick(command({ reload: true }), DT); // Nachladen startet
-    const shotBefore = sim.getState().lastShot?.tick ?? 0;
     sim.tick(command({ fire: true }), DT); // bricht Ladestreifen ab, kein Schuss
-    expect(sim.getState().lastShot?.tick ?? 0).toBe(shotBefore);
+    expect(schussIm(sim)).toBeUndefined();
     expect(sim.getState().player.weapon.reloading).toBe(false);
   });
 
   it("kurzer klick während des repetierens schießt, sobald die waffe bereit ist", () => {
     const sim = createSim(1, testWorld);
     sim.tick(command({ fire: true }), DT); // Schuss bei Tick 1
-    expect(sim.getState().lastShot?.tick).toBe(1);
+    expect(schussIm(sim)).toBeDefined();
     const cooldownTicks = Math.round(60 / langgewehrM98.kadenz / DT); // 72
     const klickTick = 1 + cooldownTicks - 6;
     for (let t = 2; t < klickTick; t += 1) sim.tick(command(), DT);
+    let tick = 0;
     sim.tick(command({ fire: true }), DT); // Klick 0,1 s vor Ende des Repetierens
-    for (let i = 0; i < 30; i += 1) sim.tick(command(), DT);
+    if (schussIm(sim)) tick = sim.getState().tick;
+    for (let i = 0; i < 30; i += 1) {
+      sim.tick(command(), DT);
+      if (schussIm(sim)) tick = sim.getState().tick;
+    }
 
     const bereitTick = 1 + cooldownTicks; // erster Tick mit abgelaufenem Cooldown
-    const tick = sim.getState().lastShot?.tick ?? 0;
     expect(Math.abs(tick - bereitTick)).toBeLessThanOrEqual(1);
   });
 });

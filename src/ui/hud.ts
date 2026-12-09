@@ -1,7 +1,7 @@
 // Minimales HUD: reines DOM + CSS über dem Canvas (kein Babylon-GUI), getrennt
 // vom F3-Debug-Overlay. Bekommt den Sim-State pro Frame übergeben (`update`),
 // pollt nichts selbst. Sichtbar auch bei aktivem Pointer-Lock.
-import type { SimState, WavePhase } from "../sim";
+import type { SimEreignis, SimState, WavePhase } from "../sim";
 
 export interface HudData {
   hp: number;
@@ -13,8 +13,11 @@ export interface HudData {
   nachschub: number;
   /** Einsatzbogen (AP4-04) — Finale-Countdown / Ergebnis. Optional. */
   einsatz?: SimState["einsatz"];
-  /** Letzter Schuss (Signal für die Trefferbestätigung). */
-  lastShot: SimState["lastShot"];
+  /**
+   * Sim-Ereignisse des letzten Ticks (HL-03) — Signal für die
+   * Trefferbestätigung. Dieselbe Array-Referenz gilt als schon gesehen.
+   */
+  ereignisse: readonly SimEreignis[];
   /** Munitionsdepot in Reichweite (AP5-02): Linien-Id oder null. Optional. */
   depotInReichweite?: string | null;
 }
@@ -228,7 +231,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   root.append(hpPanel, ammoPanel, wavePanel, crosshair, hit, death);
   parent.appendChild(root);
 
-  let hitSeenTick = -1;
+  let gesehen: readonly SimEreignis[] | null = null;
   let hitTimer: ReturnType<typeof setTimeout> | undefined;
 
   const zeigeHitmarker = (toedlich: boolean): void => {
@@ -285,10 +288,14 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       crosshair.classList.toggle("hdl-hud__crosshair--hidden", data.tot);
 
       // Trefferbestätigung: nur bei Gegner-Treffern, jeder Schuss nur einmal.
-      const s = data.lastShot;
-      if (s && s.gegnerTreffer && s.tick !== hitSeenTick) {
-        hitSeenTick = s.tick;
-        zeigeHitmarker(s.toedlich);
+      // Übergangslösung (HL-03, Umbau folgt): jeder Tick nur einmal.
+      if (data.ereignisse !== gesehen) {
+        gesehen = data.ereignisse;
+        const treffer = data.ereignisse.some((e) => e.art === "treffer");
+        const kill = data.ereignisse.some((e) => e.art === "kill");
+        if (treffer || kill) {
+          zeigeHitmarker(kill);
+        }
       }
     },
     dispose: () => {

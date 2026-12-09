@@ -25,6 +25,11 @@ export interface WeaponState {
    * Waffe bereit ist, solange die Vormerkung läuft. Vollauto: immer 0.
    */
   vorgemerkt: number;
+  /**
+   * HL-03: `leer` wurde für den laufenden Tastendruck schon gemeldet. Fällt
+   * beim Loslassen zurück — so meldet auch gehaltenes Vollauto nur einmal.
+   */
+  leerGemeldet: boolean;
 }
 
 const STREIFEN = 5;
@@ -60,6 +65,7 @@ export function createWeaponState(def: WeaponDef): WeaponState {
     reloadRest: 0,
     reloading: false,
     vorgemerkt: 0,
+    leerGemeldet: false,
   };
 }
 
@@ -89,6 +95,11 @@ export interface WeaponHit {
 export interface FireResult {
   schuss: boolean;
   treffer?: WeaponHit;
+  /**
+   * HL-03: echter Tastenwunsch auf leeres Magazin (nicht beim Nachladen) —
+   * einmal je Tastendruck, die Vormerkung allein zählt nicht.
+   */
+  leer?: true;
 }
 
 /**
@@ -108,6 +119,9 @@ export function fire(
   const vollauto = def.feuerModus === "vollauto";
   // Echter Tastenwunsch in diesem Tick (Vollauto: gehalten, sonst Flanke).
   const echt = vollauto ? buttons.gedrueckt : buttons.flanke;
+  if (!buttons.gedrueckt) {
+    state.leerGemeldet = false;
+  }
   if (!vollauto && buttons.flanke) {
     // #34: Klick vormerken, falls die Waffe gerade nicht bereit ist.
     state.vorgemerkt = FEUER_PUFFER_S;
@@ -132,6 +146,10 @@ export function fire(
   if (state.imLauf <= 0) {
     // Leeres Magazin: nichts vormerken.
     state.vorgemerkt = 0;
+    if (echt && !state.leerGemeldet) {
+      state.leerGemeldet = true;
+      return { schuss: false, leer: true };
+    }
     return { schuss: false };
   }
 
@@ -176,10 +194,13 @@ export function fire(
   return treffer ? { schuss: true, treffer } : { schuss: true };
 }
 
-/** Startet das Nachladen, falls sinnvoll. Mutiert `state`. */
-export function reload(state: WeaponState, def: WeaponDef): void {
+/**
+ * Startet das Nachladen, falls sinnvoll. Mutiert `state`. Liefert `true`, wenn
+ * ein Nachladen gestartet wurde (HL-03: `nachladen`-Ereignis).
+ */
+export function reload(state: WeaponState, def: WeaponDef): boolean {
   if (state.reloading || state.imLauf >= def.magazin || state.reserve <= 0) {
-    return;
+    return false;
   }
   // Voller Wechsel: Restmunition im „alten Magazin" verfällt (WAFFEN.md).
   if (!istUnterbrechbar(def.nachladeArt)) {
@@ -187,6 +208,7 @@ export function reload(state: WeaponState, def: WeaponDef): void {
   }
   state.reloading = true;
   state.reloadRest = BLOCK_DAUER[def.nachladeArt];
+  return true;
 }
 
 /** Zählt Cooldown/Vormerkung/Nachladen um `dt` herunter und schließt fertige Blöcke ab. */

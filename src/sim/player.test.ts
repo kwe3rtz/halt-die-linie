@@ -117,16 +117,17 @@ describe("player combat — über die Sim", () => {
     sim.applyDamage(999);
     expect(sim.getState().player.tot).toBe(true);
     const posTot = { ...sim.getState().player.pos };
-    const shotVorTod = sim.getState().lastShot?.tick ?? 0;
 
-    // Bewegungs- und Feuerbefehle im Tod: wirkungslos
+    // Bewegungs- und Feuerbefehle im Tod: wirkungslos (kein Ereignis)
+    let ereignisseImTod = 0;
     for (let i = 0; i < 60; i += 1) {
       sim.tick(command({ move: { x: 1, y: 1 }, fire: true }), DT);
+      ereignisseImTod += sim.getState().ereignisse.length;
     }
     const s = sim.getState();
     expect(s.player.pos.x).toBeCloseTo(posTot.x, 4);
     expect(s.player.pos.z).toBeCloseTo(posTot.z, 4);
-    expect(s.lastShot?.tick ?? 0).toBe(shotVorTod);
+    expect(ereignisseImTod).toBe(0);
     expect(s.player.weapon.imLauf).toBe(ammoNachSchuss);
 
     // Respawn nach RESPAWN_DELAY

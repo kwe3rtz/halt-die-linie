@@ -17,7 +17,13 @@ import {
   StandardMaterial,
   Vector3,
 } from "@babylonjs/core";
-import type { EnemyView, SimState, SektorMeta, ZonenId } from "../sim";
+import type {
+  EnemyView,
+  SimEreignis,
+  SimState,
+  SektorMeta,
+  ZonenId,
+} from "../sim";
 import { brescheTag, zoneAt } from "../sim";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
@@ -766,13 +772,18 @@ export function createRenderer(
       // `richtung` = Hitscan-Richtung, `nach` = Trefferpunkt/Reichweitenende) —
       // der Renderer rechnet keine eigene Herkunft aus. Läuft nach dem
       // Kamera-Update, die Weltmatrizen sind also aktuell.
-      const shot = state.lastShot;
+      // Übergangslösung (HL-03, Umbau folgt): letztes `schuss`-Ereignis des
+      // Ticks, je Sim-Tick höchstens einmal.
+      let shot: Extract<SimEreignis, { art: "schuss" }> | undefined;
+      for (const e of state.ereignisse) {
+        if (e.art === "schuss") shot = e;
+      }
       const now = performance.now();
-      if (shot && shot.tick !== lastShotTick) {
-        lastShotTick = shot.tick;
+      if (shot && state.tick !== lastShotTick) {
+        lastShotTick = state.tick;
         effectUntil = now + SHOT_EFFECT_MS;
 
-        const von = new Vector3(shot.von.x, shot.von.y, shot.von.z);
+        const von = new Vector3(shot.pos.x, shot.pos.y, shot.pos.z);
         const dir = new Vector3(
           shot.richtung.x,
           shot.richtung.y,
