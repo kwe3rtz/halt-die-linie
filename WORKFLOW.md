@@ -88,6 +88,14 @@ Issues mit `bereit`, `in-arbeit`, `frage`.
 diese Datei, Commit `docs(status): …`). Kein Lauf endet mit rotem `main`.
 Lagebericht zu Beginn und Abschlussbericht am Ende: siehe `CLAUDE.md`.
 
+**Maximilian macht kein Git.** Er testet den Vorschau-Link und gibt Rückmeldung,
+entweder als Kommentar im PR oder einfach im Chat mit Claude. Rückmeldung aus
+dem Chat schreibt Claude sofort als Kommentar in den PR („Rückmeldung von
+Maximilian (Chat): …“), damit der nächste Lauf sie sieht. Sagt er im Chat
+„passt“/„freigegeben“, merged Claude direkt (Squash) oder vermerkt die Freigabe
+im PR. Mergen, Issues schließen, Zweige, Labels und `STATUS.md` erledigt immer
+Claude.
+
 **Von Hand anschieben:** Maximilian kann den Bau-Lauf in der Claude-App jederzeit
 mit „Jetzt ausführen“ starten, optional mit einer Nachricht wie „bau zuerst
 #34“. Eine solche Nachricht geht der Reihenfolge oben vor. Was als Nächstes
