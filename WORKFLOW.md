@@ -100,7 +100,7 @@ Titel wie das Issue (`HL-05: Die Etappe: vier Wellen, dann bricht sie`), Text
 nach dieser Vorlage:
 
 ```
-Schließt #<issue>
+Closes #<issue>
 
 ## Was ist neu
 <2–4 Sätze, was man sieht oder spürt>
@@ -115,6 +115,9 @@ Vorschau: <Link, steht auch im Bot-Kommentar>
 ## Technik
 <kurz: neue Dateien, Tests, Golden-Anker, Abweichungen vom Plan mit Grund>
 ```
+
+Die erste Zeile bleibt englisch (`Closes #<issue>`): Nur dann schließt GitHub das
+Issue beim Merge automatisch, „Schließt“ kennt GitHub nicht.
 
 Jeder Pull Request bekommt seinen eigenen Spiel-Link unter
 `https://kwe3rtz.github.io/halt-die-linie/pr-<nummer>/` (ab HL-01). `main`

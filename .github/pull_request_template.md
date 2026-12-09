@@ -1,6 +1,6 @@
-Schließt #<issue> (HL-xx)
+Closes #<issue> (HL-xx)
 
-<!-- Bezug: Issue-Nummer und Paket, z. B. "Schließt #12 (HL-03)". -->
+<!-- Bezug: Issue-Nummer und Paket, z. B. "Closes #12 (HL-03)" – GitHub schließt das Issue beim Merge nur mit dem englischen „Closes“. -->
 
 ## Was ist neu
 
