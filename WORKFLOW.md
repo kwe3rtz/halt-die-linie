@@ -86,6 +86,13 @@ Issues mit `bereit`, `in-arbeit`, `frage`.
 
 **4. Abschluss jedes Laufs:** `STATUS.md` aktualisieren (direkt auf `main`, nur
 diese Datei, Commit `docs(status): …`). Kein Lauf endet mit rotem `main`.
+Lagebericht zu Beginn und Abschlussbericht am Ende: siehe `CLAUDE.md`.
+
+**Von Hand anschieben:** Maximilian kann den Bau-Lauf in der Claude-App jederzeit
+mit „Jetzt ausführen“ starten, optional mit einer Nachricht wie „bau zuerst
+#34“. Eine solche Nachricht geht der Reihenfolge oben vor. Was als Nächstes
+kommt, steuert er über Issues: Label `bereit` setzen, „Vorrang“ ins Issue
+schreiben oder einfach ein neues Issue anlegen.
 
 ## Der Pull Request
 

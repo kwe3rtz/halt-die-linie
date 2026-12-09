@@ -14,3 +14,28 @@ Claude baut selbstständig in der Cloud, Maximilian testet und gibt frei.
   Fund).
 - **GitHub:** Nur REST (`gh api repos/kwe3rtz/halt-die-linie/...`), GraphQL ist
   in Cloud-Sitzungen gesperrt; `gh pr`/`gh issue` funktionieren deshalb nicht.
+
+## Lagebericht und Abschlussbericht (jede Sitzung)
+
+Gilt für jede Sitzung, ob geplanter Bau-Lauf, von Hand gestarteter Lauf oder
+Chat.
+
+**Zu Beginn** (bevor gearbeitet wird) gibt es einen kurzen Lagebericht zum
+aktuellen Kapitel, also zum offenen Meilenstein (zurzeit „Version 1“). Die
+Zahlen kommen live von GitHub, nicht nur aus `STATUS.md`:
+
+```
+Kapitel „Version 1“: 3 von 19 fertig
+- Zum Testen: HL-02 (#36) – Vorschau-Link
+- In Arbeit: Fehler #34 Linksklick
+- Als Nächstes: HL-03, danach HL-04
+- Offen für Maximilian: Pages-Umstellung / Tag / Frage in #…
+- Später im Kapitel: HL-05 … HL-19 (Titel kurz)
+```
+
+Fehler (`bug`) zählen mit, auch wenn sie keinem Meilenstein zugeordnet sind.
+
+**Am Ende** steht ein knapper Abschlussbericht mit 3 bis 5 Zeilen: was gemacht
+wurde, der PR-Link, was Maximilian testen soll (mit Vorschau-Link), was als
+Nächstes kommt und ob er selbst etwas tun muss. Bei einem geplanten Lauf
+kommt dieser Bericht auch als Push-Nachricht.
