@@ -6,7 +6,7 @@
 // Platzhalter-Töne (Oszillatoren), stummschaltbar (Taste `T`), Default leise.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
-import type { SimState } from "../sim";
+import type { SimEreignis, SimState } from "../sim";
 
 export type AudioEreignis =
   { typ: "linie-verloren"; id: string } | { typ: "finale" };
@@ -52,7 +52,63 @@ export function panFuerPeilung(rel: number): number {
   return Math.max(-1, Math.min(1, Math.sin(rel)));
 }
 
+export type KlangId =
+  "schuss" | "nachladen" | "leer" | "treffer" | "kopftreffer";
+
+/**
+ * Ordnet ein Sim-Ereignis einem Klang zu (rein). `kill` → null: der Treffer-Ton
+ * im selben Tick reicht.
+ */
+export function klangFuer(
+  e: SimEreignis,
+): { klang: KlangId; waffe?: string } | null {
+  switch (e.art) {
+    case "schuss":
+    case "nachladen":
+    case "leer":
+      return { klang: e.art, waffe: e.waffe };
+    case "treffer":
+      return { klang: e.kopf ? "kopftreffer" : "treffer" };
+    case "kill":
+      return null;
+  }
+}
+
+/** Schuss-Klangwerte je Waffe: M98 lauter/tiefer, MP 18 kürzer/heller. */
+interface SchussKlang {
+  rauschDauer: number;
+  rauschFreq: number;
+  rauschGain: number;
+  knallFreq: number;
+  knallDauer: number;
+  knallGain: number;
+}
+const SCHUSS_M98: SchussKlang = {
+  rauschDauer: 0.09,
+  rauschFreq: 1800,
+  rauschGain: 0.26,
+  knallFreq: 110,
+  knallDauer: 0.14,
+  knallGain: 0.3,
+};
+const SCHUSS_KLANG: Record<string, SchussKlang> = {
+  "langgewehr-m98": SCHUSS_M98,
+  "sturm-mp-18": {
+    rauschDauer: 0.05,
+    rauschFreq: 3200,
+    rauschGain: 0.16,
+    knallFreq: 170,
+    knallDauer: 0.07,
+    knallGain: 0.17,
+  },
+};
+
+/** Höchstens so viele Klänge je Frame (Dauerfeuer, Mehrfachticks). */
+const MAX_KLAENGE_PRO_FRAME = 8;
+
 export interface Audio {
+  /** Pro Frame: Sim-Ereignisse (Schuss, Treffer, Nachladen …) hörbar machen. */
+  ereignisse(liste: readonly SimEreignis[]): void;
   /** Pro Frame: Ereignisse zwischen `prev` und `next` abspielen. */
   beobachte(
     prev: Readonly<SimState> | undefined,
@@ -131,6 +187,111 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     osc.stop(now + dauer + 0.05);
   };
 
+  // Rauschpuffer einmal je Kontext (0,25 s Weißrauschen).
+  let rauschPuffer: AudioBuffer | null = null;
+  let rauschCtx: AudioContext | null = null;
+  const holeRauschen = (ac: AudioContext): AudioBuffer => {
+    if (!rauschPuffer || rauschCtx !== ac) {
+      const len = Math.floor(ac.sampleRate * 0.25) || 11025;
+      const buf = ac.createBuffer(1, len, ac.sampleRate || 44100);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) {
+        d[i] = Math.random() * 2 - 1;
+      }
+      rauschPuffer = buf;
+      rauschCtx = ac;
+    }
+    return rauschPuffer;
+  };
+
+  /** Gefilterter Rauschstoß mit schnellem exponentiellem Abklingen. */
+  const rauschen = (
+    ac: AudioContext,
+    filter: BiquadFilterType,
+    freq: number,
+    dauer: number,
+    peak: number,
+  ): void => {
+    const now = ac.currentTime;
+    const quelle = ac.createBufferSource();
+    quelle.buffer = holeRauschen(ac);
+    const f = ac.createBiquadFilter();
+    f.type = filter;
+    f.frequency.value = freq;
+    f.Q.value = 0.8;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(peak, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dauer);
+    quelle.connect(f).connect(g).connect(ac.destination);
+    quelle.onended = () => {
+      quelle.disconnect();
+      f.disconnect();
+      g.disconnect();
+    };
+    quelle.start(now);
+    quelle.stop(now + dauer + 0.02);
+  };
+
+  /** Tiefer Schlag: Sinus mit fallender Tonhöhe, schnelles Abklingen. */
+  const schlag = (
+    ac: AudioContext,
+    freq: number,
+    dauer: number,
+    peak: number,
+  ): void => {
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.4, now + dauer);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(peak, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dauer);
+    osc.connect(g).connect(ac.destination);
+    osc.onended = () => {
+      osc.disconnect();
+      g.disconnect();
+    };
+    osc.start(now);
+    osc.stop(now + dauer + 0.02);
+  };
+
+  const spieleKlang = (
+    ac: AudioContext,
+    klang: KlangId,
+    waffe: string | undefined,
+  ): void => {
+    switch (klang) {
+      case "schuss": {
+        const k = SCHUSS_KLANG[waffe ?? ""] ?? SCHUSS_M98;
+        rauschen(ac, "bandpass", k.rauschFreq, k.rauschDauer, k.rauschGain);
+        schlag(ac, k.knallFreq, k.knallDauer, k.knallGain);
+        break;
+      }
+      case "nachladen": {
+        // Zwei metallische Klicks (Verschluss auf, zu).
+        rauschen(ac, "highpass", 4500, 0.03, 0.14);
+        setTimeout(() => {
+          if (ctx === ac && !stumm) {
+            rauschen(ac, "highpass", 3200, 0.04, 0.16);
+          }
+        }, 220);
+        break;
+      }
+      case "leer":
+        rauschen(ac, "highpass", 5000, 0.025, 0.12);
+        break;
+      case "treffer":
+        schlag(ac, 150, 0.08, 0.2);
+        rauschen(ac, "lowpass", 600, 0.06, 0.12);
+        break;
+      case "kopftreffer":
+        rauschen(ac, "highpass", 2500, 0.05, 0.2);
+        schlag(ac, 190, 0.09, 0.22);
+        break;
+    }
+  };
+
   const signalhorn = (pan: number): void => {
     ton(196, 0.5, pan, "sawtooth");
     ton(262, 0.45, pan, "sawtooth");
@@ -146,6 +307,24 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
   win.addEventListener("keydown", onKeyDown);
 
   return {
+    ereignisse: (liste) => {
+      let n = 0;
+      for (const e of liste) {
+        const k = klangFuer(e);
+        if (!k) {
+          continue;
+        }
+        if (n >= MAX_KLAENGE_PRO_FRAME) {
+          break;
+        }
+        const ac = sicherCtx();
+        if (!ac) {
+          return;
+        }
+        spieleKlang(ac, k.klang, k.waffe);
+        n += 1;
+      }
+    },
     beobachte: (prev, next, playerPos, yaw, kistePos) => {
       for (const ev of beobachteEreignisse(prev, next)) {
         const pan = panFuerPeilung(relPeilung(playerPos, yaw, kistePos));

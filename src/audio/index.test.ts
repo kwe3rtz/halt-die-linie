@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   beobachteEreignisse,
   createAudio,
+  klangFuer,
   panFuerPeilung,
   relPeilung,
   type Audio,
 } from "./index";
-import type { SimState } from "../sim";
+import type { SimEreignis, SimState } from "../sim";
 
 type Zust = "stabil" | "bedraengt" | "gebrochen" | "verloren";
 const st = (
@@ -73,6 +74,8 @@ describe("audio — beobachteEreignisse", () => {
 // --- WebAudio-Mock -----------------------------------------------------------
 const panners: { pan: { value: number } }[] = [];
 let ctxCount = 0;
+let quellen: { onended: (() => void) | null; disconnected: boolean }[] = [];
+let puffer = 0;
 class MockCtx {
   currentTime = 0;
   state = "running";
@@ -80,20 +83,63 @@ class MockCtx {
   createOscillator() {
     return {
       type: "",
-      frequency: { value: 0 },
+      frequency: {
+        value: 0,
+        setValueAtTime() {},
+        exponentialRampToValueAtTime() {},
+      },
+      onended: null as (() => void) | null,
       connect(n: unknown) {
         return n;
       },
+      disconnect() {},
       start() {},
       stop() {},
     };
   }
   createGain() {
     return {
-      gain: { setValueAtTime() {}, linearRampToValueAtTime() {} },
+      gain: {
+        setValueAtTime() {},
+        linearRampToValueAtTime() {},
+        exponentialRampToValueAtTime() {},
+      },
       connect(n: unknown) {
         return n;
       },
+      disconnect() {},
+    };
+  }
+  createBuffer(_k: number, laenge: number) {
+    puffer += 1;
+    return { getChannelData: () => new Float32Array(laenge) };
+  }
+  createBufferSource() {
+    const q = {
+      buffer: null as unknown,
+      onended: null as (() => void) | null,
+      disconnected: false,
+      connect(n: unknown) {
+        return n;
+      },
+      disconnect() {
+        q.disconnected = true;
+      },
+      start() {},
+      stop() {},
+    };
+    quellen.push(q);
+    return q;
+  }
+  createBiquadFilter() {
+    return {
+      type: "",
+      frequency: { value: 0, setValueAtTime() {} },
+      Q: { value: 0 },
+      connect(n: unknown) {
+        return n;
+      },
+      disconnect() {},
     };
   }
   createStereoPanner() {
@@ -113,6 +159,8 @@ describe("audio — createAudio (gemocktes WebAudio)", () => {
   beforeEach(() => {
     panners.length = 0;
     ctxCount = 0;
+    quellen = [];
+    puffer = 0;
     (window as unknown as { AudioContext: unknown }).AudioContext = MockCtx;
     audio = createAudio();
   });
@@ -163,5 +211,107 @@ describe("audio — createAudio (gemocktes WebAudio)", () => {
     expect(badge.hidden).toBe(false);
     window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyT" }));
     expect(badge.hidden).toBe(true);
+  });
+});
+
+const V = { x: 0, y: 0, z: 0 };
+const schuss = (waffe: string): SimEreignis => ({
+  art: "schuss",
+  waffe,
+  pos: V,
+  richtung: V,
+  nach: V,
+});
+const treffer = (kopf: boolean): SimEreignis => ({
+  art: "treffer",
+  gegnerId: 1,
+  kopf,
+  pos: V,
+  schaden: 10,
+});
+
+describe("audio — klangFuer", () => {
+  it("ordnet alle Ereignisarten einem Klang zu", () => {
+    expect(klangFuer(schuss("sturm-mp-18"))).toEqual({
+      klang: "schuss",
+      waffe: "sturm-mp-18",
+    });
+    expect(klangFuer({ art: "nachladen", waffe: "langgewehr-m98" })).toEqual({
+      klang: "nachladen",
+      waffe: "langgewehr-m98",
+    });
+    expect(klangFuer({ art: "leer", waffe: "langgewehr-m98" })).toEqual({
+      klang: "leer",
+      waffe: "langgewehr-m98",
+    });
+    expect(klangFuer(treffer(false))).toEqual({ klang: "treffer" });
+    expect(klangFuer(treffer(true))).toEqual({ klang: "kopftreffer" });
+  });
+
+  it("kill hat keinen eigenen Klang", () => {
+    expect(
+      klangFuer({
+        art: "kill",
+        gegnerId: 1,
+        kopf: true,
+        nahkampf: false,
+        pos: V,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("audio — ereignisse (gemocktes WebAudio)", () => {
+  let audio: Audio;
+  beforeEach(() => {
+    ctxCount = 0;
+    quellen = [];
+    puffer = 0;
+    (window as unknown as { AudioContext: unknown }).AudioContext = MockCtx;
+    audio = createAudio();
+  });
+  afterEach(() => {
+    audio.dispose();
+    delete (window as unknown as { AudioContext?: unknown }).AudioContext;
+  });
+
+  it("leere Liste spielt nichts und legt keinen Kontext an", () => {
+    audio.ereignisse([]);
+    expect(ctxCount).toBe(0);
+    expect(quellen.length).toBe(0);
+  });
+
+  it("stumm legt keinen AudioContext an", () => {
+    audio.setStumm(true);
+    audio.ereignisse([schuss("langgewehr-m98"), treffer(true)]);
+    expect(ctxCount).toBe(0);
+  });
+
+  it("Schuss spielt Rauschstoß; Rauschpuffer nur einmal je Kontext", () => {
+    audio.ereignisse([schuss("langgewehr-m98"), schuss("sturm-mp-18")]);
+    audio.ereignisse([schuss("unbekannt")]);
+    expect(ctxCount).toBe(1);
+    expect(quellen.length).toBe(3);
+    expect(puffer).toBe(1);
+  });
+
+  it("kill allein bleibt stumm", () => {
+    audio.ereignisse([
+      { art: "kill", gegnerId: 1, kopf: false, nahkampf: false, pos: V },
+    ]);
+    expect(quellen.length).toBe(0);
+  });
+
+  it("Knoten werden nach dem Abspielen getrennt (kein Aufbau)", () => {
+    audio.ereignisse([schuss("sturm-mp-18")]);
+    const q = quellen[0];
+    expect(q?.disconnected).toBe(false);
+    q?.onended?.();
+    expect(q?.disconnected).toBe(true);
+  });
+
+  it("Dauerfeuer wird pro Frame begrenzt", () => {
+    audio.ereignisse(Array.from({ length: 40 }, () => schuss("sturm-mp-18")));
+    expect(quellen.length).toBeLessThanOrEqual(8);
   });
 });
