@@ -4,6 +4,13 @@ Kuratierte, lesbare Fassung — ein Eintrag pro Ticket, neueste oben, gruppiert
 nach Arbeitspaket. Ground Truth ist die git-History; die vollen Ticket-Berichte
 liegen in `tickets/erledigt/`.
 
+## Version 1
+
+- **HL-01** · #33 · **Aufräumen und Vorschau pro Pull Request.** Kompass und
+  Lagekarte geparkt, Start wieder mit dem Langgewehr M98, Sturm-MP 18 nur über
+  `?mp18`. Jeder Pull Request bekommt einen eigenen Spiel-Link unter
+  `pr-<nummer>/` auf `gh-pages`. Altlasten nach `docs/archiv/`, `CREDITS.md` neu.
+
 ## Arbeitspaket 6 — Neuer Sektor + neuer Kern-Bogen (Nacht, handgebaut)
 
 Konzept-Design-Runde 2026-09-07 (`KONZEPT.md` §3/§5/§6 neu, Entwurf v0.3):
