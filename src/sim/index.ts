@@ -249,7 +249,8 @@ export const WALK_SPEED = 4.5;
 export const SPRINT_SPEED = 7.0;
 const JUMP_SPEED = 7.2;
 const LOOK_SENSITIVITY = 0.0022; // Radiant pro Maus-Pixel
-const PITCH_LIMIT = (89 * Math.PI) / 180;
+/** Größter Auf-/Ab-Blick, Radiant (±89°); auch der Client klemmt darauf. */
+export const PITCH_LIMIT = (89 * Math.PI) / 180;
 const FALL_LIMIT = -40; // darunter: zurück zum Spawn
 
 const EMPTY_LEVEL: LevelData = { boxes: [], spawnPoints: [] };

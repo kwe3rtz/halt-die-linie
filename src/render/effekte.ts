@@ -51,6 +51,18 @@ export function kameraStoss(alterMs: number): number {
   return STOSS_RAD * rest * rest;
 }
 
+/**
+ * Sim-Pitch plus Kamerastoß, geklemmt auf ±`max` — beim Blick senkrecht nach
+ * oben schösse die Kamera sonst über den Zenit.
+ */
+export function pitchMitStoss(
+  pitch: number,
+  stoss: number,
+  max: number,
+): number {
+  return Math.max(-max, Math.min(max, pitch + stoss));
+}
+
 // --- Zucken -----------------------------------------------------------------
 
 export const ZUCK_MS = 120;

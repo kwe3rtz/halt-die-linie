@@ -3,6 +3,7 @@ import {
   kameraStoss,
   kippRichtung,
   muendungslicht,
+  pitchMitStoss,
   MUENDUNGSLICHT_MS,
   STOSS_MS,
   STOSS_RAD,
@@ -194,5 +195,18 @@ describe("Kipprichtung (HL-03)", () => {
   it("liefert auch ohne jede Richtung einen gültigen Vektor", () => {
     const r = kippRichtung(null, { x: 1, y: 0, z: 1 }, { x: 1, y: 0, z: 1 });
     expect(Math.hypot(r.x, r.z)).toBeCloseTo(1);
+  });
+});
+
+describe("pitchMitStoss", () => {
+  const MAX = (89 * Math.PI) / 180;
+  it("addiert den Stoß, solange das Limit nicht erreicht ist", () => {
+    expect(pitchMitStoss(0.2, STOSS_RAD, MAX)).toBeCloseTo(0.2 + STOSS_RAD);
+  });
+  it("klemmt beim Blick senkrecht nach oben auf das Limit", () => {
+    expect(pitchMitStoss(MAX, STOSS_RAD, MAX)).toBe(MAX);
+  });
+  it("klemmt auch nach unten", () => {
+    expect(pitchMitStoss(-MAX, 0, MAX)).toBe(-MAX);
   });
 });

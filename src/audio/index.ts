@@ -122,7 +122,10 @@ export interface Audio {
   dispose(): void;
 }
 
-const MASTER_GAIN = 0.22; // Default leise
+/** Lautstärke des gemeinsamen Busses (vor dem Kompressor). */
+const BUS_GAIN = 0.8;
+/** Spitzenpegel der Platzhalter-Töne vor dem Bus; ergibt wie bisher ~0,22. */
+const TON_PEAK = 0.22 / BUS_GAIN;
 type AudioCtor = new () => AudioContext;
 
 export function createAudio(parent: HTMLElement = document.body): Audio {
@@ -178,13 +181,29 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     osc.frequency.value = freq;
     const gain = ac.createGain();
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(MASTER_GAIN, now + 0.02);
+    gain.gain.linearRampToValueAtTime(TON_PEAK, now + 0.02);
     gain.gain.linearRampToValueAtTime(0, now + dauer);
     const panner = ac.createStereoPanner();
     panner.pan.value = Math.max(-1, Math.min(1, pan));
-    osc.connect(gain).connect(panner).connect(ac.destination);
+    osc.connect(gain).connect(panner).connect(holeBus(ac));
     osc.start(now);
     osc.stop(now + dauer + 0.05);
+  };
+
+  // Gemeinsamer Lautstärke-Bus je Kontext: Gain → Kompressor → Ausgang.
+  // Fängt Spitzen ab, wenn Schuss und Kopftreffer im selben Tick klingen.
+  let bus: GainNode | null = null;
+  let busCtx: AudioContext | null = null;
+  const holeBus = (ac: AudioContext): AudioNode => {
+    if (!bus || busCtx !== ac) {
+      const gain = ac.createGain();
+      gain.gain.value = BUS_GAIN;
+      const kompressor = ac.createDynamicsCompressor();
+      gain.connect(kompressor).connect(ac.destination);
+      bus = gain;
+      busCtx = ac;
+    }
+    return bus;
   };
 
   // Rauschpuffer einmal je Kontext (0,25 s Weißrauschen).
@@ -211,8 +230,9 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     freq: number,
     dauer: number,
     peak: number,
+    verzoegerung = 0,
   ): void => {
-    const now = ac.currentTime;
+    const now = ac.currentTime + verzoegerung;
     const quelle = ac.createBufferSource();
     quelle.buffer = holeRauschen(ac);
     const f = ac.createBiquadFilter();
@@ -222,7 +242,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     const g = ac.createGain();
     g.gain.setValueAtTime(peak, now);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dauer);
-    quelle.connect(f).connect(g).connect(ac.destination);
+    quelle.connect(f).connect(g).connect(holeBus(ac));
     quelle.onended = () => {
       quelle.disconnect();
       f.disconnect();
@@ -247,7 +267,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     const g = ac.createGain();
     g.gain.setValueAtTime(peak, now);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dauer);
-    osc.connect(g).connect(ac.destination);
+    osc.connect(g).connect(holeBus(ac));
     osc.onended = () => {
       osc.disconnect();
       g.disconnect();
@@ -271,11 +291,8 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
       case "nachladen": {
         // Zwei metallische Klicks (Verschluss auf, zu).
         rauschen(ac, "highpass", 4500, 0.03, 0.14);
-        setTimeout(() => {
-          if (ctx === ac && !stumm) {
-            rauschen(ac, "highpass", 3200, 0.04, 0.16);
-          }
-        }, 220);
+        // Zweiter Klick auf der Audio-Uhr, kein Timer.
+        rauschen(ac, "highpass", 3200, 0.04, 0.16, 0.22);
         break;
       }
       case "leer":

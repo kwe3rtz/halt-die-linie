@@ -76,10 +76,26 @@ const panners: { pan: { value: number } }[] = [];
 let ctxCount = 0;
 let quellen: { onended: (() => void) | null; disconnected: boolean }[] = [];
 let puffer = 0;
+// Welche Knotenarten sich direkt mit `destination` verbinden; Startzeiten der Rauschquellen.
+const DEST = { ziel: "destination" };
+let anDestination: string[] = [];
+let startZeiten: number[] = [];
+const verbinde = (art: string, n: unknown): unknown => {
+  if (n === DEST) {
+    anDestination.push(art);
+  }
+  return n;
+};
 class MockCtx {
-  currentTime = 0;
+  currentTime = 1;
   state = "running";
-  destination = {};
+  destination = DEST;
+  createDynamicsCompressor() {
+    return {
+      connect: (n: unknown) => verbinde("kompressor", n),
+      disconnect() {},
+    };
+  }
   createOscillator() {
     return {
       type: "",
@@ -90,7 +106,7 @@ class MockCtx {
       },
       onended: null as (() => void) | null,
       connect(n: unknown) {
-        return n;
+        return verbinde("oszillator", n);
       },
       disconnect() {},
       start() {},
@@ -105,7 +121,7 @@ class MockCtx {
         exponentialRampToValueAtTime() {},
       },
       connect(n: unknown) {
-        return n;
+        return verbinde("gain", n);
       },
       disconnect() {},
     };
@@ -125,7 +141,9 @@ class MockCtx {
       disconnect() {
         q.disconnected = true;
       },
-      start() {},
+      start(zeit?: number) {
+        startZeiten.push(zeit ?? 0);
+      },
       stop() {},
     };
     quellen.push(q);
@@ -143,7 +161,10 @@ class MockCtx {
     };
   }
   createStereoPanner() {
-    const p = { pan: { value: 0 }, connect: (n: unknown) => n };
+    const p = {
+      pan: { value: 0 },
+      connect: (n: unknown) => verbinde("panner", n),
+    };
     panners.push(p);
     return p;
   }
@@ -161,6 +182,8 @@ describe("audio — createAudio (gemocktes WebAudio)", () => {
     ctxCount = 0;
     quellen = [];
     puffer = 0;
+    anDestination = [];
+    startZeiten = [];
     (window as unknown as { AudioContext: unknown }).AudioContext = MockCtx;
     audio = createAudio();
   });
@@ -267,6 +290,8 @@ describe("audio — ereignisse (gemocktes WebAudio)", () => {
     ctxCount = 0;
     quellen = [];
     puffer = 0;
+    anDestination = [];
+    startZeiten = [];
     (window as unknown as { AudioContext: unknown }).AudioContext = MockCtx;
     audio = createAudio();
   });
@@ -313,5 +338,30 @@ describe("audio — ereignisse (gemocktes WebAudio)", () => {
   it("Dauerfeuer wird pro Frame begrenzt", () => {
     audio.ereignisse(Array.from({ length: 40 }, () => schuss("sturm-mp-18")));
     expect(quellen.length).toBeLessThanOrEqual(8);
+  });
+
+  it("alle Klänge laufen über den Bus, nur der Kompressor hängt am Ausgang", () => {
+    audio.ereignisse([
+      schuss("langgewehr-m98"),
+      { art: "nachladen", waffe: "langgewehr-m98" },
+      { art: "leer", waffe: "langgewehr-m98" },
+      treffer(false),
+      treffer(true),
+    ]);
+    audio.beobachte(
+      st([["front", "gebrochen"]]),
+      st([["front", "verloren"]]),
+      { x: 0, z: 0 },
+      0,
+      { x: 0, z: 5 },
+    );
+    expect(anDestination).toEqual(["kompressor"]);
+  });
+
+  it("zweiter Nachladeklick liegt auf der Audio-Uhr (currentTime + 0,22)", () => {
+    audio.ereignisse([{ art: "nachladen", waffe: "langgewehr-m98" }]);
+    expect(startZeiten).toHaveLength(2);
+    expect(startZeiten[0]).toBeCloseTo(1, 5);
+    expect(startZeiten[1]).toBeCloseTo(1.22, 5);
   });
 });

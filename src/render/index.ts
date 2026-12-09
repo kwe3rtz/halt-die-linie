@@ -24,12 +24,12 @@ import type {
   SektorMeta,
   ZonenId,
 } from "../sim";
-import { brescheTag, zoneAt } from "../sim";
+import { brescheTag, PITCH_LIMIT, zoneAt } from "../sim";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
 import { NACHT, type Rgb } from "./nachtlicht";
-import { kippRichtung, umfallWinkel, zucken } from "./effekte";
+import { kippRichtung, pitchMitStoss, umfallWinkel, zucken } from "./effekte";
 import { erzeugeKopfSplitter, erzeugeSchussEffekt } from "./effekte-szene";
 
 const ENEMY_HIT_FLASH_MS = 90;
@@ -809,9 +809,14 @@ export function createRenderer(
       }
 
       // Babylon: rotation.x positiv blickt nach unten -> pitch invertieren.
-      // Der Kamerastoß kommt additiv nach oben dazu (Sim-Pitch bleibt unberührt).
+      // Der Kamerastoß kommt additiv nach oben dazu (Sim-Pitch bleibt unberührt),
+      // die Summe ist auf das Pitch-Limit der Sim geklemmt (kein Überschlag).
       camera.rotation.set(
-        -(lerp(prev.pitch, curr.pitch, t) + schussEffekt.stoss(now)),
+        -pitchMitStoss(
+          lerp(prev.pitch, curr.pitch, t),
+          schussEffekt.stoss(now),
+          PITCH_LIMIT,
+        ),
         lerpAngle(prev.yaw, curr.yaw, t),
         0,
       );

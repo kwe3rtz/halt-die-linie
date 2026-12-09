@@ -43,8 +43,9 @@ describe("Nachtlicht: Ziele auf 40 m erkennbar (design.md §5, HL-02)", () => {
   });
 
   it("auch bei sechs laternen sieht jedes material das mündungslicht (HL-03)", () => {
-    // Himmel + Mond + höchstens 6 Laternen + Mündungslicht. Das Mündungslicht
-    // wird zuletzt angelegt — läge das Limit darunter, fiele es als erstes weg.
+    // Himmel + Mond + Mündungslicht + bis zu 6 Laternen. Das Mündungslicht
+    // wird vor den Laternen angelegt — läge das Limit darunter, fiele die
+    // letzte Laterne weg.
     expect(NACHT.lichterJeMaterial).toBeGreaterThanOrEqual(2 + 6 + 1);
   });
 
