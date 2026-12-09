@@ -17,7 +17,7 @@ import { brescheTag, type NavGraph } from "./sektor";
 import { sektorGreybox } from "../data/sektor";
 
 const DT = 1 / 60;
-/** Marschtempo der Kapsel (wie Linieninfanterie). */
+/** Marschtempo der Kapsel (wie der Schlurfer). */
 const TEMPO = 2.6;
 /**
  * Ankunft: X/Z-Abstand zum Zielknoten unter dieser Toleranz — bewusst enger

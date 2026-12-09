@@ -20,7 +20,7 @@ import {
   type WaveContext,
   type WaveState,
 } from "./wave";
-import { gegnerDefs, linieninfanterie } from "../data/gegner";
+import { gegnerDefs, schlurfer } from "../data/gegner";
 
 const DT = 1 / 60;
 
@@ -372,10 +372,10 @@ describe("wave director — Gegner-Klassen (AP5-06)", () => {
       expect(a.gewicht).toBeGreaterThan(0);
       // Eine unbekannte Id würde `spawnEnemyById` still verwerfen — die Welle
       // käme dann nie voll und der Director bliebe stehen.
-      expect(gegnerDefs[a.defId]).toBeDefined();
+      expect(gegnerDefs.some((d) => d.id === a.defId)).toBe(true);
     }
     expect(new Set(GEGNER_MISCHUNG.map((a) => a.defId)).size).toBe(3);
-    const basis = GEGNER_MISCHUNG.find((a) => a.defId === linieninfanterie.id);
+    const basis = GEGNER_MISCHUNG.find((a) => a.defId === schlurfer.id);
     expect((basis?.gewicht ?? 0) / summe).toBeGreaterThanOrEqual(0.5);
   });
 
@@ -407,7 +407,9 @@ describe("wave director — Gegner-Klassen (AP5-06)", () => {
     expect([...new Set(spawns.map((x) => x.defId))].sort()).toEqual(
       GEGNER_MISCHUNG.map((a) => a.defId).sort(),
     );
-    expect(spawns.every((x) => gegnerDefs[x.defId] !== undefined)).toBe(true);
+    expect(spawns.every((x) => gegnerDefs.some((d) => d.id === x.defId))).toBe(
+      true,
+    );
   });
 
   it("Reservewellen ziehen aus derselben Mischung; HP-Faktor eine Stufe über der letzten Hauptwelle", () => {

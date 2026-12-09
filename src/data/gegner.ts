@@ -1,68 +1,41 @@
-// v1-Gegner — echte EnemyDefs (vs. den Typ-Stubs in `beispiele.ts`).
-// Platzhalterzahlen für den ersten Kampf-Loop (AP2). Referenz: KONZEPT.md §5.
+// Gegner nach Design §6: Schlurfer, Läufer, Brocken.
+// Alle drei laufen auf den Spieler zu und schlagen im Nahkampf; sie
+// unterscheiden sich nur in Lebenspunkten, Tempo und Schaden.
 import type { EnemyDef } from "./schema";
 
-/**
- * Linieninfanterie — Basis-Gegner des Tag-Rosters.
- * `verhaltensTag: "feuer-und-bewegung"` beschreibt das Zielverhalten; AP2 setzt
- * davon nur Anmarsch + Nahkampf um (kein Fernkampf, keine Deckung) — das kommt
- * in einem späteren Arbeitspaket.
- */
-export const linieninfanterie: EnemyDef = {
-  id: "linieninfanterie",
-  name: "Linieninfanterie",
-  mode: "tag",
-  rolle: "Basis; Feuer & Bewegung, nutzt Deckung, infiltriert Gräben.",
-  konterHaerte: "weich",
+/** Schlurfer — der Standardgegner: zäh genug für zwei Treffer, mittleres Tempo. */
+export const schlurfer: EnemyDef = {
+  id: "schlurfer",
+  name: "Schlurfer",
   hp: 100,
-  tempo: 1, // relativer Faktor auf die Basisgeschwindigkeit
-  schaden: 10, // Nahkampf pro Treffer
-  verhaltensTag: "feuer-und-bewegung",
+  tempo: 1, // Faktor auf BASIS_TEMPO (2,6 m/s)
+  schaden: 10, // pro Schlag
+  schlagIntervall: 1.1, // s zwischen zwei Schlägen
 };
 
-// AP5-06: zwei Statistik-Varianten der Linieninfanterie — gleiches Verhalten
-// (derselbe `verhaltensTag`, dieselbe Bewegungs-/Nahkampflogik), nur Tempo,
-// HP und Schaden anders. Kein neuer KI-Typ: der Roster-Ausbau (Sturmtrupp,
-// MG-Trupp, … KONZEPT.md §5) bleibt spätere Arbeit. HP sind auf das Langgewehr
-// M98 (85 Schaden) gerechnet, damit die Klasse in Treffern spürbar ist:
-// schnell 1 · normal 2 · schwer 3 Treffer bis Welle 4 (Wellen-HP-Faktor 0,12).
-
 /**
- * Schnell, aber schwach: läuft der Kette voraus und stirbt am ersten Treffer.
- * Tempo so gewählt, dass auch das schnellste Exemplar (Marsch-Streuung +15 %)
- * einen gehenden Spieler (4,5 m/s) nicht einholt — spürbar, nicht unfair.
+ * Läufer — schnell, aber schwach: rennt der Meute voraus. Tempo so gewählt,
+ * dass auch das schnellste Exemplar (Streuung +15 %) einen gehenden Spieler
+ * (4,5 m/s) nicht einholt.
  */
-export const linieninfanterieSchnell: EnemyDef = {
-  id: "linieninfanterie-schnell",
-  name: "Linieninfanterie (Vorausabteilung)",
-  mode: "tag",
-  rolle: "Leicht ausgerüstet; schnell voraus, fällt schnell.",
-  konterHaerte: "weich",
+export const laeufer: EnemyDef = {
+  id: "laeufer",
+  name: "Läufer",
   hp: 60,
   tempo: 1.5,
   schaden: 7,
-  verhaltensTag: "feuer-und-bewegung",
+  schlagIntervall: 1.1,
 };
 
-/**
- * Langsam, aber stark: kommt als Letzter an, steckt drei Treffer weg und
- * schlägt härter zu.
- */
-export const linieninfanterieSchwer: EnemyDef = {
-  id: "linieninfanterie-schwer",
-  name: "Linieninfanterie (schwer)",
-  mode: "tag",
-  rolle: "Schwer bepackt; langsam, zäh, hart im Handgemenge.",
-  konterHaerte: "weich",
+/** Brocken — langsam, aber zäh; kommt als Letzter an und schlägt hart zu. */
+export const brocken: EnemyDef = {
+  id: "brocken",
+  name: "Brocken",
   hp: 180,
   tempo: 0.65,
   schaden: 16,
-  verhaltensTag: "feuer-und-bewegung",
+  schlagIntervall: 1.1,
 };
 
-/** Nachschlag nach `defId`. */
-export const gegnerDefs: Record<string, EnemyDef> = {
-  [linieninfanterie.id]: linieninfanterie,
-  [linieninfanterieSchnell.id]: linieninfanterieSchnell,
-  [linieninfanterieSchwer.id]: linieninfanterieSchwer,
-};
+/** Alle Gegner in fester Reihenfolge; Nachschlag über `id`. */
+export const gegnerDefs: readonly EnemyDef[] = [schlurfer, laeufer, brocken];

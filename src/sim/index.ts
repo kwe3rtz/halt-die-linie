@@ -582,7 +582,7 @@ export function createSim(
     hpFaktor = 1,
     linie?: string,
   ): void => {
-    const def = gegnerDefs[defId];
+    const def = gegnerDefs.find((d) => d.id === defId);
     if (!def) {
       return;
     }

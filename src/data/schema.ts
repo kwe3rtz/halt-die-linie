@@ -152,34 +152,14 @@ export interface ClassDef {
 // Gegner — KONZEPT.md §5 „Der Feind"
 // ---------------------------------------------------------------------------
 
-/** Einsatz ist Tag ODER Nacht, kein Mischen. KONZEPT.md §5. */
-export type EnemyMode = "tag" | "nacht";
-
-/** Konter-Härte. KONZEPT.md §5: normal = weich, Elite = hart. */
-export type KonterHaerte = "weich" | "hart";
-
-/** Verhaltens-Etikett (Stub für die KI-Runde §9.4). KONZEPT.md §5. */
-export type VerhaltensTag =
-  | "feuer-und-bewegung"
-  | "rush-platzierungen"
-  | "unterdruecken"
-  | "parapet-brecher"
-  | "schadensschwamm"
-  | "schluerfer"
-  | "sprinter"
-  | "wand-kratzer"
-  | "rufer";
-
 export interface EnemyDef {
   id: Id;
   name: string;
-  mode: EnemyMode;
-  /** Kurzbeschreibung der Rolle im Roster. KONZEPT.md §5 Roster-Tabellen. */
-  rolle: string;
-  konterHaerte: KonterHaerte;
-  /** Grobe Werte (Platzhalter-Einheiten). Balance offen (§9.4). */
   hp: number;
+  /** Faktor auf `BASIS_TEMPO` (sim/enemies). */
   tempo: number;
+  /** Schaden pro Nahkampfschlag. */
   schaden: number;
-  verhaltensTag: VerhaltensTag;
+  /** Sekunden zwischen zwei Schlägen. */
+  schlagIntervall: number;
 }

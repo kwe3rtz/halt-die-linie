@@ -7,7 +7,7 @@ import {
 } from "./front";
 import { spawnEnemy, damageEnemy, type EnemyEntity } from "./enemies";
 import type { FrontLinie } from "./sektor";
-import { linieninfanterie } from "../data/gegner";
+import { schlurfer } from "../data/gegner";
 
 const DT = 1 / 60;
 
@@ -27,7 +27,7 @@ function linie(): FrontLinie {
 }
 
 function gegner(x: number, z: number, id = 1): EnemyEntity {
-  return spawnEnemy(linieninfanterie, id, { x, y: 0, z }, 1, "front");
+  return spawnEnemy(schlurfer, id, { x, y: 0, z }, 1, "front");
 }
 
 interface Lauf {

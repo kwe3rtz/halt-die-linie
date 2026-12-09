@@ -21,11 +21,7 @@ import type { EnemyView, SimState, SektorMeta, ZonenId } from "../sim";
 import { brescheTag, zoneAt } from "../sim";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
-import {
-  linieninfanterie,
-  linieninfanterieSchnell,
-  linieninfanterieSchwer,
-} from "../data/gegner";
+import { schlurfer, laeufer, brocken } from "../data/gegner";
 
 const SHOT_EFFECT_MS = 50;
 const ENEMY_HIT_FLASH_MS = 90;
@@ -41,9 +37,9 @@ const ENEMY_HEIGHT = 1.8;
 // schwere dunkler und kühler. Unbekannte Ids fallen auf Feldgrau zurück.
 const ENEMY_FELDGRAU = new Color3(0.34, 0.36, 0.31);
 const ENEMY_KLASSEN_FARBE: ReadonlyMap<string, Color3> = new Map([
-  [linieninfanterie.id, ENEMY_FELDGRAU],
-  [linieninfanterieSchnell.id, new Color3(0.6, 0.54, 0.34)],
-  [linieninfanterieSchwer.id, new Color3(0.2, 0.21, 0.26)],
+  [schlurfer.id, ENEMY_FELDGRAU],
+  [laeufer.id, new Color3(0.6, 0.54, 0.34)],
+  [brocken.id, new Color3(0.2, 0.21, 0.26)],
 ]);
 // Im Angriff halb zur alten Rotbraun-Tönung hin gemischt: der Zustand bleibt
 // lesbar, die Klasse auch.

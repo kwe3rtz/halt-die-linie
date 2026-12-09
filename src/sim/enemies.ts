@@ -75,7 +75,6 @@ export const NACHSCHUB_PRO_KILL = 5;
 export const BASIS_TEMPO = 2.6;
 /** Tempo-Streuung je Gegner: Faktor 1 ± dieser Anteil (AP5-04, Platzhalter). */
 export const TEMPO_STREUUNG = 0.15;
-const ANGRIFF_INTERVALL = 1.1; // s zwischen Nahkampftreffern
 const LEICHE_LIEGEZEIT = 1.4; // s
 
 // Nav (AP4-02).
@@ -473,7 +472,7 @@ export function updateEnemies(
       e.vel.z = 0;
       if (e.angriffCooldown <= 0 && spielerLebt) {
         onHitPlayer(e.def.schaden);
-        e.angriffCooldown = ANGRIFF_INTERVALL;
+        e.angriffCooldown = e.def.schlagIntervall;
       }
     } else {
       e.zustand = "anmarsch";

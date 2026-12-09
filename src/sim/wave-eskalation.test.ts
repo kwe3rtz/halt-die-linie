@@ -18,7 +18,7 @@ import { createSim, type InputCommand } from "./index";
 import { createRng } from "./rng";
 import type { NavGraph } from "./sektor";
 import { GEGNER_MISCHUNG, spawnIntervall, wellenGroesse } from "./wave";
-import { linieninfanterie } from "../data/gegner";
+import { schlurfer } from "../data/gegner";
 import { sektorGreybox } from "../data/sektor";
 
 const DT = 1 / 60;
@@ -87,7 +87,7 @@ describe("Wellen-Eskalation — Labyrinth-Durchsatz einer großen Welle", () => 
         if (p) {
           list.push(
             spawnEnemy(
-              linieninfanterie,
+              schlurfer,
               id,
               p,
               1,
@@ -264,7 +264,7 @@ describe("Wellen-Eskalation — ganzer Einsatz mit idealisiertem Schützen (Seed
         0.1 * gesehen.size,
       );
     }
-    expect(klassen.get(linieninfanterie.id) ?? 0).toBeGreaterThanOrEqual(
+    expect(klassen.get(schlurfer.id) ?? 0).toBeGreaterThanOrEqual(
       0.4 * gesehen.size,
     );
   });

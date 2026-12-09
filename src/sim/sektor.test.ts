@@ -407,7 +407,7 @@ describe("Nacht-Sektor — Frontlinie & Home-Line (AP4-03/04)", () => {
     ];
     for (const [x, z] of cluster) {
       strom.push({
-        defId: "linieninfanterie",
+        defId: "schlurfer",
         pos: { x, y: 0.2, z },
         abschnitt: "front",
       });
@@ -443,7 +443,7 @@ describe("Nacht-Sektor — Frontlinie & Home-Line (AP4-03/04)", () => {
     const besetzt = createSim(1, sektorGreybox, {
       enemies: [
         {
-          defId: "linieninfanterie",
+          defId: "schlurfer",
           pos: { x: 6, y: -1.4, z: 14 },
           abschnitt: "front",
         },
@@ -460,7 +460,7 @@ describe("Nacht-Sektor — Frontlinie & Home-Line (AP4-03/04)", () => {
     expect(leer.getState().front[0]!.zustand).toBe("gebrochen");
 
     // Ein frischer Gegner zielt wieder auf die Front (Rückweg-Kanten wieder zu).
-    leer.spawnEnemy("linieninfanterie", { x: 0, y: 0.2, z: 48 }, "front");
+    leer.spawnEnemy("schlurfer", { x: 0, y: 0.2, z: 48 }, "front");
     leer.tick(command(), DT);
     expect(
       leer.getState().enemies.some((e) => e.zielKnoten === "front-front"),
@@ -518,7 +518,7 @@ describe("Nacht-Sektor — die Uhr (AP4-04)", () => {
     createSim(1, sektorGreybox, {
       enemies: [
         {
-          defId: "linieninfanterie",
+          defId: "schlurfer",
           pos: { x: -7, y: -2.3, z: 21 },
           abschnitt: "front",
         },
@@ -560,7 +560,7 @@ describe("Nacht-Sektor — Kern-Bogen-Fixes (AP4-06)", () => {
     const sim = createSim(1, sektorGreybox, {});
     sim._setLinieVerloren("front", true);
     // Nördlich der Brustwehr, auf der Bahn vor der „Pumpenstand"-Bresche (x 7).
-    sim.spawnEnemy("linieninfanterie", { x: 7, y: 0.2, z: 29 }, "front");
+    sim.spawnEnemy("schlurfer", { x: 7, y: 0.2, z: 29 }, "front");
     const bk = meta.navGraph.knoten.find((k) => k.id === "bresche-front")!;
     let minZ = Infinity;
     let durchDieBresche = false;
@@ -584,7 +584,7 @@ describe("Nacht-Sektor — Kern-Bogen-Fixes (AP4-06)", () => {
     const sim = createSim(1, sektorGreybox, {});
     // Kante offen, aber Bresche zu (kein Kollider aus) → wie Audit H1 vor dem Fix.
     sim._setKanteOffen("bresche-front", "vorfront", true);
-    sim.spawnEnemy("linieninfanterie", { x: 7, y: 0.2, z: 29 }, "front");
+    sim.spawnEnemy("schlurfer", { x: 7, y: 0.2, z: 29 }, "front");
     let durchDieBresche = false;
     for (let i = 0; i < 60 * 8; i += 1) {
       sim.tick(command(), DT);

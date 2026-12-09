@@ -5,11 +5,7 @@
 // Deterministisch: injizierte Zeit (`dt`) und `Rng`, kein Babylon/Math.random.
 import type { Vec3 } from "./math";
 import type { Rng } from "./rng";
-import {
-  linieninfanterie,
-  linieninfanterieSchnell,
-  linieninfanterieSchwer,
-} from "../data/gegner";
+import { schlurfer, laeufer, brocken } from "../data/gegner";
 
 export type WavePhase = "aufbau" | "welle" | "pause" | "reserve" | "vorbei";
 
@@ -92,9 +88,9 @@ export interface GegnerAnteil {
  * Würze. Hauptwellen und Reservewellen ziehen aus derselben Mischung.
  */
 export const GEGNER_MISCHUNG: readonly GegnerAnteil[] = [
-  { defId: linieninfanterie.id, gewicht: 60 },
-  { defId: linieninfanterieSchnell.id, gewicht: 20 },
-  { defId: linieninfanterieSchwer.id, gewicht: 20 },
+  { defId: schlurfer.id, gewicht: 60 },
+  { defId: laeufer.id, gewicht: 20 },
+  { defId: brocken.id, gewicht: 20 },
 ];
 
 /**
@@ -112,7 +108,7 @@ export function waehleGegner(rng: Rng): string {
     }
   }
   // Nur bei Rundungsrest exakt am oberen Rand erreichbar.
-  return GEGNER_MISCHUNG.at(-1)?.defId ?? linieninfanterie.id;
+  return GEGNER_MISCHUNG.at(-1)?.defId ?? schlurfer.id;
 }
 
 export interface WaveContext {

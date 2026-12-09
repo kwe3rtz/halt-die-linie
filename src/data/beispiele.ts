@@ -1,7 +1,7 @@
 // PLATZHALTER-Beispiele — je eine Instanz pro Schema-Typ, damit die Typen gegen
 // echte Werte kompilieren. KEINE Balance, keine Vollständigkeit. Zahlen grob
 // geschätzt bzw. an WAFFEN.md orientiert.
-import type { ClassDef, EnemyDef, NationTrait, WeaponDef } from "./schema";
+import type { ClassDef, NationTrait, WeaponDef } from "./schema";
 
 /** WAFFEN.md „v1-Arsenal" — die Referenzwaffe (Gewehr 98). PLATZHALTER. */
 export const langgewehrM98Stub: WeaponDef = {
@@ -50,19 +50,6 @@ export const schuetzeStub: ClassDef = {
     beschreibung:
       "Kein Flinch beim Zielen; Weakpoint-Treffer geben etwas Nachschub zurück.",
   },
-};
-
-/** KONZEPT.md §5 Tag-Roster — Basis-Gegner. PLATZHALTER. */
-export const linieninfanterieStub: EnemyDef = {
-  id: "linieninfanterie",
-  name: "Linieninfanterie",
-  mode: "tag",
-  rolle: "Basis; Feuer & Bewegung, nutzt Deckung, infiltriert Gräben.",
-  konterHaerte: "weich",
-  hp: 100,
-  tempo: 1,
-  schaden: 12,
-  verhaltensTag: "feuer-und-bewegung",
 };
 
 /** KONZEPT.md §4 / WAFFEN.md „Nationen" — Deutsches Kaiserreich. PLATZHALTER. */

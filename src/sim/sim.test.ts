@@ -268,7 +268,7 @@ describe("first-person controller — enemies", () => {
 
   it("Gegner marschiert an und fügt in Reichweite Schaden zu", () => {
     const sim = createSim(1, testWorld, {
-      enemies: [{ defId: "linieninfanterie", pos: { x: 0, y: 0, z: 3 } }],
+      enemies: [{ defId: "schlurfer", pos: { x: 0, y: 0, z: 3 } }],
     });
     expect(sim.getState().enemies.length).toBe(1);
 
@@ -280,7 +280,7 @@ describe("first-person controller — enemies", () => {
 
   it("Raycast-Feuer tötet den Gegner, er verschwindet, Nachschub steigt", () => {
     const sim = createSim(1, testWorld, {
-      enemies: [{ defId: "linieninfanterie", pos: { x: 0, y: 0, z: 4 } }],
+      enemies: [{ defId: "schlurfer", pos: { x: 0, y: 0, z: 4 } }],
     });
     expect(sim.getState().nachschub).toBe(0);
 
@@ -300,12 +300,12 @@ describe("first-person controller — enemies", () => {
   it("mehrere Gegner werden verwaltet (kein Hardcode auf 1)", () => {
     const sim = createSim(1, testWorld, {
       enemies: [
-        { defId: "linieninfanterie", pos: { x: -3, y: 0, z: 8 } },
-        { defId: "linieninfanterie", pos: { x: 3, y: 0, z: 8 } },
+        { defId: "schlurfer", pos: { x: -3, y: 0, z: 8 } },
+        { defId: "schlurfer", pos: { x: 3, y: 0, z: 8 } },
       ],
     });
     expect(sim.getState().enemies.length).toBe(2);
-    sim.spawnEnemy("linieninfanterie", { x: 0, y: 0, z: 10 });
+    sim.spawnEnemy("schlurfer", { x: 0, y: 0, z: 10 });
     expect(sim.getState().enemies.length).toBe(3);
     sim.spawnEnemy("gibtsnicht", { x: 0, y: 0, z: 1 });
     expect(sim.getState().enemies.length).toBe(3); // unbekannt -> No-op
@@ -313,7 +313,7 @@ describe("first-person controller — enemies", () => {
 
   it("Gegner-State ist eingefroren", () => {
     const sim = createSim(1, testWorld, {
-      enemies: [{ defId: "linieninfanterie", pos: { x: 0, y: 0, z: 6 } }],
+      enemies: [{ defId: "schlurfer", pos: { x: 0, y: 0, z: 6 } }],
     });
     sim.tick(command(), DT);
     const e = sim.getState().enemies[0];
@@ -422,9 +422,9 @@ describe("golden replay", () => {
     expect(s.wave.angriffskraftRest).toBe(147);
     expect(s.enemies.length).toBe(3);
     expect(s.enemies.map((e) => e.defId)).toEqual([
-      "linieninfanterie",
-      "linieninfanterie-schwer",
-      "linieninfanterie",
+      "schlurfer",
+      "brocken",
+      "schlurfer",
     ]);
     expect(s.nachschub).toBe(0);
   });
@@ -503,11 +503,11 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     expect(nach.every((e) => e.zustand === "anmarsch")).toBe(true);
     // Klassenmischung aus dem Director-Rng (AP5-06, unverändert).
     expect(nach.map((e) => e.defId)).toEqual([
-      "linieninfanterie-schwer",
-      "linieninfanterie-schnell",
-      "linieninfanterie",
-      "linieninfanterie-schwer",
-      "linieninfanterie",
+      "brocken",
+      "laeufer",
+      "schlurfer",
+      "brocken",
+      "schlurfer",
     ]);
     expect(nach[0]?.pos.x).toBeCloseTo(9.518, 2);
     expect(nach[0]?.pos.z).toBeCloseTo(56.973, 2);
@@ -535,7 +535,7 @@ describe("golden replay — die Uhr (AP4-04)", () => {
     createSim(1, sektorGreybox, {
       enemies: [
         {
-          defId: "linieninfanterie",
+          defId: "schlurfer",
           pos: { x: -7, y: -2.3, z: 21 },
           abschnitt: "front",
         },

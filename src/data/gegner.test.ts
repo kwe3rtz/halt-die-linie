@@ -1,50 +1,41 @@
 import { describe, expect, it } from "vitest";
-import {
-  gegnerDefs,
-  linieninfanterie,
-  linieninfanterieSchnell,
-  linieninfanterieSchwer,
-} from "./gegner";
+import { BASIS_TEMPO } from "../sim/enemies";
+import { brocken, gegnerDefs, laeufer, schlurfer } from "./gegner";
 
-// AP5-06: drei Klassen der Linieninfanterie als reine Statistik-Varianten.
-describe("Gegner-Defs — Klassen der Linieninfanterie (AP5-06)", () => {
-  const klassen = [
-    linieninfanterie,
-    linieninfanterieSchnell,
-    linieninfanterieSchwer,
-  ];
-
-  it("alle drei Klassen sind unter ihrer eigenen Id registriert", () => {
-    for (const def of klassen) {
-      expect(gegnerDefs[def.id]).toBe(def);
-    }
-    expect(new Set(klassen.map((k) => k.id)).size).toBe(3);
-    expect(Object.keys(gegnerDefs)).toHaveLength(3);
+// HL-02 / Design §6: Schlurfer, Läufer, Brocken.
+describe("gegnerDefs: schlurfer 100 HP 2,6 m/s 10 Schaden; laeufer 60 HP ×1,5 7 Schaden; brocken 180 HP ×0,65 16 Schaden; Schlag alle 1,1 s", () => {
+  it("Reihenfolge und Ids", () => {
+    expect(gegnerDefs.map((d) => d.id)).toEqual([
+      "schlurfer",
+      "laeufer",
+      "brocken",
+    ]);
+    expect(gegnerDefs).toEqual([schlurfer, laeufer, brocken]);
   });
 
-  it("Statistik-Varianten: gleiches Verhalten (Tag, weich, feuer-und-bewegung), nur Tempo/HP/Schaden anders", () => {
-    for (const v of [linieninfanterieSchnell, linieninfanterieSchwer]) {
-      expect(v.verhaltensTag).toBe(linieninfanterie.verhaltensTag);
-      expect(v.mode).toBe(linieninfanterie.mode);
-      expect(v.konterHaerte).toBe(linieninfanterie.konterHaerte);
-    }
+  it("Namen", () => {
+    expect(schlurfer.name).toBe("Schlurfer");
+    expect(laeufer.name).toBe("Läufer");
+    expect(brocken.name).toBe("Brocken");
   });
 
-  it("schnell = spürbar schneller, aber schwächer; schwer = spürbar langsamer, aber stärker", () => {
-    // „Spürbar" = mindestens ein Viertel Unterschied zur Basis.
-    expect(linieninfanterieSchnell.tempo).toBeGreaterThanOrEqual(
-      1.25 * linieninfanterie.tempo,
-    );
-    expect(linieninfanterieSchnell.hp).toBeLessThan(linieninfanterie.hp);
-    expect(linieninfanterieSchnell.schaden).toBeLessThan(
-      linieninfanterie.schaden,
-    );
-    expect(linieninfanterieSchwer.tempo).toBeLessThanOrEqual(
-      0.75 * linieninfanterie.tempo,
-    );
-    expect(linieninfanterieSchwer.hp).toBeGreaterThan(linieninfanterie.hp);
-    expect(linieninfanterieSchwer.schaden).toBeGreaterThan(
-      linieninfanterie.schaden,
-    );
+  it("Lebenspunkte", () => {
+    expect(gegnerDefs.map((d) => d.hp)).toEqual([100, 60, 180]);
+  });
+
+  it("Tempo in m/s (Faktor mal BASIS_TEMPO)", () => {
+    expect(schlurfer.tempo * BASIS_TEMPO).toBeCloseTo(2.6);
+    expect(laeufer.tempo * BASIS_TEMPO).toBeCloseTo(3.9);
+    expect(brocken.tempo * BASIS_TEMPO).toBeCloseTo(1.69);
+  });
+
+  it("Schaden", () => {
+    expect(gegnerDefs.map((d) => d.schaden)).toEqual([10, 7, 16]);
+  });
+
+  it("Schlag alle 1,1 s", () => {
+    for (const d of gegnerDefs) {
+      expect(d.schlagIntervall).toBe(1.1);
+    }
   });
 });
