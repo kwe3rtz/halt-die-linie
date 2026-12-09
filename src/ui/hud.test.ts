@@ -194,6 +194,25 @@ describe("hud", () => {
     expect(marker?.classList.contains("hdl-hud__hit--kill")).toBe(true);
   });
 
+  it("Kopftreffer zeigt die Kopf-Variante, ohne Treffer-Ereignis kein Marker", () => {
+    const marker = q(".hdl-hud__hit");
+    hud.update({ ...base, ereignisse: [schuss, { ...treffer, kopf: true }] });
+    expect(marker?.classList.contains("hdl-hud__hit--on")).toBe(true);
+    expect(marker?.classList.contains("hdl-hud__hit--kopf")).toBe(true);
+    expect(marker?.classList.contains("hdl-hud__hit--kill")).toBe(false);
+
+    // Körpertreffer direkt danach: keine Kopf-Klasse mehr.
+    hud.update({ ...base, ereignisse: [treffer] });
+    expect(marker?.classList.contains("hdl-hud__hit--kopf")).toBe(false);
+  });
+
+  it("zeigt den Marker auch, wenn das Treffer-Ereignis nicht im letzten Tick lag", () => {
+    const marker = q(".hdl-hud__hit");
+    // Frame-Liste mit mehreren Ticks: Treffer vorn, Schuss hinten.
+    hud.update({ ...base, ereignisse: [treffer, schuss, schuss] });
+    expect(marker?.classList.contains("hdl-hud__hit--on")).toBe(true);
+  });
+
   it("dispose entfernt den Knoten", () => {
     hud.dispose();
     expect(root()).toBeNull();

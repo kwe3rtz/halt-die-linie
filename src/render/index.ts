@@ -68,7 +68,11 @@ const GROUP_VIEWMODEL = 1;
 const GROUP_SCREENFX = 2;
 
 export interface Renderer {
-  sync(state: Readonly<SimState>, alpha: number): void;
+  sync(
+    state: Readonly<SimState>,
+    alpha: number,
+    ereignisse: readonly SimEreignis[],
+  ): void;
   dispose(): void;
 }
 
@@ -192,7 +196,6 @@ export function createRenderer(
   // genau der Bug „heller Strich quer über den Bildschirm".
   const MUZZLE_ABSTAND = 0.6;
 
-  let lastShotTick = -1;
   let effectUntil = 0;
   let tracer: LinesMesh | null = null;
 
@@ -743,7 +746,7 @@ export function createRenderer(
   let lastTick = -1;
 
   return {
-    sync: (state, alpha) => {
+    sync: (state, alpha, ereignisse) => {
       const incoming = toSnapshot(state);
       if (curr === null || state.tick !== lastTick) {
         prev = curr ?? incoming;
@@ -772,15 +775,13 @@ export function createRenderer(
       // `richtung` = Hitscan-Richtung, `nach` = Trefferpunkt/Reichweitenende) —
       // der Renderer rechnet keine eigene Herkunft aus. Läuft nach dem
       // Kamera-Update, die Weltmatrizen sind also aktuell.
-      // Übergangslösung (HL-03, Umbau folgt): letztes `schuss`-Ereignis des
-      // Ticks, je Sim-Tick höchstens einmal.
+      // Letztes `schuss`-Ereignis der Frame-Liste (Umbau folgt in HL-03).
       let shot: Extract<SimEreignis, { art: "schuss" }> | undefined;
-      for (const e of state.ereignisse) {
+      for (const e of ereignisse) {
         if (e.art === "schuss") shot = e;
       }
       const now = performance.now();
-      if (shot && state.tick !== lastShotTick) {
-        lastShotTick = state.tick;
+      if (shot) {
         effectUntil = now + SHOT_EFFECT_MS;
 
         const von = new Vector3(shot.pos.x, shot.pos.y, shot.pos.z);

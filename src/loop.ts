@@ -1,4 +1,4 @@
-import type { InputCommand, SimState } from "./sim";
+import type { InputCommand, SimEreignis, SimState } from "./sim";
 
 export const FIXED_DT = 1 / 60;
 
@@ -9,7 +9,11 @@ export interface SimLike {
 }
 
 export interface RendererLike {
-  sync: (state: Readonly<SimState>, alpha: number) => void;
+  sync: (
+    state: Readonly<SimState>,
+    alpha: number,
+    ereignisse: readonly SimEreignis[],
+  ) => void;
 }
 
 export interface InputLike {
@@ -25,6 +29,8 @@ export interface FrameInfo {
   alpha: number;
   /** Zuletzt an die Sim übergebenes Kommando. */
   command: InputCommand;
+  /** Alle Sim-Ereignisse der in diesem Frame gelaufenen Ticks, in Reihenfolge. */
+  ereignisse: readonly SimEreignis[];
 }
 
 export interface LoopOptions {
@@ -88,16 +94,26 @@ export function createLoop({
       fps = fps === 0 ? instantFps : fps * 0.9 + instantFps * 0.1;
     }
 
+    // Ein Frame kann mehrere Ticks fahren; `state.ereignisse` hält nur den
+    // letzten — deshalb hier je Tick einsammeln.
+    const ereignisse: SimEreignis[] = [];
     while (accumulator >= FIXED_DT * 1000) {
       lastCommand = input.poll();
       sim.tick(lastCommand, FIXED_DT);
       simTickCount += 1;
+      ereignisse.push(...sim.getState().ereignisse);
       accumulator -= FIXED_DT * 1000;
     }
 
     const alpha = accumulator / (FIXED_DT * 1000);
-    renderer.sync(sim.getState(), alpha);
-    onFrame?.({ simTick: simTickCount, fps, alpha, command: lastCommand });
+    renderer.sync(sim.getState(), alpha, ereignisse);
+    onFrame?.({
+      simTick: simTickCount,
+      fps,
+      alpha,
+      command: lastCommand,
+      ereignisse,
+    });
     rafId = window.requestAnimationFrame(stepFrame);
   };
 
