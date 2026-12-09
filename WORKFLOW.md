@@ -88,6 +88,21 @@ Issues mit `bereit`, `in-arbeit`, `frage`.
 diese Datei, Commit `docs(status): …`). Kein Lauf endet mit rotem `main`.
 Lagebericht zu Beginn und Abschlussbericht am Ende: siehe `CLAUDE.md`.
 
+**Stapel-Modus** (wenn Maximilian ihn ausruft, z. B. „heute so viel wie
+möglich“; zuerst am 9. Dezember 2026): Pakete dürfen auf noch ungetesteten
+Vorgängern aufbauen.
+
+- Zweig vom Zweig des Vorgängers abzweigen, nicht von `main` (bei zwei
+  Vorgängern beide hineinmergen). PR-Basis bleibt `main`, erste Zeile im PR-Text
+  zusätzlich „Baut auf #<PR> auf“. Die Vorschau enthält dann alles darunter.
+- Die Grenze von zwei PRs mit `zum-testen` gilt nicht. Nicht auf Tests warten.
+- „Bitte testen“ im PR besonders konkret: was neu ist und woran man es im Spiel
+  erkennt, in Schritten.
+- Rückmeldung zu einem unteren Paket geht vor. Nach der Korrektur den Fix in die
+  darauf aufbauenden Zweige mergen (`git merge`, kein Rebase).
+- Gemergt wird von unten nach oben und nur mit Freigabe, gestapelte PRs per
+  Merge-Commit statt Squash, damit die oberen Zweige konfliktfrei bleiben.
+
 **Maximilian macht kein Git.** Er testet den Vorschau-Link und gibt Rückmeldung,
 entweder als Kommentar im PR oder einfach im Chat mit Claude. Rückmeldung aus
 dem Chat schreibt Claude sofort als Kommentar in den PR („Rückmeldung von
