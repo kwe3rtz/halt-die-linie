@@ -65,6 +65,10 @@ export function createInput(target: HTMLElement): Input {
 
   const pressedKeys = new Set<string>();
   const pressedMouseButtons = new Set<number>();
+  // Tasten, die seit dem letzten poll() gedrückt wurden – auch wenn sie schon
+  // wieder losgelassen sind. So geht ein kurzer Klick zwischen zwei Ticks nicht
+  // verloren; die Sim wertet nur die Flanke aus.
+  const seitPollGedrueckt = new Set<number>();
   let lookDx = 0;
   let lookDy = 0;
 
@@ -80,19 +84,36 @@ export function createInput(target: HTMLElement): Input {
     // Fokusverlust: sonst „klemmt“ eine Taste, deren keyup wir nie sehen.
     pressedKeys.clear();
     pressedMouseButtons.clear();
+    seitPollGedrueckt.clear();
+  };
+
+  // Gleicht mit der Tastenmaske des Ereignisses ab: ein verpasstes mouseup
+  // (z. B. außerhalb des Fensters losgelassen) darf die Taste nicht klemmen.
+  // Nur entfernen, nie hinzufügen.
+  const gleicheTastenAb = (event: MouseEvent) => {
+    if ((event.buttons & 1) === 0) {
+      pressedMouseButtons.delete(MOUSE_BUTTON_FIRE);
+    }
+    if ((event.buttons & 2) === 0) {
+      pressedMouseButtons.delete(MOUSE_BUTTON_AIM);
+    }
   };
 
   const onMouseDown = (event: MouseEvent) => {
+    gleicheTastenAb(event);
     pressedMouseButtons.add(event.button);
+    seitPollGedrueckt.add(event.button);
   };
   const onMouseUp = (event: MouseEvent) => {
     pressedMouseButtons.delete(event.button);
+    gleicheTastenAb(event);
   };
   const onContextMenu = (event: Event) => {
     // Rechtsklick = zielen, kein Browser-Kontextmenü über dem Canvas.
     event.preventDefault();
   };
   const onMouseMove = (event: MouseEvent) => {
+    gleicheTastenAb(event);
     if (!isLocked()) {
       return;
     }
@@ -113,6 +134,7 @@ export function createInput(target: HTMLElement): Input {
       lookDx = 0;
       lookDy = 0;
       pressedMouseButtons.clear();
+      seitPollGedrueckt.clear();
     }
   };
 
@@ -145,8 +167,12 @@ export function createInput(target: HTMLElement): Input {
         },
         look: { dx: lookDx, dy: lookDy },
         buttons: {
-          fire: pressedMouseButtons.has(MOUSE_BUTTON_FIRE),
-          aim: pressedMouseButtons.has(MOUSE_BUTTON_AIM),
+          fire:
+            pressedMouseButtons.has(MOUSE_BUTTON_FIRE) ||
+            seitPollGedrueckt.has(MOUSE_BUTTON_FIRE),
+          aim:
+            pressedMouseButtons.has(MOUSE_BUTTON_AIM) ||
+            seitPollGedrueckt.has(MOUSE_BUTTON_AIM),
           sprint: pressedKeys.has(bindings.sprint),
           interact: pressedKeys.has(bindings.interact),
           ability: pressedKeys.has(bindings.ability),
@@ -156,6 +182,7 @@ export function createInput(target: HTMLElement): Input {
       };
       lookDx = 0;
       lookDy = 0;
+      seitPollGedrueckt.clear();
       return command;
     },
     setBinding: (action, code) => {
@@ -176,6 +203,7 @@ export function createInput(target: HTMLElement): Input {
       );
       pressedKeys.clear();
       pressedMouseButtons.clear();
+      seitPollGedrueckt.clear();
     },
   };
 }

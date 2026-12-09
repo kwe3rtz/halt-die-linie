@@ -17,6 +17,16 @@ function mouseMove(target: EventTarget, dx: number, dy: number): void {
   target.dispatchEvent(event);
 }
 
+// Maus-Ereignis mit Taste und Tastenmaske (`buttons`: Bit 1 = links, Bit 2 = rechts).
+function mouse(
+  target: EventTarget,
+  type: string,
+  button: number,
+  buttons: number,
+): void {
+  target.dispatchEvent(new MouseEvent(type, { button, buttons }));
+}
+
 describe("input layer", () => {
   let canvas: HTMLCanvasElement;
   let input: Input;
@@ -93,5 +103,42 @@ describe("input layer", () => {
     input.dispose();
     press(defaultBindings.moveForward);
     expect(input.poll().move).toEqual({ x: 0, y: 0 });
+  });
+
+  it("kurzer klick zwischen zwei polls ergibt genau eine schuss-flanke", () => {
+    mouse(canvas, "mousedown", 0, 1);
+    mouse(canvas, "mouseup", 0, 0);
+    expect(input.poll().buttons.fire).toBe(true);
+    expect(input.poll().buttons.fire).toBe(false);
+  });
+
+  it("gedrückt halten bleibt über mehrere polls gedrückt", () => {
+    mouse(canvas, "mousedown", 0, 1);
+    expect(input.poll().buttons.fire).toBe(true);
+    expect(input.poll().buttons.fire).toBe(true);
+    expect(input.poll().buttons.fire).toBe(true);
+    mouse(canvas, "mouseup", 0, 0);
+    expect(input.poll().buttons.fire).toBe(false);
+  });
+
+  it("verpasstes mouseup klemmt die taste nicht", () => {
+    mouse(canvas, "mousedown", 0, 1);
+    expect(input.poll().buttons.fire).toBe(true);
+    mouse(canvas, "mousemove", 0, 0);
+    expect(input.poll().buttons.fire).toBe(false);
+  });
+
+  it("blur setzt den klick-merker zurück", () => {
+    mouse(canvas, "mousedown", 0, 1);
+    mouse(canvas, "mouseup", 0, 0);
+    window.dispatchEvent(new Event("blur"));
+    expect(input.poll().buttons.fire).toBe(false);
+  });
+
+  it("kurzer rechtsklick zwischen zwei polls ergibt einmal aim", () => {
+    mouse(canvas, "mousedown", 2, 2);
+    mouse(canvas, "mouseup", 2, 0);
+    expect(input.poll().buttons.aim).toBe(true);
+    expect(input.poll().buttons.aim).toBe(false);
   });
 });
