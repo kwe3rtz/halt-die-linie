@@ -10,7 +10,7 @@ const graph: NavGraph = {
     { id: "b", pos: { x: 10, y: 0, z: 0 }, zone: "niemandsland" },
     { id: "c", pos: { x: 20, y: 0, z: 0 }, zone: "niemandsland" },
     { id: "d", pos: { x: 30, y: 0, z: 0 }, zone: "frontlinie" },
-    { id: "e", pos: { x: 15, y: 0, z: 5 }, zone: "hinterland" },
+    { id: "e", pos: { x: 15, y: 0, z: 5 }, zone: "frontlinie" },
   ],
   kanten: [
     { von: "a", nach: "b", offen: true },

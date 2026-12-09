@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "./rng";
+import { START_ANGRIFFSKRAFT } from "../data/einsatz";
 import {
   BASIS_ANZAHL,
   createWaveState,
@@ -11,7 +12,6 @@ import {
   SPAWN_INTERVALL_START,
   SPAWN_JITTER,
   spawnIntervall,
-  START_ANGRIFFSKRAFT,
   updateWave,
   waehleGegner,
   wellenGroesse,
@@ -227,9 +227,10 @@ describe("wave director — Tick-Reihenfolge & Einfrieren (AP4-06)", () => {
 });
 
 // Regressionstest gegen Audit H3: Reihenfolge wie in `createSim` (updateWave VOR
-// updateEinsatz). Fällt die Angriffskraft durch den letzten Kill exakt auf 0,
-// während das Feld im selben Tick leer wird, muss der Director trotzdem ins
-// Reserve-Regime — vorher blieb er auf `vorbei` und das Finale lief ohne Wellen.
+// updateEinsatz). Fällt die Angriffskraft exakt auf 0, während das Feld im
+// selben Tick leer wird, muss der Director trotzdem ins Reserve-Regime — vorher
+// blieb er auf `vorbei` und das Finale lief ohne Wellen. (Seit HL-02 zermürben
+// Kills nicht mehr; der Test setzt die Angriffskraft direkt.)
 describe("wave ↔ einsatz — Verdrahtungsreihenfolge (AP4-06, Audit H3)", () => {
   it("letzter Kill bricht die Angriffskraft und leert das Feld im selben Tick → reserve, nicht vorbei", async () => {
     const { createEinsatzState, updateEinsatz } = await import("./einsatz");
@@ -252,7 +253,6 @@ describe("wave ↔ einsatz — Verdrahtungsreihenfolge (AP4-06, Audit H3)", () =
           wavePhase: wave.phase,
           angriffskraftGebrochen: wave.angriffskraft <= 0,
           spawnQueueLeer: wave.spawnQueue.length === 0,
-          homeVerloren: false,
           truppAus: false,
         },
         DT,
@@ -262,11 +262,11 @@ describe("wave ↔ einsatz — Verdrahtungsreihenfolge (AP4-06, Audit H3)", () =
     for (let i = 0; i < 60 * 12; i += 1) step();
     expect(wave.phase).toBe("welle");
     expect(lebende).toBe(5);
-    // „Die Uhr": 3 Front-Kills à −2 …
+    // Angriffskraft direkt heruntergesetzt …
     wave.angriffskraft = Math.max(0, wave.angriffskraft - 6);
     lebende = 1;
     step();
-    // … und der letzte Kill zieht die Angriffskraft exakt auf 0.
+    // … und im Tick des letzten Kills liegt sie exakt auf 0.
     wave.angriffskraft = 2;
     wave.angriffskraft = Math.max(0, wave.angriffskraft - 2);
     lebende = 0;
@@ -330,18 +330,13 @@ describe("wave director — Eskalation (AP5-04)", () => {
     expect(max - min).toBeGreaterThan(0.15); // gestreut, kein Metronom
   });
 
-  it("Budget: mit Front-Zermürbung (1 je Spawn + 2 je Kill) trägt die Angriffskraft genau fünf volle Wellen", async () => {
-    const { zermuerbungProKill } = await import("./einsatz");
+  it("Budget: ohne Zermürbung (1 je Spawn) trägt die Angriffskraft genau fünf volle Wellen", () => {
     const s = createWaveState();
     const { ctx } = makeCtx(0);
     const proWelle = new Map<number, number>();
-    // Jeder Spawn stirbt sofort an der stehenden Front: −1 (Spawn) −2 (Uhr).
+    // Jeder Spawn stirbt sofort — Kills kosten nichts (HL-02), nur der Spawn.
     ctx.spawn = () => {
       proWelle.set(s.welle, (proWelle.get(s.welle) ?? 0) + 1);
-      s.angriffskraft = Math.max(
-        0,
-        s.angriffskraft - zermuerbungProKill("frontlinie", false),
-      );
     };
     runUntil(
       s,
@@ -357,7 +352,7 @@ describe("wave director — Eskalation (AP5-04)", () => {
       [5, 17],
     ]);
     expect(s.angriffskraft).toBe(0);
-    expect(START_ANGRIFFSKRAFT).toBe(150);
+    expect(START_ANGRIFFSKRAFT).toBe(55);
   });
 });
 

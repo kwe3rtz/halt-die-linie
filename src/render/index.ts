@@ -90,15 +90,13 @@ function lerpAngle(a: number, b: number, t: number): number {
 // Zonen-Farbtöne — Nacht-Palette (AP6-01, AP6-06 angehoben): entsättigt und
 // klar „Nacht", aber je Zone noch unterscheidbar (KONZEPT.md §3 Lesbarkeit) und
 // nirgends nahe Schwarz. Feindseite kalt-rötlich, Niemandsland erdig, Frontlinie
-// am hellsten (Bezugsanker), Hinterland oliv, Home-Line kühl-blau (befestigt).
+// am hellsten (Bezugsanker). Hinterland und Home-Line sind seit HL-02 geparkt.
 // AP6-06: jeder Kanal ~+0,06 — die Greybox fiel im Spieltest an lichtfernen
 // Stellen ins Schwarze; die Relativabstände (Zonen-Lesbarkeit) bleiben.
 const ZONEN_TON: Record<ZonenId, [number, number, number]> = {
   feindseite: [0.18, 0.15, 0.16],
   niemandsland: [0.19, 0.18, 0.16],
   frontlinie: [0.26, 0.25, 0.22],
-  hinterland: [0.19, 0.21, 0.18],
-  homeline: [0.18, 0.2, 0.25],
 };
 
 export function createRenderer(
@@ -511,7 +509,7 @@ export function createRenderer(
     depotDeckelMat = new StandardMaterial("depotDeckel", scene);
     depotDeckelMat.disableLighting = true;
     depotDeckelMat.emissiveColor = new Color3(0.9, 0.72, 0.25);
-    for (const ab of [meta.frontLinie, meta.homeLinie]) {
+    for (const ab of [meta.frontLinie]) {
       // Depot-Marker liegt 0,2 m über der Sohle — Kiste (0,5 hoch) steht auf.
       const kiste = MeshBuilder.CreateBox(
         `depot_${ab.id}`,
@@ -535,7 +533,7 @@ export function createRenderer(
     }
   }
 
-  // Frontlinie + Home-Line (AP4-03/06): Trümmer je aufgerissener Bresche,
+  // Frontlinie (AP4-03/06): Trümmer je aufgerissener Bresche,
   // Rauch über einer gebrochenen/verlorenen Linie. Grob — Feinschliff in AP4-05.
   interface FrontVisual {
     truemmer: Mesh[];
@@ -546,7 +544,7 @@ export function createRenderer(
   let truemmerMat: StandardMaterial | null = null;
   if (meta) {
     truemmerMat = flachMat("truemmer", 0.2, 0.18, 0.16);
-    for (const ab of [meta.frontLinie, meta.homeLinie]) {
+    for (const ab of [meta.frontLinie]) {
       const truemmer = ab.parapetBreschen.map((pos, i) => {
         // AP6-01b: flacher Schutthaufen in der Lücke (vorher ein 1,3 m hoher
         // Quader, der im Greybox wie eine umgefallene Box las). Sitzt tief in
@@ -677,10 +675,9 @@ export function createRenderer(
     // Leit-„Spines" (AP4-05) werden seit AP5-05 nicht mehr gezeichnet;
     // `meta.spineRouten` bleibt als Datenmodell (KONZEPT.md §10).
 
-    // Linien-Schilder (FRONT / HOME) an der jeweiligen Grabenlinie, Y-Billboard.
+    // Linien-Schild (FRONT) an der Grabenlinie, Y-Billboard.
     for (const [ab, text, z] of [
       [meta.frontLinie, "FRONT", meta.frontLinie.bounds.maxZ - 8] as const,
-      [meta.homeLinie, "HOME", meta.homeLinie.bounds.maxZ + 1] as const,
     ]) {
       const tex = new DynamicTexture(
         `schild_${ab.id}`,
@@ -712,11 +709,11 @@ export function createRenderer(
       leitMeshes.push(schild);
     }
 
-    // Zonen-Tore: Pylone an den Rückzugs-Übergängen (Frontlinie → Hinterland,
-    // Hinterland → Home-Line), aus den Linien-Bounds abgeleitet.
+    // Zonen-Tore: Pylone am Rückzugs-Übergang hinter der Frontlinie, aus den
+    // Linien-Bounds abgeleitet.
     const torMat = emissivMat("zonentor", [0.55, 0.53, 0.42]);
     const tore: [number, number][] = [];
-    for (const ab of [meta.frontLinie, meta.homeLinie]) {
+    for (const ab of [meta.frontLinie]) {
       const rand = Math.min(ab.bounds.maxX - 3, 30);
       const z = ab.bounds.minZ + 1;
       tore.push([-rand, z], [rand, z]);
@@ -732,21 +729,6 @@ export function createRenderer(
       pylon.isPickable = false;
       pylon.renderingGroupId = GROUP_WORLD;
       leitMeshes.push(pylon);
-    }
-
-    // Instandsetzungs-Punkte (AP6-04): niedriger leuchtender Marker je Linie.
-    const instandMat = emissivMat("instand", [0.9, 0.72, 0.25]);
-    for (const ip of meta.instandPunkte) {
-      const m = MeshBuilder.CreateBox(
-        `instand_${ip.linie}`,
-        { width: 0.6, height: 1.2, depth: 0.6 },
-        scene,
-      );
-      m.position.set(ip.pos.x, ip.pos.y + 0.6, ip.pos.z);
-      m.material = instandMat;
-      m.isPickable = false;
-      m.renderingGroupId = GROUP_WORLD;
-      leitMeshes.push(m);
     }
 
     // Nacht-Lichter (AP6-01): statische Feuertonnen / Leuchtfeuer.
@@ -832,7 +814,6 @@ export function createRenderer(
 
       syncEnemies(state.enemies, now);
       syncFront(state.front);
-      syncFront(state.home);
 
       // Schadens-Flash / Tod-Abdunkeln.
       const hp = state.player.hp;

@@ -92,7 +92,7 @@ describe("Gegner-Klassen — gemischte Welle auf dem echten Sektor (AP5-06)", ()
       graph,
       verloren: new Set<string>(),
       frontZiel: sektorGreybox.meta.frontLinie.zielKnoten,
-      homeZiel: sektorGreybox.meta.homeLinie.zielKnoten,
+      grabenZiel: sektorGreybox.meta.frontLinie.grabenZiel,
       reinfKnoten: sektorGreybox.meta.frontLinie.reinfKnoten,
       onDespawn: (e: EnemyEntity) => despawned.push(e.id),
     };

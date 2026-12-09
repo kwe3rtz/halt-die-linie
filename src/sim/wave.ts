@@ -1,11 +1,12 @@
 // Wave-Director: Gegner kommen in Wellen. Eine endliche Angriffskraft (Zähler,
-// KONZEPT.md §6) zermürbt sich mit jedem Spawn; ist sie leer und das Feld frei,
+// design.md §6) sinkt mit jedem Spawn; ist sie leer und das Feld frei,
 // gilt der Hauptangriff als „vorbei" — es sei denn, der Einsatz ist im Finale
 // (AP4-04): dann folgen kleine Reservewellen (`reserve`), bis das Finale endet.
 // Deterministisch: injizierte Zeit (`dt`) und `Rng`, kein Babylon/Math.random.
 import type { Vec3 } from "./math";
 import type { Rng } from "./rng";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
+import { START_ANGRIFFSKRAFT } from "../data/einsatz";
 
 export type WavePhase = "aufbau" | "welle" | "pause" | "reserve" | "vorbei";
 
@@ -30,13 +31,9 @@ export interface WaveState {
 
 // Alle Zahlen PLATZHALTER (Balance: KONZEPT.md §9.6). Stand AP5-04 (erste
 // echte Tuning-Iteration nach dem zweiten Spieltest — „zu wenige Gegner, keine
-// Eskalation"): Wellen starten größer, wachsen steiler, spawnen dichter, und
-// das Budget reicht für die höheren Wellen. Der Uhr-Preis je Gegner (1 je
-// Spawn + Zermürbung je Kill, `einsatz.ts`) ist unverändert — mit Front-Kills
-// (3 je Gegner) trägt die Angriffskraft fünf volle Wellen (5·8·11·14·17 = 55
-// Gegner), wer sich an die Home-Line zurückzieht (1,5 je Gegner), bekommt
-// entsprechend mehr und größere Wellen.
-export const START_ANGRIFFSKRAFT = 150;
+// Eskalation"): Wellen starten größer, wachsen steiler, spawnen dichter. Die
+// Start-Angriffskraft (= Spawn-Budget, 1 je Spawn) liegt seit HL-02 in
+// `src/data/einsatz.ts`: 55 tragen fünf volle Wellen (5·8·11·14·17 Gegner).
 const AUFBAU_DAUER = 3; // s bis Welle 1
 const PAUSE_DAUER = 3; // s zwischen Wellen (der Anmarsch dauert ohnehin ~16 s)
 /** Gegner in Welle 1. */

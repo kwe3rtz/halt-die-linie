@@ -21,6 +21,7 @@ function linie(): FrontLinie {
     bauSlots: [],
     depot: { x: 0, y: 0, z: 12 },
     zielKnoten: "front-front",
+    grabenZiel: "rl-3",
     reinfKnoten: "reinforcement-front",
     hintenKanten: [],
   };
@@ -60,7 +61,7 @@ describe("front — createFrontState", () => {
     expect(f.breschen[0]?.hp).toBeGreaterThan(0);
   });
 
-  it("brescheHpFaktor > 1 befestigt die Linie (Home-Line)", () => {
+  it("brescheHpFaktor > 1 befestigt die Linie", () => {
     const normal = createFrontState(linie());
     const fest = createFrontState(linie(), 2.5);
     expect(fest.breschen[0]?.hp ?? 0).toBeGreaterThan(

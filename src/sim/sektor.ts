@@ -9,12 +9,11 @@ import type { Vec3 } from "./math";
 import type { Aabb, LevelData } from "./collision";
 
 /**
- * Die fünf Zonen des Nacht-Sektors von der Feindseite nach hinten
- * (KONZEPT.md §3, neu gefasst 2026-09-07). Ersetzt die alten Zonen
- * `feindzone`/`labyrinth`/`verbindungsgraben`/`feld` des „H".
+ * Die drei Zonen des Grabenabschnitts von der Feindseite nach hinten
+ * (design.md §5). Hinterland und Home-Line sind seit HL-02 geparkt (§17) —
+ * alles hinter dem Niemandsland zählt als `frontlinie`.
  */
-export type ZonenId =
-  "feindseite" | "niemandsland" | "frontlinie" | "hinterland" | "homeline";
+export type ZonenId = "feindseite" | "niemandsland" | "frontlinie";
 
 export interface ZonenEintrag {
   id: ZonenId;
@@ -22,9 +21,9 @@ export interface ZonenEintrag {
 }
 
 /**
- * Eine haltbare Linie. Im Nacht-Sektor genau zwei: die Frontlinie
- * (`id: "front"`) und die Home-Line (`id: "home"`) — je **eine** Linie, die als
- * Ganzes hält oder fällt (`SektorMeta.frontLinie` / `.homeLinie`). Die
+ * Die haltbare Linie. Im Grabenabschnitt genau eine: die Frontlinie
+ * (`id: "front"`), die als Ganzes hält oder fällt (`SektorMeta.frontLinie`;
+ * die Home-Line ist seit HL-02 geparkt, design.md §17). Die
  * Rollen-Felder (`zielKnoten`, `hintenKanten`, …) lösen die alte
  * String-Ableitung (`front-${id}`, `HINTEN_KANTE[A|B|C]`, `reinforcement-${id}`)
  * ab — Ziel-Nav-Knoten, Rückkanten und Spawn-Rollen kommen aus den Daten
@@ -37,17 +36,22 @@ export interface FrontLinie {
   parapetBreschen: Vec3[];
   /** Klassen-Platzierungen (späteres Paket): Sandsäcke, MG, Draht. */
   bauSlots: Vec3[];
-  /** Kleines Nachschubdepot der Linie — Uhr-Effekt bei Verlust (AP4-04). */
+  /** Munitionskiste der Linie — bei Verlust nicht mehr verfügbar (AP5-02). */
   depot: Vec3;
   /**
    * Nav-Knoten, den anrückende Gegner ansteuern, solange die Linie hält
-   * (Frontlinie: der Frontgraben-Zielknoten; Home-Line: `home-ziel`).
+   * (der Zielknoten in der Feuernische).
    */
   zielKnoten: string;
   /**
+   * Nav-Knoten im Laufgang, den die Gegner ansteuern, sobald die Linie
+   * gefallen ist (HL-02 — ersetzt das Ziel an der Home-Line). Von dort geht es
+   * über den Graphen weiter zum Spieler.
+   */
+  grabenZiel: string;
+  /**
    * Verdeckter Verstärkungs-/Watchdog-Reloc-Knoten für die Infiltration bei
-   * Linienfall (KONZEPT.md §3 „materialisieren nie im Sichtfeld"). `""` = keiner
-   * (die Home-Line hat keine Infiltration).
+   * Linienfall (KONZEPT.md §3 „materialisieren nie im Sichtfeld"). `""` = keiner.
    */
   reinfKnoten: string;
   /**
@@ -55,19 +59,14 @@ export interface FrontLinie {
    * der Knoten davor, dessen Kante zum Bresche-Knoten aufgeht, sobald die
    * Bresche offen ist (AP4-06). Weitere Breschen bleiben reines physisches Loch
    * (Audit M7 — volle Modellierung erst im AP7-Politur-Ticket). `undefined` =
-   * kein Bresche-Nav-Zugang (Home-Line).
+   * kein Bresche-Nav-Zugang.
    */
   brescheZugang?: { bresche: string; davor: string };
   /**
    * Nav-Kanten (`[von, nach]`), die beim Fall der Linie aufgehen — die Rückwege
-   * nach hinten (AP4-03). Leer für die Home-Line (kein Weg dahinter).
+   * nach hinten (AP4-03).
    */
   hintenKanten: (readonly [string, string])[];
-}
-
-export interface HomeZugang {
-  id: string;
-  pos: Vec3;
 }
 
 /** Ein Knoten des semantischen Nav-Graphen (AP4-02). */
@@ -104,7 +103,7 @@ export type SpineSymbol = "dreieck" | "doppelstrich" | "kreis";
 
 /**
  * Eine Leit-„Spine" (Kommunikationskabel an der Grabenwand, ~Brusthöhe) von
- * der Frontlinie zur Home-Line (KONZEPT.md §3). Seit AP5-05 **nicht mehr
+ * der Frontlinie nach hinten (KONZEPT.md §3). Seit AP5-05 **nicht mehr
  * gezeichnet** (im Spieltest wirkten die Linien wie Stricke) — das Datenmodell
  * bleibt für eine spätere Lesbarkeits-Lösung (KONZEPT.md §10). Der Nacht-Sektor
  * liefert `spineRouten: []`.
@@ -115,7 +114,7 @@ export interface SpineRoute {
   /** RGB 0..1. */
   farbe: [number, number, number];
   symbol: SpineSymbol;
-  /** Polylinie in Weltkoordinaten (Front → Home). */
+  /** Polylinie in Weltkoordinaten (Front → hinten). */
   punkte: Vec3[];
 }
 
@@ -128,23 +127,10 @@ export interface SektorMeta {
    * (Audit N2).
    */
   frontLinie: FrontLinie;
-  /**
-   * Die **eine** Home-Line (AP4-04) — dieselbe `front.ts`-Maschine wie die
-   * Front, startet aber befestigt (mehr Bresche-HP). `verloren` = Einsatz
-   * verloren.
-   */
-  homeLinie: FrontLinie;
   /** Feind-Spawn-/Anmarsch-Punkte auf der Feindseite (verdeckt, KONZEPT.md §3). */
   feindAnmarsch: Vec3[];
-  /** Zugänge zur Home-Line (Kompass-Peilung / Audio-Panning). */
-  homeZugaenge: HomeZugang[];
   /** Großes Orientierungs-Landmark im Niemandsland (Beobachtungsturm-Ruine). */
   landmark: Vec3;
-  /**
-   * Instandsetzungs-Punkte (AP6-04): je Linie ein exponierter Marker, an dem
-   * eine gefallene Linie zurückerobert wird. AP6-01 liefert nur die Position.
-   */
-  instandPunkte: { linie: string; pos: Vec3 }[];
   /**
    * Statische Orientierungs-Lichter für die Nacht (AP6-01): Leuchtfeuer /
    * Feuertonnen an markanten Stellen. Der Renderer setzt je Punkt einen
@@ -157,8 +143,8 @@ export interface SektorMeta {
   spielerSpawn: Vec3[];
   /**
    * Semantischer Nav-Graph (AP4-02): von den Feind-Spawns durchs Niemandsland
-   * an die Frontlinie, nach einem Durchbruch weiter durchs Hinterland zur
-   * Home-Line. Handgepflegt (der spätere Generator erzeugt ihn mit).
+   * an die Frontlinie, nach einem Durchbruch in den Laufgang (`grabenZiel`).
+   * Handgepflegt (der spätere Generator erzeugt ihn mit).
    */
   navGraph: NavGraph;
 }
@@ -205,29 +191,24 @@ export function frontLinieAt(meta: SektorMeta, pos: Vec3): string | null {
 }
 
 /**
- * Prüft beim Laden, dass der Sektor **genau eine** wohlgeformte Front- und
- * Home-Linie mitbringt (Audit N2 — kein stiller Fallback mehr bei fehlendem /
+ * Prüft beim Laden, dass der Sektor **genau eine** wohlgeformte Frontlinie
+ * mitbringt (Audit N2 — kein stiller Fallback mehr bei fehlendem /
  * unvollständigem Eintrag). Wirft mit einer sprechenden Meldung, sonst No-op.
  * `createSim` ruft das auf, wenn ein `LevelData` eine `meta` trägt.
  */
 export function pruefeSektorMeta(meta: SektorMeta): void {
-  const pruefeLinie = (linie: FrontLinie | undefined, rolle: string): void => {
-    if (!linie || typeof linie.id !== "string" || linie.id === "") {
-      throw new Error(`Sektor-Meta: ${rolle} fehlt (genau eine erwartet).`);
-    }
-    if (!linie.bounds || !Array.isArray(linie.parapetBreschen)) {
-      throw new Error(`Sektor-Meta: ${rolle} „${linie.id}" ist unvollständig.`);
-    }
-    if (typeof linie.zielKnoten !== "string" || linie.zielKnoten === "") {
-      throw new Error(`Sektor-Meta: ${rolle} „${linie.id}" ohne zielKnoten.`);
-    }
-  };
-  pruefeLinie(meta.frontLinie, "Frontlinie");
-  pruefeLinie(meta.homeLinie, "Home-Line");
-  if (meta.frontLinie.id === meta.homeLinie.id) {
-    throw new Error(
-      `Sektor-Meta: Front- und Home-Linie teilen sich die Id „${meta.frontLinie.id}".`,
-    );
+  const linie: FrontLinie | undefined = meta.frontLinie;
+  if (!linie || typeof linie.id !== "string" || linie.id === "") {
+    throw new Error("Sektor-Meta: Frontlinie fehlt (genau eine erwartet).");
+  }
+  if (!linie.bounds || !Array.isArray(linie.parapetBreschen)) {
+    throw new Error(`Sektor-Meta: Frontlinie „${linie.id}" ist unvollständig.`);
+  }
+  if (typeof linie.zielKnoten !== "string" || linie.zielKnoten === "") {
+    throw new Error(`Sektor-Meta: Frontlinie „${linie.id}" ohne zielKnoten.`);
+  }
+  if (typeof linie.grabenZiel !== "string" || linie.grabenZiel === "") {
+    throw new Error(`Sektor-Meta: Frontlinie „${linie.id}" ohne grabenZiel.`);
   }
 }
 
@@ -243,7 +224,7 @@ export const DEPOT_REICHWEITE = 2.0;
  * Nächstes verfügbares Munitionsdepot in Reichweite (AP5-02): die Id der
  * Linie, deren `depot` höchstens `reichweite` (3D) entfernt liegt und für die
  * `verfuegbar(id)` gilt — eine gefallene Linie hat ihr Depot verloren
- * (`LinienFront.depotVerloren`, KONZEPT.md §3 „die Uhr").
+ * (`LinienFront.depotVerloren`).
  * `null`, wenn keins passt. Rein.
  */
 export function naechstesDepot(

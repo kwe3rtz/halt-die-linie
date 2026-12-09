@@ -66,7 +66,7 @@ describe("Wellen-Eskalation — Labyrinth-Durchsatz einer großen Welle", () => 
       graph,
       verloren: new Set<string>(),
       frontZiel: sektorGreybox.meta.frontLinie.zielKnoten,
-      homeZiel: sektorGreybox.meta.homeLinie.zielKnoten,
+      grabenZiel: sektorGreybox.meta.frontLinie.grabenZiel,
       reinfKnoten: sektorGreybox.meta.frontLinie.reinfKnoten,
       onDespawn: (e: EnemyEntity) => despawned.push(e.id),
     };

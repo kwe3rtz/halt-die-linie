@@ -30,8 +30,10 @@
 //    lokalen Aussparungen unter den 3 Unterständen (deren Bodenplatten dichten
 //    ab): keine Lücke, durch die eine Kapsel aus der Welt fällt (Jank-Pass).
 //
-// Der Sektor liefert genau EINE `frontLinie` (id "front") + EINE `homeLinie`
-// (id "home"). Die Rollen-Felder tragen das Nav-Wissen (AP6-02).
+// Der Sektor liefert genau EINE `frontLinie` (id "front"); die Rollen-Felder
+// tragen das Nav-Wissen (AP6-02). HL-02: Home-Line und Hinterland sind als
+// Gameplay geparkt (design.md §17) — ihre Geometrie steht noch, bis Task 4
+// den Sektor auf den Grabenabschnitt zurückbaut.
 import type { Vec3 } from "../sim/math";
 import type { Aabb, LevelBox } from "../sim/collision";
 import type {
@@ -78,8 +80,6 @@ const GRENZE_NORD = 72;
 const GRENZE_SUED = -48;
 
 // Zonen-Grenzen (lückenlose Z-Bänder über die volle Breite).
-const HOME_MAX_Z = -30;
-const HINTER_MIN_Z = -30;
 const FRONT_MIN_Z = 12;
 const FRONT_MAX_Z = 28;
 const NL_MIN_Z = 28;
@@ -885,16 +885,16 @@ function vgKnoten(): NavKnoten[] {
     if (vg.versatzX === undefined || vg.knickZ === undefined) {
       // Gerader Express-Laufgraben: gleichmäßige Kette.
       const zs = [13, 3, -9, -21, -29];
-      return zs.map((z, i) => nk(id(i + 1), vg.x, z, "hinterland", IN_GRABEN));
+      return zs.map((z, i) => nk(id(i + 1), vg.x, z, "frontlinie", IN_GRABEN));
     }
     const [zA, zB] = vg.knickZ;
     return [
-      nk(id(1), vg.x, 13, "hinterland", IN_GRABEN),
-      eng(nk(id(2), vg.x, zA, "hinterland", IN_GRABEN)),
-      eng(nk(id(3), vg.versatzX, zA, "hinterland", IN_GRABEN)),
-      eng(nk(id(4), vg.versatzX, zB, "hinterland", IN_GRABEN)),
-      eng(nk(id(5), vg.x, zB, "hinterland", IN_GRABEN)),
-      nk(id(6), vg.x, -29, "hinterland", IN_GRABEN),
+      nk(id(1), vg.x, 13, "frontlinie", IN_GRABEN),
+      eng(nk(id(2), vg.x, zA, "frontlinie", IN_GRABEN)),
+      eng(nk(id(3), vg.versatzX, zA, "frontlinie", IN_GRABEN)),
+      eng(nk(id(4), vg.versatzX, zB, "frontlinie", IN_GRABEN)),
+      eng(nk(id(5), vg.x, zB, "frontlinie", IN_GRABEN)),
+      nk(id(6), vg.x, -29, "frontlinie", IN_GRABEN),
     ];
   });
 }
@@ -963,17 +963,17 @@ const navKnoten: NavKnoten[] = [
 
   // --- Home-Line (Feind über die VG-Mündungen, die Breschen und die zwei
   //     Flankenrampen x ±29).
-  eng(nk("home-graben", 0, HOME_LUECKE_Z, "homeline", IN_GRABEN)),
-  nk("hb-w", -16, HOME_NISCHE_Z, "homeline", IN_GRABEN),
-  nk("home-ziel", 0, HOME_NISCHE_Z, "homeline", IN_GRABEN),
-  nk("hb-e", 16, HOME_NISCHE_Z, "homeline", IN_GRABEN),
-  nk("hrl-w", -16, HOME_LAUFGANG_Z, "homeline", IN_GRABEN),
-  nk("hrl-m", 0, HOME_LAUFGANG_Z, "homeline", IN_GRABEN),
-  nk("hrl-e", 16, HOME_LAUFGANG_Z, "homeline", IN_GRABEN),
-  eng(nk("hrl-a", -8, HOME_LAUFGANG_Z, "homeline", IN_GRABEN)),
-  eng(nk("hrl-b", 8, HOME_LAUFGANG_Z, "homeline", IN_GRABEN)),
-  eng(nk("home-w", -HOME_FLANKE_X, -39, "homeline", IN_GRABEN)),
-  eng(nk("home-e", HOME_FLANKE_X, -39, "homeline", IN_GRABEN)),
+  eng(nk("home-graben", 0, HOME_LUECKE_Z, "frontlinie", IN_GRABEN)),
+  nk("hb-w", -16, HOME_NISCHE_Z, "frontlinie", IN_GRABEN),
+  nk("home-ziel", 0, HOME_NISCHE_Z, "frontlinie", IN_GRABEN),
+  nk("hb-e", 16, HOME_NISCHE_Z, "frontlinie", IN_GRABEN),
+  nk("hrl-w", -16, HOME_LAUFGANG_Z, "frontlinie", IN_GRABEN),
+  nk("hrl-m", 0, HOME_LAUFGANG_Z, "frontlinie", IN_GRABEN),
+  nk("hrl-e", 16, HOME_LAUFGANG_Z, "frontlinie", IN_GRABEN),
+  eng(nk("hrl-a", -8, HOME_LAUFGANG_Z, "frontlinie", IN_GRABEN)),
+  eng(nk("hrl-b", 8, HOME_LAUFGANG_Z, "frontlinie", IN_GRABEN)),
+  eng(nk("home-w", -HOME_FLANKE_X, -39, "frontlinie", IN_GRABEN)),
+  eng(nk("home-e", HOME_FLANKE_X, -39, "frontlinie", IN_GRABEN)),
 ];
 
 const auf = (von: string, nach: string): NavKante => ({
@@ -1086,7 +1086,10 @@ const navGraph: NavGraph = { knoten: navKnoten, kanten: navKanten };
 // ---------------------------------------------------------------------------
 
 const meta: SektorMeta = {
-  // Lückenlose Z-Bänder über die volle Breite (Feindseite nach hinten).
+  // Lückenlose Z-Bänder über die volle Breite (Feindseite nach hinten). Seit
+  // HL-02 gibt es kein Hinterland und keine Home-Line mehr (design.md §17):
+  // alles hinter dem Niemandsland zählt als `frontlinie`, bis Task 4 die
+  // Geometrie auf den Grabenabschnitt zurückbaut.
   zonen: [
     {
       id: "feindseite",
@@ -1098,15 +1101,7 @@ const meta: SektorMeta = {
     },
     {
       id: "frontlinie",
-      bounds: aabb(-GRENZE_X, FRONT_MIN_Z, GRENZE_X, FRONT_MAX_Z),
-    },
-    {
-      id: "hinterland",
-      bounds: aabb(-GRENZE_X, HINTER_MIN_Z, GRENZE_X, FRONT_MIN_Z),
-    },
-    {
-      id: "homeline",
-      bounds: aabb(-GRENZE_X, GRENZE_SUED, GRENZE_X, HOME_MAX_Z),
+      bounds: aabb(-GRENZE_X, GRENZE_SUED, GRENZE_X, FRONT_MAX_Z),
     },
   ],
   frontLinie: {
@@ -1121,52 +1116,21 @@ const meta: SektorMeta = {
     // Depot im Laufgang hinter der zweiten Nische (aus der Schusslinie).
     depot: { x: -3, y: IN_GRABEN, z: LAUFGANG_Z },
     zielKnoten: "front-front",
+    // Nach dem Fall der Front: der Laufgang direkt hinter der „Pumpenstand"-
+    // Nische (x 7) — kein Engstellen-Knoten, damit der Gegner dort ankommt.
+    grabenZiel: "rl-3",
     reinfKnoten: "reinforcement-front",
     brescheZugang: { bresche: "bresche-front", davor: "vorfront" },
     hintenKanten: VGS.map(
       (vg) => [`parados-${vg.id}`, `vg-${vg.id}1`] as const,
     ),
   },
-  homeLinie: {
-    id: "home",
-    // Enger als das Zonen-Band (z −48…−30): der eigentliche Home-Graben
-    // (Brustwehr z −32 … Rückwand z −42,2). Die Unterstände dahinter zählen
-    // nicht als „Linie" (Druck / „gehalten" / Gegner-an-Linie).
-    bounds: aabb(
-      -GRENZE_X,
-      HOME_RUECK_AUSSEN,
-      GRENZE_X,
-      HOME_BW_Z0 + HOME_BW_DICKE,
-    ),
-    parapetBreschen: BRESCHEN_HOME,
-    bauSlots: [
-      { x: -8, y: IN_GRABEN, z: HOME_NISCHE_Z },
-      { x: 8, y: IN_GRABEN, z: HOME_NISCHE_Z },
-    ],
-    depot: { x: -5, y: IN_GRABEN, z: HOME_LAUFGANG_Z },
-    zielKnoten: "home-ziel",
-    reinfKnoten: "",
-    hintenKanten: [],
-  },
   feindAnmarsch: [
     { x: -18, y: AUF_FELD, z: 60 },
     { x: 0, y: AUF_FELD, z: 61 },
     { x: 18, y: AUF_FELD, z: 60 },
   ],
-  homeZugaenge: [
-    { id: "mitte", pos: { x: 0, y: IN_GRABEN, z: HOME_LUECKE_Z } },
-    { id: "west", pos: { x: -HOME_FLANKE_X, y: IN_GRABEN, z: -39 } },
-    { id: "ost", pos: { x: HOME_FLANKE_X, y: IN_GRABEN, z: -39 } },
-  ],
   landmark: { x: -9, y: 0, z: 39 },
-  instandPunkte: [
-    {
-      linie: "front",
-      pos: { x: BRESCHEN_FRONT[0]!.x, y: IN_GRABEN, z: NISCHE_Z },
-    },
-    // Seitlich im Home-Laufgang — nicht mittig vor dem Unterstands-Schacht.
-    { linie: "home", pos: { x: 5, y: IN_GRABEN, z: HOME_LAUFGANG_Z } },
-  ],
   // Statische Orientierungs-Lichter für die Nacht (Petroleum-Laternen auf der
   // Grabensohle bzw. dem Feld) — je Zone mindestens eins in Reichweite
   // (Jank-Pass „Licht-Extreme": keine ganz dunkle Zone; y sitzt am Boden, keine

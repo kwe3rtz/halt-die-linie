@@ -1,7 +1,7 @@
 // Direktionales Audio (AP4-05, minimal) — reiner Client, **außerhalb der Sim**.
 // Darf `window` / `AudioContext` benutzen, importiert aus `src/sim` nur Typen und
 // liest den State. Reagiert auf strategische Sim-Ereignisse:
-//   - Linie verloren  → Signalhorn aus Richtung Home-Line (Panning)
+//   - Linie verloren  → Signalhorn aus Richtung der Munitionskiste (Panning)
 //   - Phase `finale`   → Signalhorn + Truppen-Ruf
 // Platzhalter-Töne (Oszillatoren), stummschaltbar (Taste `T`), Default leise.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
@@ -9,7 +9,7 @@
 import type { SimState } from "../sim";
 
 export type AudioEreignis =
-  { typ: "linie-verloren"; id: string; heim: boolean } | { typ: "finale" };
+  { typ: "linie-verloren"; id: string } | { typ: "finale" };
 
 /**
  * Vergleicht zwei States und liefert die hörbaren Ereignisse. Rein — kein Audio,
@@ -23,20 +23,12 @@ export function beobachteEreignisse(
   if (!prev) {
     return out;
   }
-  const wurdeVerloren = (
-    vor: Readonly<SimState>["front"],
-    jetzt: Readonly<SimState>["front"],
-    heim: boolean,
-  ): void => {
-    for (const f of jetzt) {
-      const alt = vor.find((x) => x.id === f.id);
-      if (f.zustand === "verloren" && alt && alt.zustand !== "verloren") {
-        out.push({ typ: "linie-verloren", id: f.id, heim });
-      }
+  for (const f of next.front) {
+    const alt = prev.front.find((x) => x.id === f.id);
+    if (f.zustand === "verloren" && alt && alt.zustand !== "verloren") {
+      out.push({ typ: "linie-verloren", id: f.id });
     }
-  };
-  wurdeVerloren(prev.front, next.front, false);
-  wurdeVerloren(prev.home, next.home, true);
+  }
   if (prev.einsatz.phase !== "finale" && next.einsatz.phase === "finale") {
     out.push({ typ: "finale" });
   }
@@ -67,7 +59,8 @@ export interface Audio {
     next: Readonly<SimState>,
     playerPos: { x: number; z: number },
     yaw: number,
-    homePos: { x: number; z: number },
+    /** Munitionskiste (`frontLinie.depot`) — Peilziel fürs Panning. */
+    kistePos: { x: number; z: number },
   ): void;
   setStumm(stumm: boolean): void;
   dispose(): void;
@@ -153,9 +146,9 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
   win.addEventListener("keydown", onKeyDown);
 
   return {
-    beobachte: (prev, next, playerPos, yaw, homePos) => {
+    beobachte: (prev, next, playerPos, yaw, kistePos) => {
       for (const ev of beobachteEreignisse(prev, next)) {
-        const pan = panFuerPeilung(relPeilung(playerPos, yaw, homePos));
+        const pan = panFuerPeilung(relPeilung(playerPos, yaw, kistePos));
         if (ev.typ === "linie-verloren") {
           signalhorn(pan);
         } else {

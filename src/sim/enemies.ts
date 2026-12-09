@@ -1,9 +1,9 @@
 // Gegner-Simulation: Liste von Entitäten, Anmarsch, Nahkampf.
 // AP2: gerader Weg auf den Spieler. AP4-02: Wegpunkt-Folgen entlang des
 // semantischen Nav-Graphen (src/sim/navgraph.ts) — durchs Niemandsland an die
-// Front, nach einem Durchbruch Richtung Home. In Nahkampf-Reichweite + Sicht
+// Front, nach einem Durchbruch in den Laufgang (HL-02). In Nahkampf-Reichweite + Sicht
 // (oder am Zielknoten) greift wieder das direkte Anmarsch-/Nahkampf-Verhalten.
-// Die Ziel-Nav-Knoten (`frontZiel`/`homeZiel`) und der verdeckte Reloc-Knoten
+// Die Ziel-Nav-Knoten (`frontZiel`/`grabenZiel`) und der verdeckte Reloc-Knoten
 // (`reinfKnoten`) kommen aus den Sektor-Metadaten (AP6-02, Audit H2) — keine
 // String-Ableitung aus einer Abschnitts-Id mehr.
 // Deterministisch, kein Babylon/Math.random.
@@ -114,15 +114,15 @@ const KNIE = 0.3;
 /** Nav-Kontext, den `updateEnemies` je Tick bekommt (fehlt → gerader Weg). */
 export interface NavKontext {
   graph: NavGraph;
-  /** Linien-Ids, die als „verloren" gelten → Gegner fluten zur Home-Line. */
+  /** Linien-Ids, die als „verloren" gelten → Gegner fluten in den Laufgang. */
   verloren: ReadonlySet<string>;
   /**
    * Nav-Knoten, den ein Gegner ansteuert, solange „seine" Linie hält
    * (`SektorMeta.frontLinie.zielKnoten` — Audit H2, keine String-Ableitung).
    */
   frontZiel: string;
-  /** Nav-Knoten bei verlorener Linie (`SektorMeta.homeLinie.zielKnoten`). */
-  homeZiel: string;
+  /** Nav-Knoten bei verlorener Linie (`SektorMeta.frontLinie.grabenZiel`). */
+  grabenZiel: string;
   /**
    * Verdeckter Verstärkungs-/Watchdog-Reloc-Knoten (`frontLinie.reinfKnoten`).
    * `""` = keiner → Watchdog-Relokation entfällt, Despawn folgt.
@@ -209,11 +209,11 @@ export function damageEnemy(
 
 /**
  * Ziel-Knoten-Id eines Gegners: `nav.frontZiel`, solange „seine" Linie steht,
- * sonst `nav.homeZiel` (Linie verloren). Beide kommen aus den Sektor-Metadaten
+ * sonst `nav.grabenZiel` (Linie verloren). Beide kommen aus den Sektor-Metadaten
  * (AP6-02, Audit H2) — kein `front-<abschnitt>` mehr.
  */
 function zielKnoten(e: EnemyEntity, nav: NavKontext): string {
-  return nav.verloren.has(e.abschnitt) ? nav.homeZiel : nav.frontZiel;
+  return nav.verloren.has(e.abschnitt) ? nav.grabenZiel : nav.frontZiel;
 }
 
 /**

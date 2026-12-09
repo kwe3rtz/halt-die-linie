@@ -3,7 +3,7 @@ import { createSim, type InputCommand, type LevelData } from "./index";
 import { add, dirFromYawPitch, length, scale, vec3 } from "./math";
 import { createRng } from "./rng";
 import { sektorGreybox } from "../data/sektor";
-import { START_ANGRIFFSKRAFT } from "./wave";
+import { START_ANGRIFFSKRAFT } from "../data/einsatz";
 
 const DT = 1 / 60;
 
@@ -419,7 +419,9 @@ describe("golden replay", () => {
     // Wert aus dem Director-Rng, dadurch fallen Spawnpunkt- und Jitter-Würfe
     // anders — im 6-s-Fenster jetzt 3 Spawns (AP5-04: 2 → 148). Die Spieler-
     // Werte oben sind unverändert (eigene Rng-Ströme, keine Sim-Regel geändert).
-    expect(s.wave.angriffskraftRest).toBe(147);
+    // HL-02: Start-Angriffskraft 150 → 55 (Datenwert in `src/data/einsatz.ts`)
+    // — exakt −95, weiter 3 Spawns: 55 − 3 = 52. Alles andere bitgleich.
+    expect(s.wave.angriffskraftRest).toBe(52);
     expect(s.enemies.length).toBe(3);
     expect(s.enemies.map((e) => e.defId)).toEqual([
       "schlurfer",
@@ -468,20 +470,24 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // Spieler-Spawn und Feind-Anmarschpunkte liegen anders.
     //
     // Die Sim-**Regeln** sind unverändert und stehen hier unverändert im Anker:
-    // Wellenkurve (welle 1), Angriffskraft-Abbau 150 − 5 Spawns = 145,
+    // Wellenkurve (welle 1), Angriffskraft-Abbau 5 Spawns (Start damals 150),
     // Klassenmischung aus dem Director-Rng, Zielknoten aller Wellengegner
     // `front-front`, Linie `"front"`, Zustand `anmarsch`, Einsatzphase.
     //
     // Gegenprobe (AP6-01b-Disziplin): Determinismus-Doppellauf (Test oben, per
     // Wegwerf-Skript zusätzlich mit `JSON.stringify` bestätigt) · voller
     // Headless-Einsatz Seed 1/2/7 → gewonnen, Wellen 5·8·11·14·17, 0 Despawns
-    // (`wave-eskalation.test.ts` deckt Seed 1 als Test ab) · Uhr-Kill-Probe
-    // unten bitgleich (148/149).
+    // (`wave-eskalation.test.ts` deckt Seed 1 als Test ab).
+    //
+    // HL-02: Start-Angriffskraft 150 → 55 (Datenwert, `src/data/einsatz.ts`;
+    // ohne Zermürbung ist sie reines Spawn-Budget). Der Anker sinkt dadurch
+    // exakt um 95 (55 − 5 Spawns = 50) — Regel und alle übrigen Werte
+    // unverändert. Home-Line geparkt → `s.home` entfällt.
     expect(s.tick).toBe(600);
     expect(s.player.pos.x).toBeCloseTo(0.6891, 3);
     expect(s.player.pos.z).toBeCloseTo(17.3798, 3);
     expect(s.wave.welle).toBe(1);
-    expect(s.wave.angriffskraftRest).toBe(145); // 150 − 5 Spawns
+    expect(s.wave.angriffskraftRest).toBe(50); // 55 − 5 Spawns
     expect(s.nachschub).toBe(0);
 
     expect(s.enemies.length).toBe(5);
@@ -515,55 +521,8 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     expect(s.front.map((f) => f.id)).toEqual(["front"]);
     expect(s.front.map((f) => f.zustand)).toEqual(["stabil"]);
     expect(s.front.every((f) => f.breschenOffen === 0)).toBe(true);
-    expect(s.home.map((f) => f.id)).toEqual(["home"]);
     expect(s.einsatz.phase).toBe("wellen");
     expect(s.einsatz.ergebnis).toBe("offen");
     expect(s.einsatz.finaleRest).toBe(0);
-  });
-});
-
-// Golden-/Replay-Anker für „die Uhr" (AP4-04): ein Kill an der Frontlinie
-// zermürbt die Angriffskraft stärker als an einer gefallenen Front.
-describe("golden replay — die Uhr (AP4-04)", () => {
-  // AP6-01d (nur das Setup wandert): Seed 1 spawnt jetzt im Laufgang vor der
-  // zweiten Feuernische (−7 · 18,2); der Gegner steht direkt davor (+Z) in der
-  // Nische, auf der neuen Sohle (−2,7). Die **Uhr-Regel ist bitgleich** — die
-  // beiden `angriffskraftRest`-Anker unten (148 stehende / 149 gefallene Front)
-  // sind gegenüber AP6-01b unverändert. Gegenprobe: der Determinismus-Test
-  // oben.
-  const bau = () =>
-    createSim(1, sektorGreybox, {
-      enemies: [
-        {
-          defId: "schlurfer",
-          pos: { x: -7, y: -2.3, z: 21 },
-          abschnitt: "front",
-        },
-      ],
-    });
-  const feuere = (sim: ReturnType<typeof createSim>) => {
-    for (let i = 0; i < 500; i += 1)
-      sim.tick(command({ fire: i % 40 < 2 }), DT);
-  };
-
-  it("ist deterministisch", () => {
-    const a = bau();
-    const b = bau();
-    feuere(a);
-    feuere(b);
-    expect(a.getState()).toEqual(b.getState());
-  });
-
-  it("trifft den Uhr-Golden-Anker", () => {
-    const steht = bau();
-    feuere(steht);
-    expect(steht.getState().nachschub).toBe(5); // genau ein Kill
-    expect(steht.getState().wave.angriffskraftRest).toBe(148); // 150 − 1*2
-
-    const fiel = bau();
-    fiel._setLinieVerloren("front", true);
-    feuere(fiel);
-    expect(fiel.getState().nachschub).toBe(5);
-    expect(fiel.getState().wave.angriffskraftRest).toBe(149); // 150 − 1*1
   });
 });

@@ -12,17 +12,10 @@ import type { SimState } from "../sim";
 type Zust = "stabil" | "bedraengt" | "gebrochen" | "verloren";
 const st = (
   front: [string, Zust][],
-  home: [string, Zust][],
   phase: SimState["einsatz"]["phase"] = "wellen",
 ): SimState =>
   ({
     front: front.map(([id, zustand]) => ({
-      id,
-      zustand,
-      breschenOffen: 0,
-      breschen: [],
-    })),
-    home: home.map(([id, zustand]) => ({
       id,
       zustand,
       breschenOffen: 0,
@@ -54,32 +47,24 @@ describe("audio — reine Helfer", () => {
 
 describe("audio — beobachteEreignisse", () => {
   it("erster Frame (prev undefined) meldet nichts", () => {
-    expect(
-      beobachteEreignisse(undefined, st([["front", "stabil"]], [])),
-    ).toEqual([]);
+    expect(beobachteEreignisse(undefined, st([["front", "stabil"]]))).toEqual(
+      [],
+    );
   });
 
   it("Frontlinie → verloren meldet ein Ereignis (einmalig)", () => {
-    const a = st([["front", "gebrochen"]], []);
-    const b = st([["front", "verloren"]], []);
+    const a = st([["front", "gebrochen"]]);
+    const b = st([["front", "verloren"]]);
     expect(beobachteEreignisse(a, b)).toEqual([
-      { typ: "linie-verloren", id: "front", heim: false },
+      { typ: "linie-verloren", id: "front" },
     ]);
     // schon verloren → kein erneutes Ereignis
     expect(beobachteEreignisse(b, b)).toEqual([]);
   });
 
-  it("Home-Line → verloren wird als heim=true gemeldet", () => {
-    const a = st([], [["home", "bedraengt"]]);
-    const b = st([], [["home", "verloren"]]);
-    expect(beobachteEreignisse(a, b)).toEqual([
-      { typ: "linie-verloren", id: "home", heim: true },
-    ]);
-  });
-
   it("Übergang in die Phase 'finale' meldet ein Ereignis", () => {
-    const a = st([], [], "wellen");
-    const b = st([], [], "finale");
+    const a = st([], "wellen");
+    const b = st([], "finale");
     expect(beobachteEreignisse(a, b)).toEqual([{ typ: "finale" }]);
     expect(beobachteEreignisse(b, b)).toEqual([]);
   });
@@ -137,30 +122,24 @@ describe("audio — createAudio (gemocktes WebAudio)", () => {
   });
 
   const spieler = { x: 0, z: 13 };
-  const home = { x: 0, z: -20 }; // genau hinter dem Spieler (yaw 0)
+  const kiste = { x: 0, z: -20 }; // genau hinter dem Spieler (yaw 0)
 
-  it("spielt bei Abschnittsverlust ein Signal, gepannt Richtung Home", () => {
-    const prev = st([["front", "gebrochen"]], []);
-    const next = st([["front", "verloren"]], []);
-    // yaw = π/2: Spieler blickt nach +X (Ost), Home liegt südlich → rechts → pan +.
-    audio.beobachte(prev, next, spieler, Math.PI / 2, home);
+  it("spielt bei Abschnittsverlust ein Signal, gepannt Richtung Munitionskiste", () => {
+    const prev = st([["front", "gebrochen"]]);
+    const next = st([["front", "verloren"]]);
+    // yaw = π/2: Spieler blickt nach +X (Ost), Kiste liegt südlich → rechts → pan +.
+    audio.beobachte(prev, next, spieler, Math.PI / 2, kiste);
     expect(panners.length).toBeGreaterThan(0);
     expect(panners[0]?.pan.value).toBeGreaterThan(0);
 
     panners.length = 0;
-    // yaw = -π/2: Spieler blickt nach -X (West), Home südlich → links → pan −.
-    audio.beobachte(prev, next, spieler, -Math.PI / 2, home);
+    // yaw = -π/2: Spieler blickt nach -X (West), Kiste südlich → links → pan −.
+    audio.beobachte(prev, next, spieler, -Math.PI / 2, kiste);
     expect(panners[0]?.pan.value).toBeLessThan(0);
   });
 
   it("spielt beim Finale-Übergang (Signal + Truppen-Ruf)", () => {
-    audio.beobachte(
-      st([], [], "wellen"),
-      st([], [], "finale"),
-      spieler,
-      0,
-      home,
-    );
+    audio.beobachte(st([], "wellen"), st([], "finale"), spieler, 0, kiste);
     // Signalhorn (2 Töne) + Truppen-Ruf → mind. 3 Panner-Knoten.
     expect(panners.length).toBeGreaterThanOrEqual(3);
   });
@@ -168,11 +147,11 @@ describe("audio — createAudio (gemocktes WebAudio)", () => {
   it("stummgeschaltet erzeugt keinen AudioContext / kein Signal", () => {
     audio.setStumm(true);
     audio.beobachte(
-      st([["front", "gebrochen"]], []),
-      st([["front", "verloren"]], []),
+      st([["front", "gebrochen"]]),
+      st([["front", "verloren"]]),
       spieler,
       0,
-      home,
+      kiste,
     );
     expect(ctxCount).toBe(0);
     expect(panners.length).toBe(0);

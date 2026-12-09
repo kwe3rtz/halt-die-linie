@@ -59,8 +59,9 @@ den State pro Frame, pollen nichts.
 darf `window` / `AudioContext`, importiert aus `src/sim` nur Typen und liest den
 State). `createAudio()` diffed den State frame-zu-frame (`beobachteEreignisse` —
 rein) und spielt Platzhalter-Töne (Oszillatoren) auf strategische Ereignisse:
-`AudioEreignis` `linie-verloren` → **Signalhorn aus Richtung Home-Line**
-(StereoPanner, `panFuerPeilung(relPeilung(...))`), Phase `finale` → Signalhorn +
+`AudioEreignis` `linie-verloren` → **Signalhorn aus Richtung der
+Munitionskiste** (`frontLinie.depot`, seit HL-02; StereoPanner,
+`panFuerPeilung(relPeilung(...))`), Phase `finale` → Signalhorn +
 Truppen-Ruf. Default leise, stummschaltbar mit **T**. Eine Callout-Grammatik
 über die realen Linien-/Zonennamen kommt mit dem VO-Paket (AP7) — die alten
 Platzhalter-Konstanten sind mit AP6-02 raus.
@@ -88,8 +89,9 @@ Platzhalter-Konstanten sind mit AP6-02 raus.
   Spielerposition (+ Augenhöhe) und Rotation aus `yaw`/`pitch` — kein
   `attachControl`, die Sim ist die Wahrheit. Mit `meta` (Sektor): Zonen-Material
   je Box (`zoneAt`), Landmark-Pfosten, `syncFront` (Trümmer/Rauch je Linie,
-  AP4-03), FRONT/HOME-Schilder (`DynamicTexture`), Zonen-Tore an den zwei
-  Rückzugs-Übergängen, geschärfte Zonen-Farbtöne. Die Leit-„Spines" aus
+  AP4-03), FRONT-Schild (`DynamicTexture`), Zonen-Tore am Rückzugs-Übergang
+  hinter der Front, geschärfte Zonen-Farbtöne (seit HL-02 nur noch die
+  Frontlinie — HOME-Schild, Home-Depot/-Trümmer und Instand-Marker sind raus). Die Leit-„Spines" aus
   AP4-05 (`meta.spineRouten`: Farb-Polylinie + Pfosten + geometrische Symbole
   je Route) werden seit AP5-05 nicht mehr gezeichnet — nur noch Datenmodell.
   Gegner: eine Kapsel je Id (Hitbox = Sichtbares), Tönung je `defId`
@@ -118,7 +120,8 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   deterministisch), `naechsterKnoten`, `imSichtkegel`. Der `SektorMeta.navGraph`
   ist handgepflegt in `src/data/sektor.ts`. `updateEnemies` bekommt einen
   optionalen `nav`-Kontext: damit folgen Gegner Wegpunkten (Anmarsch →
-  Niemandsland → Front, nach Durchbruch → Home), ohne = gerader Weg wie bisher.
+  Niemandsland → Front, nach Durchbruch → `frontLinie.grabenZiel` im Laufgang,
+  HL-02), ohne = gerader Weg wie bisher.
   Neuberechnung
   nur bei Zielwechsel. `createSim` arbeitet auf einer Graph-Kopie (die
   exportierte `sektorGreybox` bleibt unmutiert).
@@ -128,28 +131,27 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   (ungehalten sinkt die Bresche-HP, bei 0 offen). Erholung nur eine Stufe
   zurück Richtung `stabil`, nie aus `verloren`. `updateFront(f, ctx, dt)` ist
   rein/in-place und schreibt **eine** Linie fort — `createSim` ruft es je Tick
-  **zweimal** (Frontlinie, dann Home-Line; `ctx.linie` sagt welche, die
-  Home-Line startet befestigt, `createFrontState(linie, faktor)`). Der
+  für die Frontlinie (seit HL-02 die einzige Linie). Der
   `onVerloren(id)`-Callback verdrahtet in `createSim` das AP4-02-Verhalten
   (Nav-Kanten nach hinten aus `frontLinie.hintenKanten`, Infiltrations-Spawn am
   `reinfKnoten`, Depot verloren); eine offene Bresche öffnet zusätzlich den
-  `frontLinie.brescheZugang` (`vorfront ↔ bresche-front`). `SimState.front` /
-  `SimState.home` sind Ein-Element-Listen (Zustand + offene Breschen) fürs
-  HUD/Render. Sim-Eingänge: `rueckerobern(id)` (`verloren → gebrochen`, nur bei
-  leerer Linie) und der Testeingang `_setLinieVerloren("front" | "home", bool)`
-  (dünn über der Maschine, erzwingt den Endzustand).
+  `frontLinie.brescheZugang` (`vorfront ↔ bresche-front`). `SimState.front`
+  ist eine Ein-Element-Liste (Zustand + offene Breschen) fürs HUD/Render.
+  Testeingang `_setLinieVerloren("front", bool)` (dünn über der Maschine,
+  erzwingt den Endzustand). `SimState.home` und `rueckerobern` sind seit HL-02
+  geparkt (design.md §17).
 - `src/sim/einsatz.ts` (AP4-04) — der Einsatzbogen über dem Wave-Director:
   `aufbau → wellen → finale → vorbei` mit `ergebnis: offen | gewonnen | verloren`.
   Ist die endliche `wave.angriffskraft` gebrochen und die Spawn-Queue leer, läuft
   im `finale` ein fester Countdown („Entsatz in N s"); abgelaufen → `gewonnen`,
   dann wartet die Maschine auf `entscheide("extrahieren" | "verlaengern")`
-  (verlängern = zweiter, kürzerer Countdown, `reserveStufe++`). Home-Line
-  `verloren` **oder** `truppAus` → `verloren`, in jeder Phase.
-  **Die Uhr:** `zermuerbungProKill(zone, verloren)` — jeder Kill zieht
-  zusätzlich Angriffskraft ab, je Todeszone (`frontlinie` am meisten, `homeline`
-  am wenigsten; eine schon verlorene Frontlinie zählt wie offenes Feld).
-  `createSim` ruft das im tödlichen Treffer. `SimState.einsatz`
-  (`phase / finaleRest / ergebnis`).
+  (verlängern = zweiter, kürzerer Countdown, `reserveStufe++`). `truppAus` →
+  `verloren`, in jeder Phase. `SimState.einsatz` (`phase / finaleRest /
+ergebnis`). **HL-02:** die Zermürbungs-Uhr (`zermuerbungProKill`) und der
+  Verlust über die Home-Line sind geparkt (design.md §17, Geschichte in git) —
+  Kills ziehen keine Angriffskraft mehr ab. `START_ANGRIFFSKRAFT` (55 = fünf
+  volle Wellen 5·8·11·14·17) liegt in `src/data/einsatz.ts` und ist reines
+  Spawn-Budget.
 - `src/sim/wave.ts` (AP4-04) — neue Phase `reserve`: statt `vorbei` schaltet der
   Director im Finale (`ctx.finale`) auf kleine Nachschub-Reservewellen
   (`RESERVE_*`, mit `ctx.reserveStufe` skaliert); `ctx.finale` false → `vorbei`.

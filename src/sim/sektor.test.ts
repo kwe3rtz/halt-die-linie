@@ -66,57 +66,46 @@ describe("Nacht-Sektor — Wohlgeformtheit", () => {
     }
   });
 
-  it("führt die fünf Zonen als lückenlose Z-Bänder mit gültigen Bounds", () => {
+  it("führt die drei Zonen als lückenlose Z-Bänder mit gültigen Bounds", () => {
     expect(meta.zonen.map((z) => z.id).sort()).toEqual(
-      [
-        "feindseite",
-        "frontlinie",
-        "hinterland",
-        "homeline",
-        "niemandsland",
-      ].sort(),
+      ["feindseite", "frontlinie", "niemandsland"].sort(),
     );
     for (const z of meta.zonen) {
       expect(z.bounds.maxX).toBeGreaterThan(z.bounds.minX);
       expect(z.bounds.maxZ).toBeGreaterThan(z.bounds.minZ);
     }
-    // Lückenlos von der Home-Line bis zur Feindseite (Bänder stoßen aneinander).
+    // Lückenlos von hinten bis zur Feindseite (Bänder stoßen aneinander).
     const nachZ = [...meta.zonen].sort((a, b) => a.bounds.minZ - b.bounds.minZ);
     for (let i = 1; i < nachZ.length; i += 1) {
       expect(nachZ[i]!.bounds.minZ).toBeCloseTo(nachZ[i - 1]!.bounds.maxZ, 3);
     }
   });
 
-  it("hat GENAU eine Frontlinie und eine Home-Line, je mit Bresche, Depot, Bau-Slot, Rollen-Feldern", () => {
-    expect(meta.frontLinie.id).toBe("front");
-    expect(meta.homeLinie.id).toBe("home");
-    for (const a of [meta.frontLinie, meta.homeLinie]) {
-      expect(a.bounds.maxX).toBeGreaterThan(a.bounds.minX);
-      expect(a.parapetBreschen.length).toBeGreaterThanOrEqual(1);
-      expect(a.bauSlots.length).toBeGreaterThanOrEqual(1);
-      expect(Number.isFinite(a.depot.x)).toBe(true);
-      // Ziel-Nav-Knoten existiert im Graphen (Rollen-Feld, Audit H2).
-      expect(meta.navGraph.knoten.some((k) => k.id === a.zielKnoten)).toBe(
-        true,
-      );
-    }
+  it("hat GENAU eine Frontlinie mit Bresche, Depot, Bau-Slot, Rollen-Feldern", () => {
+    const a = meta.frontLinie;
+    expect(a.id).toBe("front");
+    expect(a.bounds.maxX).toBeGreaterThan(a.bounds.minX);
+    expect(a.parapetBreschen.length).toBeGreaterThanOrEqual(1);
+    expect(a.bauSlots.length).toBeGreaterThanOrEqual(1);
+    expect(Number.isFinite(a.depot.x)).toBe(true);
+    // Ziel-Nav-Knoten existiert im Graphen (Rollen-Feld, Audit H2).
+    expect(meta.navGraph.knoten.some((k) => k.id === a.zielKnoten)).toBe(true);
+    // Das Ziel nach dem Fall liegt im Laufgang: in der Linie, hinter der Nische.
+    const ziel = meta.navGraph.knoten.find((k) => k.id === a.zielKnoten)!;
+    const graben = meta.navGraph.knoten.find((k) => k.id === a.grabenZiel);
+    expect(graben, a.grabenZiel).toBeDefined();
+    expect(inBoundsXZ(a.bounds, graben!.pos)).toBe(true);
+    expect(graben!.pos.z).toBeLessThan(ziel.pos.z);
+    expect(graben!.engstelle ?? false).toBe(false);
     // Die Frontlinie trägt Bresche-Zugang, Reinf-Knoten und drei Rückwege.
-    expect(meta.frontLinie.brescheZugang?.bresche).toBe("bresche-front");
-    expect(meta.frontLinie.reinfKnoten).toBe("reinforcement-front");
-    expect(meta.frontLinie.hintenKanten.length).toBe(3);
-    // Die Home-Line hat keinen Weg dahinter.
-    expect(meta.homeLinie.hintenKanten).toEqual([]);
-    expect(meta.homeLinie.reinfKnoten).toBe("");
+    expect(a.brescheZugang?.bresche).toBe("bresche-front");
+    expect(a.reinfKnoten).toBe("reinforcement-front");
+    expect(a.hintenKanten.length).toBe(3);
   });
 
-  it("hat Feind-Anmarsch, Home-Zugänge, Landmark, Instand-Punkte und Spieler-Spawns", () => {
+  it("hat Feind-Anmarsch, Landmark und Spieler-Spawns", () => {
     expect(meta.feindAnmarsch.length).toBeGreaterThanOrEqual(2);
     expect(meta.spielerSpawn.length).toBeGreaterThanOrEqual(1);
-    expect(meta.homeZugaenge.length).toBeGreaterThanOrEqual(1);
-    expect(meta.instandPunkte.map((i) => i.linie).sort()).toEqual([
-      "front",
-      "home",
-    ]);
     expect(meta.lichter.length).toBeGreaterThanOrEqual(3);
     expect(meta.spineRouten).toEqual([]);
     expect(zoneAt(meta, meta.landmark)).toBe("niemandsland");
@@ -145,14 +134,14 @@ describe("Nacht-Sektor — Wohlgeformtheit", () => {
       "bresche-front",
       "reinforcement-front",
       "parados-m",
-      "home-ziel",
+      meta.frontLinie.grabenZiel,
     ]) {
       expect(ids.has(id), id).toBe(true);
     }
-    // Der Verstärkungs-Knoten liegt nie im Hinterland (Infiltration-Regel).
+    // Der Verstärkungs-Knoten liegt verdeckt im Niemandsland (Infiltration).
     for (const k of g.knoten) {
       if (k.id.startsWith("reinforcement-")) {
-        expect(k.zone).not.toBe("hinterland");
+        expect(k.zone).toBe("niemandsland");
       }
     }
   });
@@ -162,9 +151,10 @@ describe("Nacht-Sektor — Wohlgeformtheit", () => {
     for (const start of ["spawn-w", "spawn-m", "spawn-e"]) {
       expect(kuerzesterPfad(g, start, "front-front").length).toBeGreaterThan(0);
     }
-    // Vor einem Durchbruch führt kein offener Weg von der Front nach hinten.
-    expect(kuerzesterPfad(g, "front-front", "home-ziel")).toEqual([]);
-    expect(kuerzesterPfad(g, "front-w", "home-ziel")).toEqual([]);
+    // Vor einem Durchbruch führt kein offener Weg von der Front nach hinten
+    // (in den Verbindungsgraben).
+    expect(kuerzesterPfad(g, "front-front", "vg-m1")).toEqual([]);
+    expect(kuerzesterPfad(g, "front-w", "vg-m1")).toEqual([]);
   });
 });
 
@@ -186,14 +176,24 @@ describe("Nacht-Sektor — N=1-Lade-Assert (Audit N2)", () => {
     ).toThrow(/Frontlinie fehlt/);
   });
 
-  it("wirft, wenn die Home-Line unvollständig ist (kein zielKnoten)", () => {
+  it("wirft, wenn die Frontlinie unvollständig ist (kein zielKnoten)", () => {
     expect(() =>
       pruefeSektorMeta(
         kaputt({
-          homeLinie: { ...sektorGreybox.meta.homeLinie, zielKnoten: "" },
+          frontLinie: { ...sektorGreybox.meta.frontLinie, zielKnoten: "" },
         }),
       ),
     ).toThrow(/ohne zielKnoten/);
+  });
+
+  it("wirft, wenn der Frontlinie das grabenZiel fehlt", () => {
+    expect(() =>
+      pruefeSektorMeta(
+        kaputt({
+          frontLinie: { ...sektorGreybox.meta.frontLinie, grabenZiel: "" },
+        }),
+      ),
+    ).toThrow(/ohne grabenZiel/);
   });
 
   it("wirft, wenn eine Linie ohne parapetBreschen/bounds kommt", () => {
@@ -207,16 +207,6 @@ describe("Nacht-Sektor — N=1-Lade-Assert (Audit N2)", () => {
         }),
       ),
     ).toThrow(/unvollständig/);
-  });
-
-  it("wirft, wenn Front- und Home-Linie sich die Id teilen", () => {
-    expect(() =>
-      pruefeSektorMeta(
-        kaputt({
-          homeLinie: { ...sektorGreybox.meta.homeLinie, id: "front" },
-        }),
-      ),
-    ).toThrow(/teilen sich die Id/);
   });
 
   it("createSim lehnt einen Sektor ohne genau eine Frontlinie ab", () => {
@@ -239,9 +229,9 @@ describe("Nacht-Sektor — zoneAt / frontLinieAt", () => {
       [p(-15, 40), "niemandsland"],
       [p(0, 33), "niemandsland"],
       [p(0, 20), "frontlinie"],
-      [p(18, -6), "hinterland"],
-      [p(0, -25), "hinterland"],
-      [p(0, -38), "homeline"],
+      // Hinterland/Home-Line geparkt (HL-02): alles dahinter zählt als Linie.
+      [p(18, -6), "frontlinie"],
+      [p(0, -38), "frontlinie"],
       [p(44, 0), null],
     ];
     for (const [pos, erwartet] of proben) {
@@ -313,7 +303,7 @@ describe("Nacht-Sektor — in der Sim", () => {
     }
   });
 
-  it("_setLinieVerloren('front') lenkt alle Gegner auf die Home-Line und öffnet den Weg nach hinten", () => {
+  it("_setLinieVerloren('front') lenkt alle Gegner auf das grabenZiel im Laufgang", () => {
     // AP6-01d: Seed 1 → Spieler-Spawn (−7 · 18,2), also nicht auf der Route
     // durch den Laufgang. Der Feuergraben hat genau EINEN Laufgang; steht der
     // Spieler mittendrin, verkeilt sich die Welle an ihm im Nahkampf (das ist
@@ -328,11 +318,19 @@ describe("Nacht-Sektor — in der Sim", () => {
     for (let i = 0; i < 3000; i += 1) sim.tick(command(), DT);
     const es = sim.getState().enemies;
     expect(es.length).toBeGreaterThan(0);
-    expect(es.every((e) => e.zielKnoten === "home-ziel")).toBe(true);
-    expect(Math.min(...es.map((e) => e.pos.z))).toBeLessThan(0); // ins Hinterland
+    const ziel = sektorGreybox.meta.frontLinie.grabenZiel;
+    expect(es.every((e) => e.zielKnoten === ziel)).toBe(true);
+    // Durch die Bresche in den Graben, aber nicht weiter nach hinten.
+    expect(Math.min(...es.map((e) => e.pos.z))).toBeLessThan(20);
+    for (const e of es) {
+      expect(zoneAt(sektorGreybox.meta, e.pos)).not.toBeNull();
+      expect(e.pos.z).toBeGreaterThan(
+        sektorGreybox.meta.frontLinie.bounds.minZ,
+      );
+    }
   });
 
-  it("Infiltration: bei verlorener Linie spawnen Gegner am verdeckten Knoten, nie im Hinterland", () => {
+  it("Infiltration: bei verlorener Linie spawnen Gegner am verdeckten Knoten", () => {
     const sim = createSim(5, sektorGreybox, { waves: true });
     sim._setLinieVerloren("front", true);
     for (let i = 0; i < 400; i += 1) sim.tick(command(), DT);
@@ -341,9 +339,6 @@ describe("Nacht-Sektor — in der Sim", () => {
     )!;
     const es = sim.getState().enemies;
     expect(es.length).toBeGreaterThan(0);
-    for (const e of es) {
-      expect(zoneAt(sektorGreybox.meta, e.pos)).not.toBe("hinterland");
-    }
     const nahRein = es.some(
       (e) => Math.hypot(e.pos.x - rein.pos.x, e.pos.z - rein.pos.z) < 14,
     );
@@ -360,14 +355,13 @@ describe("Nacht-Sektor — in der Sim", () => {
   });
 });
 
-describe("Nacht-Sektor — Frontlinie & Home-Line (AP4-03/04)", () => {
-  it("SimState.front / .home führen je genau eine Linie, anfangs stabil ohne offene Breschen", () => {
+describe("Nacht-Sektor — Frontlinie (AP4-03/04)", () => {
+  it("SimState.front führt genau eine Linie, anfangs stabil ohne offene Breschen", () => {
     const sim = createSim(1, sektorGreybox, { waves: true });
     for (let i = 0; i < 60; i += 1) sim.tick(command(), DT);
     const s = sim.getState();
     expect(s.front.map((f) => f.id)).toEqual(["front"]);
-    expect(s.home.map((f) => f.id)).toEqual(["home"]);
-    for (const f of [...s.front, ...s.home]) {
+    for (const f of s.front) {
       expect(f.zustand).toBe("stabil");
       expect(f.breschenOffen).toBe(0);
       expect(f.breschen.every((b) => b === false)).toBe(true);
@@ -436,34 +430,10 @@ describe("Nacht-Sektor — Frontlinie & Home-Line (AP4-03/04)", () => {
     expect(sahBedraengt).toBe(true);
     expect(sahGebrochen).toBe(true);
     expect(end.front[0]!.zustand).toBe("verloren");
-    expect(end.enemies.some((e) => e.zielKnoten === "home-ziel")).toBe(true);
-  });
-
-  it("rueckerobern: No-op bei besetzter Linie, verloren → gebrochen bei leerer; Nav-Rückweg wieder zu", () => {
-    const besetzt = createSim(1, sektorGreybox, {
-      enemies: [
-        {
-          defId: "schlurfer",
-          pos: { x: 6, y: -1.4, z: 14 },
-          abschnitt: "front",
-        },
-      ],
-    });
-    besetzt._setLinieVerloren("front", true);
-    besetzt.rueckerobern("front");
-    expect(besetzt.getState().front[0]!.zustand).toBe("verloren");
-
-    const leer = createSim(1, sektorGreybox, {});
-    leer._setLinieVerloren("front", true);
-    expect(leer.getState().front[0]!.zustand).toBe("verloren");
-    leer.rueckerobern("front");
-    expect(leer.getState().front[0]!.zustand).toBe("gebrochen");
-
-    // Ein frischer Gegner zielt wieder auf die Front (Rückweg-Kanten wieder zu).
-    leer.spawnEnemy("schlurfer", { x: 0, y: 0.2, z: 48 }, "front");
-    leer.tick(command(), DT);
     expect(
-      leer.getState().enemies.some((e) => e.zielKnoten === "front-front"),
+      end.enemies.some(
+        (e) => e.zielKnoten === sektorGreybox.meta.frontLinie.grabenZiel,
+      ),
     ).toBe(true);
   });
 
@@ -478,14 +448,7 @@ describe("Nacht-Sektor — Frontlinie & Home-Line (AP4-03/04)", () => {
     expect(f.breschenOffen).toBe(0);
   });
 
-  it("alle Home-Abschnitte verloren → Einsatz verloren; Trupp aus → Einsatz verloren", () => {
-    const a = createSim(1, sektorGreybox, { waves: true });
-    for (let i = 0; i < 240; i += 1) a.tick(command(), DT);
-    a._setLinieVerloren("home", true);
-    a.tick(command(), DT);
-    expect(a.getState().einsatz.phase).toBe("vorbei");
-    expect(a.getState().einsatz.ergebnis).toBe("verloren");
-
+  it("Trupp aus → Einsatz verloren", () => {
     const b = createSim(1, sektorGreybox, { waves: true });
     for (let i = 0; i < 300; i += 1) b.tick(command(), DT);
     b._setTruppAus(true);
@@ -510,12 +473,32 @@ describe("Nacht-Sektor — Frontlinie & Home-Line (AP4-03/04)", () => {
   });
 });
 
-describe("Nacht-Sektor — die Uhr (AP4-04)", () => {
-  // AP6-01d: Seed 1 → Spawn im Laufgang vor der zweiten Feuernische
-  // (−7 · 18,2); ein Gegner direkt davor (+Z) in der Nische, mit
-  // Geradeausfeuer erlegt (der präzise Golden-Anker steht in sim.test.ts).
-  const bau = () =>
-    createSim(1, sektorGreybox, {
+describe("Grabenabschnitt ohne Home-Line (HL-02)", () => {
+  const { meta } = sektorGreybox;
+
+  it("ohne home-linie laufen gegner nach dem fall der front in den laufgang", () => {
+    // Seed 1 → Spieler-Spawn (−7 · 18,2) im Laufgang; der Gegner kommt nahe
+    // der „Pumpenstand"-Bresche (x 7) von Norden.
+    const sim = createSim(1, sektorGreybox, {});
+    sim._setLinieVerloren("front", true);
+    sim.spawnEnemy("schlurfer", { x: 7, y: 0.2, z: 29 }, "front");
+    for (let i = 0; i < 20 * 60; i += 1) sim.tick(command(), DT);
+    const e = sim.getState().enemies[0];
+    expect(e).toBeDefined();
+    expect(zoneAt(meta, e!.pos)).toBe("frontlinie");
+    // Hinter der Feuernische, im Laufgang — nicht weiter nach hinten.
+    const nischeZ = meta.navGraph.knoten.find(
+      (k) => k.id === meta.frontLinie.zielKnoten,
+    )!.pos.z;
+    expect(e!.pos.z).toBeLessThan(nischeZ);
+    expect(e!.pos.z).toBeGreaterThan(meta.frontLinie.bounds.minZ);
+  });
+
+  it("ein einsatz hat 55 angriffskraft und kills zermürben nicht", () => {
+    // Seed 1 → Spawn (−7 · 18,2); ein Gegner direkt davor in der Nische, mit
+    // Geradeausfeuer erlegt. Ohne Wellen spawnt nichts — die Angriffskraft
+    // sinkt nur durch Spawns, nie durch Kills.
+    const sim = createSim(1, sektorGreybox, {
       enemies: [
         {
           defId: "schlurfer",
@@ -524,36 +507,18 @@ describe("Nacht-Sektor — die Uhr (AP4-04)", () => {
         },
       ],
     });
-  const feuere = (sim: ReturnType<typeof createSim>) => {
+    expect(sim.getState().wave.angriffskraftMax).toBe(55);
     for (let i = 0; i < 500; i += 1)
       sim.tick(command({ fire: i % 40 < 2 }), DT);
-  };
-
-  it("Kill an der stehenden Front zermürbt ~doppelt so stark wie an gefallener", () => {
-    const steht = bau();
-    feuere(steht);
-    expect(steht.getState().nachschub).toBe(5); // genau ein Kill
-    const abbauSteht =
-      steht.getState().wave.angriffskraftMax -
-      steht.getState().wave.angriffskraftRest;
-
-    const fiel = bau();
-    fiel._setLinieVerloren("front", true);
-    feuere(fiel);
-    expect(fiel.getState().nachschub).toBe(5);
-    const abbauFiel =
-      fiel.getState().wave.angriffskraftMax -
-      fiel.getState().wave.angriffskraftRest;
-
-    expect(abbauSteht).toBeGreaterThan(abbauFiel);
-    expect(abbauSteht).toBeCloseTo(abbauFiel * 2, 5);
+    expect(sim.getState().nachschub).toBe(5); // genau ein Kill
+    expect(sim.getState().wave.angriffskraftRest).toBe(55);
   });
 });
 
 describe("Nacht-Sektor — Kern-Bogen-Fixes (AP4-06)", () => {
   const { meta } = sektorGreybox;
 
-  it("H1: nach dem Fall strömen Gegner durch die offene Bresche hinter die Front (zielen auf home-ziel)", () => {
+  it("H1: nach dem Fall strömen Gegner durch die offene Bresche in den Laufgang (zielen aufs grabenZiel)", () => {
     // Seed 1 → Spieler-Spawn (−7 · 18,2), weit genug von der „Pumpenstand"-
     // Bresche (x 7), damit der Gegner nicht schon im Laufgang in den Nahkampf
     // geht statt weiterzumarschieren.
@@ -572,12 +537,14 @@ describe("Nacht-Sektor — Kern-Bogen-Fixes (AP4-06)", () => {
       if (Math.hypot(e.pos.x - bk.pos.x, e.pos.z - bk.pos.z) < 1.4) {
         durchDieBresche = true;
       }
-      if (minZ < 5) break;
+      if (minZ < 18.5) break;
     }
     const e = sim.getState().enemies[0];
-    expect(e?.zielKnoten).toBe("home-ziel");
+    expect(e?.zielKnoten).toBe(meta.frontLinie.grabenZiel);
     expect(durchDieBresche).toBe(true);
-    expect(minZ).toBeLessThan(12); // wirklich hinter der Front
+    // Wirklich hinter der Brustwehr, über die Nische hinaus im Laufgang
+    // (Nischen-Südkante z 19,4).
+    expect(minZ).toBeLessThan(19.4);
   });
 
   it("H1: eine geschlossene Bresche bleibt eine Wand (Gegenprobe)", () => {
@@ -661,7 +628,7 @@ describe("Nacht-Sektor — Stuck-Watchdog im Wellen-Loop (AP4-06)", () => {
 
 describe("Nacht-Sektor — Munitions-Nachschub (AP5-02)", () => {
   const { meta } = sektorGreybox;
-  const alle = [meta.frontLinie, meta.homeLinie];
+  const alle = [meta.frontLinie];
   const depotFront = meta.frontLinie.depot;
   const RESERVE = standardWaffe.reserve;
 
@@ -745,7 +712,7 @@ describe("Nacht-Sektor — Munitions-Nachschub (AP5-02)", () => {
     expect(sim.getState().player.tot).toBe(false);
   });
 
-  it("eine gefallene Linie hat ihr Depot verloren; rueckerobern gibt es zurück", () => {
+  it("eine gefallene Linie hat ihr Depot verloren; zurückgesetzt ist es wieder da", () => {
     const sim = createSim(mittlererSeed(), sektorGreybox, {});
     laufeZu(sim, depotFront);
     sim._setLinieVerloren("front", true);
@@ -753,7 +720,7 @@ describe("Nacht-Sektor — Munitions-Nachschub (AP5-02)", () => {
     sim.tick(command(), DT);
     expect(depotNah(sim)).toBeNull();
 
-    sim.rueckerobern("front");
+    sim._setLinieVerloren("front", false);
     sim.tick(command(), DT);
     expect(depotNah(sim)).toBe("front");
     sim.tick(command({ interact: true }), DT);

@@ -28,7 +28,7 @@ function enemyAt(x: number, z: number, id = 1): EnemyEntity {
 // Die Mini-Graphen dieser Tests benennen ihren Front-Knoten `front-x`.
 const ZIELE = {
   frontZiel: "front-x",
-  homeZiel: "home-ziel",
+  grabenZiel: "graben-ziel",
   reinfKnoten: "reinforcement-x",
 } as const;
 
@@ -162,18 +162,18 @@ describe("enemies — updateEnemies", () => {
 });
 
 describe("enemies — Nav-Graph folgen (AP4-02)", () => {
-  // Kette n1 → n2 → front-x → home-ziel (letzte Kante anfangs zu).
+  // Kette n1 → n2 → front-x → graben-ziel (letzte Kante anfangs zu).
   const graph: NavGraph = {
     knoten: [
       { id: "n1", pos: { x: 0, y: 0, z: 30 }, zone: "niemandsland" },
       { id: "n2", pos: { x: 0, y: 0, z: 18 }, zone: "niemandsland" },
       { id: "front-x", pos: { x: 0, y: 0, z: 5 }, zone: "frontlinie" },
-      { id: "home-ziel", pos: { x: 0, y: 0, z: -20 }, zone: "homeline" },
+      { id: "graben-ziel", pos: { x: 0, y: 0, z: -20 }, zone: "frontlinie" },
     ],
     kanten: [
       { von: "n1", nach: "n2", offen: true },
       { von: "n2", nach: "front-x", offen: true },
-      { von: "front-x", nach: "home-ziel", offen: false },
+      { von: "front-x", nach: "graben-ziel", offen: false },
     ],
   };
   const kopie = (): NavGraph => ({
@@ -213,7 +213,7 @@ describe("enemies — Nav-Graph folgen (AP4-02)", () => {
     expect(Math.abs(list[0]?.pos.x ?? 9)).toBeLessThan(2.5);
   });
 
-  it("wechselt bei „Abschnitt verloren“ auf home-ziel und flutet nach hinten", () => {
+  it("wechselt bei „Abschnitt verloren“ auf graben-ziel und flutet nach hinten", () => {
     const g = kopie();
     const verloren = new Set<string>();
     let list = [spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 22 }, 1, "A")];
@@ -237,7 +237,7 @@ describe("enemies — Nav-Graph folgen (AP4-02)", () => {
 
     verloren.add("A");
     for (const k of g.kanten) {
-      if (k.von === "front-x" && k.nach === "home-ziel") k.offen = true;
+      if (k.von === "front-x" && k.nach === "graben-ziel") k.offen = true;
     }
     for (let i = 0; i < 700; i += 1) {
       list = updateEnemies(
@@ -254,7 +254,7 @@ describe("enemies — Nav-Graph folgen (AP4-02)", () => {
         },
       );
     }
-    expect(list[0]?.ziel).toBe("home-ziel");
+    expect(list[0]?.ziel).toBe("graben-ziel");
     expect(list[0]?.pos.z).toBeLessThan(zVorFall - 12);
   });
 
@@ -678,10 +678,10 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
         {
           id: "durchgang",
           pos: { x: 7, y: 0, z: -5 },
-          zone: "hinterland",
+          zone: "frontlinie",
           engstelle: true,
         },
-        { id: "hinten", pos: { x: 0, y: 0, z: -12 }, zone: "hinterland" },
+        { id: "hinten", pos: { x: 0, y: 0, z: -12 }, zone: "frontlinie" },
       ],
       kanten: [
         { von: "n1", nach: "front-x", offen: true },
@@ -729,7 +729,7 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
       knoten: [
         { id: "n1", pos: { x: 0, y: 0, z: 10 }, zone: "niemandsland" },
         { id: "front-x", pos: { x: 0, y: 0, z: 0 }, zone: "frontlinie" },
-        { id: "hinten", pos: { x: 0, y: 0, z: -12 }, zone: "hinterland" },
+        { id: "hinten", pos: { x: 0, y: 0, z: -12 }, zone: "frontlinie" },
       ],
       kanten: [
         { von: "n1", nach: "front-x", offen: true },

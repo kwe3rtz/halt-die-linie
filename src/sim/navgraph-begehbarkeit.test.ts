@@ -147,7 +147,7 @@ describe("Nav-Graph — Begehbarkeit gegen die Kollisionswelt (AP4-06)", () => {
 
   it("alles offen (jede Bresche aufgerissen, jeder Abschnitt gefallen): jede Kante ist begehbar", () => {
     const world = createCollisionWorld(sektorGreybox);
-    for (const ab of [meta.frontLinie, meta.homeLinie]) {
+    for (const ab of [meta.frontLinie]) {
       ab.parapetBreschen.forEach((_, i) => {
         // Eine Bresche schaltet Wand + Feuertritt-Stufe + Bank zusammen ab
         // (AP6-01: das Loch geht durch die ganze Brustwehr).
@@ -180,7 +180,7 @@ describe("Nav-Graph — Begehbarkeit gegen die Kollisionswelt (AP4-06)", () => {
   });
 
   it("jede Bresche hat ein getaggtes Parapet-Segment, das sie umschließt", () => {
-    for (const ab of [meta.frontLinie, meta.homeLinie]) {
+    for (const ab of [meta.frontLinie]) {
       ab.parapetBreschen.forEach((b, i) => {
         const tag = brescheTag(ab.id, i);
         const segment = sektorGreybox.boxes.find((box) => box.tag === tag);
@@ -195,44 +195,4 @@ describe("Nav-Graph — Begehbarkeit gegen die Kollisionswelt (AP4-06)", () => {
       });
     }
   });
-});
-
-// AP6-06 (Ursprung): die Home-Flankenrampen liefen breiter als die Grabensohle
-// — eine Kapsel in der äußeren Rampenspur fiel südlich der untersten Stufe durch
-// die Welt. Seit AP6-01b trägt ein durchgehender Sohle-Auffangboden unter dem
-// ganzen Sektor, die Bugklasse ist strukturell weg — die Gegenprobe bleibt:
-// über die ganze Rampenbreite (AP6-01d: Anker x ±29, Breite 6 → Spur ±26…±32)
-// muss die Kapsel auf der Sohle ankommen, nicht durchsacken.
-describe("Home-Flankenrampen — keine Kapsel fällt an der Kante durch (AP6-06)", () => {
-  const runter = (x: number): Vec3 => {
-    const world = createCollisionWorld(sektorGreybox);
-    let pos: Vec3 = { x, y: 0.2, z: -30 }; // oben, Hinterland-Flanke
-    let vel: Vec3 = { x: 0, y: 0, z: 0 };
-    let tiefstesY = pos.y;
-    for (let t = 0; t < 12 / DT; t += 1) {
-      const zZiel = -40; // unten im Home-Graben
-      const dz = zZiel - pos.z;
-      if (Math.abs(dz) < 0.3) break;
-      vel = { x: 0, y: vel.y, z: (dz / Math.abs(dz)) * TEMPO };
-      const r = moveCapsule(world, pos, vel, ENEMY_RADIUS, ENEMY_HEIGHT, DT);
-      pos = r.pos;
-      vel = r.vel;
-      tiefstesY = Math.min(tiefstesY, pos.y);
-    }
-    return { x: pos.x, y: tiefstesY, z: pos.z };
-  };
-
-  for (const seite of [-1, 1] as const) {
-    const name = seite < 0 ? "West" : "Ost";
-    for (const dx of [-2.6, -1.3, 0, 1.3, 2.6]) {
-      const x = seite * 29 + dx;
-      it(`${name}-Rampe x=${x}: Kapsel bleibt auf der Sohle (kein Durchfallen)`, () => {
-        const ziel = runter(x);
-        // Nie tiefer als knapp unter die Sohle (−2,7) gesackt.
-        expect(ziel.y).toBeGreaterThan(-3.3);
-        // Und unten wirklich angekommen (nicht auf halber Rampe hängen).
-        expect(ziel.z).toBeLessThan(-38);
-      });
-    }
-  }
 });

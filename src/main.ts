@@ -28,10 +28,9 @@ function starteSektor(el: HTMLCanvasElement): void {
   const hud = createHud();
   const audio = createAudio();
 
-  const meta = sektorGreybox.meta;
-  const homePos = (
-    meta.homeZugaenge.find((z) => z.id === "mitte") ?? meta.homeZugaenge[0]
-  )?.pos ?? { x: 0, y: 0, z: -35 };
+  // Peilziel fürs Audio-Panning: die Munitionskiste der Frontlinie (HL-02 —
+  // die Home-Line ist geparkt).
+  const kistePos = sektorGreybox.meta.frontLinie.depot;
 
   let prevState: SimState | undefined;
 
@@ -65,7 +64,7 @@ function starteSektor(el: HTMLCanvasElement): void {
         state,
         { x: state.player.pos.x, z: state.player.pos.z },
         state.player.yaw,
-        { x: homePos.x, z: homePos.z },
+        { x: kistePos.x, z: kistePos.z },
       );
       prevState = state;
     },
