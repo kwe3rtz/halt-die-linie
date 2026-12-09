@@ -9,12 +9,12 @@ import {
   Engine,
   FreeCamera,
   HemisphericLight,
-  type LinesMesh,
   Mesh,
   MeshBuilder,
   PointLight,
   Scene,
   StandardMaterial,
+  TransformNode,
   Vector3,
 } from "@babylonjs/core";
 import type {
@@ -29,8 +29,9 @@ import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
 import { NACHT, type Rgb } from "./nachtlicht";
+import { kippRichtung, umfallWinkel, zucken } from "./effekte";
+import { erzeugeKopfSplitter, erzeugeSchussEffekt } from "./effekte-szene";
 
-const SHOT_EFFECT_MS = 50;
 const ENEMY_HIT_FLASH_MS = 90;
 const BILLBOARD_ALL = 7;
 
@@ -178,32 +179,10 @@ export function createRenderer(
   viewmodel.isPickable = false;
   viewmodel.renderingGroupId = GROUP_VIEWMODEL;
 
-  // Mündungsblitz: kurzlebiger Welt-Quader auf dem Schuss-Strahl, vor der Kamera
-  // platziert (keine Viewmodel-/Kamera-Kind-Geometrie — die war die Fehlerquelle).
-  const muzzleMat = new StandardMaterial("muzzle", scene);
-  muzzleMat.emissiveColor = new Color3(1, 0.86, 0.5);
-  muzzleMat.disableLighting = true;
-  const muzzle = MeshBuilder.CreateBox("muzzleFlash", { size: 0.09 }, scene);
-  muzzle.material = muzzleMat;
-  muzzle.isPickable = false;
-  muzzle.isVisible = false;
-  // Wie das Viewmodel über der Welt — sonst steckt der Blitz beim Schuss aus
-  // nächster Nähe in der Wand, in die man feuert.
-  muzzle.renderingGroupId = GROUP_VIEWMODEL;
-
-  // Abstand des Tracer-Starts / Mündungsblitzes vom Augpunkt entlang des Strahls.
-  // Groß genug, dass die Linie nie an der Near-Plane (minZ 0.1) beschnitten wird —
-  // genau der Bug „heller Strich quer über den Bildschirm".
-  const MUZZLE_ABSTAND = 0.6;
-
-  let effectUntil = 0;
-  let tracer: LinesMesh | null = null;
-
-  const clearShotEffect = () => {
-    muzzle.isVisible = false;
-    tracer?.dispose();
-    tracer = null;
-  };
+  // Treffer-Effekte (HL-03): Schuss (Blitz, Tracer, Mündungslicht, Stoß) und
+  // Kopftreffer-Splitter — Babylon-Teil in `effekte-szene.ts`.
+  const schussEffekt = erzeugeSchussEffekt(scene, GROUP_VIEWMODEL);
+  const kopfSplitter = erzeugeKopfSplitter(scene);
 
   // Bildschirm-Effekt: roter Flash bei Schaden, Abdunkeln im Tod.
   const screenFxMat = new StandardMaterial("screenFx", scene);
@@ -228,6 +207,12 @@ export function createRenderer(
   // Gegner-Visuals: pro Id einmal gebaut, wiederverwendet, beim Verschwinden
   // weggeräumt (nicht pro Frame neu gebaut).
   interface EnemyVisual {
+    /**
+     * Kipp-Drehpunkt (HL-03): sitzt eine Kapsel-Rundung über dem Fußpunkt —
+     * so liegt die umgekippte Kapsel auf dem Boden statt halb darin. Trägt
+     * auch den Zuck-Versatz.
+     */
+    kipp: TransformNode;
     body: Mesh;
     bodyMat: StandardMaterial;
     /** Klassen-Tönung im Anmarsch bzw. im Angriff (AP5-06). */
@@ -238,6 +223,12 @@ export function createRenderer(
     barFillMat: StandardMaterial;
     lastHitTick: number;
     flashUntil: number;
+    /** Zeitpunkt des letzten `treffer` (Zucken). */
+    zuckSeit: number;
+    /** Waagerechte Richtung weg vom Schützen (Zucken und Umfallen). */
+    richtung: Vec3 | null;
+    /** Erster Frame mit `zustand: "tot"` (Umfallen), sonst null. */
+    totSeit: number | null;
   }
   const enemyVisuals = new Map<number, EnemyVisual>();
 
@@ -258,6 +249,9 @@ export function createRenderer(
     );
     body.material = bodyMat;
     body.isPickable = false;
+    const kipp = new TransformNode("enemyKipp", scene);
+    body.parent = kipp;
+    body.position.set(0, ENEMY_HEIGHT / 2 - ENEMY_RADIUS, 0);
 
     // Nur der Hintergrund ist ein Billboard. Die Füllung hängt als Kind daran
     // und erbt dessen Ausrichtung — so laufen sie aus keinem Winkel auseinander.
@@ -285,6 +279,7 @@ export function createRenderer(
     barFill.isPickable = false;
 
     return {
+      kipp,
       body,
       bodyMat,
       farbe,
@@ -294,11 +289,15 @@ export function createRenderer(
       barFillMat,
       lastHitTick: -1,
       flashUntil: 0,
+      zuckSeit: -Infinity,
+      richtung: null,
+      totSeit: null,
     };
   };
 
   const disposeEnemyVisual = (v: EnemyVisual): void => {
     v.body.dispose();
+    v.kipp.dispose();
     v.bodyMat.dispose();
     v.barFill.dispose();
     v.barFillMat.dispose();
@@ -315,23 +314,40 @@ export function createRenderer(
         enemyVisuals.set(e.id, v);
       }
 
-      const hidden = e.zustand === "tot";
-      v.body.setEnabled(!hidden);
-      v.barBg.setEnabled(!hidden);
-      v.barFill.setEnabled(!hidden);
-      if (hidden) {
-        continue;
+      // HL-03: Tote kippen um (weg vom Schützen) und bleiben liegen, bis die
+      // Sim sie nach `LEICHE_LIEGEZEIT_S` entfernt; Lebensbalken aus.
+      const tot = e.zustand === "tot";
+      const richtung = v.richtung ?? kippRichtung(null, camera.position, e.pos);
+      if (tot && v.totSeit === null) {
+        v.totSeit = now;
+        v.richtung = richtung; // Kipprichtung einfrieren
       }
+      const zuck = zucken(now - v.zuckSeit);
+      v.kipp.position.set(
+        e.pos.x + richtung.x * zuck,
+        e.pos.y + ENEMY_RADIUS,
+        e.pos.z + richtung.z * zuck,
+      );
+      // Euler-Reihenfolge Y-X-Z: Gieren dreht lokal +z in die Kipprichtung,
+      // positives Nicken kippt lokal +y dorthin (Kippachse quer zum Schuss).
+      v.kipp.rotation.set(
+        v.totSeit === null ? 0 : umfallWinkel(now - v.totSeit),
+        Math.atan2(richtung.x, richtung.z),
+        0,
+      );
 
-      v.body.position.set(e.pos.x, e.pos.y + ENEMY_HEIGHT / 2, e.pos.z);
-      v.barBg.position.set(e.pos.x, e.pos.y + BAR_HOEHE, e.pos.z);
-
-      const ratio = e.maxHp > 0 ? Math.max(0, Math.min(1, e.hp / e.maxHp)) : 0;
-      // Füllung im lokalen Raum des (billboardenden) Hintergrunds: um `ratio`
-      // schmaler, linke Kante bleibt bündig -> aus jedem Winkel „von links".
-      v.barFill.scaling.set(ratio, 1, 1);
-      v.barFill.position.set(-(BAR_W * (1 - ratio)) / 2, 0, 0);
-      v.barFillMat.emissiveColor.set(1 - ratio, ratio, 0.15);
+      v.barBg.setEnabled(!tot);
+      v.barFill.setEnabled(!tot);
+      if (!tot) {
+        v.barBg.position.set(e.pos.x, e.pos.y + BAR_HOEHE, e.pos.z);
+        const ratio =
+          e.maxHp > 0 ? Math.max(0, Math.min(1, e.hp / e.maxHp)) : 0;
+        // Füllung im lokalen Raum des (billboardenden) Hintergrunds: um
+        // `ratio` schmaler, linke Kante bleibt bündig -> „von links".
+        v.barFill.scaling.set(ratio, 1, 1);
+        v.barFill.position.set(-(BAR_W * (1 - ratio)) / 2, 0, 0);
+        v.barFillMat.emissiveColor.set(1 - ratio, ratio, 0.15);
+      }
 
       if (e.letzterTreffer !== v.lastHitTick) {
         v.lastHitTick = e.letzterTreffer;
@@ -341,7 +357,7 @@ export function createRenderer(
       }
       if (now < v.flashUntil) {
         v.bodyMat.emissiveColor.set(0.9, 0.9, 0.9);
-      } else if (e.zustand === "angriff") {
+      } else if (!tot && e.zustand === "angriff") {
         v.bodyMat.emissiveColor.set(0.35, 0.12, 0.1);
         v.bodyMat.diffuseColor.copyFrom(v.farbeAngriff);
       } else {
@@ -763,59 +779,44 @@ export function createRenderer(
         lerp(prev.y, curr.y, t) + EYE_HEIGHT,
         lerp(prev.z, curr.z, t),
       );
+      // HL-03: alle Ereignisse der in diesem Frame gelaufenen Ticks, in
+      // Reihenfolge. Jeder `schuss` startet den Schuss-Effekt neu; ein
+      // `treffer`/`kill` übernimmt die Richtung des Schusses davor.
+      const now = performance.now();
+      let schussRichtung: Vec3 | null = null;
+      for (const e of ereignisse) {
+        if (e.art === "schuss") {
+          schussEffekt.ausloesen(e, now);
+          schussRichtung = e.richtung;
+          continue;
+        }
+        if (e.art !== "treffer" && e.art !== "kill") {
+          continue;
+        }
+        const v = enemyVisuals.get(e.gegnerId);
+        const richtung = kippRichtung(schussRichtung, camera.position, e.pos);
+        if (v && v.totSeit === null) {
+          v.richtung = richtung;
+        }
+        if (e.art === "treffer") {
+          if (v) {
+            v.zuckSeit = now;
+          }
+          if (e.kopf) {
+            kopfSplitter.ausloesen(e.pos, richtung, now);
+          }
+        }
+      }
+
       // Babylon: rotation.x positiv blickt nach unten -> pitch invertieren.
+      // Der Kamerastoß kommt additiv nach oben dazu (Sim-Pitch bleibt unberührt).
       camera.rotation.set(
-        -lerp(prev.pitch, curr.pitch, t),
+        -(lerp(prev.pitch, curr.pitch, t) + schussEffekt.stoss(now)),
         lerpAngle(prev.yaw, curr.yaw, t),
         0,
       );
-
-      // „Letzter Schuss"-Signal: Mündungsblitz + kurzlebige Tracer-Linie.
-      // Alles aus den belastbaren Sim-Werten (`von` = Augpunkt beim Schuss,
-      // `richtung` = Hitscan-Richtung, `nach` = Trefferpunkt/Reichweitenende) —
-      // der Renderer rechnet keine eigene Herkunft aus. Läuft nach dem
-      // Kamera-Update, die Weltmatrizen sind also aktuell.
-      // Letztes `schuss`-Ereignis der Frame-Liste (Umbau folgt in HL-03).
-      let shot: Extract<SimEreignis, { art: "schuss" }> | undefined;
-      for (const e of ereignisse) {
-        if (e.art === "schuss") shot = e;
-      }
-      const now = performance.now();
-      if (shot) {
-        effectUntil = now + SHOT_EFFECT_MS;
-
-        const von = new Vector3(shot.pos.x, shot.pos.y, shot.pos.z);
-        const dir = new Vector3(
-          shot.richtung.x,
-          shot.richtung.y,
-          shot.richtung.z,
-        );
-        const nach = new Vector3(shot.nach.x, shot.nach.y, shot.nach.z);
-        const gesamt = Vector3.Distance(von, nach);
-        // Tracer beginnt ein Stück vor dem Auge auf dem Strahl (nie an der
-        // Near-Plane), endet exakt am Trefferpunkt.
-        const startAbstand = Math.min(MUZZLE_ABSTAND, gesamt * 0.5);
-        const start = von.add(dir.scale(startAbstand));
-
-        muzzle.position.copyFrom(von.add(dir.scale(MUZZLE_ABSTAND)));
-        muzzle.isVisible = gesamt > MUZZLE_ABSTAND * 0.5;
-
-        tracer?.dispose();
-        tracer =
-          gesamt > 0.2
-            ? MeshBuilder.CreateLines(
-                "tracer",
-                { points: [start, nach] },
-                scene,
-              )
-            : null;
-        if (tracer) {
-          tracer.color = new Color3(1, 0.9, 0.65);
-          tracer.isPickable = false;
-        }
-      } else if (now > effectUntil) {
-        clearShotEffect();
-      }
+      schussEffekt.aktualisieren(now);
+      kopfSplitter.aktualisieren(now);
 
       syncEnemies(state.enemies, now);
       syncFront(state.front);
@@ -838,11 +839,10 @@ export function createRenderer(
     dispose: () => {
       window.removeEventListener("resize", resize);
       engine.stopRenderLoop();
-      clearShotEffect();
+      schussEffekt.dispose();
+      kopfSplitter.dispose();
       viewmodel.material?.dispose();
       viewmodel.dispose();
-      muzzle.material?.dispose();
-      muzzle.dispose();
       screenFx.material?.dispose();
       screenFx.dispose();
       for (const v of enemyVisuals.values()) {
