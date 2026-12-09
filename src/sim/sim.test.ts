@@ -3,6 +3,7 @@ import { createSim, type InputCommand, type LevelData } from "./index";
 import { add, dirFromYawPitch, length, scale, vec3 } from "./math";
 import { createRng } from "./rng";
 import { sektorGreybox } from "../data/sektor";
+import { langgewehrM98 } from "../data/waffen";
 import { START_ANGRIFFSKRAFT } from "./wave";
 
 const DT = 1 / 60;
@@ -257,6 +258,21 @@ describe("first-person controller — weapon", () => {
     sim.tick(command({ fire: true }), DT); // bricht Ladestreifen ab, kein Schuss
     expect(sim.getState().lastShot?.tick ?? 0).toBe(shotBefore);
     expect(sim.getState().player.weapon.reloading).toBe(false);
+  });
+
+  it("kurzer klick während des repetierens schießt, sobald die waffe bereit ist", () => {
+    const sim = createSim(1, testWorld);
+    sim.tick(command({ fire: true }), DT); // Schuss bei Tick 1
+    expect(sim.getState().lastShot?.tick).toBe(1);
+    const cooldownTicks = Math.round(60 / langgewehrM98.kadenz / DT); // 72
+    const klickTick = 1 + cooldownTicks - 6;
+    for (let t = 2; t < klickTick; t += 1) sim.tick(command(), DT);
+    sim.tick(command({ fire: true }), DT); // Klick 0,1 s vor Ende des Repetierens
+    for (let i = 0; i < 30; i += 1) sim.tick(command(), DT);
+
+    const bereitTick = 1 + cooldownTicks; // erster Tick mit abgelaufenem Cooldown
+    const tick = sim.getState().lastShot?.tick ?? 0;
+    expect(Math.abs(tick - bereitTick)).toBeLessThanOrEqual(1);
   });
 });
 

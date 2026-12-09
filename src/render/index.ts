@@ -118,6 +118,10 @@ export function createRenderer(
 ): Renderer {
   const engine = new Engine(canvas, true, { stencil: true });
   const scene = new Scene(engine);
+  // #34: Die Scene hängt sich sonst selbst an den Canvas und unterdrückt per
+  // preventDefault auf pointerdown die Maus-Ereignisse – Linksklicks gingen
+  // verloren. Eingaben liest allein `src/input`.
+  scene.detachControl();
   // Nacht (AP6-01): dunkelblauer Nachthimmel. Kein „Tag mit Fog", aber hell
   // genug, dass die Grabenstruktur lesbar bleibt.
   scene.clearColor = new Color4(0.07, 0.08, 0.12, 1);
