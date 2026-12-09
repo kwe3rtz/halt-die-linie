@@ -160,6 +160,9 @@ export function fire(
   state.imLauf -= 1;
   state.cooldown = 60 / def.kadenz;
   state.vorgemerkt = 0;
+  // Nach einem echten Schuss darf ein erneutes Leerlaufen wieder melden,
+  // auch bei gehaltenem Abzug.
+  state.leerGemeldet = false;
 
   const maxD = def.handling.reichweiteMax;
   const levelHit = raycast(world, origin, richtung, maxD);

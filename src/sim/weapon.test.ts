@@ -358,6 +358,19 @@ describe("weapon — leer und nachladen-rückgabe (HL-03)", () => {
     expect(shoot(state, sturmMp18, PRESS).leer).toBeUndefined();
   });
 
+  it("vollauto: gehaltener abzug meldet leer erneut, wenn das magazin nach nachladen wieder leerläuft", () => {
+    const state = createWeaponState(sturmMp18);
+    state.imLauf = 0;
+    expect(shoot(state, sturmMp18, PRESS).leer).toBe(true);
+    expect(shoot(state, sturmMp18, HOLD).leer).toBeUndefined();
+    // Nachladen fertig (Abzug bleibt gehalten), Magazin hat wieder 1 Schuss.
+    state.imLauf = 1;
+    state.cooldown = 0;
+    expect(shoot(state, sturmMp18, HOLD).schuss).toBe(true);
+    state.cooldown = 0;
+    expect(shoot(state, sturmMp18, HOLD).leer).toBe(true);
+  });
+
   it("reload meldet, ob ein nachladen gestartet wurde", () => {
     const def = makeDef();
     const state = createWeaponState(def);
