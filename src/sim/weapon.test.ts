@@ -8,7 +8,7 @@ import {
   type FireButtons,
 } from "./weapon";
 import type { WeaponDef } from "../data/schema";
-import { sturmMp18 } from "../data/waffen";
+import { langgewehrM98, sturmMp18 } from "../data/waffen";
 
 const DT = 1 / 60;
 
@@ -44,6 +44,7 @@ const origin = { x: 0, y: 0, z: 0 };
 const forward = { x: 0, y: 0, z: 1 };
 const PRESS: FireButtons = { gedrueckt: true, flanke: true };
 const HOLD: FireButtons = { gedrueckt: true, flanke: false };
+const NICHTS: FireButtons = { gedrueckt: false, flanke: false };
 
 function shoot(state: Parameters<typeof fire>[0], def: WeaponDef, btn = PRESS) {
   return fire(state, emptyWorld, origin, forward, def, btn);
@@ -229,5 +230,85 @@ describe("weapon — hitscan", () => {
     const res = fire(state, world, origin, forward, def, PRESS);
     expect(res.schuss).toBe(true);
     expect(res.treffer).toBeUndefined();
+  });
+});
+
+describe("weapon — Vormerkung (#34)", () => {
+  it("klick während des repetierens wird vorgemerkt und löst nach dem repetieren aus", () => {
+    const def = makeDef();
+    const state = createWeaponState(def);
+    expect(shoot(state, def).schuss).toBe(true);
+    advanceWeapon(state, def, 0.9);
+    // Noch 0,1 s Cooldown: kein Schuss, aber vorgemerkt.
+    expect(shoot(state, def).schuss).toBe(false);
+
+    let ticks = 0;
+    let geschossen = false;
+    while (!geschossen && ticks < 60) {
+      advanceWeapon(state, def, DT);
+      ticks += 1;
+      geschossen = shoot(state, def, NICHTS).schuss;
+    }
+    expect(geschossen).toBe(true);
+    expect(ticks).toBeLessThanOrEqual(Math.ceil(0.1 / DT) + 1);
+    expect(state.imLauf).toBe(3);
+  });
+
+  it("klick früher als der puffer verfällt", () => {
+    const def = makeDef();
+    const state = createWeaponState(def);
+    expect(shoot(state, def).schuss).toBe(true);
+    advanceWeapon(state, def, 0.5);
+    // 0,5 s Cooldown übrig, die Vormerkung (0,2 s) verfällt vorher.
+    expect(shoot(state, def).schuss).toBe(false);
+    for (let i = 0; i < 60; i += 1) {
+      advanceWeapon(state, def, DT);
+      expect(shoot(state, def, NICHTS).schuss).toBe(false);
+    }
+    expect(state.imLauf).toBe(4);
+  });
+
+  it("gedrückt halten mit M98 ergibt nur einen schuss", () => {
+    const def = langgewehrM98;
+    const state = createWeaponState(def);
+    expect(shoot(state, def, PRESS).schuss).toBe(true);
+    for (let i = 0; i < 300; i += 1) {
+      advanceWeapon(state, def, DT);
+      shoot(state, def, HOLD);
+    }
+    expect(state.imLauf).toBe(def.magazin - 1);
+  });
+
+  it("vormerkung bricht das nachladen nicht ab", () => {
+    const def = makeDef();
+    const state = createWeaponState(def);
+    state.imLauf = 2;
+    expect(shoot(state, def).schuss).toBe(true);
+    // Klick im Cooldown: vorgemerkt.
+    expect(shoot(state, def).schuss).toBe(false);
+    reload(state, def);
+    expect(state.reloading).toBe(true);
+    advanceWeapon(state, def, DT);
+    expect(shoot(state, def, NICHTS).schuss).toBe(false);
+    expect(state.reloading).toBe(true);
+  });
+
+  it("klick auf leeres magazin wird nicht vorgemerkt", () => {
+    const def = makeDef();
+    const state = createWeaponState(def);
+    state.imLauf = 0;
+    expect(shoot(state, def).schuss).toBe(false);
+    expect(state.vorgemerkt).toBe(0);
+  });
+
+  it("MP 18 feuert beim halten weiter", () => {
+    const state = createWeaponState(sturmMp18);
+    let schuesse = 0;
+    for (let i = 0; i < 60; i += 1) {
+      if (i > 0) advanceWeapon(state, sturmMp18, DT);
+      if (shoot(state, sturmMp18, i === 0 ? PRESS : HOLD).schuss) schuesse += 1;
+    }
+    expect(schuesse).toBeGreaterThan(3);
+    expect(state.vorgemerkt).toBe(0);
   });
 });

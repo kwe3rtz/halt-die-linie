@@ -3,6 +3,13 @@
 // (AP2), Balancing kommt später. Orientierung: WAFFEN.md „v1-Arsenal".
 import type { WeaponDef } from "./schema";
 
+/**
+ * Feuer-Puffer (#34): Ein Klick, während der Repetierer noch repetiert oder
+ * nachlädt, wird so viele Sekunden vorgemerkt und löst aus, sobald die Waffe
+ * bereit ist.
+ */
+export const FEUER_PUFFER_S = 0.2;
+
 /** Langgewehr M98 — Repetierer, Ladestreifen, die Referenzwaffe (WAFFEN.md). */
 export const langgewehrM98: WeaponDef = {
   id: "langgewehr-m98",
