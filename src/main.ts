@@ -1,7 +1,7 @@
 // Einstiegspunkt: verdrahtet Input -> Loop -> Sim -> Renderer + HUD + Debug-Overlay
 // + Audio (AP4-05). Kompass und Lagekarte sind geparkt (HL-01).
 // Die Sektor-Daten sind die eine Quelle für Sim-Collider und Render-Meshes.
-import { sektorGreybox } from "./data/sektor";
+import { abschnitt, sektorGreybox } from "./data/sektor";
 import { createInput } from "./input";
 import { createLoop } from "./loop";
 import { createRenderer } from "./render";
@@ -28,9 +28,8 @@ function starteSektor(el: HTMLCanvasElement): void {
   const hud = createHud();
   const audio = createAudio();
 
-  // Peilziel fürs Audio-Panning: die Munitionskiste der Frontlinie (HL-02 —
-  // die Home-Line ist geparkt).
-  const kistePos = sektorGreybox.meta.frontLinie.depot;
+  // Peilziel fürs Audio-Panning: die Munitionskiste im Laufgang (HL-02).
+  const kistePos = abschnitt.munitionskiste;
 
   let prevState: SimState | undefined;
 

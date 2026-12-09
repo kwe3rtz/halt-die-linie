@@ -50,7 +50,9 @@ describe("Wellen-Eskalation — Labyrinth-Durchsatz einer großen Welle", () => 
     knoten: sektorGreybox.meta.navGraph.knoten,
     kanten: sektorGreybox.meta.navGraph.kanten.map((k) => ({ ...k })),
   };
-  const spieler = { x: 0, y: -2.5, z: -20 }; // tief im Hinterland, außer Sicht der Anmarschroute
+  // Am Südende des Grabenstummels: hinter dem Parados, außer Sicht der
+  // Anmarschroute (HL-02 — ein Hinterland gibt es nicht mehr).
+  const spieler = { x: 0, y: -2.5, z: 10 };
 
   /**
    * Lässt `anzahl` Gegner im Welle-5-Takt anmarschieren; liefert die

@@ -67,7 +67,9 @@ describe("Gegner-Klassen — gemischte Welle auf dem echten Sektor (AP5-06)", ()
     knoten: sektorGreybox.meta.navGraph.knoten,
     kanten: sektorGreybox.meta.navGraph.kanten.map((k) => ({ ...k })),
   };
-  const spieler = { x: 0, y: -2.5, z: -20 }; // tief im Hinterland, außer Sicht der Anmarschroute
+  // Am Südende des Grabenstummels: hinter dem Parados, außer Sicht der
+  // Anmarschroute (HL-02 — ein Hinterland gibt es nicht mehr).
+  const spieler = { x: 0, y: -2.5, z: 10 };
 
   it("17 Gegner (7 normal, 5 schnell, 5 schwer) kommen alle ohne Watchdog-Eingriff an — Marschzeit klar nach Klasse gestaffelt", () => {
     // Zusammensetzung fest statt gewürfelt und Streuung neutral (0,5/0,5):

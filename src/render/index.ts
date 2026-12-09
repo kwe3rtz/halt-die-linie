@@ -90,7 +90,7 @@ function lerpAngle(a: number, b: number, t: number): number {
 // Zonen-Farbtöne — Nacht-Palette (AP6-01, AP6-06 angehoben): entsättigt und
 // klar „Nacht", aber je Zone noch unterscheidbar (KONZEPT.md §3 Lesbarkeit) und
 // nirgends nahe Schwarz. Feindseite kalt-rötlich, Niemandsland erdig, Frontlinie
-// am hellsten (Bezugsanker). Hinterland und Home-Line sind seit HL-02 geparkt.
+// am hellsten (Bezugsanker). Hinterland und Home-Line sind seit HL-02 weg.
 // AP6-06: jeder Kanal ~+0,06 — die Greybox fiel im Spieltest an lichtfernen
 // Stellen ins Schwarze; die Relativabstände (Zonen-Lesbarkeit) bleiben.
 const ZONEN_TON: Record<ZonenId, [number, number, number]> = {
@@ -109,8 +109,8 @@ export function createRenderer(
   // Nacht (AP6-01): dunkelblauer Nachthimmel. Kein „Tag mit Fog", aber hell
   // genug, dass die Grabenstruktur lesbar bleibt.
   scene.clearColor = new Color4(0.07, 0.08, 0.12, 1);
-  // Sichtweite: dunkler Dunst — die Nacht schluckt die Außenkante, aber Front
-  // und Home-Line bleiben klar lesbar. AP6-06: Ende von 68 → 88 m, damit die
+  // Sichtweite: dunkler Dunst — die Nacht schluckt die Außenkante, aber der
+  // Feuergraben und das Vorfeld bleiben klar lesbar. AP6-06: Ende von 68 → 88 m, damit die
   // Grabenstruktur über ~25–30 m trägt statt schon bei ~15 m ins Schwarze zu
   // fallen. Fog-Farbe = Nachthimmel, nie reines Schwarz.
   scene.fogMode = Scene.FOGMODE_LINEAR;
@@ -412,7 +412,7 @@ export function createRenderer(
   // Welt-Geometrie zusammengefasst, und zwar je **Material und Zonen-Band**:
   // nur je Material zu mergen ergäbe wenige riesige Meshes, die das Frustum-
   // Culling nie mehr verwerfen kann (im Graben sieht man ~20 m weit). Die
-  // Bänder kommen aus `meta.zonen` (Feindseite … Home-Line), ohne Meta bleibt
+  // Bänder kommen aus `meta.zonen` (Feindseite … Frontlinie), ohne Meta bleibt
   // es ein Band. Zur Laufzeit schaltbare (`tag`) Boxen bleiben Einzel-Meshes —
   // sonst ließe sich eine offene Bresche nicht mehr ausblenden.
   const bandVon = (box: LevelBox): number => {
@@ -494,8 +494,8 @@ export function createRenderer(
     landmarkMesh.renderingGroupId = GROUP_WORLD;
   }
 
-  // Munitionsdepots (AP5-02): eine Kiste je Linien-Depot — Front an der
-  // Parados, Home im Unterstand. Reine Markierung ohne Kollision; ob der
+  // Munitionskiste (AP5-02, HL-02): eine Kiste am Linien-Depot im Laufgang.
+  // Reine Markierung ohne Kollision; ob der
   // Spieler nah genug steht, entscheidet die Sim (`DEPOT_REICHWEITE`).
   const depotMeshes: Mesh[] = [];
   let depotMat: StandardMaterial | null = null;
@@ -709,27 +709,8 @@ export function createRenderer(
       leitMeshes.push(schild);
     }
 
-    // Zonen-Tore: Pylone am Rückzugs-Übergang hinter der Frontlinie, aus den
-    // Linien-Bounds abgeleitet.
-    const torMat = emissivMat("zonentor", [0.55, 0.53, 0.42]);
-    const tore: [number, number][] = [];
-    for (const ab of [meta.frontLinie]) {
-      const rand = Math.min(ab.bounds.maxX - 3, 30);
-      const z = ab.bounds.minZ + 1;
-      tore.push([-rand, z], [rand, z]);
-    }
-    for (const [x, z] of tore) {
-      const pylon = MeshBuilder.CreateBox(
-        `zonentor_${x}_${z}`,
-        { width: 0.5, height: 4.5, depth: 0.5 },
-        scene,
-      );
-      pylon.position.set(x, 1.2, z);
-      pylon.material = torMat;
-      pylon.isPickable = false;
-      pylon.renderingGroupId = GROUP_WORLD;
-      leitMeshes.push(pylon);
-    }
+    // HL-02: die Zonen-Tore (Pylone am Rückzugs-Übergang ins Hinterland)
+    // entfallen — der Grabenabschnitt hat kein Hinterland mehr.
 
     // Nacht-Lichter (AP6-01): statische Feuertonnen / Leuchtfeuer.
     meta.lichter.forEach(baueNachtLicht);

@@ -108,10 +108,15 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   `kartengrenze`. Vertikale Kennwerte (`GRABEN_SOHLE` −1,8 / `PARAPET_OBERKANTE`
   +0,55 / `FEUERTRITT_OBERKANTE` −0,95) als Greybox-Startwerte. **Derselbe
   Baukasten ist für den späteren Labyrinth-Generator gedacht.**
-- `src/data/sektor.ts` — `sektorGreybox: SektorData`, der handgebaute Sektor aus
-  KONZEPT.md §3 (seit AP6-01 der Nacht-Sektor, s. u.), aus `modul(...)` +
-  Roh-Quadern. EINE Quelle für Render + Sim. `main.ts` fährt den Sektor.
-- `src/sim/sektor.ts` — Typen (`ZonenId`, `SektorMeta`,
+- `src/data/sektor.ts` — `sektorGreybox: SektorData`, seit HL-02 der kompakte
+  **Grabenabschnitt** (design.md §5): Feuergraben mit 4 Nischen, 3 Traversen und
+  Laufgang, Niemandsland mit Trichtern, Spawns hinter Erdwällen, durchgehender
+  Parados mit einem abgeschlossenen Verbindungsgraben-Stummel; Hinterland,
+  VG-Netz und Home-Line sind weg. Dazu `abschnitt: AbschnittDef` (Nischen mit
+  Brüstungslinie + Kletterpunkt, Spawnpunkte, Fund-/Requisiten-Kandidaten,
+  Munitionskiste, `uebergangStrecke`). EINE Quelle für Render + Sim.
+- `src/sim/sektor.ts` — Typen (`ZonenId`, `SektorMeta`, `NischeDef`,
+  `AbschnittDef`,
   `SektorData extends LevelData`, `FrontLinie`, `NavGraph`, `SpineRoute` …) +
   reine Helfer `zoneAt` / `frontLinieAt` / `inBoundsXZ` / `pruefeSektorMeta`.
   Kein Babylon, keine Logik — `SektorMeta.spineRouten` (AP4-05) ist ein reines

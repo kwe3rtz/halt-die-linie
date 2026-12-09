@@ -97,10 +97,11 @@ describe("Nacht-Sektor — Wohlgeformtheit", () => {
     expect(inBoundsXZ(a.bounds, graben!.pos)).toBe(true);
     expect(graben!.pos.z).toBeLessThan(ziel.pos.z);
     expect(graben!.engstelle ?? false).toBe(false);
-    // Die Frontlinie trägt Bresche-Zugang, Reinf-Knoten und drei Rückwege.
+    // Die Frontlinie trägt Bresche-Zugang und Reinf-Knoten; Rückwege nach
+    // hinten gibt es seit HL-02 keine mehr (kein Hinterland).
     expect(a.brescheZugang?.bresche).toBe("bresche-front");
     expect(a.reinfKnoten).toBe("reinforcement-front");
-    expect(a.hintenKanten.length).toBe(3);
+    expect(a.hintenKanten).toEqual([]);
   });
 
   it("hat Feind-Anmarsch, Landmark und Spieler-Spawns", () => {
@@ -133,7 +134,6 @@ describe("Nacht-Sektor — Wohlgeformtheit", () => {
       "front-front",
       "bresche-front",
       "reinforcement-front",
-      "parados-m",
       meta.frontLinie.grabenZiel,
     ]) {
       expect(ids.has(id), id).toBe(true);
@@ -146,15 +146,17 @@ describe("Nacht-Sektor — Wohlgeformtheit", () => {
     }
   });
 
-  it("Nav: jeder Spawn erreicht die Frontlinie; die Front hält vor einem Durchbruch dicht", () => {
+  it("Nav: jeder Spawn erreicht die Frontlinie; die Bresche ist vor einem Durchbruch zu", () => {
     const g = meta.navGraph;
     for (const start of ["spawn-w", "spawn-m", "spawn-e"]) {
       expect(kuerzesterPfad(g, start, "front-front").length).toBeGreaterThan(0);
     }
-    // Vor einem Durchbruch führt kein offener Weg von der Front nach hinten
-    // (in den Verbindungsgraben).
-    expect(kuerzesterPfad(g, "front-front", "vg-m1")).toEqual([]);
-    expect(kuerzesterPfad(g, "front-w", "vg-m1")).toEqual([]);
+    // Vor einem Durchbruch ist die Kante Bresche ↔ Vorfeld zu (HL-02: einen
+    // Weg nach hinten gibt es gar nicht mehr).
+    const bresche = g.kanten.find(
+      (k) => k.von === "bresche-front" && k.nach === "vorfront",
+    );
+    expect(bresche?.offen).toBe(false);
   });
 });
 
@@ -229,9 +231,10 @@ describe("Nacht-Sektor — zoneAt / frontLinieAt", () => {
       [p(-15, 40), "niemandsland"],
       [p(0, 33), "niemandsland"],
       [p(0, 20), "frontlinie"],
-      // Hinterland/Home-Line geparkt (HL-02): alles dahinter zählt als Linie.
-      [p(18, -6), "frontlinie"],
-      [p(0, -38), "frontlinie"],
+      // HL-02: hinter dem Parados nur noch der Grabenstummel (bis z 8).
+      [p(0, 10), "frontlinie"],
+      [p(18, -6), null],
+      [p(0, -38), null],
       [p(44, 0), null],
     ];
     for (const [pos, erwartet] of proben) {
@@ -277,7 +280,7 @@ describe("Nacht-Sektor — in der Sim", () => {
       sim.tick(command(s), DT);
       const y = sim.getState().player.pos.y;
       expect(Number.isFinite(y)).toBe(true);
-      expect(y).toBeGreaterThan(-6); // tiefster Punkt: Unterstands-Raumboden −5,2
+      expect(y).toBeGreaterThan(-3); // tiefster Punkt: Grabensohle −2,7
     }
   });
 
@@ -347,10 +350,11 @@ describe("Nacht-Sektor — in der Sim", () => {
 
   it("_setKanteOffen mutiert nicht die exportierte sektorGreybox", () => {
     const kanteVorher = sektorGreybox.meta.navGraph.kanten.find(
-      (k) => k.von === "parados-m" && k.nach === "vg-m1",
+      (k) => k.von === "bresche-front" && k.nach === "vorfront",
     );
+    expect(kanteVorher).toBeDefined();
     const sim = createSim(1, sektorGreybox);
-    sim._setKanteOffen("parados-m", "vg-m1", true);
+    sim._setKanteOffen("bresche-front", "vorfront", true);
     expect(kanteVorher?.offen).toBe(false);
   });
 });
@@ -409,8 +413,9 @@ describe("Nacht-Sektor — Frontlinie (AP4-03/04)", () => {
     const sim = createSim(7, sektorGreybox, {
       enemies: strom,
     });
-    // Der Spieler zieht sich durch den Laufgraben ins Hinterland zurück — die
-    // Frontlinie ist ungehalten (die N=1-Maschine gilt als „gehalten“, solange
+    // Der Spieler zieht sich in den Grabenstummel hinter dem Parados zurück
+    // (Südende z < 12 liegt außerhalb der Linien-Bounds) — die Frontlinie ist
+    // ungehalten (die N=1-Maschine gilt als „gehalten“, solange
     // ein Spieler in den Linien-Bounds steht; die Vereinfachung baut AP6-02).
     for (let i = 0; i < 400; i += 1) sim.tick(command({ y: -1 }), DT);
     expect(sim.getState().player.pos.z).toBeLessThan(10);
@@ -485,13 +490,17 @@ describe("Grabenabschnitt ohne Home-Line (HL-02)", () => {
     for (let i = 0; i < 20 * 60; i += 1) sim.tick(command(), DT);
     const e = sim.getState().enemies[0];
     expect(e).toBeDefined();
-    expect(zoneAt(meta, e!.pos)).toBe("frontlinie");
-    // Hinter der Feuernische, im Laufgang — nicht weiter nach hinten.
+    // Sein Ziel ist der Laufgang-Knoten hinter der Nische …
+    expect(e!.zielKnoten).toBe(meta.frontLinie.grabenZiel);
+    // … und dort steht er: hinter der Feuernische (Nischen-Südkante z 19,4),
+    // vor dem Parados (Innenfläche z 17,0) — nicht im Grabenstummel dahinter.
     const nischeZ = meta.navGraph.knoten.find(
       (k) => k.id === meta.frontLinie.zielKnoten,
     )!.pos.z;
     expect(e!.pos.z).toBeLessThan(nischeZ);
-    expect(e!.pos.z).toBeGreaterThan(meta.frontLinie.bounds.minZ);
+    expect(e!.pos.z).toBeLessThan(19.4);
+    expect(e!.pos.z).toBeGreaterThan(17.0);
+    expect(e!.pos.y).toBeLessThan(-2); // unten auf der Grabensohle
   });
 
   it("ein einsatz hat 55 angriffskraft und kills zermürben nicht", () => {
@@ -745,13 +754,14 @@ describe("Nacht-Sektor — Kartengrenze & Umland (AP5-03)", () => {
   });
 
   it("das Umland schließt an jede Sektorkante bündig an — Oberkante = Geländeoberfläche, bis in den Dunst", () => {
-    // AP6-01d: Sektor ±32 · z 72…−48. Proben an den Innenkanten (Feld y = 0) +
+    // HL-02: Abschnitt ±32 · z 8…72. Proben an den Innenkanten (Feld y = 0) +
     // im auslaufenden Umland dahinter.
     const proben: [number, number][] = [
-      [-34, 6],
-      [34, 6],
+      [-34, 40],
+      [34, 40],
       [0, 76],
-      [6, -46],
+      [6, 6],
+      [6, -40],
       [-200, 100],
       [200, -100],
       [0, 300],
@@ -769,7 +779,7 @@ describe("Nacht-Sektor — Kartengrenze & Umland (AP5-03)", () => {
       b.center.x + b.size.x / 2 <= -32 ||
       b.center.x - b.size.x / 2 >= 32 ||
       b.center.z - b.size.z / 2 >= 72 ||
-      b.center.z + b.size.z / 2 <= -48;
+      b.center.z + b.size.z / 2 <= 8;
     const aussen = boxes.filter((b) => !b.unsichtbar && draussen(b));
     expect(aussen.length).toBeGreaterThanOrEqual(4);
     for (const b of aussen) {
@@ -787,12 +797,12 @@ describe("Nacht-Sektor — Kartengrenze & Umland (AP5-03)", () => {
     }
     for (const k of meta.navGraph.knoten) {
       expect(Math.abs(k.pos.x)).toBeLessThan(31.7);
-      expect(k.pos.z).toBeGreaterThan(-48);
+      expect(k.pos.z).toBeGreaterThan(8);
       expect(k.pos.z).toBeLessThan(72);
     }
   });
 
-  it("die Spielgrenze bleibt wirksam: Kapsel bleibt im Hinterland vor der Grenze", () => {
+  it("die Spielgrenze bleibt wirksam: Kapsel bleibt im Niemandsland vor der Grenze", () => {
     const world = createCollisionWorld(sektorGreybox);
     const laufe = (
       start: { x: number; y: number; z: number },
@@ -810,9 +820,12 @@ describe("Nacht-Sektor — Kartengrenze & Umland (AP5-03)", () => {
       }
       return pos;
     };
-    const ost = laufe({ x: 20, y: 0.05, z: -20 }, 4.5, 0);
+    const ost = laufe({ x: 20, y: 0.05, z: 40 }, 4.5, 0);
     expect(ost.x).toBeLessThanOrEqual(31.7);
-    const west = laufe({ x: -20, y: 0.05, z: -20 }, -4.5, 0);
+    const west = laufe({ x: -20, y: 0.05, z: 40 }, -4.5, 0);
     expect(west.x).toBeGreaterThanOrEqual(-31.7);
+    // Und hinter dem Parados: das Feld endet an der Südgrenze z 8.
+    const sued = laufe({ x: 10, y: 0.05, z: 12 }, 0, -4.5);
+    expect(sued.z).toBeGreaterThanOrEqual(8 - 0.3);
   });
 });

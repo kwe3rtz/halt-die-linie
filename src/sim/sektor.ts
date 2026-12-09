@@ -150,6 +150,37 @@ export interface SektorMeta {
 }
 
 /**
+ * Eine Feuernische des Grabenabschnitts (HL-02, design.md §5). Vor jeder Nische
+ * liegt ein Segment der Brüstung (die Barrikade aus HL-06).
+ */
+export interface NischeDef {
+  id: string;
+  /** Brüstung vor der Nische: Strecke auf der Brustwehr-Krone, quer zum Graben. */
+  bruestungsLinie: { a: Vec3; b: Vec3 };
+  /** Feldseitig vor der Brüstung: hier stehen die Toten und klettern hinein. */
+  kletterPunkt: Vec3;
+}
+
+/**
+ * Der kompakte Grabenabschnitt (HL-02): die spielrelevanten Plätze, die über
+ * Boxen und Nav-Graph hinaus gebraucht werden. Reine Daten.
+ */
+export interface AbschnittDef {
+  /** Die 4 Feuernischen von West nach Ost (x = −21, −7, 7, 21). */
+  nischen: readonly NischeDef[];
+  /** Feind-Spawnpunkte, außer Sicht am Rand des Niemandslands. */
+  spawnPunkte: readonly Vec3[];
+  /** Feste Kandidaten-Plätze für die Fundstellen einer Etappe (≥ 8). */
+  fundKandidaten: readonly Vec3[];
+  /** Plätze für neu gewürfelte Requisiten (Kisten, Fässer, Tote). */
+  requisitenKandidaten: readonly Vec3[];
+  /** Die Munitionskiste im Laufgang (= `meta.frontLinie.depot`). */
+  munitionskiste: Vec3;
+  /** Verbindungsgraben-Stück für den Übergang (HL-08), als Polyline. */
+  uebergangStrecke: readonly Vec3[];
+}
+
+/**
  * Ein `LevelData` (Boxen + Spawns) **plus** die semantische Sektor-Schicht.
  * Erfüllt `LevelData` — `createSim` nimmt es unverändert entgegen.
  */
