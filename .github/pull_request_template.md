@@ -1,16 +1,30 @@
-## Bezug
+Schließt #<issue> (HL-xx)
 
-<!-- Ticket-Nummer aus AUFGABEN.md, z. B. "Ticket 1.5" — oder "kein Ticket". -->
+<!-- Bezug: Issue-Nummer und Paket, z. B. "Schließt #12 (HL-03)". -->
 
-## Was & warum
+## Was ist neu
 
-<!-- Kurz: was ändert sich, warum. -->
+<!-- 2–4 Sätze, was man sieht oder spürt. -->
+
+## Bitte testen
+
+<!-- Aus dem Issue, ggf. ergänzt. -->
+
+Vorschau: <Link, steht auch im Bot-Kommentar>
+
+## Setzungen von Claude
+
+<!-- Werte oder Regeln, die nicht im Design stehen; sonst „keine“. -->
+
+## Technik
+
+<!-- Kurz: neue Dateien, Tests, Golden-Anker, Abweichungen vom Plan mit Grund. -->
 
 ## Checkliste
 
-- [ ] Ticket-Akzeptanzkriterien geprüft (bzw. n/a)
-- [ ] `npm run typecheck && npm run lint && npm run format:check && npm run test:coverage && npm run build` lokal grün
+- [ ] Akzeptanzkriterien aus dem Issue geprüft (bzw. n/a)
+- [ ] `npm run typecheck && npm run lint && npm run format:check && npm test && npm run build` lokal grün
 - [ ] CI grün
 - [ ] Goldene Regel (Sim-Grenze) eingehalten
 - [ ] Keine offenen `TODO(Rückfrage)` ohne Notiz in `src/ARCHITEKTUR.md`
-- [ ] Kein Scope-Creep über das Ticket hinaus
+- [ ] Kein Scope-Creep über das Issue hinaus

@@ -14,36 +14,30 @@ Frontlinie, Verbindungsgraben, Home-Line —, fechtender Rückzug nach hinten.
 ## Status
 
 Aktueller Stand, offene Fäden und Entscheidungs-Log: **[`STATUS.md`](STATUS.md)**.
-
-Der Konzeptkern ist in **[`KONZEPT.md`](KONZEPT.md)** festgehalten, Tech-Stack &
-Architektur in **[`TECHNIK.md`](TECHNIK.md)**, das Aufgabenboard in
-**[`AUFGABEN.md`](AUFGABEN.md)**.
+Arbeitsweise: **[`WORKFLOW.md`](WORKFLOW.md)**. Die Spec für Version 1 ist
+**[`docs/design.md`](docs/design.md)**, der Umsetzungsplan liegt unter
+[`docs/superpowers/plans/2026-12-08-version-1.md`](docs/superpowers/plans/2026-12-08-version-1.md).
 
 Das frühere Tower-Defense-Skelett liegt archiviert unter
 [`prototyp-td/`](prototyp-td/) und entspricht nicht mehr dem Konzept.
 
 ## Struktur
 
-| Pfad                    | Inhalt                                                                                |
-| ----------------------- | ------------------------------------------------------------------------------------- |
-| `STATUS.md`             | Stand, offene Fäden, Entscheidungs-Log · **hier anfangen**                            |
-| `CHANGELOG.md`          | Kuratiert, ein Eintrag pro Ticket                                                     |
-| `WORKFLOW.md`           | Arbeitsweise: Ticket-Loop, Rollen, Bericht-Vorlage, Dokumenten-Karte                  |
-| `KONZEPT.md`            | Maßgebliches Konzeptdokument — was das Spiel ist, was beschlossen/offen/verworfen ist |
-| `TECHNIK.md`            | Tech-Stack, Architektur-Prinzipien                                                    |
-| `WAFFEN.md`             | Waffenmodell, v1-Arsenal, WW1-Rohrecherche                                            |
-| `AUFGABEN.md`           | Regeln, Konventionen, Arbeitspaket-Übersicht                                          |
-| `tickets/`              | Ticket-Specs (offen) · `tickets/erledigt/` = Audit-Trail                              |
-| `BACKLOG.md`            | Bewusst zurückgestellte Ideen für später                                              |
-| `SPARRING.md`           | Self-contained Briefing zum Weitergeben an externe KI — **aktuelle** Fassung          |
-| `SPARRING-LOG.md`       | Chronik der bisherigen Sparring-Briefings                                             |
-| `SPARRING-ANTWORTEN.md` | Antworten der externen KIs + Konvergenz-Analyse                                       |
-| `AUDIT-*.md`            | Unabhängige Code-Audits (voller Kontext, hoher Effort), Datum im Namen                |
-| `prototyp-td/`          | Archivierter TD-Prototyp, nur noch Referenz                                           |
+| Pfad                                             | Inhalt                                                      |
+| ------------------------------------------------ | ----------------------------------------------------------- |
+| `STATUS.md`                                      | Stand, offene Fäden, Entscheidungs-Log · **hier anfangen**  |
+| `WORKFLOW.md`                                    | Arbeitsweise: Ablauf eines Laufs, Labels, Regeln            |
+| `docs/design.md`                                 | Spec Version 1                                              |
+| `docs/superpowers/plans/2026-12-08-version-1.md` | Plan für Version 1                                          |
+| `CREDITS.md`                                     | Quellen und Lizenzen aller Assets                           |
+| `CHANGELOG.md`                                   | Kuratiert, ein Eintrag pro Paket                            |
+| `TECHNIK.md`                                     | Tech-Stack, Architektur-Prinzipien                          |
+| `WAFFEN.md`                                      | Waffenmodell, v1-Arsenal, WW1-Rohrecherche                  |
+| `BACKLOG.md`                                     | Bewusst zurückgestellte Ideen für später                    |
+| `docs/archiv/`                                   | Konzept v0.3, Tickets, Sparring, Audits (nur noch Referenz) |
+| `prototyp-td/`                                   | Archivierter TD-Prototyp, nur noch Referenz                 |
 
-## Änderungen am Konzept
-
-Nur im Gespräch. `KONZEPT.md` ist die einzige gültige Fassung.
+Änderungen am Konzept: Die Spec ist `docs/design.md`.
 
 ## Entwicklung
 

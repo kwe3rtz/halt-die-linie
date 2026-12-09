@@ -2,18 +2,13 @@ dist
 coverage
 package-lock.json
 prototyp-td
+docs/archiv/
 
 # Handschriftlich gepflegte Referenzdokumente — nicht von Prettier umbrechen lassen.
-KONZEPT.md
 TECHNIK.md
 WAFFEN.md
 BACKLOG.md
-AUFGABEN.md
-tickets/
 STATUS.md
 CHANGELOG.md
 WORKFLOW.md
-SPARRING.md
-SPARRING-ANTWORTEN.md
-SPARRING-LOG.md
-AUDIT-*.md
+.superpowers/
