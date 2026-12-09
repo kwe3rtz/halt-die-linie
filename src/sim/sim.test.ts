@@ -476,10 +476,7 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     expect(replay()).toEqual(replay());
   });
 
-  // neu gesetzt in HL-08 — HL-02 hat den Sektor auf den kompakten
-  // Grabenabschnitt zurückgebaut (neue Feind-Spawns hinter Erdwällen, kein
-  // Hinterland); die positionsabhängigen Werte unten gelten nicht mehr.
-  it.skip("trifft den Nav-Golden-Anker", () => {
+  it("trifft den Nav-Golden-Anker", () => {
     const s = replay();
     // AP6-01d (Neubaseline, begründet): der Sektor ist im Graben-Look und im
     // geschrumpften „schlanke Front"-Grundriss NEU GEBAUT — Sohle −1,8 → −2,7,
@@ -502,9 +499,18 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // ohne Zermürbung ist sie reines Spawn-Budget). Der Anker sinkt dadurch
     // exakt um 95 (55 − 5 Spawns = 50) — Regel und alle übrigen Werte
     // unverändert. Home-Line geparkt → `s.home` entfällt.
+    //
+    // HL-02 (Neubaseline, begründet): der Sektor ist auf den kompakten
+    // Grabenabschnitt zurückgebaut (Feind-Spawns hinter Erdwällen, kein
+    // Hinterland). Dadurch verschieben sich nur die **positionsabhängigen**
+    // Werte: Spieler z 17,3798 → 17,3631 (anderer Kollisionsgrundriss) und
+    // der erste Gegner (9,518 | 56,973) → (8,621 | 57,506). Alle Regelwerte
+    // (Welle, Angriffskraft, Klassenmischung, Zielknoten, Linie, Zustand,
+    // Einsatzphase) stehen bitgleich wie vorher. Gegenprobe: zwei Läufe mit
+    // identischem `JSON.stringify` des geprüften Ausschnitts.
     expect(s.tick).toBe(600);
     expect(s.player.pos.x).toBeCloseTo(0.6891, 3);
-    expect(s.player.pos.z).toBeCloseTo(17.3798, 3);
+    expect(s.player.pos.z).toBeCloseTo(17.3631, 3);
     expect(s.wave.welle).toBe(1);
     expect(s.wave.angriffskraftRest).toBe(50); // 55 − 5 Spawns
     expect(s.nachschub).toBe(0);
@@ -534,8 +540,8 @@ describe("golden replay — Sektor-Nav-Graph", () => {
       "brocken",
       "schlurfer",
     ]);
-    expect(nach[0]?.pos.x).toBeCloseTo(9.518, 2);
-    expect(nach[0]?.pos.z).toBeCloseTo(56.973, 2);
+    expect(nach[0]?.pos.x).toBeCloseTo(8.621, 2);
+    expect(nach[0]?.pos.z).toBeCloseTo(57.506, 2);
 
     expect(s.front.map((f) => f.id)).toEqual(["front"]);
     expect(s.front.map((f) => f.zustand)).toEqual(["stabil"]);
