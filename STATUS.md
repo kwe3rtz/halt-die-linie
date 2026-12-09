@@ -13,7 +13,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Läuft:** –
 - **Wartet auf Test durch Maximilian:**
   - HL-02 Der Grabenabschnitt bei Nacht – [PR #36](https://github.com/kwe3rtz/halt-die-linie/pull/36), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-36/
-- **Aufgabe für Maximilian:** Zweige `hl-01-aufraeumen` und `fix-34-linksklick` auf GitHub löschen (Seite „Branches“ → Mülleimer-Symbol); Zweige löschen ist aus der Cloud gesperrt,.
+- **Aufgabe für Maximilian:** Zweige `hl-01-aufraeumen` und `fix-34-linksklick` auf GitHub löschen (Seite „Branches“ → Mülleimer-Symbol); Zweige löschen ist aus der Cloud gesperrt.
 - **Offene Fragen an Maximilian:** In #36: Auge auf dem Feuertritt genau auf Kronenhöhe – passt das oder höher stehen (sonst in HL-06)?
 - **Als Nächstes:** HL-03 Treffer, die sich gut anfühlen (`bereit`, hängt an HL-02 → startet nach dem Merge von #36, im Stapel-Modus auch vorher auf dem HL-02-Zweig).
 
