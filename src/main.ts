@@ -55,9 +55,10 @@ function starteSektor(el: HTMLCanvasElement): void {
         wave: state.wave,
         nachschub: state.nachschub,
         einsatz: state.einsatz,
-        lastShot: state.lastShot,
+        ereignisse: frame.ereignisse,
         depotInReichweite: state.player.depotInReichweite,
       });
+      audio.ereignisse(frame.ereignisse);
       audio.beobachte(
         prevState,
         state,

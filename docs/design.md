@@ -158,6 +158,8 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 
 **Waffengefühl** (erste Priorität der Lebendigkeit) **[M]**: Schuss-Sound pro Waffe, Mündungsfeuer mit Lichtblitz, Rückstoß als Kamerastoß, Treffer-Zucken am Gegner, Umfallen statt Verschwinden, eigener Kopftreffer-Effekt (Ton und Partikel), Spatenwucht (Rückstoß, kurzer Bildschirmruck, dumpfer Ton), Trefferanzeige am Fadenkreuz mit Ton. **[C]** (Liste im Einzelnen)
 
+**Rückstoß je Waffe** **[M]** (Spieltest 10.12.2026): Jede Waffe hat ihr eigenes, zufällig streuendes Rückstoß-Muster, so wie man es von der Waffe kennt. Kein Schuss ruckt genau gleich; großkalibrige Waffen stoßen deutlich stärker als kleinkalibrige. Tote fallen in gewürfelte Richtung (meist weg vom Schützen, manchmal seitlich oder nach vorn).
+
 ## 9. Ausrüstung und Inventar
 
 **Feste Plätze statt Raster** **[M]**:

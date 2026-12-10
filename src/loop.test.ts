@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLoop, FIXED_DT, type LoopApi } from "./loop";
-import { createSim, type InputCommand } from "./sim";
+import { createSim, type InputCommand, type SimEreignis } from "./sim";
 
 const NEUTRAL: InputCommand = {
   move: { x: 0, y: 0 },
@@ -54,6 +54,39 @@ describe("game loop", () => {
       frame(perFrame);
     }
   }
+
+  it("sammelt ereignisse aller ticks eines frames", () => {
+    const schuss: SimEreignis = {
+      art: "schuss",
+      waffe: "langgewehr-m98",
+      pos: { x: 0, y: 0, z: 0 },
+      nach: { x: 0, y: 0, z: 1 },
+      richtung: { x: 0, y: 0, z: 1 },
+    };
+    let aktuell: readonly SimEreignis[] = [];
+    const sim = {
+      tick: () => {
+        aktuell = [schuss];
+      },
+      getState: () => ({ ereignisse: aktuell }) as never,
+    };
+    const sync = vi.fn();
+    const gesehen: (readonly SimEreignis[])[] = [];
+    const loop = createLoop({
+      sim,
+      renderer: { sync },
+      input: { poll: () => NEUTRAL },
+      onFrame: (info) => gesehen.push(info.ereignisse),
+    });
+    loop.start();
+    frame(52); // 3 Ticks
+    expect(sync.mock.calls[0]?.[2]).toHaveLength(3);
+    expect(gesehen[0]).toHaveLength(3);
+    frame(1); // kein Tick
+    expect(sync.mock.calls[1]?.[2]).toEqual([]);
+    expect(gesehen[1]).toEqual([]);
+    loop.stop();
+  });
 
   it("exposes the fixed timestep", () => {
     expect(FIXED_DT).toBe(1 / 60);

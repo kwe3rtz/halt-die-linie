@@ -6,7 +6,7 @@
 // Der Hemisphären-Himmel ist der globale Boden, der Mond gibt den Kanten
 // Richtung, die Laternen (`meta.lichter`) sind warme Akzente. Kein Licht
 // wirft Schatten (design.md §13 erlaubt höchstens eines; das bleibt für die
-// Leuchtrakete frei).
+// Leuchtrakete frei) — auch das Mündungslicht (HL-03) nicht.
 
 export type Rgb = readonly [number, number, number];
 
@@ -34,9 +34,10 @@ export const NACHT = {
   /**
    * Lichter je Material. Babylons StandardMaterial nimmt sonst nur die ersten
    * 4 Lichter der Szene (Himmel, Mond, zwei Laternen) — die übrigen Laternen
-   * würden nichts beleuchten. 8 = Himmel + Mond + bis zu 6 Laternen.
+   * würden nichts beleuchten. 9 = Himmel + Mond + bis zu 6 Laternen +
+   * Mündungslicht (HL-03, `effekte-szene.ts`).
    */
-  lichterJeMaterial: 8,
+  lichterJeMaterial: 9,
 
   /** Boden-Ton des Niemandslands (Bezug für den Gegner-Kontrast). */
   niemandslandBoden: [0.21, 0.19, 0.16] as Rgb,

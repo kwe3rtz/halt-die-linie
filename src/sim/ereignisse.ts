@@ -1,0 +1,45 @@
+// Sim-Ereignisse (HL-03): was in einem Tick passiert ist — für Render, HUD und
+// Audio. Die Sim sammelt sie je Tick frisch und gibt nur die des letzten Ticks
+// (eingefroren) im Zustand aus. Reine Daten, deterministisch (goldene Regel).
+import type { Vec3 } from "./math";
+import { KOPF_ZONE_M } from "../data/treffer";
+
+export type SimEreignis =
+  | {
+      art: "schuss";
+      waffe: string;
+      /** Augpunkt = Hitscan-Ursprung. */
+      pos: Vec3;
+      /** Normierte Schuss-Richtung (`dirFromYawPitch`). */
+      richtung: Vec3;
+      /** Trefferpunkt bzw. Reichweitenende (für den Tracer). */
+      nach: Vec3;
+    }
+  | {
+      art: "treffer";
+      gegnerId: number;
+      kopf: boolean;
+      /** Trefferpunkt. */
+      pos: Vec3;
+      /** Abgezogener Nennschaden (Kopf: × `KOPFTREFFER_FAKTOR`). */
+      schaden: number;
+    }
+  | {
+      art: "kill";
+      gegnerId: number;
+      kopf: boolean;
+      /** Vorerst immer `false` (Spaten kommt in HL-04). */
+      nahkampf: boolean;
+      /** Fußpunkt des Gegners. */
+      pos: Vec3;
+    }
+  | { art: "nachladen" | "leer"; waffe: string };
+
+/** true, wenn der Trefferpunkt y in der Kopfzone liegt (fussY + hoehe − KOPF_ZONE_M ≤ y). */
+export function istKopftreffer(
+  trefferY: number,
+  fussY: number,
+  hoehe: number,
+): boolean {
+  return fussY + hoehe - KOPF_ZONE_M <= trefferY;
+}

@@ -1,7 +1,7 @@
 // Minimales HUD: reines DOM + CSS über dem Canvas (kein Babylon-GUI), getrennt
 // vom F3-Debug-Overlay. Bekommt den Sim-State pro Frame übergeben (`update`),
 // pollt nichts selbst. Sichtbar auch bei aktivem Pointer-Lock.
-import type { SimState, WavePhase } from "../sim";
+import type { SimEreignis, SimState, WavePhase } from "../sim";
 
 export interface HudData {
   hp: number;
@@ -13,8 +13,11 @@ export interface HudData {
   nachschub: number;
   /** Einsatzbogen (AP4-04) — Finale-Countdown / Ergebnis. Optional. */
   einsatz?: SimState["einsatz"];
-  /** Letzter Schuss (Signal für die Trefferbestätigung). */
-  lastShot: SimState["lastShot"];
+  /**
+   * Sim-Ereignisse aller Ticks des aktuellen Frames (HL-03) — Signal für die
+   * Trefferbestätigung. Der Loop liefert je Frame eine frische Liste.
+   */
+  ereignisse: readonly SimEreignis[];
   /** Munitionsdepot in Reichweite (AP5-02): Linien-Id oder null. Optional. */
   depotInReichweite?: string | null;
 }
@@ -121,6 +124,12 @@ const CSS = `
 .hdl-hud__hit > span:nth-child(4) { transform: rotate(90deg) translateY(9px); }
 .hdl-hud__hit--on { opacity: 1; }
 .hdl-hud__hit--kill > span { background: #ff6a4d; width: 3px; height: 10px; margin: -5px 0 0 -1.5px; }
+.hdl-hud__hit--kopf { width: 38px; height: 38px; }
+.hdl-hud__hit--kopf > span { background: #ff8a6a; width: 3px; height: 11px; margin: -5.5px 0 0 -1.5px; }
+.hdl-hud__hit--kopf > span:nth-child(1) { transform: translateY(-13px); }
+.hdl-hud__hit--kopf > span:nth-child(2) { transform: translateY(13px); }
+.hdl-hud__hit--kopf > span:nth-child(3) { transform: rotate(90deg) translateY(-13px); }
+.hdl-hud__hit--kopf > span:nth-child(4) { transform: rotate(90deg) translateY(13px); }
 @media (prefers-reduced-motion: no-preference) {
   .hdl-hud__hit { transition: opacity 90ms linear; }
 }
@@ -228,15 +237,15 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   root.append(hpPanel, ammoPanel, wavePanel, crosshair, hit, death);
   parent.appendChild(root);
 
-  let hitSeenTick = -1;
   let hitTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const zeigeHitmarker = (toedlich: boolean): void => {
+  const zeigeHitmarker = (toedlich: boolean, kopf: boolean): void => {
     if (hitTimer !== undefined) {
       clearTimeout(hitTimer);
     }
     hit.classList.add("hdl-hud__hit--on");
     hit.classList.toggle("hdl-hud__hit--kill", toedlich);
+    hit.classList.toggle("hdl-hud__hit--kopf", kopf);
     hitTimer = setTimeout(() => {
       hit.classList.remove("hdl-hud__hit--on");
     }, HITMARKER_MS);
@@ -284,11 +293,22 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       // Fadenkreuz verschwindet im Tod (nichts zu zielen).
       crosshair.classList.toggle("hdl-hud__crosshair--hidden", data.tot);
 
-      // Trefferbestätigung: nur bei Gegner-Treffern, jeder Schuss nur einmal.
-      const s = data.lastShot;
-      if (s && s.gegnerTreffer && s.tick !== hitSeenTick) {
-        hitSeenTick = s.tick;
-        zeigeHitmarker(s.toedlich);
+      // Trefferbestätigung: nur bei Gegner-Treffern; die Frame-Liste ist je
+      // Frame neu, ein Ereignis wird also genau einmal gesehen.
+      let treffer = false;
+      let kill = false;
+      let kopf = false;
+      for (const e of data.ereignisse) {
+        if (e.art === "treffer") {
+          treffer = true;
+          kopf ||= e.kopf;
+        } else if (e.art === "kill") {
+          kill = true;
+          kopf ||= e.kopf;
+        }
+      }
+      if (treffer || kill) {
+        zeigeHitmarker(kill, kopf);
       }
     },
     dispose: () => {

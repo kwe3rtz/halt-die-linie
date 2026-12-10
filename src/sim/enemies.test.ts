@@ -112,7 +112,12 @@ describe("enemies — updateEnemies", () => {
     const e = enemyAt(0, 3);
     damageEnemy(e, 999, 0);
     let list = [e];
+    // HL-03: Liegezeit 4 s (`LEICHE_LIEGEZEIT_S`) = 240 Ticks.
     for (let i = 0; i < 200; i += 1) {
+      list = updateEnemies(list, world, player, true, () => undefined, DT);
+    }
+    expect(list.length).toBe(1);
+    for (let i = 0; i < 50; i += 1) {
       list = updateEnemies(list, world, player, true, () => undefined, DT);
     }
     expect(list.length).toBe(0);

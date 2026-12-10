@@ -42,6 +42,13 @@ describe("Nachtlicht: Ziele auf 40 m erkennbar (design.md §5, HL-02)", () => {
     expect(NACHT.lichterJeMaterial).toBeGreaterThanOrEqual(2 + laternen);
   });
 
+  it("auch bei sechs laternen sieht jedes material das mündungslicht (HL-03)", () => {
+    // Himmel + Mond + Mündungslicht + bis zu 6 Laternen. Das Mündungslicht
+    // wird vor den Laternen angelegt — läge das Limit darunter, fiele die
+    // letzte Laterne weg.
+    expect(NACHT.lichterJeMaterial).toBeGreaterThanOrEqual(2 + 6 + 1);
+  });
+
   it("gegner heben sich vom niemandsland-boden ab", () => {
     const hell = (c: readonly [number, number, number]) =>
       0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];

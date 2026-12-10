@@ -328,3 +328,58 @@ describe("weapon — Vormerkung (#34)", () => {
     expect(state.vorgemerkt).toBe(0);
   });
 });
+
+describe("weapon — leer und nachladen-rückgabe (HL-03)", () => {
+  it("repetierer: jeder klick auf leeres magazin meldet leer, vormerkung nicht", () => {
+    const def = makeDef();
+    const state = createWeaponState(def);
+    state.imLauf = 0;
+    expect(shoot(state, def, PRESS).leer).toBe(true);
+    expect(shoot(state, def, HOLD).leer).toBeUndefined();
+    expect(shoot(state, def, NICHTS).leer).toBeUndefined();
+    expect(shoot(state, def, PRESS).leer).toBe(true);
+  });
+
+  it("vollauto: gehalten nur ein leer, nach loslassen wieder", () => {
+    const state = createWeaponState(sturmMp18);
+    state.imLauf = 0;
+    expect(shoot(state, sturmMp18, PRESS).leer).toBe(true);
+    expect(shoot(state, sturmMp18, HOLD).leer).toBeUndefined();
+    expect(shoot(state, sturmMp18, HOLD).leer).toBeUndefined();
+    shoot(state, sturmMp18, NICHTS);
+    expect(shoot(state, sturmMp18, PRESS).leer).toBe(true);
+  });
+
+  it("kein leer während des nachladens", () => {
+    const state = createWeaponState(sturmMp18);
+    state.imLauf = 3;
+    expect(reload(state, sturmMp18)).toBe(true);
+    expect(state.imLauf).toBe(0);
+    expect(shoot(state, sturmMp18, PRESS).leer).toBeUndefined();
+  });
+
+  it("vollauto: gehaltener abzug meldet leer erneut, wenn das magazin nach nachladen wieder leerläuft", () => {
+    const state = createWeaponState(sturmMp18);
+    state.imLauf = 0;
+    expect(shoot(state, sturmMp18, PRESS).leer).toBe(true);
+    expect(shoot(state, sturmMp18, HOLD).leer).toBeUndefined();
+    // Nachladen fertig (Abzug bleibt gehalten), Magazin hat wieder 1 Schuss.
+    state.imLauf = 1;
+    state.cooldown = 0;
+    expect(shoot(state, sturmMp18, HOLD).schuss).toBe(true);
+    state.cooldown = 0;
+    expect(shoot(state, sturmMp18, HOLD).leer).toBe(true);
+  });
+
+  it("reload meldet, ob ein nachladen gestartet wurde", () => {
+    const def = makeDef();
+    const state = createWeaponState(def);
+    expect(reload(state, def)).toBe(false); // voll
+    state.imLauf = 2;
+    expect(reload(state, def)).toBe(true);
+    expect(reload(state, def)).toBe(false); // läuft schon
+    state.reloading = false;
+    state.reserve = 0;
+    expect(reload(state, def)).toBe(false); // keine Reserve
+  });
+});

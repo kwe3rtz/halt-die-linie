@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDebugOverlay } from "./debug";
 import { createHud, type Hud, type HudData } from "./hud";
+import type { SimEreignis } from "../sim";
 
 const base: HudData = {
   hp: 100,
@@ -16,21 +17,30 @@ const base: HudData = {
     angriffskraftMax: 60,
   },
   nachschub: 0,
-  lastShot: null,
+  ereignisse: [],
 };
 
-const schuss = (
-  over: Partial<NonNullable<HudData["lastShot"]>> = {},
-): HudData["lastShot"] => ({
-  tick: 1,
-  von: { x: 0, y: 0, z: 0 },
+const schuss: SimEreignis = {
+  art: "schuss",
+  waffe: "langgewehr-m98",
+  pos: { x: 0, y: 0, z: 0 },
   nach: { x: 0, y: 0, z: 1 },
   richtung: { x: 0, y: 0, z: 1 },
-  treffer: true,
-  gegnerTreffer: true,
-  toedlich: false,
-  ...over,
-});
+};
+const treffer: SimEreignis = {
+  art: "treffer",
+  gegnerId: 1,
+  kopf: false,
+  pos: { x: 0, y: 0, z: 1 },
+  schaden: 85,
+};
+const kill: SimEreignis = {
+  art: "kill",
+  gegnerId: 1,
+  kopf: false,
+  nahkampf: false,
+  pos: { x: 0, y: 0, z: 1 },
+};
 
 describe("hud", () => {
   let hud: Hud;
@@ -171,20 +181,36 @@ describe("hud", () => {
     expect(marker?.classList.contains("hdl-hud__hit--on")).toBe(false);
 
     // Wand-Treffer: kein Hitmarker.
-    hud.update({
-      ...base,
-      lastShot: schuss({ tick: 5, gegnerTreffer: false }),
-    });
+    hud.update({ ...base, ereignisse: [schuss] });
     expect(marker?.classList.contains("hdl-hud__hit--on")).toBe(false);
 
     // Gegner-Treffer: Hitmarker an.
-    hud.update({ ...base, lastShot: schuss({ tick: 6 }) });
+    hud.update({ ...base, ereignisse: [schuss, treffer] });
     expect(marker?.classList.contains("hdl-hud__hit--on")).toBe(true);
     expect(marker?.classList.contains("hdl-hud__hit--kill")).toBe(false);
 
     // Tödlicher Treffer: kräftigere Variante.
-    hud.update({ ...base, lastShot: schuss({ tick: 7, toedlich: true }) });
+    hud.update({ ...base, ereignisse: [schuss, treffer, kill] });
     expect(marker?.classList.contains("hdl-hud__hit--kill")).toBe(true);
+  });
+
+  it("Kopftreffer zeigt die Kopf-Variante, ohne Treffer-Ereignis kein Marker", () => {
+    const marker = q(".hdl-hud__hit");
+    hud.update({ ...base, ereignisse: [schuss, { ...treffer, kopf: true }] });
+    expect(marker?.classList.contains("hdl-hud__hit--on")).toBe(true);
+    expect(marker?.classList.contains("hdl-hud__hit--kopf")).toBe(true);
+    expect(marker?.classList.contains("hdl-hud__hit--kill")).toBe(false);
+
+    // Körpertreffer direkt danach: keine Kopf-Klasse mehr.
+    hud.update({ ...base, ereignisse: [treffer] });
+    expect(marker?.classList.contains("hdl-hud__hit--kopf")).toBe(false);
+  });
+
+  it("zeigt den Marker auch, wenn das Treffer-Ereignis nicht im letzten Tick lag", () => {
+    const marker = q(".hdl-hud__hit");
+    // Frame-Liste mit mehreren Ticks: Treffer vorn, Schuss hinten.
+    hud.update({ ...base, ereignisse: [treffer, schuss, schuss] });
+    expect(marker?.classList.contains("hdl-hud__hit--on")).toBe(true);
   });
 
   it("dispose entfernt den Knoten", () => {

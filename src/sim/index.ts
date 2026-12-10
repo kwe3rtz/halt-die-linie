@@ -9,6 +9,8 @@ import {
   type LevelData,
 } from "./collision";
 import { standardWaffe } from "../data/waffen";
+import { KOPFTREFFER_FAKTOR } from "../data/treffer";
+import { istKopftreffer, type SimEreignis } from "./ereignisse";
 import type { WeaponDef } from "../data/schema";
 import {
   advanceWeapon,
@@ -31,6 +33,7 @@ import {
   NACHSCHUB_PRO_KILL,
   spawnEnemy,
   updateEnemies,
+  zaehleLebende,
   type EnemyEntity,
   type EnemyZustand,
   type NavKontext,
@@ -74,6 +77,7 @@ export type {
   Oberflaeche,
 } from "./collision";
 export type { EnemyZustand } from "./enemies";
+export type { SimEreignis } from "./ereignisse";
 export type { WavePhase } from "./wave";
 export type {
   ZonenId,
@@ -153,8 +157,12 @@ export interface SimState {
     finaleRest: number;
     ergebnis: EinsatzErgebnis;
   };
-  /** Letzter abgegebener Schuss (Signal für Tracer/Mündungsblitz). */
-  lastShot: ShotEvent | null;
+  /**
+   * Ereignisse des letzten Ticks (HL-03), eingefroren; leer, wenn in diesem
+   * Tick nichts passiert ist. Reihenfolge: `nachladen`/`leer`/`schuss`, dann
+   * `treffer`, dann `kill`. Dieselbe Referenz, bis der nächste Tick läuft.
+   */
+  ereignisse: readonly SimEreignis[];
 }
 
 export interface EnemyView {
@@ -170,25 +178,6 @@ export interface EnemyView {
   abschnitt: string;
   /** Aktueller Nav-Ziel-Knoten ("" ohne Sektor-Graph) — AP4-02. */
   zielKnoten: string;
-}
-
-export interface ShotEvent {
-  tick: number;
-  /** Augpunkt im Moment des Schusses (= Schuss-Ursprung des Hitscans). */
-  von: Vec3;
-  /** Trefferpunkt bzw. Punkt in maximaler Reichweite. */
-  nach: Vec3;
-  /**
-   * Normierte Schuss-Richtung (`dirFromYawPitch(yaw, pitch)`) — dieselbe
-   * Richtung, die der Hitscan nutzt. Der Renderer setzt Tracer/Mündungsblitz
-   * damit auf, ohne eigene Geometrie-Annahmen.
-   */
-  richtung: Vec3;
-  treffer: boolean;
-  /** Der Schuss traf einen Gegner (nicht nur Level-Geometrie). */
-  gegnerTreffer: boolean;
-  /** Der Gegner-Treffer war tödlich. */
-  toedlich: boolean;
 }
 
 /**
@@ -260,7 +249,8 @@ export const WALK_SPEED = 4.5;
 export const SPRINT_SPEED = 7.0;
 const JUMP_SPEED = 7.2;
 const LOOK_SENSITIVITY = 0.0022; // Radiant pro Maus-Pixel
-const PITCH_LIMIT = (89 * Math.PI) / 180;
+/** Größter Auf-/Ab-Blick, Radiant (±89°); auch der Client klemmt darauf. */
+export const PITCH_LIMIT = (89 * Math.PI) / 180;
 const FALL_LIMIT = -40; // darunter: zurück zum Spawn
 
 const EMPTY_LEVEL: LevelData = { boxes: [], spawnPoints: [] };
@@ -277,6 +267,16 @@ function linieView(f: LinienFront) {
     breschenOffen: f.breschen.filter((b) => b.offen).length,
     breschen: Object.freeze(f.breschen.map((b) => b.offen)),
   });
+}
+
+/** Friert ein Ereignis samt seiner Vektoren ein (Snapshot-Disziplin). */
+function deepFreezeEreignis(e: SimEreignis): SimEreignis {
+  for (const v of Object.values(e)) {
+    if (typeof v === "object" && v !== null) {
+      Object.freeze(v);
+    }
+  }
+  return Object.freeze(e);
 }
 
 function pickSpawn(level: LevelData, seed: number): Vec3 {
@@ -320,7 +320,8 @@ export function createSim(
   // Flanken für die Finale-Entscheidung (AP4-06): E = extrahieren, Q = verlängern.
   let interactPrev = false;
   let abilityPrev = false;
-  let lastShot: Readonly<ShotEvent> | null = null;
+  // Ereignisse des zuletzt gelaufenen Ticks (HL-03), eingefroren.
+  let ereignisse: readonly SimEreignis[] = Object.freeze([]);
   let nachschub = 0;
   let depotInReichweite: string | null = null;
   let nextEnemyId = 1;
@@ -569,6 +570,11 @@ export function createSim(
 
   const step = (cmd: InputCommand, dt: number): void => {
     tickCount += 1;
+    // Frisch je Tick; Reihenfolge: nachladen/leer/schuss → treffer → kill.
+    const tickEreignisse: SimEreignis[] = [];
+    const neu = (e: SimEreignis): void => {
+      tickEreignisse.push(e);
+    };
     const alive = !combat.tot;
 
     if (alive) {
@@ -623,8 +629,8 @@ export function createSim(
     // Waffen-Timer laufen immer; Nachladen/Feuern nur lebendig.
     advanceWeapon(weapon, weaponDef, dt);
     if (alive) {
-      if (cmd.buttons.reload) {
-        reload(weapon, weaponDef);
+      if (cmd.buttons.reload && reload(weapon, weaponDef)) {
+        neu({ art: "nachladen", waffe: weaponDef.id });
       }
       const flanke = cmd.buttons.fire && !firePrev;
       const eye: Vec3 = {
@@ -650,6 +656,9 @@ export function createSim(
         { gedrueckt: cmd.buttons.fire, flanke },
         ziele,
       );
+      if (shot.leer) {
+        neu({ art: "leer", waffe: weaponDef.id });
+      }
       if (shot.schuss) {
         const reichweite = weaponDef.handling.reichweiteMax;
         const nach: Vec3 = shot.treffer
@@ -659,29 +668,49 @@ export function createSim(
               y: eye.y + dir.y * reichweite,
               z: eye.z + dir.z * reichweite,
             };
-        const gegnerTreffer = shot.treffer?.enemyId !== undefined;
-        let toedlich = false;
-        if (gegnerTreffer) {
-          const getroffen = enemies.find((e) => e.id === shot.treffer?.enemyId);
-          if (
-            getroffen &&
-            damageEnemy(getroffen, weaponDef.basisSchaden, tickCount)
-          ) {
-            toedlich = true;
+        neu({
+          art: "schuss",
+          waffe: weaponDef.id,
+          pos: { ...eye },
+          richtung: { ...dir },
+          nach: { ...nach },
+        });
+        const treffer = shot.treffer;
+        const getroffen =
+          treffer?.enemyId !== undefined
+            ? enemies.find((e) => e.id === treffer.enemyId)
+            : undefined;
+        if (treffer && getroffen) {
+          // Kopftreffer (HL-03): obere `KOPF_ZONE_M` der Gegnerhöhe → ×2.
+          const kopf = istKopftreffer(
+            treffer.punkt.y,
+            getroffen.pos.y,
+            ENEMY_HEIGHT,
+          );
+          const schaden = kopf
+            ? weaponDef.basisSchaden * KOPFTREFFER_FAKTOR
+            : weaponDef.basisSchaden;
+          const toedlich = damageEnemy(getroffen, schaden, tickCount);
+          neu({
+            art: "treffer",
+            gegnerId: getroffen.id,
+            kopf,
+            pos: { ...treffer.punkt },
+            schaden,
+          });
+          if (toedlich) {
             nachschub += NACHSCHUB_PRO_KILL;
             // Kills zermürben die Angriffskraft nicht (Zermürbungs-Uhr seit
             // HL-02 geparkt, design.md §17) — sie sinkt nur je Spawn.
+            neu({
+              art: "kill",
+              gegnerId: getroffen.id,
+              kopf,
+              nahkampf: false,
+              pos: { ...getroffen.pos },
+            });
           }
         }
-        lastShot = Object.freeze({
-          tick: tickCount,
-          von: Object.freeze({ ...eye }),
-          nach: Object.freeze(nach),
-          richtung: Object.freeze({ ...dir }),
-          treffer: shot.treffer !== undefined,
-          gegnerTreffer,
-          toedlich,
-        });
       }
     }
     // Flanke nie über den Tod hinweg aufstauen.
@@ -720,7 +749,7 @@ export function createSim(
       updateWave(
         wave,
         {
-          lebendeGegner: enemies.filter((e) => e.zustand !== "tot").length,
+          lebendeGegner: zaehleLebende(enemies),
           spawnPunkte: enemySpawnPunkte,
           rng: waveRng,
           spawn: spawnEnemyById,
@@ -785,6 +814,10 @@ export function createSim(
     if (advancePlayerCombat(combat, dt)) {
       respawnPlayer();
     }
+
+    ereignisse = Object.freeze(
+      tickEreignisse.map((e) => deepFreezeEreignis(e)),
+    );
   };
 
   const snapshot = (): Readonly<SimState> =>
@@ -837,7 +870,7 @@ export function createSim(
         finaleRest: einsatzState.finaleRest,
         ergebnis: einsatzState.ergebnis,
       }),
-      lastShot,
+      ereignisse,
     });
 
   return {

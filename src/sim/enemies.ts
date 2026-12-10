@@ -12,6 +12,7 @@ import { moveCapsule, sichtlinie, type CollisionWorld } from "./collision";
 import { kuerzesterPfad, naechsterKnoten } from "./navgraph";
 import type { NavGraph } from "./sektor";
 import type { EnemyDef } from "../data/schema";
+import { LEICHE_LIEGEZEIT_S } from "../data/treffer";
 
 export type EnemyZustand = "anmarsch" | "angriff" | "tot";
 
@@ -75,7 +76,6 @@ export const NACHSCHUB_PRO_KILL = 5;
 export const BASIS_TEMPO = 2.6;
 /** Tempo-Streuung je Gegner: Faktor 1 ± dieser Anteil (AP5-04, Platzhalter). */
 export const TEMPO_STREUUNG = 0.15;
-const LEICHE_LIEGEZEIT = 1.4; // s
 
 // Nav (AP4-02).
 const WEGPUNKT_RADIUS = 3.0; // ab hier gilt ein Wegpunkt als erreicht (Ecken schneiden)
@@ -199,12 +199,28 @@ export function damageEnemy(
   enemy.letzterTreffer = tick;
   if (enemy.hp <= 0) {
     enemy.zustand = "tot";
-    enemy.totRest = LEICHE_LIEGEZEIT;
+    enemy.totRest = LEICHE_LIEGEZEIT_S;
     enemy.vel.x = 0;
     enemy.vel.z = 0;
     return true;
   }
   return false;
+}
+
+/**
+ * Anzahl lebender Gegner (HL-03): liegende Leichen (`zustand: "tot"`) bleiben
+ * `LEICHE_LIEGEZEIT_S` im Zustand, zählen aber nicht mit (Wave-Director).
+ */
+export function zaehleLebende(
+  enemies: readonly { zustand: EnemyZustand }[],
+): number {
+  let n = 0;
+  for (const e of enemies) {
+    if (e.zustand !== "tot") {
+      n += 1;
+    }
+  }
+  return n;
 }
 
 /**
