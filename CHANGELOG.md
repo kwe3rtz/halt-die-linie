@@ -6,6 +6,17 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-03** · #37 · **Treffer, die sich gut anfühlen.** Die Sim meldet
+  Ereignisse je Tick (`SimState.ereignisse` statt `lastShot`), der Loop sammelt
+  sie je Bild. Kopftreffer ×2 (obere 0,25 m), Leichen liegen 4 s und zählen
+  nicht als lebend. Mündungslicht, Kamerastoß mit Streuung je Schuss,
+  Treffer-Zucken, Umfallen in gewürfelte Richtung, Kopftreffer-Splitter,
+  Trefferzeichen am Fadenkreuz. Schuss-, Nachlade-, Leer- und Treffertöne per
+  Web Audio über einen gemeinsamen Lautstärke-Bus.
+- **HL-02** · #36 · **Der Grabenabschnitt bei Nacht.** Kompakter Feuergraben
+  mit vier Nischen, Niemandsland, Schlurfer/Läufer/Brocken, helleres
+  Nachtlicht; Home-Line, Uhr und Probe geparkt. Feuertritt nach Spieltest auf
+  −0,80 (Auge 10 cm über der Krone). Nav-Golden-Anker neu gesetzt.
 - **Fehler #34** · #35 · **Linksklick schießt zuverlässig.** Ursache: Babylons
   Scene hängte sich selbst an den Canvas und schluckte per `preventDefault` die
   Maus-Ereignisse. Jetzt `scene.detachControl()`, Eingabe über
