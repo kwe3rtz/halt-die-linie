@@ -79,6 +79,11 @@ let puffer = 0;
 // Welche Knotenarten sich direkt mit `destination` verbinden; Startzeiten der Rauschquellen.
 const DEST = { ziel: "destination" };
 let anDestination: string[] = [];
+// Alle Gain-Knoten; der Bus ist der, der in den Kompressor führt.
+let gains: { ziel: unknown; gain: { value: number } }[] = [];
+const busGain = (): number | undefined =>
+  gains.find((g) => (g.ziel as { art?: string } | null)?.art === "kompressor")
+    ?.gain.value;
 let startZeiten: number[] = [];
 const verbinde = (art: string, n: unknown): unknown => {
   if (n === DEST) {
@@ -92,6 +97,7 @@ class MockCtx {
   destination = DEST;
   createDynamicsCompressor() {
     return {
+      art: "kompressor",
       connect: (n: unknown) => verbinde("kompressor", n),
       disconnect() {},
     };
@@ -114,17 +120,22 @@ class MockCtx {
     };
   }
   createGain() {
-    return {
+    const g = {
+      ziel: null as unknown,
       gain: {
+        value: 1,
         setValueAtTime() {},
         linearRampToValueAtTime() {},
         exponentialRampToValueAtTime() {},
       },
       connect(n: unknown) {
+        g.ziel = n;
         return verbinde("gain", n);
       },
       disconnect() {},
     };
+    gains.push(g);
+    return g;
   }
   createBuffer(_k: number, laenge: number) {
     puffer += 1;
@@ -188,6 +199,7 @@ describe("audio — createAudio (gemocktes WebAudio)", () => {
     puffer = 0;
     anDestination = [];
     startZeiten = [];
+    gains = [];
     (window as unknown as { AudioContext: unknown }).AudioContext = MockCtx;
     audio = createAudio();
   });
@@ -230,6 +242,21 @@ describe("audio — createAudio (gemocktes WebAudio)", () => {
     );
     expect(ctxCount).toBe(0);
     expect(panners.length).toBe(0);
+  });
+
+  it("setLautstaerke vor dem ersten Ton: Bus-Gain = 0,8 · Wert", () => {
+    audio.setLautstaerke(0.5);
+    audio.ereignisse([treffer(false)]);
+    expect(busGain()).toBeCloseTo(0.4, 6);
+  });
+
+  it("setLautstaerke wirkt auch auf einen schon bestehenden Bus", () => {
+    audio.ereignisse([treffer(false)]);
+    expect(busGain()).toBeCloseTo(0.8, 6);
+    audio.setLautstaerke(0.25);
+    expect(busGain()).toBeCloseTo(0.2, 6);
+    audio.setLautstaerke(7);
+    expect(busGain()).toBeCloseTo(0.8, 6);
   });
 
   it("Taste T schaltet stumm und zeigt den Indikator", () => {

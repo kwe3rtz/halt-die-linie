@@ -54,6 +54,12 @@ describe("input layer", () => {
     input = createInput(canvas);
   });
 
+  // Maustasten zählen nur mit Pointer-Lock (siehe Test unten).
+  const sperre = (): void => {
+    locked = canvas;
+    document.dispatchEvent(new Event("pointerlockchange"));
+  };
+
   afterEach(() => {
     input.dispose();
     canvas.remove();
@@ -110,6 +116,7 @@ describe("input layer", () => {
   });
 
   it("kurzer klick zwischen zwei polls ergibt genau eine schuss-flanke", () => {
+    sperre();
     pointer(canvas, "pointerdown", 0, 1);
     pointer(canvas, "pointerup", 0, 0);
     expect(input.poll().buttons.fire).toBe(true);
@@ -117,6 +124,7 @@ describe("input layer", () => {
   });
 
   it("gedrückt halten bleibt über mehrere polls gedrückt", () => {
+    sperre();
     pointer(canvas, "pointerdown", 0, 1);
     expect(input.poll().buttons.fire).toBe(true);
     expect(input.poll().buttons.fire).toBe(true);
@@ -126,6 +134,7 @@ describe("input layer", () => {
   });
 
   it("verpasstes pointerup klemmt die taste nicht", () => {
+    sperre();
     pointer(canvas, "pointerdown", 0, 1);
     expect(input.poll().buttons.fire).toBe(true);
     pointer(canvas, "pointermove", 0, 0);
@@ -133,6 +142,7 @@ describe("input layer", () => {
   });
 
   it("blur setzt den klick-merker zurück", () => {
+    sperre();
     pointer(canvas, "pointerdown", 0, 1);
     pointer(canvas, "pointerup", 0, 0);
     window.dispatchEvent(new Event("blur"));
@@ -140,6 +150,7 @@ describe("input layer", () => {
   });
 
   it("kurzer rechtsklick zwischen zwei polls ergibt einmal nahkampf", () => {
+    sperre();
     pointer(canvas, "pointerdown", 2, 2);
     pointer(canvas, "pointerup", 2, 0);
     expect(input.poll().buttons.nahkampf).toBe(true);
@@ -147,6 +158,7 @@ describe("input layer", () => {
   });
 
   it("rechte maustaste setzt nahkampf, aim bleibt false (HL-04)", () => {
+    sperre();
     pointer(canvas, "pointerdown", 2, 2);
     const cmd = input.poll();
     expect(cmd.buttons.nahkampf).toBe(true);
@@ -157,6 +169,7 @@ describe("input layer", () => {
   });
 
   it("linksklick setzt kein nahkampf", () => {
+    sperre();
     pointer(canvas, "pointerdown", 0, 1);
     const cmd = input.poll();
     expect(cmd.buttons.fire).toBe(true);
@@ -179,6 +192,7 @@ describe("input layer", () => {
   });
 
   it("linksklick bei gehaltener rechter taste kommt über pointermove an", () => {
+    sperre();
     pointer(canvas, "pointerdown", 2, 2);
     // Zweite Taste bei schon gedrückter erster: kein pointerdown, nur pointermove.
     pointer(canvas, "pointermove", -1, 3);
@@ -192,10 +206,38 @@ describe("input layer", () => {
   });
 
   it("pointermove mit gehaltener taste lässt sie gedrückt", () => {
+    sperre();
     pointer(canvas, "pointerdown", 0, 1);
     expect(input.poll().buttons.fire).toBe(true);
     pointer(canvas, "pointermove", -1, 1);
     expect(input.poll().buttons.fire).toBe(true);
     expect(input.poll().buttons.fire).toBe(true);
+  });
+
+  it("klick, der den pointer-lock erst anfordert, löst kein feuer aus", () => {
+    // Echte Reihenfolge im Browser: pointerdown → pointerup → click → Lock.
+    pointer(canvas, "pointerdown", 0, 1);
+    pointer(canvas, "pointerup", 0, 0);
+    canvas.dispatchEvent(new MouseEvent("click"));
+    expect(canvas.requestPointerLock).toHaveBeenCalled();
+    expect(input.poll().buttons.fire).toBe(false);
+    // Auch gehalten, ohne Lock: kein Feuer.
+    locked = null;
+    pointer(canvas, "pointerdown", 0, 1);
+    expect(input.poll().buttons.fire).toBe(false);
+    pointer(canvas, "pointerup", 0, 0);
+  });
+
+  it("setBlick skaliert die Maus-Deltas und kehrt Y um", () => {
+    sperre();
+    input.setBlick(2, true);
+    mouseMove(canvas, 10, -4);
+    expect(input.poll().look).toEqual({ dx: 20, dy: 8 });
+    input.setBlick(0.5, false);
+    mouseMove(canvas, 10, -4);
+    expect(input.poll().look).toEqual({ dx: 5, dy: -2 });
+    // Ohne Bewegung bleibt es bei 0 (kein -0 durch die Umkehrung).
+    input.setBlick(2, true);
+    expect(input.poll().look).toEqual({ dx: 0, dy: 0 });
   });
 });

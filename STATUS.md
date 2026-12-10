@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 10. Dezember 2026 · HL-02 (#36) und HL-03 (#37) auf `main`.
+**Stand:** 10. Dezember 2026 · HL-03 auf `main`, HL-04 wartet auf Test (PR #39).
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -11,10 +11,12 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** –
-- **Wartet auf Test durch Maximilian:** –
+- **Wartet auf Test durch Maximilian:**
+  - HL-04 Der Grabenspaten – [PR #39](https://github.com/kwe3rtz/halt-die-linie/pull/39), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-39/ (dazu Rückstoß je Waffe)
+  - #38 Einstellungen-Menü – [PR #40](https://github.com/kwe3rtz/halt-die-linie/pull/40), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-40/
 - **Aufgabe für Maximilian:** Zweige `hl-01-aufraeumen`, `fix-34-linksklick`, `hl-02-grabenabschnitt` und `hl-03-treffer` auf GitHub löschen (Seite „Branches“ → Mülleimer-Symbol); Zweige löschen ist aus der Cloud gesperrt.
-- **Offene Fragen an Maximilian:** –
-- **Als Nächstes:** HL-04 Der Grabenspaten (`bereit`, Abhängigkeit HL-03 ist auf `main`). Vorgabe aus dem Spieltest: jede Waffe bekommt ihr eigenes Rückstoß-Muster (design.md §13, „Rückstoß je Waffe“).
+- **Offene Fragen an Maximilian:** In #39: Wucht spürbar, Tempo 0,8 s, M98-Stoß und MP-18-Klettern passend? In #40: Standard-Empfindlichkeit passend, fehlt eine Einstellung?
+- **Als Nächstes:** HL-05 Die Etappe (erst wenn #39 oder #40 freigegeben ist – höchstens zwei PRs gleichzeitig zum Testen).
 
 ## Version 1 – Pakete
 
@@ -23,7 +25,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 | HL-01 | Aufräumen und Vorschau pro Pull Request | auf `main` (#33) |
 | HL-02 | Der Grabenabschnitt bei Nacht | auf `main` (#36) |
 | HL-03 | Treffer, die sich gut anfühlen | auf `main` (#37) |
-| HL-04 | Der Grabenspaten | bereit |
+| HL-04 | Der Grabenspaten | zum Testen (#39) |
 | HL-05 | Die Etappe: vier Wellen, dann bricht sie | offen |
 | HL-06 | Die Brüstung | offen |
 | HL-07 | Die Toten bekommen Körper | offen |
@@ -39,11 +41,14 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 | HL-17 | Atmosphäre | offen |
 | HL-18 | Konto | offen |
 | HL-19 | Abnahme Version 1 | offen |
+| #38 | Einstellungen-Menü (Wunsch 10.12.) | zum Testen (#40) |
 
 ## Letzte Läufe
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-10 | Chat: #38 Einstellungen-Menü gebaut (Pause bei Esc, Empfindlichkeit, Y-Achse, Lautstärke, Sichtfeld; Klick zum Mausfang schießt nicht mehr), PR #40 zum Testen |
+| 2026-12-10 | Chat: HL-04 gebaut (Spaten: Schlag, Wucht, Betäubung, Schwung/Ruck/Ton; Rückstoß je Waffe aus den Daten mit Klettern), PR #39 zum Testen; Issue #38 Einstellungen-Menü angelegt |
 | 2026-12-10 | Chat: Freigabe von Maximilian → #36 und #37 gemergt (Merge-Commits), Issues #15/#16 geschlossen; Rückstoß je Waffe als [M] in design.md |
 | 2026-12-10 | Chat: Spieltest von Maximilian eingearbeitet – #36 Feuertritt +10 cm, #37 Rückstoß streut je Schuss, Tote fallen in gewürfelte Richtung |
 | 2026-12-09 | Lauf (Stapel-Modus, nur HL-03): Nav-Golden-Anker in #36 neu gesetzt; HL-03 gebaut (Sim-Ereignisse statt `lastShot`, Kopftreffer ×2, Leichen 4 s, Mündungslicht, Kamerastoß, Zucken, Umfallen, Splitter, synthetische Töne), PR #37 zum Testen |
