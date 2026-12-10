@@ -258,6 +258,12 @@ export function createMenue(
       if (!root.hidden) {
         gespielt = true;
       }
+      // Fokus raus, sonst treffen Leertaste/Pfeiltasten nach „Weiter“ noch
+      // den verborgenen Knopf oder einen Regler.
+      const aktiv = doc.activeElement;
+      if (aktiv instanceof HTMLElement && root.contains(aktiv)) {
+        aktiv.blur();
+      }
       root.hidden = true;
       hinweis(null);
     },

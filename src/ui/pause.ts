@@ -19,6 +19,11 @@ export function verbindePause(t: {
   sperren(): Promise<void> | void;
   /** `pointerlockchange` abonnieren; liefert die Abmeldung. */
   aufSperrwechsel(cb: () => void): () => void;
+  /**
+   * `pointerlockerror` abonnieren (optional); liefert die Abmeldung. Fängt
+   * auch den abgelehnten Mausfang per Canvas-Klick ab.
+   */
+  aufSperrfehler?(cb: () => void): () => void;
   loop: { pause(): void; resume(): void };
   menue: Pick<Menue, "zeigen" | "verbergen"> & Partial<Pick<Menue, "hinweis">>;
 }): PauseSteuerung {
@@ -38,6 +43,7 @@ export function verbindePause(t: {
   };
 
   const abmelden = t.aufSperrwechsel(abgleichen);
+  const fehlerAbmelden = t.aufSperrfehler?.(abgelehnt);
   abgleichen();
 
   return {
@@ -54,6 +60,7 @@ export function verbindePause(t: {
     },
     dispose: () => {
       abmelden();
+      fehlerAbmelden?.();
     },
   };
 }

@@ -6,6 +6,8 @@ import { verbindePause } from "./pause";
 function aufbau(sperren: () => Promise<void> | void = () => undefined) {
   let gesperrt = false;
   let cb: (() => void) | null = null;
+  let fehlerCb: (() => void) | null = null;
+  const fehlerAbmelden = vi.fn();
   const loop = { pause: vi.fn(), resume: vi.fn() };
   const menue = { zeigen: vi.fn(), verbergen: vi.fn(), hinweis: vi.fn() };
   const abmelden = vi.fn();
@@ -17,6 +19,10 @@ function aufbau(sperren: () => Promise<void> | void = () => undefined) {
       cb = f;
       return abmelden;
     },
+    aufSperrfehler: (f) => {
+      fehlerCb = f;
+      return fehlerAbmelden;
+    },
     loop,
     menue,
   });
@@ -24,7 +30,19 @@ function aufbau(sperren: () => Promise<void> | void = () => undefined) {
     gesperrt = neu;
     cb?.();
   };
-  return { loop, menue, steuerung, wechsel, abmelden, sperrenSpy };
+  const sperrfehler = (): void => {
+    fehlerCb?.();
+  };
+  return {
+    loop,
+    menue,
+    steuerung,
+    wechsel,
+    abmelden,
+    fehlerAbmelden,
+    sperrenSpy,
+    sperrfehler,
+  };
 }
 
 describe("pause — verbindePause", () => {
@@ -79,9 +97,20 @@ describe("pause — verbindePause", () => {
     expect(loop.resume).not.toHaveBeenCalled();
   });
 
-  it("dispose meldet den Sperrwechsel ab", () => {
-    const { steuerung, abmelden } = aufbau();
+  it("pointerlockerror (z. B. abgelehnter Canvas-Klick): Hinweis, Menü bleibt", () => {
+    const { loop, menue, sperrfehler } = aufbau();
+    sperrfehler();
+    expect(menue.hinweis).toHaveBeenLastCalledWith(
+      "Kurz warten, dann nochmal klicken",
+    );
+    expect(menue.verbergen).not.toHaveBeenCalled();
+    expect(loop.resume).not.toHaveBeenCalled();
+  });
+
+  it("dispose meldet Sperrwechsel und Sperrfehler ab", () => {
+    const { steuerung, abmelden, fehlerAbmelden } = aufbau();
     steuerung.dispose();
     expect(abmelden).toHaveBeenCalledTimes(1);
+    expect(fehlerAbmelden).toHaveBeenCalledTimes(1);
   });
 });

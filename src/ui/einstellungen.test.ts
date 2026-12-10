@@ -217,6 +217,24 @@ describe("einstellungen — Menü", () => {
     expect(regler("sichtfeldGrad").value).toBe("90");
   });
 
+  it("verbergen nimmt den Fokus aus dem Menü (Leertaste trifft keinen Knopf)", () => {
+    menue.zeigen();
+    knopf().focus();
+    expect(document.activeElement).toBe(knopf());
+    menue.verbergen();
+    expect(document.activeElement).not.toBe(knopf());
+  });
+
+  it("verbergen lässt einen Fokus außerhalb des Menüs in Ruhe", () => {
+    const aussen = document.createElement("button");
+    document.body.appendChild(aussen);
+    menue.zeigen();
+    aussen.focus();
+    menue.verbergen();
+    expect(document.activeElement).toBe(aussen);
+    aussen.remove();
+  });
+
   it("dispose entfernt das Menü", () => {
     menue.dispose();
     expect(document.querySelector(".hdl-menue")).toBeNull();

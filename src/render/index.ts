@@ -29,6 +29,7 @@ import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
 import { NACHT, type Rgb } from "./nachtlicht";
+import { sichtfeldRad } from "./sichtfeld";
 import {
   kippRichtung,
   pitchMitStoss,
@@ -787,7 +788,7 @@ export function createRenderer(
 
   return {
     setSichtfeld: (grad) => {
-      camera.fov = (grad * Math.PI) / 180;
+      camera.fov = sichtfeldRad(grad);
     },
     sync: (state, alpha, ereignisse) => {
       const incoming = toSnapshot(state);

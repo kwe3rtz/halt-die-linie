@@ -6,7 +6,7 @@ import { abschnitt, sektorGreybox } from "./data/sektor";
 import { createInput } from "./input";
 import { createLoop } from "./loop";
 import { createRenderer } from "./render";
-import { createSim, type SimState } from "./sim";
+import { createSim, type SimEreignis, type SimState } from "./sim";
 import { createDebugOverlay } from "./ui/debug";
 import { createHud } from "./ui/hud";
 import {
@@ -68,6 +68,24 @@ function starteSektor(el: HTMLCanvasElement): void {
 
   let prevState: SimState | undefined;
 
+  const zeigeHud = (
+    state: Readonly<SimState>,
+    ereignisse: readonly SimEreignis[],
+  ): void => {
+    hud.update({
+      hp: state.player.hp,
+      maxHp: state.player.maxHp,
+      tot: state.player.tot,
+      respawnRest: state.player.respawnRest,
+      weapon: state.player.weapon,
+      wave: state.wave,
+      nachschub: state.nachschub,
+      einsatz: state.einsatz,
+      ereignisse,
+      depotInReichweite: state.player.depotInReichweite,
+    });
+  };
+
   const loop = createLoop({
     sim,
     renderer,
@@ -81,18 +99,7 @@ function starteSektor(el: HTMLCanvasElement): void {
         command: frame.command,
         lebendeGegner: state.enemies.filter((e) => e.zustand !== "tot").length,
       });
-      hud.update({
-        hp: state.player.hp,
-        maxHp: state.player.maxHp,
-        tot: state.player.tot,
-        respawnRest: state.player.respawnRest,
-        weapon: state.player.weapon,
-        wave: state.wave,
-        nachschub: state.nachschub,
-        einsatz: state.einsatz,
-        ereignisse: frame.ereignisse,
-        depotInReichweite: state.player.depotInReichweite,
-      });
+      zeigeHud(state, frame.ereignisse);
       audio.ereignisse(frame.ereignisse);
       audio.beobachte(
         prevState,
@@ -105,6 +112,11 @@ function starteSektor(el: HTMLCanvasElement): void {
     },
   });
 
+  // Startbild (#38): Der Loop startet pausiert, also einmal von Hand vom
+  // Anfangszustand zeichnen – Kamera am Spawn, HUD mit echten Werten.
+  renderer.sync(sim.getState(), 0, []);
+  zeigeHud(sim.getState(), []);
+
   loop.start();
 
   // Pause = kein Pointer-Lock (Esc). Ein Klick auf den Canvas fängt die Maus
@@ -115,6 +127,11 @@ function starteSektor(el: HTMLCanvasElement): void {
     aufSperrwechsel: (cb) => {
       document.addEventListener("pointerlockchange", cb);
       return () => document.removeEventListener("pointerlockchange", cb);
+    },
+    // Auch der abgelehnte Mausfang per Canvas-Klick meldet sich hier.
+    aufSperrfehler: (cb) => {
+      document.addEventListener("pointerlockerror", cb);
+      return () => document.removeEventListener("pointerlockerror", cb);
     },
     loop,
     menue,
