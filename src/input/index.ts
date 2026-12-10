@@ -47,12 +47,22 @@ export interface Input {
   poll(): InputCommand;
   /** Belegt eine Aktion auf einen anderen `KeyboardEvent.code`. */
   setBinding(action: InputAction, code: string): void;
+  /**
+   * Maus-Empfindlichkeit und Y-Umkehr (#38): `poll` liefert `dx · faktor` und
+   * `dy · faktor`, bei `yUmkehren` mit umgedrehtem Vorzeichen.
+   */
+  setBlick(faktor: number, yUmkehren: boolean): void;
   /** Entfernt alle Event-Listener. */
   dispose(): void;
 }
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
+}
+
+/** Delta mal Faktor; 0 bleibt +0 (kein -0 durch die Y-Umkehr). */
+function skaliert(delta: number, faktor: number): number {
+  return delta === 0 ? 0 : delta * faktor;
 }
 
 /**
@@ -71,6 +81,8 @@ export function createInput(target: HTMLElement): Input {
   const seitPollGedrueckt = new Set<number>();
   let lookDx = 0;
   let lookDy = 0;
+  let blickFaktor = 1;
+  let blickYUmkehren = false;
 
   const isLocked = () => target.ownerDocument.pointerLockElement === target;
 
@@ -100,7 +112,9 @@ export function createInput(target: HTMLElement): Input {
     ];
     for (const [bit, taste] of tasten) {
       if ((event.buttons & bit) !== 0) {
-        if (!pressedMouseButtons.has(taste)) {
+        // #38: Ohne Pointer-Lock zählt kein Druck – der Klick, der die Maus
+        // erst fängt, darf keinen Schuss auslösen. Loslassen gilt immer.
+        if (!pressedMouseButtons.has(taste) && isLocked()) {
           pressedMouseButtons.add(taste);
           seitPollGedrueckt.add(taste);
         }
@@ -170,7 +184,10 @@ export function createInput(target: HTMLElement): Input {
           x: clamp(axis("moveLeft", "moveRight"), -1, 1),
           y: clamp(axis("moveBack", "moveForward"), -1, 1),
         },
-        look: { dx: lookDx, dy: lookDy },
+        look: {
+          dx: skaliert(lookDx, blickFaktor),
+          dy: skaliert(lookDy, blickYUmkehren ? -blickFaktor : blickFaktor),
+        },
         buttons: {
           fire:
             pressedMouseButtons.has(MOUSE_BUTTON_FIRE) ||
@@ -192,6 +209,10 @@ export function createInput(target: HTMLElement): Input {
     },
     setBinding: (action, code) => {
       bindings[action] = code;
+    },
+    setBlick: (faktor, yUmkehren) => {
+      blickFaktor = faktor;
+      blickYUmkehren = yUmkehren;
     },
     dispose: () => {
       win.removeEventListener("keydown", onKeyDown);

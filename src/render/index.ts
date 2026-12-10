@@ -29,6 +29,7 @@ import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
 import { NACHT, type Rgb } from "./nachtlicht";
+import { sichtfeldRad } from "./sichtfeld";
 import {
   kippRichtung,
   pitchMitStoss,
@@ -81,6 +82,8 @@ export interface Renderer {
     alpha: number,
     ereignisse: readonly SimEreignis[],
   ): void;
+  /** Vertikales Sichtfeld in Grad (#38). */
+  setSichtfeld(grad: number): void;
   dispose(): void;
 }
 
@@ -784,6 +787,9 @@ export function createRenderer(
   let lastTick = -1;
 
   return {
+    setSichtfeld: (grad) => {
+      camera.fov = sichtfeldRad(grad);
+    },
     sync: (state, alpha, ereignisse) => {
       const incoming = toSnapshot(state);
       if (curr === null || state.tick !== lastTick) {
