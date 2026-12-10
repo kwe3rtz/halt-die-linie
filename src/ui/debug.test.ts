@@ -34,6 +34,7 @@ const sampleData: DebugData = {
       ability: false,
       jump: false,
       reload: false,
+      nahkampf: false,
     },
   },
   lebendeGegner: 7,

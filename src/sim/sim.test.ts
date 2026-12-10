@@ -29,6 +29,7 @@ function command(parts: CommandParts = {}): InputCommand {
       ability: false,
       jump: parts.jump ?? false,
       reload: parts.reload ?? false,
+      nahkampf: false,
     },
   };
 }

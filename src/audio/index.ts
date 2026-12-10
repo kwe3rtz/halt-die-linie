@@ -71,6 +71,10 @@ export function klangFuer(
       return { klang: e.kopf ? "kopftreffer" : "treffer" };
     case "kill":
       return null;
+    // Spaten-Klänge kommen in HL-04 Task 2.
+    case "schlag":
+    case "wucht":
+      return null;
   }
 }
 

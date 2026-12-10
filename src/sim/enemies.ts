@@ -13,6 +13,7 @@ import { kuerzesterPfad, naechsterKnoten } from "./navgraph";
 import type { NavGraph } from "./sektor";
 import type { EnemyDef } from "../data/schema";
 import { LEICHE_LIEGEZEIT_S } from "../data/treffer";
+import { WUCHT_DAUER_S } from "../data/waffen";
 
 export type EnemyZustand = "anmarsch" | "angriff" | "tot";
 
@@ -55,6 +56,15 @@ export interface EnemyEntity {
    * `id % 7`-Raster aus AP4-02 durch eine stufenlose Spur.
    */
   spur: number;
+  /**
+   * Sekunden Betäubung nach einem Spatenschlag (HL-04): kein eigener Antrieb,
+   * kein Angriff.
+   */
+  betaeubtRest: number;
+  /** Sekunden, die der Rückstoß noch läuft (HL-04). */
+  stossRest: number;
+  /** Rückstoß-Geschwindigkeit (m/s, waagerecht) für `stossRest`. */
+  stossVel: Vec3;
 }
 
 /**
@@ -180,7 +190,28 @@ export function spawnEnemy(
     festVersuche: 0,
     tempoFaktor,
     spur,
+    betaeubtRest: 0,
+    stossRest: 0,
+    stossVel: { x: 0, y: 0, z: 0 },
   };
+}
+
+/**
+ * Wucht eines Spatenschlags (HL-04): stößt den Gegner in `richtung`
+ * (waagerecht, normiert) um `wucht.rueckstoss` m zurück — verteilt auf
+ * `WUCHT_DAUER_S` — und betäubt ihn `wucht.betaeubung` s. Die Bewegung selbst
+ * macht `updateEnemies` über `moveCapsule` (Wände halten). Mutiert `e`.
+ */
+export function stosseZurueck(
+  e: EnemyEntity,
+  richtung: Vec3,
+  wucht: { rueckstoss: number; betaeubung: number },
+): void {
+  const tempo = wucht.rueckstoss / WUCHT_DAUER_S;
+  e.stossVel = { x: richtung.x * tempo, y: 0, z: richtung.z * tempo };
+  e.stossRest = WUCHT_DAUER_S;
+  e.betaeubtRest = Math.max(e.betaeubtRest, wucht.betaeubung);
+  e.stillstand = 0;
 }
 
 /**
@@ -426,6 +457,29 @@ export function updateEnemies(
       if (e.totRest > 0) {
         survivors.push(e);
       }
+      continue;
+    }
+
+    // Gestoßen/betäubt (HL-04): kein eigener Antrieb, kein Angriff, keine
+    // Separation — nur der Rückstoß (Wände halten über `moveCapsule`) und die
+    // Schwerkraft. Angriffs-Cooldown und Watchdog ruhen.
+    if (e.stossRest > 0 || e.betaeubtRest > 0) {
+      const anteil = e.stossRest > 0 ? Math.min(dt, e.stossRest) / dt : 0;
+      e.vel.x = e.stossVel.x * anteil;
+      e.vel.z = e.stossVel.z * anteil;
+      const moved = moveCapsule(
+        world,
+        e.pos,
+        e.vel,
+        ENEMY_RADIUS,
+        ENEMY_HEIGHT,
+        dt,
+      );
+      e.pos = moved.pos;
+      e.vel = { x: 0, y: moved.vel.y, z: 0 };
+      e.stossRest = e.stossRest - dt < 1e-9 ? 0 : e.stossRest - dt;
+      e.betaeubtRest = e.betaeubtRest - dt < 1e-9 ? 0 : e.betaeubtRest - dt;
+      survivors.push(e);
       continue;
     }
 

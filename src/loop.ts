@@ -60,6 +60,7 @@ const NEUTRAL_COMMAND: InputCommand = {
     ability: false,
     jump: false,
     reload: false,
+    nahkampf: false,
   },
 };
 

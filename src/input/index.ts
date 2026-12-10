@@ -183,6 +183,8 @@ export function createInput(target: HTMLElement): Input {
           ability: pressedKeys.has(bindings.ability),
           jump: pressedKeys.has(bindings.jump),
           reload: pressedKeys.has(bindings.reload),
+          // Taste kommt in HL-04 Task 2.
+          nahkampf: false,
         },
       };
       lookDx = 0;

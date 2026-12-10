@@ -163,3 +163,20 @@ export interface EnemyDef {
   /** Sekunden zwischen zwei Schlägen. */
   schlagIntervall: number;
 }
+
+// ---------------------------------------------------------------------------
+// Nahkampf — design.md §6 (Grabenspaten, HL-04)
+// ---------------------------------------------------------------------------
+
+export interface NahkampfDef {
+  id: Id;
+  name: string;
+  /** Schaden pro Schlag (kein Kopftreffer-Faktor). */
+  schaden: number;
+  /** Sekunden zwischen zwei Schlägen. */
+  intervall: number;
+  /** Meter, waagerecht Mitte–Mitte (Spieler-Fuß ↔ Gegner-Fuß). */
+  reichweite: number;
+  /** Rückstoß in m und Betäubung in s für einen überlebenden Gegner. */
+  wucht?: { rueckstoss: number; betaeubung: number };
+}

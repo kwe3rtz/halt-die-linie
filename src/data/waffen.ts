@@ -1,7 +1,7 @@
 // v1-Waffen — echte, spielbare Defs (im Gegensatz zu den Typ-Stubs in
 // `beispiele.ts`). Alle Zahlen sind PLATZHALTER für den ersten Kampf-Loop
 // (AP2), Balancing kommt später. Orientierung: WAFFEN.md „v1-Arsenal".
-import type { WeaponDef } from "./schema";
+import type { NahkampfDef, WeaponDef } from "./schema";
 
 /**
  * Feuer-Puffer (#34): Ein Klick, während der Repetierer noch repetiert oder
@@ -69,3 +69,30 @@ export const sturmMp18: WeaponDef = {
 
 /** Standard-Startwaffe des Spielers in AP2. */
 export const standardWaffe: WeaponDef = langgewehrM98;
+
+/**
+ * Grabenspaten — die Nahkampfwaffe, immer dabei (design.md §6, HL-04). Ein
+ * Schlag pro 0,8 s, 1,8 m Reichweite; ein überlebender Gegner wird 1,5 m
+ * zurückgestoßen und 0,4 s betäubt.
+ */
+export const grabenspaten: NahkampfDef = {
+  id: "grabenspaten",
+  name: "Grabenspaten",
+  schaden: 70,
+  intervall: 0.8,
+  reichweite: 1.8,
+  wucht: { rueckstoss: 1.5, betaeubung: 0.4 },
+};
+
+/** Halber Öffnungswinkel des Schlag-Kegels um die Blickrichtung, Grad (Setzung). */
+export const NAHKAMPF_KEGEL_GRAD = 40;
+
+/**
+ * Höhenfenster des Schlags: Gegner-Fuß zwischen Spieler-Fuß − dieser Wert und
+ * + dieser Wert, m (Setzung) — so trifft man über die Brüstungskrone nach unten
+ * oder oben (design.md §6).
+ */
+export const NAHKAMPF_HOEHE_M = 1.0;
+
+/** In dieser Zeit legt ein gestoßener Gegner den Rückstoß zurück, s (Setzung). */
+export const WUCHT_DAUER_S = 0.2;
