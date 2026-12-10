@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "./rng";
 import {
+  ausstehend,
   createEtappenWellen,
   gegnerAnzahl,
   gegnerMischung,
@@ -42,7 +43,14 @@ interface Spawn {
  * Kleiner Prüfstand für den reinen Director: zählt lebende Gegner selbst mit.
  * `sofortTot` = jeder Gegner fällt im Moment seines Spawns (starker Spieler).
  */
-function pruefstand(etappe: number, seed = 1) {
+function pruefstand(
+  etappe: number,
+  seed = 1,
+  spawnPunkte: WaveContext["spawnPunkte"] = [
+    { x: 0, y: 1, z: 20 },
+    { x: 4, y: 1, z: 20 },
+  ],
+) {
   const s: WaveState = createEtappenWellen(etappe);
   const l = {
     s,
@@ -55,10 +63,7 @@ function pruefstand(etappe: number, seed = 1) {
   };
   const ctx: WaveContext = {
     lebendeGegner: 0,
-    spawnPunkte: [
-      { x: 0, y: 1, z: 20 },
-      { x: 4, y: 1, z: 20 },
-    ],
+    spawnPunkte,
     rng: createRng(seed),
     spawn: (defId, _pos, faktor) => {
       l.spawns.push({ t: l.t, defId, hpFaktor: faktor, welle: s.welle });
@@ -109,6 +114,37 @@ describe("Etappe — Zahlen (HL-05)", () => {
 });
 
 describe("Etappe — Wellen-Director (HL-05)", () => {
+  it("ohne Spawnpunkte wird nichts verbraucht: kein Spawn, Warteschlange bleibt, kein Bruch", () => {
+    const p = pruefstand(1, 1, []);
+    p.tick(120 * 60);
+    expect(p.l.spawns).toHaveLength(0);
+    // Nach 45 s und 90 s kommen Welle 2 und 3 per Zeitgrenze dazu.
+    expect(p.l.s.welle).toBe(3);
+    expect(p.l.s.phase).toBe("welle");
+    // Nichts verloren: die Wellen 1 bis 3 stehen komplett in der Warteschlange.
+    expect(p.l.s.warteschlange.length).toBe(
+      wellenGroessen(1)[0]! + wellenGroessen(1)[1]! + wellenGroessen(1)[2]!,
+    );
+    expect(ausstehend(p.l.s)).toBe(gegnerAnzahl(1));
+    expect(p.brueche()).toHaveLength(0);
+  });
+
+  it("ausstehend + lebend zählt die ganze Etappe und steigt beim 45-s-Überlappen nie", () => {
+    // Etappe 20: Welle 1 ist nach 45 s noch nicht ganz gespawnt; niemand fällt.
+    const p = pruefstand(20, 3);
+    const rest = () => ausstehend(p.l.s) + p.l.lebend;
+    expect(rest()).toBe(gegnerAnzahl(20));
+    let vorher = rest();
+    for (let i = 0; i < 200 * 60; i += 1) {
+      p.tick();
+      expect(rest()).toBeLessThanOrEqual(vorher);
+      vorher = rest();
+    }
+    expect(p.starts().length).toBeGreaterThanOrEqual(3);
+    // Ohne Kills bleibt die Summe exakt die Gegnerzahl der Etappe.
+    expect(rest()).toBe(gegnerAnzahl(20));
+  });
+
   it("Etappe 1 spawnt nur Schlurfer; Etappe 3 keinen Brocken; Etappe 4 alle drei", () => {
     expect(gegnerMischung(1).map((a) => a.defId)).toEqual(["schlurfer"]);
     expect(gegnerMischung(3).map((a) => a.defId)).toEqual([
@@ -307,7 +343,7 @@ describe("Etappe in der Sim (HL-05)", () => {
       welle: 0,
       wellenAnzahl: 4,
       phase: "aufbau",
-      verbleibend: 0,
+      verbleibend: 24,
     });
     expect(s.einsatz).toEqual({ phase: "laeuft" });
     for (let i = 0; i < (ETAPPE_AUFBAU_S + 0.5) * 60; i += 1)
@@ -315,8 +351,28 @@ describe("Etappe in der Sim (HL-05)", () => {
     s = sim.getState();
     expect(s.wave.welle).toBe(1);
     expect(s.wave.phase).toBe("welle");
-    // Warteschlange (2) + Lebende (1) der laufenden Welle.
-    expect(s.wave.verbleibend).toBe(3);
+    // Rest der ganzen Etappe: noch keiner gefallen.
+    expect(s.wave.verbleibend).toBe(24);
+  });
+
+  it("verbleibend zählt in Etappe 1 von 24 auf 0 herunter, nie hinauf; manuelle Gegner zählen nicht", () => {
+    const sim = createSim(2, flach, { waves: true });
+    sim.spawnEnemy("schlurfer", { x: 20, y: 0, z: 30 });
+    expect(sim.getState().wave.verbleibend).toBe(24);
+    let vorher = 24;
+    const gesehen = new Set<number>();
+    for (let i = 0; i < 400 * 60; i += 1) {
+      sim.tick(leer(), DT);
+      const s = sim.getState();
+      expect(s.wave.verbleibend).toBeLessThanOrEqual(vorher);
+      vorher = s.wave.verbleibend;
+      gesehen.add(vorher);
+      if (s.einsatz.phase !== "laeuft") break;
+      toeteAlle(sim);
+    }
+    expect(sim.getState().einsatz.phase).toBe("gehalten");
+    expect(sim.getState().wave.verbleibend).toBe(0);
+    expect(gesehen.has(23)).toBe(true);
   });
 
   it("SimOptions.etappe startet direkt in Etappe N, Gegner zäher", () => {

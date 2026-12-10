@@ -382,7 +382,7 @@ describe("first-person controller — wave director", () => {
     expect(s.wave.phase).toBe("welle");
     expect(s.wave.welle).toBe(1);
     expect(s.enemies.length).toBeGreaterThan(0);
-    expect(s.wave.verbleibend).toBe(3); // Welle 1 der Etappe 1: 3 Gegner
+    expect(s.wave.verbleibend).toBe(24); // ganze Etappe 1, noch keiner gefallen
   });
 
   it("deterministisch: gleicher Seed -> gleicher Wellenverlauf", () => {
@@ -461,11 +461,12 @@ describe("golden replay", () => {
     // 2,5 s ±25 % statt 1,4 s, Etappe 1 zieht nur Schlurfer. **Regelabhängig**
     // und deshalb BEWUSST anders: im 6-s-Fenster nur noch 1 Spawn (bei 5 s,
     // der nächste käme frühestens bei 6,875 s) statt 3, Klasse `schlurfer`,
-    // `verbleibend` 3 (2 in der Warteschlange + 1 lebend), Einsatz `laeuft`.
+    // `verbleibend` 24 (Rest der ganzen Etappe, keiner gefallen), Einsatz
+    // `laeuft`.
     // Die **Spielerwerte** oben (Position, Blick, HP, Munition) sind
     // bitgleich — eigene Rng-Ströme, keine Spielerregel geändert.
     expect(s.wave.etappe).toBe(1);
-    expect(s.wave.verbleibend).toBe(3);
+    expect(s.wave.verbleibend).toBe(24);
     expect(s.enemies.length).toBe(1);
     expect(s.enemies.map((e) => e.defId)).toEqual(["schlurfer"]);
     expect(s.nachschub).toBe(0);
@@ -538,20 +539,21 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // §6 — Angriffskraft und Finale entfallen. **Regelabhängig** und BEWUSST
     // anders: 5 s Aufbau, Spawn alle 2,5 s ±25 % → im 10-s-Fenster ist
     // Welle 1 (3 Gegner, 15 % von 24) komplett gespawnt statt 5 Gegner;
-    // Etappe 1 zieht nur Schlurfer; `verbleibend` 3 statt Angriffskraft 50;
+    // Etappe 1 zieht nur Schlurfer; `verbleibend` 24 statt Angriffskraft 50;
     // Einsatzphase `laeuft` statt `wellen`/`offen`/Finale-Rest. Weil der
     // Director-Rng jetzt anders gezogen wird (keine Dreier-Mischung, anderer
     // Takt), liegt der erste Gegner an einem anderen Anmarschpunkt
     // (8,621 | 57,506) → (19,507 | 56,254) — **positionsabhängig** über den
     // Rng-Wurf, nicht über eine Nav-Regel. Unverändert: Spielerposition
     // (bitgleich), Linie `"front"`, Zielknoten `front-front`, Zustand
-    // `anmarsch`, Frontlinie stabil. Gegenprobe: Determinismus-Doppellauf
-    // (Test oben) grün.
+    // `anmarsch`, Frontlinie stabil. Gegenprobe: der eigene
+    // Determinismus-Doppellauf auf `sektorGreybox` in diesem describe-Block
+    // („liefert bei zwei Läufen exakt denselben State“, Seed 40404) ist grün.
     expect(s.tick).toBe(600);
     expect(s.player.pos.x).toBeCloseTo(0.6891, 3);
     expect(s.player.pos.z).toBeCloseTo(17.3631, 3);
     expect(s.wave.welle).toBe(1);
-    expect(s.wave.verbleibend).toBe(3); // Warteschlange leer + 3 lebend
+    expect(s.wave.verbleibend).toBe(24); // ganze Etappe: 3 lebend + 21 ausstehend
     expect(s.nachschub).toBe(0);
 
     expect(s.enemies.length).toBe(3);

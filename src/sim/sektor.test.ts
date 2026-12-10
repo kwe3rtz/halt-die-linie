@@ -594,7 +594,8 @@ describe("Nacht-Sektor — Stuck-Watchdog im Wellen-Loop (AP4-06)", () => {
     expect(sahGegner).toBe(true);
     expect(sim.getState().enemies.length).toBe(0);
     expect(sim.getState().wave.welle).toBe(1);
-    expect(sim.getState().wave.verbleibend).toBe(0);
+    // Die 3 despawnten Gegner der Welle 1 sind erledigt: 24 − 3 = 21.
+    expect(sim.getState().wave.verbleibend).toBe(21);
     expect(sahPause).toBe(true);
   });
 });

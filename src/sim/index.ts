@@ -53,6 +53,7 @@ import {
 } from "./einsatz";
 import { gegnerDefs } from "../data/gegner";
 import {
+  ausstehend,
   createEtappenWellen,
   updateWave,
   WELLEN_ANZAHL,
@@ -127,7 +128,11 @@ export interface SimState {
     welle: number;
     wellenAnzahl: 4;
     phase: WavePhase;
-    /** Warteschlange der laufenden Welle + lebende Gegner. */
+    /**
+     * Rest der ganzen Etappe: Warteschlange + lebende Wellen-Gegner + Größen
+     * der Wellen, die noch nicht begonnen haben (24 → 0 in Etappe 1).
+     * Manuell gespawnte Gegner (`spawnEnemy`, `options.enemies`) zählen nicht.
+     */
     verbleibend: number;
   };
   /**
@@ -311,6 +316,8 @@ export function createSim(
   const weapon: WeaponState = createWeaponState(weaponDef);
   const combat: PlayerCombat = createPlayerCombat();
   const wave: WaveState = createEtappenWellen(options.etappe ?? 1);
+  // Ids der von den Wellen gespawnten Gegner (für `wave.verbleibend`).
+  const wellenGegner = new Set<number>();
   const waveRng = createRng((seed ^ 0x5a5a5a5a) >>> 0);
   // Individuelle Tempo-/Spur-Streuung je Gegner (AP5-04) aus einem eigenen
   // Strom, damit die Spawnpunkt-Wahl (`waveRng`) nicht verschoben wird.
@@ -706,7 +713,13 @@ export function createSim(
           lebendeGegner: zaehleLebende(enemies),
           spawnPunkte: enemySpawnPunkte,
           rng: waveRng,
-          spawn: spawnEnemyById,
+          spawn: (defId, pos, faktor) => {
+            const id = nextEnemyId;
+            spawnEnemyById(defId, pos, faktor);
+            if (nextEnemyId !== id) {
+              wellenGegner.add(id);
+            }
+          },
           melde: neu,
         },
         dt,
@@ -787,7 +800,9 @@ export function createSim(
         welle: wave.welle,
         wellenAnzahl: WELLEN_ANZAHL,
         phase: wave.phase,
-        verbleibend: wave.warteschlange.length + zaehleLebende(enemies),
+        verbleibend:
+          ausstehend(wave) +
+          zaehleLebende(enemies.filter((e) => wellenGegner.has(e.id))),
       }),
       // Als Ein-Element-Liste (genau eine Linie) — leer ohne Sektor-Meta.
       front: Object.freeze(frontLinieState ? [linieView(frontLinieState)] : []),

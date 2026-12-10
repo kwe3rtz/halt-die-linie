@@ -97,6 +97,18 @@ function waehleGegner(mischung: readonly GegnerAnteil[], rng: Rng): string {
   return mischung.at(-1)?.defId ?? "schlurfer";
 }
 
+/**
+ * Noch nicht gespawnte Gegner der ganzen Etappe: Warteschlange plus die
+ * Größen der Wellen, die noch nicht begonnen haben. Zusammen mit den
+ * lebenden Wellen-Gegnern ergibt das den Rest der Etappe (24 → 0 in Etappe 1).
+ */
+export function ausstehend(state: WaveState): number {
+  const kommend = wellenGroessen(state.etappe)
+    .slice(state.welle)
+    .reduce((s, n) => s + n, 0);
+  return state.warteschlange.length + kommend;
+}
+
 export function createEtappenWellen(etappe: number): WaveState {
   return {
     etappe: etappeNr(etappe),
@@ -147,7 +159,9 @@ function spawneNaechsten(
   ctx: WaveContext,
   dt: number,
 ): boolean {
-  if (state.warteschlange.length === 0) {
+  // Ohne Spawnpunkt bleibt die Warteschlange stehen — kein Gegner wird
+  // verbraucht oder als gespawnt gezählt.
+  if (state.warteschlange.length === 0 || ctx.spawnPunkte.length === 0) {
     return false;
   }
   state.spawnTimer = Math.max(0, state.spawnTimer - dt);
@@ -155,10 +169,10 @@ function spawneNaechsten(
     // Zurückgehalten: fällt einer, rückt der Nächste sofort nach.
     return false;
   }
-  const defId = state.warteschlange.shift();
   const p =
     ctx.spawnPunkte[ctx.rng.int(0, ctx.spawnPunkte.length - 1)] ??
     ctx.spawnPunkte[0];
+  const defId = state.warteschlange.shift();
   if (defId !== undefined && p) {
     ctx.spawn(defId, p, hpFaktor(state.etappe));
   }
