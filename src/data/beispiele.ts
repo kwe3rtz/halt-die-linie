@@ -24,7 +24,14 @@ export const langgewehrM98Stub: WeaponDef = {
   wandwaffe: false,
   feelTags: ["hoher-schaden", "langsam", "praezise", "lange-reichweite"],
   gefuehl: {
-    rueckstoss: { rad: 0.05, dauerMs: 220, seit: 0.3, streuung: 0.25 },
+    rueckstoss: {
+      rad: 0.05,
+      dauerMs: 220,
+      seit: 0.3,
+      streuung: 0.25,
+      klettern: 0.004,
+      kletternAbklingMs: 600,
+    },
   },
 };
 

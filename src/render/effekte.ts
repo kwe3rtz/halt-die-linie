@@ -109,6 +109,64 @@ export function summiereStoesse(
 }
 
 /**
+ * Klettern im Dauerfeuer (HL-04): Rest-Versatz, der je Schuss um
+ * `klettern` wächst und nach dem letzten Schuss über `kletternAbklingMs`
+ * auf 0 zurückgeht. Abklingen mit (1 − u²): anfangs langsam – zwischen
+ * schnellen Schüssen bleibt fast alles stehen, nach dem Loslassen ist er in
+ * `kletternAbklingMs` sicher weg.
+ */
+export interface KletterZustand {
+  /** Versatz direkt nach dem letzten Schuss, rad (nach oben). */
+  pitch: number;
+  /** Seitlicher Versatz direkt nach dem letzten Schuss, rad. */
+  yaw: number;
+  /** Zeit des letzten Schusses, ms (Render-Uhr). */
+  seit: number;
+  abklingMs: number;
+}
+
+export const KLETTERN_RUHE: KletterZustand = {
+  pitch: 0,
+  yaw: 0,
+  seit: 0,
+  abklingMs: 1,
+};
+
+function kletterRest(z: KletterZustand, now: number): number {
+  const u = anteil(now - z.seit, z.abklingMs);
+  return 1 - u * u;
+}
+
+/** Versatz zum Zeitpunkt `now`. */
+export function kletterVersatz(
+  z: KletterZustand,
+  now: number,
+): { pitch: number; yaw: number } {
+  const rest = kletterRest(z, now);
+  return { pitch: z.pitch * rest, yaw: z.yaw * rest };
+}
+
+/**
+ * Neuer Zustand nach einem Schuss zur Zeit `now`: der aktuelle Rest plus
+ * `klettern` nach oben und eine Seitendrift ± `seit` × `klettern`
+ * (`u` gleichverteilt in [0, 1), im Client aus `Math.random`).
+ */
+export function kletternNachSchuss(
+  z: KletterZustand,
+  g: RueckstossGefuehl,
+  now: number,
+  u: number,
+): KletterZustand {
+  const jetzt = kletterVersatz(z, now);
+  return {
+    pitch: jetzt.pitch + g.klettern,
+    yaw: jetzt.yaw + (u * 2 - 1) * g.seit * g.klettern,
+    seit: now,
+    abklingMs: g.kletternAbklingMs,
+  };
+}
+
+/**
  * Sim-Pitch plus Kamerastoß, geklemmt auf ±`max` — beim Blick senkrecht nach
  * oben schösse die Kamera sonst über den Zenit.
  */

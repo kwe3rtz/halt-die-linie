@@ -10,6 +10,9 @@ import {
   spatenSchwung,
   stossVerlauf,
   summiereStoesse,
+  kletterVersatz,
+  kletternNachSchuss,
+  KLETTERN_RUHE,
   naechsteTaumelStaerke,
   TAUMEL_BLENDE_MS,
   TAUMEL_PERIODE_MS,
@@ -145,7 +148,14 @@ describe("Rückstoß je Waffe (HL-04)", () => {
   });
 
   it("streut die Höhe um ± streuung und die Seite um ± seit", () => {
-    const g = { rad: 0.1, dauerMs: 100, seit: 0.4, streuung: 0.25 };
+    const g = {
+      rad: 0.1,
+      dauerMs: 100,
+      seit: 0.4,
+      streuung: 0.25,
+      klettern: 0,
+      kletternAbklingMs: 1,
+    };
     const tief = erzeugeStoss(g, 0, 0, 0);
     expect(tief.rad).toBeCloseTo(0.075);
     expect(tief.seit).toBeCloseTo(-0.4);
@@ -160,7 +170,14 @@ describe("Rückstoß je Waffe (HL-04)", () => {
   });
 
   it("summiert überlappende Stöße – zwei stoßen höher als einer", () => {
-    const g = { rad: 0.05, dauerMs: 200, seit: 0.3, streuung: 0.25 };
+    const g = {
+      rad: 0.05,
+      dauerMs: 200,
+      seit: 0.3,
+      streuung: 0.25,
+      klettern: 0,
+      kletternAbklingMs: 1,
+    };
     const a = erzeugeStoss(g, 0, 0.5, 0.999);
     const b = erzeugeStoss(g, 30, 0.5, 0.999);
     const einer = summiereStoesse([a], 50);
@@ -172,9 +189,80 @@ describe("Rückstoß je Waffe (HL-04)", () => {
 
   it("ohne Stöße oder nach Ablauf ist alles 0", () => {
     expect(summiereStoesse([], 10)).toEqual({ pitch: 0, yaw: 0 });
-    const g = { rad: 0.05, dauerMs: 200, seit: 0.3, streuung: 0.25 };
+    const g = {
+      rad: 0.05,
+      dauerMs: 200,
+      seit: 0.3,
+      streuung: 0.25,
+      klettern: 0,
+      kletternAbklingMs: 1,
+    };
     const s = erzeugeStoss(g, 0, 0.5, 0.5);
     expect(summiereStoesse([s], 200)).toEqual({ pitch: 0, yaw: 0 });
+  });
+});
+
+describe("Klettern im Dauerfeuer (HL-04)", () => {
+  it("Werte: MP 18 klettert stärker und klingt schneller ab als das M98", () => {
+    const mp = sturmMp18.gefuehl.rueckstoss;
+    const m98 = langgewehrM98.gefuehl.rueckstoss;
+    expect(mp.klettern).toBe(0.006);
+    expect(mp.kletternAbklingMs).toBe(450);
+    expect(m98.klettern).toBe(0.004);
+    expect(m98.kletternAbklingMs).toBe(600);
+  });
+
+  it("MP 18: nach 10 Schüssen (133 ms Abstand) mindestens doppelt so hoch wie nach 2", () => {
+    const g = sturmMp18.gefuehl.rueckstoss;
+    let z = KLETTERN_RUHE;
+    let nachZweitem = 0;
+    let nachZehntem = 0;
+    for (let i = 0; i < 10; i++) {
+      const t = i * 133;
+      z = kletternNachSchuss(z, g, t, 0.5);
+      const p = kletterVersatz(z, t).pitch;
+      if (i === 1) nachZweitem = p;
+      if (i === 9) nachZehntem = p;
+    }
+    expect(nachZweitem).toBeGreaterThan(g.klettern);
+    expect(nachZehntem).toBeGreaterThanOrEqual(2 * nachZweitem);
+    // Etwa 1 s nach dem letzten Schuss wieder in Ruhe.
+    const ende = 9 * 133;
+    expect(kletterVersatz(z, ende + 1000).pitch).toBeCloseTo(0, 9);
+    expect(kletterVersatz(z, ende + 1000).yaw).toBeCloseTo(0, 9);
+    // Abklingen ist monoton fallend.
+    let vorher = kletterVersatz(z, ende).pitch;
+    for (let t = ende; t <= ende + 500; t += 10) {
+      const jetzt = kletterVersatz(z, t).pitch;
+      expect(jetzt).toBeLessThanOrEqual(vorher + 1e-12);
+      expect(jetzt).toBeGreaterThanOrEqual(0);
+      vorher = jetzt;
+    }
+  });
+
+  it("M98: ein Schuss klingt bis zum nächsten (≈1,2 s) ganz ab", () => {
+    const g = langgewehrM98.gefuehl.rueckstoss;
+    const z = kletternNachSchuss(KLETTERN_RUHE, g, 0, 0.5);
+    expect(kletterVersatz(z, 0).pitch).toBeCloseTo(0.004);
+    expect(kletterVersatz(z, g.kletternAbklingMs).pitch).toBe(0);
+    expect(kletterVersatz(z, 60000 / langgewehrM98.kadenz).pitch).toBe(0);
+  });
+
+  it("seitliche Drift je Schuss: ± seit × klettern, Mitte ohne Drift", () => {
+    const g = sturmMp18.gefuehl.rueckstoss;
+    expect(
+      kletterVersatz(kletternNachSchuss(KLETTERN_RUHE, g, 0, 0.5), 0).yaw,
+    ).toBeCloseTo(0);
+    expect(
+      kletterVersatz(kletternNachSchuss(KLETTERN_RUHE, g, 0, 0.999), 0).yaw,
+    ).toBeCloseTo(0.998 * g.seit * g.klettern);
+    expect(
+      kletterVersatz(kletternNachSchuss(KLETTERN_RUHE, g, 0, 0), 0).yaw,
+    ).toBeCloseTo(-g.seit * g.klettern);
+  });
+
+  it("in Ruhe kein Versatz", () => {
+    expect(kletterVersatz(KLETTERN_RUHE, 123)).toEqual({ pitch: 0, yaw: 0 });
   });
 });
 

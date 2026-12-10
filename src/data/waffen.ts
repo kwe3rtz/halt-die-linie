@@ -25,14 +25,21 @@ export const langgewehrM98: WeaponDef = {
     reichweiteOptimal: 60,
     reichweiteMax: 140,
     streuung: 0.03,
-    rueckstoss: 0.5,
+    rueckstoss: 0.5, // ALT/UNGENUTZT – maßgeblich ist gefuehl.rueckstoss
   },
   nation: "kaiserreich",
   wandwaffe: false,
   feelTags: ["hoher-schaden", "langsam", "praezise", "lange-reichweite"],
   // Großes Kaliber stößt stärker (Setzung HL-04).
   gefuehl: {
-    rueckstoss: { rad: 0.05, dauerMs: 220, seit: 0.3, streuung: 0.25 },
+    rueckstoss: {
+      rad: 0.05,
+      dauerMs: 220,
+      seit: 0.3,
+      streuung: 0.25,
+      klettern: 0.004,
+      kletternAbklingMs: 600,
+    },
   },
 };
 
@@ -58,7 +65,7 @@ export const sturmMp18: WeaponDef = {
     reichweiteOptimal: 22,
     reichweiteMax: 55,
     streuung: 0.06,
-    rueckstoss: 0.9,
+    rueckstoss: 0.9, // ALT/UNGENUTZT – maßgeblich ist gefuehl.rueckstoss
   },
   nation: "kaiserreich",
   wandwaffe: true,
@@ -70,9 +77,17 @@ export const sturmMp18: WeaponDef = {
     "hoher-rueckstoss",
   ],
   // Kleiner Stoß je Schuss, der länger dauert als der Schussabstand
-  // (60000 / 450 ≈ 133 ms) – so überlappen die Stöße und Dauerfeuer klettert.
+  // (60000 / 450 ≈ 133 ms) – die Stöße überlappen; dazu klettert ein
+  // Rest-Versatz je Schuss, der erst nach dem Loslassen abklingt.
   gefuehl: {
-    rueckstoss: { rad: 0.009, dauerMs: 280, seit: 0.5, streuung: 0.35 },
+    rueckstoss: {
+      rad: 0.009,
+      dauerMs: 280,
+      seit: 0.5,
+      streuung: 0.35,
+      klettern: 0.006,
+      kletternAbklingMs: 450,
+    },
   },
 };
 

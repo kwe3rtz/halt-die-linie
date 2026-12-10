@@ -33,7 +33,14 @@ function makeDef(over: Partial<WeaponDef> = {}): WeaponDef {
     wandwaffe: false,
     feelTags: [],
     gefuehl: {
-      rueckstoss: { rad: 0.05, dauerMs: 220, seit: 0.3, streuung: 0.25 },
+      rueckstoss: {
+        rad: 0.05,
+        dauerMs: 220,
+        seit: 0.3,
+        streuung: 0.25,
+        klettern: 0.004,
+        kletternAbklingMs: 600,
+      },
     },
     ...over,
   };

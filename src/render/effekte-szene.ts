@@ -16,6 +16,10 @@ import type { Vec3 } from "../sim/math";
 import {
   type AktiverStoss,
   erzeugeStoss,
+  KLETTERN_RUHE,
+  type KletterZustand,
+  kletternNachSchuss,
+  kletterVersatz,
   rueckstossFuer,
   summiereStoesse,
   MUENDUNGSLICHT_FARBE,
@@ -46,7 +50,7 @@ export interface SchussEffekt {
   aktualisieren(now: number): void;
   /**
    * Kamerastoß für den aktuellen Frame in rad: `pitch` nach oben, `yaw`
-   * seitlich. Summe aller laufenden Stöße; Werte je Waffe aus den Daten
+   * seitlich. Summe aller laufenden Stöße plus Kletter-Rest; Werte je Waffe aus den Daten
    * (`gefuehl.rueckstoss`), Höhe und Seite streuen je Schuss (HL-04).
    */
   stoss(now: number): { pitch: number; yaw: number };
@@ -86,6 +90,7 @@ export function erzeugeSchussEffekt(
   let tracer: LinesMesh | null = null;
   let letzterSchuss = -Infinity;
   let stoesse: AktiverStoss[] = [];
+  let klettern: KletterZustand = KLETTERN_RUHE;
 
   const tracerWeg = (): void => {
     tracer?.dispose();
@@ -97,14 +102,10 @@ export function erzeugeSchussEffekt(
       letzterSchuss = now;
       // Je Schuss ein eigener Stoß aus den Werten der Waffe; Zufall nur im
       // Client (Darstellung), die Sim bleibt deterministisch.
-      stoesse.push(
-        erzeugeStoss(
-          rueckstossFuer(schuss.waffe),
-          now,
-          Math.random(),
-          Math.random(),
-        ),
-      );
+      const gefuehl = rueckstossFuer(schuss.waffe);
+      stoesse.push(erzeugeStoss(gefuehl, now, Math.random(), Math.random()));
+      // Langsamer Rest-Versatz: Dauerfeuer klettert spürbar.
+      klettern = kletternNachSchuss(klettern, gefuehl, now, Math.random());
       if (stoesse.length > MAX_STOESSE) {
         stoesse.splice(0, stoesse.length - MAX_STOESSE);
       }
@@ -150,7 +151,9 @@ export function erzeugeSchussEffekt(
     stoss(now) {
       // Abgelaufene Stöße fallen raus.
       stoesse = stoesse.filter((s) => now - s.start < s.dauerMs);
-      return summiereStoesse(stoesse, now);
+      const kick = summiereStoesse(stoesse, now);
+      const rest = kletterVersatz(klettern, now);
+      return { pitch: kick.pitch + rest.pitch, yaw: kick.yaw + rest.yaw };
     },
     dispose() {
       tracerWeg();

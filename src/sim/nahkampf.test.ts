@@ -144,6 +144,20 @@ describe("nahkampf (rein)", () => {
     ).toBe(3);
     expect(waehleZiel(spieler, Math.PI, ziele, grabenspaten, alle)).toBeNull();
   });
+
+  it("waehleZiel trifft über die Brüstung nach unten (Δy −0,8 m)", () => {
+    const spieler = { x: 0, y: 0.8, z: 0 };
+    const ziele = [{ id: 7, pos: { x: 0, y: 0, z: 1.2 } }];
+    expect(waehleZiel(spieler, 0, ziele, grabenspaten, () => true)?.id).toBe(7);
+  });
+
+  it("waehleZiel trifft nicht außerhalb des Höhenbands (|Δy| 1,1 m)", () => {
+    const spieler = { x: 0, y: 0, z: 0 };
+    const tief = [{ id: 8, pos: { x: 0, y: -1.1, z: 1.2 } }];
+    const hoch = [{ id: 9, pos: { x: 0, y: 1.1, z: 1.2 } }];
+    expect(waehleZiel(spieler, 0, tief, grabenspaten, () => true)).toBeNull();
+    expect(waehleZiel(spieler, 0, hoch, grabenspaten, () => true)).toBeNull();
+  });
 });
 
 describe("Grabenspaten in der Sim", () => {
