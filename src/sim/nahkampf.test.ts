@@ -7,7 +7,15 @@ import {
   type Sim,
   type SimEreignis,
 } from "./index";
-import { ENEMY_RADIUS } from "./enemies";
+import { createCollisionWorld } from "./collision";
+import {
+  ENEMY_RADIUS,
+  spawnEnemy,
+  stosseZurueck,
+  updateEnemies,
+} from "./enemies";
+import type { NavGraph } from "./sektor";
+import { schlurfer } from "../data/gegner";
 import {
   advanceNahkampf,
   createNahkampfState,
@@ -180,6 +188,7 @@ describe("Grabenspaten in der Sim", () => {
     expect(wucht.gegnerId).toBe(1);
     expect(wucht.richtung.z).toBeCloseTo(1, 6);
     expect(s.getState().enemies[0]?.hp).toBe(110);
+    expect(s.getState().enemies[0]?.betaeubt).toBe(true);
 
     // Bis 0,4 s nach dem Schlag: zurückgestoßen, steht still, schlägt nicht.
     const betaeubtTicks = 0.4 / DT; // 24, inkl. Schlag-Tick
@@ -187,12 +196,17 @@ describe("Grabenspaten in der Sim", () => {
     for (let i = 1; i < betaeubtTicks; i += 1) {
       s.tick(command(), DT);
       if (i === 15) mitte = abstand(s, 1); // nach dem Stoß (0,2 s)
+      if (i === betaeubtTicks - 2) {
+        expect(s.getState().enemies[0]?.betaeubt).toBe(true);
+      }
     }
     const nachStoss = abstand(s, 1);
     expect(nachStoss - vorher).toBeGreaterThan(1.4);
     expect(nachStoss - vorher).toBeLessThan(1.6);
     expect(nachStoss).toBeCloseTo(mitte, 6); // kein eigener Antrieb
     expect(s.getState().player.hp).toBe(hpVorher);
+    // 24 Ticks inkl. Schlag-Tick = 0,4 s: Betäubung vorbei.
+    expect(s.getState().enemies[0]?.betaeubt).toBe(false);
 
     // Danach läuft er wieder an.
     for (let i = 0; i < 20; i += 1) s.tick(command(), DT);
@@ -279,5 +293,60 @@ describe("Grabenspaten in der Sim", () => {
     const a = arten(s.getState().ereignisse);
     expect(a).toContain("schuss");
     expect(a).toContain("schlag");
+  });
+});
+
+describe("Rückstoß und Nav", () => {
+  it("nach dem rückstoß plant der gegner neu und läuft weiter an", () => {
+    const world = createCollisionWorld({
+      boxes: [
+        { center: { x: 0, y: -0.5, z: 0 }, size: { x: 200, y: 1, z: 200 } },
+      ],
+      spawnPoints: [],
+    });
+    const graph: NavGraph = {
+      knoten: [
+        { id: "a", pos: { x: 0, y: 0, z: 20 }, zone: "niemandsland" },
+        { id: "b", pos: { x: 0, y: 0, z: 10 }, zone: "niemandsland" },
+        { id: "front-x", pos: { x: 0, y: 0, z: 0 }, zone: "frontlinie" },
+      ],
+      kanten: [
+        { von: "a", nach: "b", offen: true },
+        { von: "b", nach: "front-x", offen: true },
+      ],
+    };
+    const nav = {
+      graph,
+      verloren: new Set<string>(),
+      frontZiel: "front-x",
+      grabenZiel: "front-x",
+      reinfKnoten: "",
+    };
+    const spieler = { x: 0, y: 0, z: -20 }; // weit weg: Wegpunkt-Folgen
+    const e = spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 11 });
+    // Unterwegs: Pfad a → b → front-x, b schon passiert.
+    e.ziel = "front-x";
+    e.pfad = ["a", "b", "front-x"];
+    e.pfadIndex = 2;
+    stosseZurueck(
+      e,
+      { x: 0, y: 0, z: 1 },
+      { rueckstoss: 1.5, betaeubung: 0.4 },
+    );
+    let liste = [e];
+    const ticks = Math.round(0.4 / DT);
+    for (let i = 0; i < ticks; i += 1) {
+      liste = updateEnemies(liste, world, spieler, true, () => {}, DT, nav);
+    }
+    expect(e.betaeubtRest).toBe(0);
+    expect(e.pos.z).toBeCloseTo(12.5, 6);
+    // Erster freier Tick: Pfad frisch vom nächsten Knoten (b) aus.
+    liste = updateEnemies(liste, world, spieler, true, () => {}, DT, nav);
+    expect(e.pfad).toEqual(["b", "front-x"]);
+    const z0 = e.pos.z;
+    for (let i = 0; i < 30; i += 1) {
+      liste = updateEnemies(liste, world, spieler, true, () => {}, DT, nav);
+    }
+    expect(e.pos.z).toBeLessThan(z0 - 0.5);
   });
 });

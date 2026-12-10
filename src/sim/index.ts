@@ -189,6 +189,8 @@ export interface EnemyView {
   abschnitt: string;
   /** Aktueller Nav-Ziel-Knoten ("" ohne Sektor-Graph) — AP4-02. */
   zielKnoten: string;
+  /** Betäubt nach einem Spatenschlag (HL-04) — Render zeigt das Taumeln. */
+  betaeubt: boolean;
 }
 
 /**
@@ -936,6 +938,7 @@ export function createSim(
             letzterTreffer: e.letzterTreffer,
             abschnitt: e.abschnitt,
             zielKnoten: e.ziel,
+            betaeubt: e.betaeubtRest > 0,
           }),
         ),
       ),

@@ -477,7 +477,15 @@ export function updateEnemies(
       );
       e.pos = moved.pos;
       e.vel = { x: 0, y: moved.vel.y, z: 0 };
+      const stossLief = e.stossRest > 0;
       e.stossRest = e.stossRest - dt < 1e-9 ? 0 : e.stossRest - dt;
+      if (stossLief && e.stossRest === 0) {
+        // Rückstoß vorbei: Wegpunkt-Kette verwerfen — `pfadIndex` kann auf
+        // einen Knoten hinter einer Ecke zeigen, durch die der Gegner gerade
+        // zurückgestoßen wurde. Leeres `ziel` erzwingt im ersten freien Tick
+        // einen frischen Pfad vom nächsten Knoten aus.
+        e.ziel = "";
+      }
       e.betaeubtRest = e.betaeubtRest - dt < 1e-9 ? 0 : e.betaeubtRest - dt;
       survivors.push(e);
       continue;
