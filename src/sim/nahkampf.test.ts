@@ -106,7 +106,7 @@ describe("Grabenspaten-Daten", () => {
       id: "grabenspaten",
       schaden: 70,
       intervall: 0.8,
-      reichweite: 1.8,
+      reichweite: 2.2,
       wucht: { rueckstoss: 1.5, betaeubung: 0.4 },
     });
     expect(NAHKAMPF_KEGEL_GRAD).toBe(40);
@@ -161,8 +161,8 @@ describe("nahkampf (rein)", () => {
 });
 
 describe("Grabenspaten in der Sim", () => {
-  it("spaten: 70 Schaden, ein Schlag pro 0,8 s, Reichweite 1,8 m", () => {
-    const nah = sim([{ defId: "brocken", z: 1.7 }]);
+  it("spaten: 70 Schaden, ein Schlag pro 0,8 s, Reichweite 2,2 m (Spieltest 10.12.)", () => {
+    const nah = sim([{ defId: "brocken", z: 2.1 }]);
     nah.tick(SCHLAG, DT);
     const e = nah.getState().ereignisse;
     expect(arten(e).slice(0, 2)).toEqual(["schlag", "treffer"]);
@@ -174,7 +174,7 @@ describe("Grabenspaten in der Sim", () => {
       schaden: 70,
     });
 
-    const fern = sim([{ defId: "brocken", z: 1.9 }]);
+    const fern = sim([{ defId: "brocken", z: 2.3 }]);
     fern.tick(SCHLAG, DT);
     expect(arten(fern.getState().ereignisse)).toEqual(["schlag"]);
     expect(fern.getState().enemies[0]?.hp).toBe(180);
@@ -362,5 +362,75 @@ describe("Rückstoß und Nav", () => {
       liste = updateEnemies(liste, world, spieler, true, () => {}, DT, nav);
     }
     expect(e.pos.z).toBeLessThan(z0 - 0.5);
+  });
+});
+
+describe("Regeln Nachladen, Sprint, Schlag (Spieltest 10.12.)", () => {
+  function cmd(teile: {
+    fire?: boolean;
+    reload?: boolean;
+    sprint?: boolean;
+    vor?: boolean;
+    nahkampf?: boolean;
+  }): InputCommand {
+    const c = command({ fire: teile.fire, nahkampf: teile.nahkampf });
+    return {
+      ...c,
+      move: { x: 0, y: teile.vor ? 1 : 0 },
+      buttons: {
+        ...c.buttons,
+        reload: teile.reload ?? false,
+        sprint: teile.sprint ?? false,
+      },
+    };
+  }
+
+  /** Ein Schuss, dann R: die Waffe lädt nach. */
+  function imNachladen(s: Sim): void {
+    s.tick(cmd({ fire: true }), DT);
+    s.tick(cmd({}), DT);
+    s.tick(cmd({ reload: true }), DT);
+    expect(s.getState().player.weapon.reloading).toBe(true);
+  }
+
+  it("kein spatenschlag während des nachladens", () => {
+    const s = sim([{ defId: "brocken", z: 1.5 }]);
+    imNachladen(s);
+    s.tick(SCHLAG, DT);
+    expect(arten(s.getState().ereignisse)).not.toContain("schlag");
+    expect(s.getState().player.weapon.reloading).toBe(true);
+  });
+
+  it("sprinten bricht das nachladen ab", () => {
+    const s = sim([]);
+    imNachladen(s);
+    s.tick(cmd({ sprint: true, vor: true }), DT);
+    expect(s.getState().player.weapon.reloading).toBe(false);
+    // Der angefangene Streifen ist nicht fertig: Magazin bleibt bei 4.
+    expect(s.getState().player.weapon.imLauf).toBe(4);
+  });
+
+  it("sprint-taste im stand bricht nicht ab", () => {
+    const s = sim([]);
+    imNachladen(s);
+    s.tick(cmd({ sprint: true }), DT);
+    expect(s.getState().player.weapon.reloading).toBe(true);
+  });
+
+  it("im sprint startet kein nachladen", () => {
+    const s = sim([]);
+    s.tick(cmd({ fire: true }), DT);
+    s.tick(cmd({ sprint: true, vor: true }), DT);
+    s.tick(cmd({ sprint: true, vor: true, reload: true }), DT);
+    expect(s.getState().player.weapon.reloading).toBe(false);
+    expect(arten(s.getState().ereignisse)).not.toContain("nachladen");
+  });
+
+  it("nach dem abbruch geht der schlag wieder", () => {
+    const s = sim([{ defId: "brocken", z: 1.5 }]);
+    imNachladen(s);
+    s.tick(cmd({ sprint: true, vor: true }), DT);
+    s.tick(SCHLAG, DT);
+    expect(arten(s.getState().ereignisse)).toContain("schlag");
   });
 });

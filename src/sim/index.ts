@@ -22,6 +22,7 @@ import { istKopftreffer, type SimEreignis } from "./ereignisse";
 import type { WeaponDef } from "../data/schema";
 import {
   advanceWeapon,
+  brichNachladenAb,
   createWeaponState,
   fire,
   reload,
@@ -645,8 +646,15 @@ export function createSim(
 
     // Waffen-Timer laufen immer; Nachladen/Feuern nur lebendig.
     advanceWeapon(weapon, weaponDef, dt);
+    // Sprinten = Sprinttaste und Bewegung (Spieltest 10.12.): bricht ein
+    // laufendes Nachladen ab und lässt keins beginnen.
+    const sprintet =
+      cmd.buttons.sprint && (cmd.move.x !== 0 || cmd.move.y !== 0);
     if (alive) {
-      if (cmd.buttons.reload && reload(weapon, weaponDef)) {
+      if (sprintet && weapon.reloading) {
+        brichNachladenAb(weapon);
+      }
+      if (!sprintet && cmd.buttons.reload && reload(weapon, weaponDef)) {
         neu({ art: "nachladen", waffe: weaponDef.id });
       }
       const flanke = cmd.buttons.fire && !firePrev;
@@ -733,9 +741,13 @@ export function createSim(
     // Flanke nie über den Tod hinweg aufstauen.
     firePrev = cmd.buttons.fire;
 
-    // Grabenspaten (HL-04): unabhängig vom Schuss, auch im Nachladen erlaubt.
+    // Grabenspaten (HL-04): unabhängig vom Schuss, aber nicht während des
+    // Nachladens (Spieltest 10.12.).
     advanceNahkampf(nahkampf, dt);
-    if (alive && schlage(nahkampf, grabenspaten, cmd.buttons.nahkampf)) {
+    if (
+      alive &&
+      schlage(nahkampf, grabenspaten, cmd.buttons.nahkampf && !weapon.reloading)
+    ) {
       neu({ art: "schlag", waffe: grabenspaten.id });
       const auge: Vec3 = {
         x: player.pos.x,

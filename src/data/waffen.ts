@@ -110,7 +110,7 @@ export const grabenspaten: NahkampfDef = {
   name: "Grabenspaten",
   schaden: 70,
   intervall: 0.8,
-  reichweite: 1.8,
+  reichweite: 2.2, // Spieltest 10.12.: 1,8 war zu knapp
   wucht: { rueckstoss: 1.5, betaeubung: 0.4 },
 };
 
