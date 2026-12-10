@@ -52,6 +52,21 @@ export function kameraStoss(alterMs: number): number {
 }
 
 /**
+ * Zufälliges Rückstoß-Muster je Schuss (Spieltest 10.12.: „nicht immer der
+ * gleiche Rückstoß"). `u1`, `u2` gleichverteilt in [0, 1). `hoch` skaliert den
+ * Stoß nach oben (0,75…1,25), `seit` ist der seitliche Anteil als Vielfaches
+ * von `kameraStoss` (−0,45 links … +0,45 rechts).
+ */
+export interface StossMuster {
+  hoch: number;
+  seit: number;
+}
+
+export function stossMuster(u1: number, u2: number): StossMuster {
+  return { hoch: 0.75 + 0.5 * u1, seit: (u2 * 2 - 1) * 0.45 };
+}
+
+/**
  * Sim-Pitch plus Kamerastoß, geklemmt auf ±`max` — beim Blick senkrecht nach
  * oben schösse die Kamera sonst über den Zenit.
  */
@@ -87,6 +102,41 @@ export function umfallWinkel(alterMs: number): number {
   const u = anteil(alterMs, UMFALL_MS);
   const rest = 1 - u;
   return (Math.PI / 2) * (1 - rest * rest * rest);
+}
+
+/**
+ * Fallrichtung eines Toten (Spieltest 10.12.: nicht immer nur weg vom
+ * Schützen). `basis` = waagerechte Schussrichtung, `u1` wählt die Art, `u2`
+ * die Seite bzw. den Winkel (beide gleichverteilt in [0, 1)):
+ * - 60 %: weg vom Schützen, bis 35° daneben
+ * - 25 %: zur Seite, 60° bis 110° links oder rechts
+ * - 15 %: auf den Schützen zu, 150° bis 210°
+ */
+export function umfallRichtung(basis: Vec3, u1: number, u2: number): Vec3 {
+  const grad = Math.PI / 180;
+  let w: number;
+  if (u1 < 0.6) {
+    w = (u2 * 2 - 1) * 35 * grad;
+  } else if (u1 < 0.85) {
+    const seite = u2 < 0.5 ? -1 : 1;
+    const t = u2 < 0.5 ? u2 * 2 : (u2 - 0.5) * 2;
+    w = seite * (60 + 50 * t) * grad;
+  } else {
+    w = (180 + (u2 * 2 - 1) * 30) * grad;
+  }
+  // Drehung um die Hochachse (Winkel wie atan2(x, z): + = im Uhrzeigersinn
+  // von oben, also nach rechts, wenn man in Basisrichtung schaut).
+  const c = Math.cos(w);
+  const sn = Math.sin(w);
+  const x = basis.x * c + basis.z * sn;
+  const z = -basis.x * sn + basis.z * c;
+  const l = Math.hypot(x, z) || 1;
+  return { x: x / l, y: 0, z: z / l };
+}
+
+/** Faktor auf die Fallgeschwindigkeit, 0,8 (träge) … 1,3 (schlägt hin). */
+export function umfallTempo(u: number): number {
+  return 0.8 + 0.5 * u;
 }
 
 // --- Kopftreffer-Splitter ---------------------------------------------------

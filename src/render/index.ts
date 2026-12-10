@@ -29,7 +29,14 @@ import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
 import { NACHT, type Rgb } from "./nachtlicht";
-import { kippRichtung, pitchMitStoss, umfallWinkel, zucken } from "./effekte";
+import {
+  kippRichtung,
+  pitchMitStoss,
+  umfallRichtung,
+  umfallTempo,
+  umfallWinkel,
+  zucken,
+} from "./effekte";
 import { erzeugeKopfSplitter, erzeugeSchussEffekt } from "./effekte-szene";
 
 const ENEMY_HIT_FLASH_MS = 90;
@@ -229,8 +236,18 @@ export function createRenderer(
     richtung: Vec3 | null;
     /** Erster Frame mit `zustand: "tot"` (Umfallen), sonst null. */
     totSeit: number | null;
+    /**
+     * Gewürfelte Fallrichtung und -geschwindigkeit (Spieltest 10.12.): meist
+     * weg vom Schützen, manchmal seitlich oder nach vorn. Beim Kill gesetzt.
+     */
+    fall: { richtung: Vec3; tempo: number } | null;
   }
   const enemyVisuals = new Map<number, EnemyVisual>();
+  // Zufall nur im Client (Darstellung), die Sim bleibt deterministisch.
+  const wuerfleFall = (richtung: Vec3): { richtung: Vec3; tempo: number } => ({
+    richtung: umfallRichtung(richtung, Math.random(), Math.random()),
+    tempo: umfallTempo(Math.random()),
+  });
 
   const enemyBarBgMat = new StandardMaterial("enemyBarBg", scene);
   enemyBarBgMat.disableLighting = true;
@@ -291,6 +308,7 @@ export function createRenderer(
       flashUntil: 0,
       zuckSeit: -Infinity,
       richtung: null,
+      fall: null,
       totSeit: null,
     };
   };
@@ -314,13 +332,14 @@ export function createRenderer(
         enemyVisuals.set(e.id, v);
       }
 
-      // HL-03: Tote kippen um (weg vom Schützen) und bleiben liegen, bis die
+      // HL-03: Tote kippen um (meist weg vom Schützen, gewürfelt) und bleiben liegen, bis die
       // Sim sie nach `LEICHE_LIEGEZEIT_S` entfernt; Lebensbalken aus.
       const tot = e.zustand === "tot";
       const richtung = v.richtung ?? kippRichtung(null, camera.position, e.pos);
       if (tot && v.totSeit === null) {
         v.totSeit = now;
-        v.richtung = richtung; // Kipprichtung einfrieren
+        v.richtung = richtung; // Zuckrichtung einfrieren
+        v.fall ??= wuerfleFall(richtung);
       }
       const zuck = zucken(now - v.zuckSeit);
       v.kipp.position.set(
@@ -330,9 +349,12 @@ export function createRenderer(
       );
       // Euler-Reihenfolge Y-X-Z: Gieren dreht lokal +z in die Kipprichtung,
       // positives Nicken kippt lokal +y dorthin (Kippachse quer zum Schuss).
+      const kippNach = v.fall?.richtung ?? richtung;
       v.kipp.rotation.set(
-        v.totSeit === null ? 0 : umfallWinkel(now - v.totSeit),
-        Math.atan2(richtung.x, richtung.z),
+        v.totSeit === null || v.fall === null
+          ? 0
+          : umfallWinkel((now - v.totSeit) * v.fall.tempo),
+        Math.atan2(kippNach.x, kippNach.z),
         0,
       );
 
@@ -797,6 +819,9 @@ export function createRenderer(
         const richtung = kippRichtung(schussRichtung, camera.position, e.pos);
         if (v && v.totSeit === null) {
           v.richtung = richtung;
+          if (e.art === "kill") {
+            v.fall = wuerfleFall(richtung);
+          }
         }
         if (e.art === "treffer") {
           if (v) {
@@ -811,13 +836,14 @@ export function createRenderer(
       // Babylon: rotation.x positiv blickt nach unten -> pitch invertieren.
       // Der Kamerastoß kommt additiv nach oben dazu (Sim-Pitch bleibt unberührt),
       // die Summe ist auf das Pitch-Limit der Sim geklemmt (kein Überschlag).
+      const stoss = schussEffekt.stoss(now);
       camera.rotation.set(
         -pitchMitStoss(
           lerp(prev.pitch, curr.pitch, t),
-          schussEffekt.stoss(now),
+          stoss.pitch,
           PITCH_LIMIT,
         ),
-        lerpAngle(prev.yaw, curr.yaw, t),
+        lerpAngle(prev.yaw, curr.yaw, t) + stoss.yaw,
         0,
       );
       schussEffekt.aktualisieren(now);

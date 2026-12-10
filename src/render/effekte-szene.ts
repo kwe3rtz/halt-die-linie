@@ -15,6 +15,8 @@ import type { SimEreignis } from "../sim";
 import type { Vec3 } from "../sim/math";
 import {
   kameraStoss,
+  stossMuster,
+  type StossMuster,
   MUENDUNGSLICHT_FARBE,
   MUENDUNGSLICHT_INTENSITAET,
   MUENDUNGSLICHT_REICHWEITE,
@@ -39,8 +41,11 @@ export interface SchussEffekt {
   ausloesen(schuss: Schuss, now: number): void;
   /** Blitz, Tracer und Licht für den aktuellen Frame; nach dem Kamera-Update. */
   aktualisieren(now: number): void;
-  /** Pitch-Zusatz in rad (nach oben) für die Kamera. */
-  stoss(now: number): number;
+  /**
+   * Kamerastoß für den aktuellen Frame in rad: `pitch` nach oben, `yaw`
+   * seitlich. Höhe und Seite streuen je Schuss (`stossMuster`).
+   */
+  stoss(now: number): { pitch: number; yaw: number };
   dispose(): void;
 }
 
@@ -76,6 +81,7 @@ export function erzeugeSchussEffekt(
 
   let tracer: LinesMesh | null = null;
   let letzterSchuss = -Infinity;
+  let muster: StossMuster = { hoch: 1, seit: 0 };
 
   const tracerWeg = (): void => {
     tracer?.dispose();
@@ -85,6 +91,8 @@ export function erzeugeSchussEffekt(
   return {
     ausloesen(schuss, now) {
       letzterSchuss = now;
+      // Zufall nur im Client (Darstellung), die Sim bleibt deterministisch.
+      muster = stossMuster(Math.random(), Math.random());
       // Alles aus den Sim-Werten (`pos` = Augpunkt, `richtung` = Hitscan-
       // Richtung, `nach` = Trefferpunkt/Reichweitenende) — keine eigene Herkunft.
       const von = new Vector3(schuss.pos.x, schuss.pos.y, schuss.pos.z);
@@ -125,7 +133,8 @@ export function erzeugeSchussEffekt(
       }
     },
     stoss(now) {
-      return kameraStoss(now - letzterSchuss);
+      const basis = kameraStoss(now - letzterSchuss);
+      return { pitch: basis * muster.hoch, yaw: basis * muster.seit };
     },
     dispose() {
       tracerWeg();

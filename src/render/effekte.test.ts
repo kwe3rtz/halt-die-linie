@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  stossMuster,
+  umfallRichtung,
+  umfallTempo,
   kameraStoss,
   kippRichtung,
   muendungslicht,
@@ -208,5 +211,58 @@ describe("pitchMitStoss", () => {
   });
   it("klemmt auch nach unten", () => {
     expect(pitchMitStoss(-MAX, 0, MAX)).toBe(-MAX);
+  });
+});
+
+describe("Rückstoß-Muster (Spieltest 10.12.)", () => {
+  it("streut die Höhe zwischen 0,75 und 1,25 und die Seite um ±0,45", () => {
+    expect(stossMuster(0, 0.5)).toEqual({ hoch: 0.75, seit: 0 });
+    expect(stossMuster(0.5, 0).hoch).toBeCloseTo(1, 6);
+    expect(stossMuster(0.5, 0).seit).toBeCloseTo(-0.45, 6);
+    const oben = stossMuster(0.999999, 0.999999);
+    expect(oben.hoch).toBeLessThanOrEqual(1.25);
+    expect(oben.seit).toBeLessThanOrEqual(0.45);
+  });
+
+  it("zwei verschiedene Zufallswerte geben verschiedene Stöße", () => {
+    expect(stossMuster(0.1, 0.2)).not.toEqual(stossMuster(0.7, 0.9));
+  });
+});
+
+describe("Umfallrichtung (Spieltest 10.12.)", () => {
+  const weg = { x: 0, y: 0, z: 1 };
+  const winkel = (r: { x: number; z: number }): number =>
+    (Math.atan2(r.x, r.z) * 180) / Math.PI;
+
+  it("meist weg vom Schützen, höchstens 35° daneben", () => {
+    for (const u2 of [0, 0.25, 0.5, 0.75, 0.999]) {
+      const r = umfallRichtung(weg, 0.3, u2);
+      expect(Math.abs(winkel(r))).toBeLessThanOrEqual(35 + 1e-9);
+      expect(Math.hypot(r.x, r.z)).toBeCloseTo(1, 9);
+      expect(r.y).toBe(0);
+    }
+  });
+
+  it("manchmal zur Seite (60° bis 110°, links oder rechts)", () => {
+    const links = umfallRichtung(weg, 0.7, 0.1);
+    const rechts = umfallRichtung(weg, 0.7, 0.9);
+    for (const r of [links, rechts]) {
+      expect(Math.abs(winkel(r))).toBeGreaterThanOrEqual(60 - 1e-9);
+      expect(Math.abs(winkel(r))).toBeLessThanOrEqual(110 + 1e-9);
+    }
+    expect(Math.sign(winkel(links))).not.toBe(Math.sign(winkel(rechts)));
+  });
+
+  it("selten auf den Schützen zu (150° bis 210°)", () => {
+    for (const u2 of [0, 0.5, 0.999]) {
+      const w = Math.abs(winkel(umfallRichtung(weg, 0.95, u2)));
+      expect(w).toBeGreaterThanOrEqual(150 - 1e-9);
+    }
+  });
+
+  it("Fallgeschwindigkeit streut zwischen 0,8 und 1,3", () => {
+    expect(umfallTempo(0)).toBeCloseTo(0.8, 9);
+    expect(umfallTempo(0.999999)).toBeLessThanOrEqual(1.3);
+    expect(umfallTempo(0.5)).toBeCloseTo(1.05, 9);
   });
 });
