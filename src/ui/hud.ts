@@ -1,7 +1,7 @@
 // Minimales HUD: reines DOM + CSS über dem Canvas (kein Babylon-GUI), getrennt
 // vom F3-Debug-Overlay. Bekommt den Sim-State pro Frame übergeben (`update`),
 // pollt nichts selbst. Sichtbar auch bei aktivem Pointer-Lock.
-import type { SimEreignis, SimState, WavePhase } from "../sim";
+import type { SimEreignis, SimState } from "../sim";
 
 export interface HudData {
   hp: number;
@@ -12,7 +12,7 @@ export interface HudData {
   weapon: { imLauf: number; reserve: number; reloading: boolean };
   wave: SimState["wave"];
   nachschub: number;
-  /** Einsatz der Etappe (HL-05) — gehalten / gefallen. Optional. */
+  /** Einsatz der Etappe (HL-05); „gehalten“ hält das Banner sichtbar. Optional. */
   einsatz?: SimState["einsatz"];
   /**
    * Sim-Ereignisse aller Ticks des aktuellen Frames (HL-03) — Signal für die
@@ -59,7 +59,16 @@ const CSS = `
 .hdl-hud__ammo-count { font-size: 20px; font-variant-numeric: tabular-nums; }
 .hdl-hud__reload { color: #e6c66a; font-size: 12px; }
 .hdl-hud__depot { color: #b8dc8c; font-size: 12px; font-weight: 600; }
-.hdl-hud__einsatz { margin-top: 4px; color: #e6c66a; font-size: 12px; font-weight: 600; }
+.hdl-hud__wave-rest { font-size: 18px; font-variant-numeric: tabular-nums; }
+.hdl-hud__banner {
+  position: absolute;
+  left: 50%;
+  top: 28%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.hdl-hud__banner-titel { font-size: 38px; letter-spacing: 0.06em; color: #e6c66a; }
+.hdl-hud__banner-sub { font-size: 15px; opacity: 0.9; }
 .hdl-hud__bar {
   height: 7px;
   margin-top: 5px;
@@ -140,24 +149,6 @@ const CSS = `
 }
 `;
 
-const PHASE_LABEL: Record<WavePhase, string> = {
-  aufbau: "Aufbau",
-  welle: "Angriff",
-  pause: "Sammeln",
-  gebrochen: "Die Welle bricht",
-};
-
-// Vorläufige Texte (HL-05, Task 1); Banner und Stopp-Bildschirm folgen.
-function einsatzText(e: NonNullable<HudData["einsatz"]>): string {
-  if (e.phase === "gehalten") {
-    return "Etappe gehalten";
-  }
-  if (e.phase === "gefallen") {
-    return "Etappe verloren";
-  }
-  return "";
-}
-
 function ensureStyle(doc: Document): void {
   if (doc.getElementById(STYLE_ID)) {
     return;
@@ -211,11 +202,18 @@ export function createHud(parent: HTMLElement = document.body): Hud {
 
   // Welle + Nachschub
   const wavePanel = el("div", "hdl-hud__panel hdl-hud__wave");
-  const waveText = el("div");
+  const waveText = el("div", "hdl-hud__wave-titel");
+  const restText = el("div", "hdl-hud__wave-rest");
   const nachschubText = el("div");
-  const einsatzLine = el("div", "hdl-hud__einsatz");
-  einsatzLine.hidden = true;
-  wavePanel.append(waveText, nachschubText, einsatzLine);
+  wavePanel.append(waveText, restText, nachschubText);
+
+  // Banner „Die Welle bricht“: bleibt stehen, bis der Einsatz nicht mehr „gehalten“ ist.
+  const banner = el("div", "hdl-hud__banner");
+  banner.hidden = true;
+  const bannerTitel = el("div", "hdl-hud__banner-titel");
+  bannerTitel.textContent = "Die Welle bricht";
+  const bannerSub = el("div", "hdl-hud__banner-sub");
+  banner.append(bannerTitel, bannerSub);
 
   // Fadenkreuz + Trefferbestätigung (exakte Bildmitte)
   const crosshair = el("div", "hdl-hud__crosshair");
@@ -227,9 +225,11 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const deathTitle = el("div", "hdl-hud__death-title");
   deathTitle.textContent = "Gefallen";
   const deathSub = el("div", "hdl-hud__death-sub");
+  // Kein Respawn (HL-05); Neustart per Seitenreload, bis HL-08 einen Stopp-Bildschirm bringt.
+  deathSub.textContent = "Seite neu laden für einen neuen Versuch";
   death.append(deathTitle, deathSub);
 
-  root.append(hpPanel, ammoPanel, wavePanel, crosshair, hit, death);
+  root.append(hpPanel, ammoPanel, wavePanel, banner, crosshair, hit, death);
   parent.appendChild(root);
 
   let hitTimer: ReturnType<typeof setTimeout> | undefined;
@@ -262,25 +262,24 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       }
 
       const w = data.wave;
-      const etappeText = `Etappe ${w.etappe}`;
       waveText.textContent =
-        w.phase === "aufbau" || w.phase === "gebrochen"
-          ? `${etappeText} · ${PHASE_LABEL[w.phase]}`
-          : `${etappeText} · Welle ${w.welle}/${w.wellenAnzahl} · ${PHASE_LABEL[w.phase]}` +
-            (w.phase === "welle" ? ` · noch ${w.verbleibend}` : "");
+        w.phase === "aufbau"
+          ? `Etappe ${w.etappe} · gleich geht's los`
+          : `Etappe ${w.etappe} · Welle ${w.welle}/${w.wellenAnzahl}`;
+      const gebrochen = w.phase === "gebrochen";
+      restText.hidden = w.phase === "aufbau" || gebrochen;
+      restText.textContent = `noch ${w.verbleibend}`;
       nachschubText.textContent = `Nachschub ${data.nachschub}`;
 
-      const et = data.einsatz ? einsatzText(data.einsatz) : "";
-      einsatzLine.hidden = et === "";
-      if (et !== "") {
-        einsatzLine.textContent = et;
+      const bricht =
+        data.ereignisse.some((e) => e.art === "welleBricht") ||
+        data.einsatz?.phase === "gehalten";
+      banner.hidden = !bricht;
+      if (bricht) {
+        bannerSub.textContent = `Etappe ${w.etappe} gehalten`;
       }
 
       death.classList.toggle("hdl-hud__death--on", data.tot);
-      if (data.tot) {
-        deathSub.textContent = "Die Etappe ist verloren";
-      }
-
       // Fadenkreuz verschwindet im Tod (nichts zu zielen).
       crosshair.classList.toggle("hdl-hud__crosshair--hidden", data.tot);
 
