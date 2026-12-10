@@ -69,11 +69,18 @@ export const sturmMp18: WeaponDef = {
     "kurze-reichweite",
     "hoher-rueckstoss",
   ],
-  // Kleiner, kurzer Stoß je Schuss; im Dauerfeuer summiert er sich (HL-04).
+  // Kleiner Stoß je Schuss, der länger dauert als der Schussabstand
+  // (60000 / 450 ≈ 133 ms) – so überlappen die Stöße und Dauerfeuer klettert.
   gefuehl: {
-    rueckstoss: { rad: 0.013, dauerMs: 90, seit: 0.5, streuung: 0.35 },
+    rueckstoss: { rad: 0.009, dauerMs: 280, seit: 0.5, streuung: 0.35 },
   },
 };
+
+/**
+ * Alle Schusswaffen mit Id – die Darstellung sucht hier ihr `gefuehl` (HL-04).
+ * Neue Schusswaffen hier eintragen.
+ */
+export const schusswaffen: readonly WeaponDef[] = [langgewehrM98, sturmMp18];
 
 /** Standard-Startwaffe des Spielers in AP2. */
 export const standardWaffe: WeaponDef = langgewehrM98;

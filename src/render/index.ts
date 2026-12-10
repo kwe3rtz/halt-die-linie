@@ -33,6 +33,7 @@ import {
   bildschirmRuck,
   kippRichtung,
   pitchMitStoss,
+  naechsteTaumelStaerke,
   spatenSchwung,
   taumelWinkel,
   umfallRichtung,
@@ -271,6 +272,10 @@ export function createRenderer(
     flashUntil: number;
     /** Zeitpunkt des letzten `treffer` (Zucken). */
     zuckSeit: number;
+    /** HL-04: Beginn der laufenden Betäubung (eigene Taumel-Phase). */
+    taumelSeit: number;
+    /** HL-04: Taumel-Stärke 0..1, blendet weich ein und aus. */
+    taumelStaerke: number;
     /** Waagerechte Richtung weg vom Schützen (Zucken und Umfallen). */
     richtung: Vec3 | null;
     /** Erster Frame mit `zustand: "tot"` (Umfallen), sonst null. */
@@ -346,6 +351,8 @@ export function createRenderer(
       lastHitTick: -1,
       flashUntil: 0,
       zuckSeit: -Infinity,
+      taumelSeit: 0,
+      taumelStaerke: 0,
       richtung: null,
       fall: null,
       totSeit: null,
@@ -361,7 +368,12 @@ export function createRenderer(
     v.barBg.dispose(true); // Kind (barFill) ist schon weg -> nicht rekursiv
   };
 
+  let letzterSyncNow = -Infinity;
   const syncEnemies = (list: readonly EnemyView[], now: number): void => {
+    // Frame-Abstand für die Taumel-Überblendung; erster Frame bzw. lange
+    // Pause zählen höchstens 100 ms.
+    const frameDtMs = Math.min(100, Math.max(0, now - letzterSyncNow));
+    letzterSyncNow = now;
     const alive = new Set<number>();
     for (const e of list) {
       alive.add(e.id);
@@ -390,13 +402,23 @@ export function createRenderer(
       // positives Nicken kippt lokal +y dorthin (Kippachse quer zum Schuss).
       const kippNach = v.fall?.richtung ?? richtung;
       // HL-04: Betäubte Gegner taumeln (seitliches Schwanken um die
-      // Blickachse), solange die Sim `betaeubt` meldet.
+      // Blickachse), solange die Sim `betaeubt` meldet. Phase je Gegner ab
+      // Betäubungsbeginn, Stärke weich überblendet (kein Sprung).
+      const betaeubt = !tot && e.betaeubt;
+      if (betaeubt && v.taumelStaerke === 0) {
+        v.taumelSeit = now;
+      }
+      v.taumelStaerke = naechsteTaumelStaerke(
+        v.taumelStaerke,
+        betaeubt,
+        frameDtMs,
+      );
       v.kipp.rotation.set(
         v.totSeit === null || v.fall === null
           ? 0
           : umfallWinkel((now - v.totSeit) * v.fall.tempo),
         Math.atan2(kippNach.x, kippNach.z),
-        !tot && e.betaeubt ? taumelWinkel(now) : 0,
+        v.taumelStaerke * taumelWinkel(now - v.taumelSeit),
       );
 
       v.barBg.setEnabled(!tot);

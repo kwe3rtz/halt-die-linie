@@ -4,7 +4,7 @@
 // und nach dem Verlauf liefern alle Funktionen ihren Ruhewert.
 // Die Babylon-Seite (Licht, Splitter) liegt in `effekte-szene.ts`.
 import type { RueckstossGefuehl } from "../data/schema";
-import { langgewehrM98, sturmMp18 } from "../data/waffen";
+import { langgewehrM98, schusswaffen } from "../data/waffen";
 import type { Vec3 } from "../sim/math";
 
 /** 0..1 auf [0, 1] begrenzt. */
@@ -52,7 +52,7 @@ export function stossVerlauf(alterMs: number, dauerMs: number): number {
 }
 
 const RUECKSTOSS_JE_WAFFE: ReadonlyMap<string, RueckstossGefuehl> = new Map(
-  [langgewehrM98, sturmMp18].map((w) => [w.id, w.gefuehl.rueckstoss]),
+  schusswaffen.map((w) => [w.id, w.gefuehl.rueckstoss]),
 );
 
 /** Rückstoß-Werte zur Waffen-Id eines `schuss`; unbekannt → die des M98. */
@@ -160,12 +160,33 @@ export const TAUMEL_RAD = 0.18;
 /** Periode einer Taumel-Schwingung, ms. */
 export const TAUMEL_PERIODE_MS = 220;
 
+/** So lange blendet das Taumeln ein bzw. aus, ms. */
+export const TAUMEL_BLENDE_MS = 80;
+
 /**
  * Seitliches Kippen (Rollen) eines betäubten Gegners (`EnemyView.betaeubt`):
- * schwingt mit `TAUMEL_PERIODE_MS` um ± `TAUMEL_RAD`. `zeitMs` = Render-Uhr.
+ * schwingt mit `TAUMEL_PERIODE_MS` um ± `TAUMEL_RAD`. `zeitMs` = Zeit seit
+ * Beginn der Betäubung (je Gegner eigene Phase, startet bei 0).
  */
 export function taumelWinkel(zeitMs: number): number {
   return TAUMEL_RAD * Math.sin((2 * Math.PI * zeitMs) / TAUMEL_PERIODE_MS);
+}
+
+/**
+ * Stärke des Taumelns 0..1 für den nächsten Frame: linear zu 1, solange
+ * betäubt, sonst zu 0, über `TAUMEL_BLENDE_MS` – kein Sprung beim Anfang
+ * oder Ende der Betäubung.
+ */
+export function naechsteTaumelStaerke(
+  staerke: number,
+  betaeubt: boolean,
+  dtMs: number,
+): number {
+  const schritt = Math.max(0, dtMs) / TAUMEL_BLENDE_MS;
+  const ziel = betaeubt ? 1 : 0;
+  return ziel > staerke
+    ? Math.min(ziel, staerke + schritt)
+    : Math.max(ziel, staerke - schritt);
 }
 
 // --- Zucken -----------------------------------------------------------------

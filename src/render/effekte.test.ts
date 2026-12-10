@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { langgewehrM98, sturmMp18 } from "../data/waffen";
+import { langgewehrM98, schusswaffen, sturmMp18 } from "../data/waffen";
 import {
   bildschirmRuck,
   erzeugeStoss,
@@ -10,6 +10,8 @@ import {
   spatenSchwung,
   stossVerlauf,
   summiereStoesse,
+  naechsteTaumelStaerke,
+  TAUMEL_BLENDE_MS,
   TAUMEL_PERIODE_MS,
   TAUMEL_RAD,
   taumelWinkel,
@@ -104,6 +106,34 @@ describe("Rückstoß je Waffe (HL-04)", () => {
     );
   });
 
+  it("MP-18-Stoß dauert länger als der Schussabstand (Stöße überlappen)", () => {
+    expect(sturmMp18.gefuehl.rueckstoss.dauerMs).toBeGreaterThan(
+      60000 / sturmMp18.kadenz,
+    );
+  });
+
+  it("MP 18 klettert im Dauerfeuer: nach dem 5. Schuss höher als nach dem 1.", () => {
+    const g = sturmMp18.gefuehl.rueckstoss;
+    const ABSTAND = 133;
+    const stoesse = [];
+    let nachErstem = 0;
+    for (let i = 0; i < 5; i++) {
+      stoesse.push(erzeugeStoss(g, i * ABSTAND, 0.5, 0.5));
+      // Kurz nach dem Schuss, an der Spitze des neuen Stoßes.
+      const spitze = i * ABSTAND + 0.2 * g.dauerMs;
+      const pitch = summiereStoesse(stoesse, spitze).pitch;
+      if (i === 0) nachErstem = pitch;
+      if (i === 4) expect(pitch).toBeGreaterThan(nachErstem);
+    }
+  });
+
+  it("jede Schusswaffe der Liste findet ihr eigenes Gefühl", () => {
+    expect(schusswaffen.length).toBeGreaterThanOrEqual(2);
+    for (const w of schusswaffen) {
+      expect(rueckstossFuer(w.id)).toBe(w.gefuehl.rueckstoss);
+    }
+  });
+
   it("findet die Werte über die Waffen-Id, sonst die des M98", () => {
     expect(rueckstossFuer("sturm-mp-18")).toBe(sturmMp18.gefuehl.rueckstoss);
     expect(rueckstossFuer("langgewehr-m98")).toBe(
@@ -131,8 +161,8 @@ describe("Rückstoß je Waffe (HL-04)", () => {
 
   it("summiert überlappende Stöße – zwei stoßen höher als einer", () => {
     const g = { rad: 0.05, dauerMs: 200, seit: 0.3, streuung: 0.25 };
-    const a = erzeugeStoss(g, 0, 0.5, 1);
-    const b = erzeugeStoss(g, 30, 0.5, 1);
+    const a = erzeugeStoss(g, 0, 0.5, 0.999);
+    const b = erzeugeStoss(g, 30, 0.5, 0.999);
     const einer = summiereStoesse([a], 50);
     const zwei = summiereStoesse([a, b], 50);
     expect(zwei.pitch).toBeGreaterThan(einer.pitch);
@@ -202,6 +232,25 @@ describe("Taumeln (HL-04)", () => {
     for (let t = 0; t < 1000; t += 7) {
       expect(Math.abs(taumelWinkel(t))).toBeLessThanOrEqual(TAUMEL_RAD + 1e-12);
     }
+  });
+});
+
+describe("Taumel-Überblendung (HL-04)", () => {
+  it("blendet linear ein und aus, geklemmt auf 0..1", () => {
+    expect(naechsteTaumelStaerke(0, true, TAUMEL_BLENDE_MS / 2)).toBeCloseTo(
+      0.5,
+    );
+    expect(naechsteTaumelStaerke(0.5, true, TAUMEL_BLENDE_MS)).toBe(1);
+    expect(naechsteTaumelStaerke(1, false, TAUMEL_BLENDE_MS / 4)).toBeCloseTo(
+      0.75,
+    );
+    expect(naechsteTaumelStaerke(0.2, false, TAUMEL_BLENDE_MS)).toBe(0);
+  });
+
+  it("springt nicht: ein Frame ändert die Stärke höchstens um dt/Blende", () => {
+    expect(naechsteTaumelStaerke(0, true, 16)).toBeLessThanOrEqual(
+      16 / TAUMEL_BLENDE_MS + 1e-12,
+    );
   });
 });
 
