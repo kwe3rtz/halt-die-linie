@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 10. Dezember 2026 · HL-03 auf `main`, HL-04 wartet auf Test (PR #39).
+**Stand:** 10. Dezember 2026 · HL-03 auf `main`, HL-04 wartet auf Test (PR #39), HL-05 in Arbeit (PR #41).
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,12 +10,12 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Läuft:** –
+- **Läuft:** HL-05 Die Etappe – [PR #41](https://github.com/kwe3rtz/halt-die-linie/pull/41) (Entwurf, Detailplan steht; gebaut in der Chat-Sitzung vom 10.12.)
 - **Wartet auf Test durch Maximilian:**
   - HL-04 Der Grabenspaten – [PR #39](https://github.com/kwe3rtz/halt-die-linie/pull/39), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-39/ (dazu Rückstoß je Waffe)
 - **Aufgabe für Maximilian:** –
 - **Offene Fragen an Maximilian:** In #39: Was genau ist beim Rennen schief (Horizont gekippt oder Ränder verzerrt)? Ließ sich nicht nachstellen.
-- **Als Nächstes:** HL-05 Die Etappe (erst wenn #39 oder #40 freigegeben ist – höchstens zwei PRs gleichzeitig zum Testen).
+- **Als Nächstes:** HL-05 fertig bauen. Danach braucht ein Issue das Label `bereit` (z. B. HL-06 Die Brüstung) – zurzeit hat keins.
 
 ## Version 1 – Pakete
 
@@ -25,7 +25,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 | HL-02 | Der Grabenabschnitt bei Nacht | auf `main` (#36) |
 | HL-03 | Treffer, die sich gut anfühlen | auf `main` (#37) |
 | HL-04 | Der Grabenspaten | zum Testen (#39) |
-| HL-05 | Die Etappe: vier Wellen, dann bricht sie | offen |
+| HL-05 | Die Etappe: vier Wellen, dann bricht sie | in Arbeit (#41) |
 | HL-06 | Die Brüstung | offen |
 | HL-07 | Die Toten bekommen Körper | offen |
 | HL-08 | Stopp-Bildschirm und Vorrücken | offen |
@@ -46,6 +46,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-10 | Bau-Lauf (geplant): nichts gebaut – HL-05 wird gerade in der Chat-Sitzung gebaut (#41, nicht doppelt anfassen), #39 wartet auf Test, kein Issue mit `bereit`, keine offenen Fehler |
 | 2026-12-10 | Chat: #40 freigegeben und gemergt; Spieltest #39 eingearbeitet (Spaten 2,2 m, kein Schlag beim Nachladen, Sprint bricht Nachladen ab); Vormerkung: Waffen später auf „zu casual?“ prüfen |
 | 2026-12-10 | Chat: #38 Einstellungen-Menü gebaut (Pause bei Esc, Empfindlichkeit, Y-Achse, Lautstärke, Sichtfeld; Klick zum Mausfang schießt nicht mehr), PR #40 zum Testen |
 | 2026-12-10 | Chat: HL-04 gebaut (Spaten: Schlag, Wucht, Betäubung, Schwung/Ruck/Ton; Rückstoß je Waffe aus den Daten mit Klettern), PR #39 zum Testen; Issue #38 Einstellungen-Menü angelegt |
