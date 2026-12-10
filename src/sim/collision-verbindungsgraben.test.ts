@@ -1,10 +1,8 @@
-// Durchlauf-Test für den zentralen Express-Laufgraben (AP5-01, auf den
-// AP6-01b-Sektor umgestellt): eine Spielerkapsel läuft den langen gedeckten
-// Laufgraben mehrfach in beide Richtungen ab — mittig, an beiden Wänden
-// schleifend (seitlicher Druck), im Zickzack, gehend, sprintend, springend,
-// plus einmal durch die Spieler-Sim selbst. Pro Tick darf sich die Kapsel
-// höchstens so weit bewegen, wie ihr Tempo × dt erlaubt; alles darüber ist ein
-// „Teleport".
+// Durchlauf-Test für einen langen, geraden Laufgraben (AP5-01): eine
+// Spielerkapsel läuft ihn mehrfach in beide Richtungen ab — mittig, an beiden
+// Wänden schleifend (seitlicher Druck), im Zickzack, gehend, sprintend,
+// springend. Pro Tick darf sich die Kapsel höchstens so weit bewegen, wie ihr
+// Tempo × dt erlaubt; alles darüber ist ein „Teleport".
 //
 // Hintergrund (Spieltest 2026-09-04): beim Wandkontakt schleuderte
 // `moveCapsule` die Kapsel in einem Tick an das Ende der langen Grabenwand. Der
@@ -14,12 +12,12 @@
 // genau diesen Zustand. Der Fix sitzt in `collision.ts` (KONTAKT_EPS +
 // achsenweise Tiefengrenze), nicht in der Sektorgeometrie.
 //
-// AP6-01d: Stütz- und Reservegraben sind weg — der Express-Laufgraben (x = 0)
-// läuft jetzt **durchgehend gerade** von der Parados-Mündung (z 15,6) bis in
-// den Home-Graben (z −33,8): ~49 m Wand am Stück, ohne einen einzigen Port.
-// Das ist die schärfste Fassung der AP5-01-Gegenprobe bisher (der Bug sprang
-// 16,5 m). Dafür ist er mit 2,0 m lichter Weite auch der engste Graben im
-// Sektor (Kapsel Ø 0,7 → 0,65 m Spielraum je Seite).
+// HL-02: der Sektor hat keinen Express-Laufgraben mehr (das Verbindungsgraben-
+// Netz ist weg). Die Gegenprobe läuft deshalb auf einem **eigenen Testgraben**
+// mit denselben Maßen: 2,0 m lichte Weite, ~49 m Wand am Stück ohne Port —
+// gebaut mit demselben Baukasten (`grabenWand`, `laufrost`) wie der Abschnitt.
+// Die frühere Spieler-Sim-Variante (durch `createSim` auf dem echten Sektor)
+// entfällt mit dem Express-Laufgraben.
 import { describe, expect, it } from "vitest";
 import {
   createCollisionWorld,
@@ -28,8 +26,13 @@ import {
   type CollisionWorld,
 } from "./collision";
 import type { Vec3 } from "./math";
-import { createSim, type InputCommand } from "./index";
-import { sektorGreybox } from "../data/sektor";
+import {
+  bodenPlatten,
+  grabenWand,
+  laufrost,
+  GRABEN_SOHLE,
+  OBERFLAECHE,
+} from "../data/module";
 
 const DT = 1 / 60;
 /** Spielerkapsel — `PLAYER_RADIUS` / `PLAYER_HEIGHT` in `index.ts` (nicht exportiert). */
@@ -44,20 +47,46 @@ const TOLERANZ = 1e-3;
 /** Zeitbudget je Durchlauf (~47 m mit Seitendruck bei Gehtempo ≈ 14 s). */
 const MAX_SEKUNDEN = 60;
 
-// Zentraler Express-Laufgraben (src/data/sektor.ts): Laufrost-Oberkante −2,66,
-// lichte Breite x ∈ [−1,0, 1,0], Wände z −33,8 … 15,6 ohne Unterbrechung.
+// Testgraben (Maße des früheren Express-Laufgrabens): Laufrost-Oberkante
+// −2,66, lichte Breite x ∈ [−1,0, 1,0], Wände z −33,8 … 15,6 ohne
+// Unterbrechung, an beiden Enden offen in einen breiten Graben.
 const SOHLE = -2.66;
 const WAND_INNEN = 1.0;
-const GRABEN_SUED = -31;
-const GRABEN_NORD = 12;
-/** Start-/Zielpunkte: Parados-Mündung bzw. Home-Graben-Mündung. */
-const FRONT_Z = 14;
-const HOME_Z = -33;
+/** Start-/Zielpunkte: Nord- bzw. Südende des Korridors. */
+const NORD_Z = 14;
+const SUED_Z = -33;
 /** Der durchgehende Korridor reicht z −33,8 … 15,6 (die ganze Länge). */
 const KORRIDOR_SUED = -33.3;
 const KORRIDOR_NORD = 15.1;
 const imKorridor = (z: number): boolean =>
   z > KORRIDOR_SUED && z < KORRIDOR_NORD;
+
+/** Der Testgraben als eigene Kollisionswelt. */
+function testgraben(): CollisionWorld {
+  const wand = (x: number, n: number) =>
+    grabenWand({
+      a: { x, z: -33.8 },
+      b: { x, z: 15.6 },
+      normale: { x: n, z: 0 },
+      krone: OBERFLAECHE + 0.25,
+      dicke: 1.2,
+    });
+  return createCollisionWorld({
+    boxes: [
+      // Durchgehender Auffangboden auf Sohlen-Höhe + Laufrost im Korridor.
+      ...bodenPlatten(
+        { minX: -10, maxX: 10, minZ: -45, maxZ: 25 },
+        [],
+        GRABEN_SOHLE - 0.8,
+        GRABEN_SOHLE,
+      ),
+      ...laufrost({ minX: -10, maxX: 10, minZ: -45, maxZ: 25 }),
+      ...wand(-WAND_INNEN, 1),
+      ...wand(WAND_INNEN, -1),
+    ],
+    spawnPoints: [{ x: 0, y: SOHLE, z: 0 }],
+  });
+}
 
 interface Durchlauf {
   /** Seitendruck −1 (Westwand) … +1 (Ostwand), fest oder zeitabhängig. */
@@ -147,7 +176,7 @@ function laufe(
 }
 
 describe("Verbindungsgraben — Durchlauf ohne Sprünge (AP5-01)", () => {
-  const world = createCollisionWorld(sektorGreybox);
+  const world = testgraben();
   const zickzack = (s: number): number =>
     Math.floor(s / 0.5) % 2 === 0 ? 1 : -1;
 
@@ -174,14 +203,14 @@ describe("Verbindungsgraben — Durchlauf ohne Sprünge (AP5-01)", () => {
   ];
 
   for (const [name, opt] of faelle) {
-    it(`${name}: Parados → Home → Parados`, () => {
-      const hin = laufe(world, FRONT_Z, HOME_Z, opt);
+    it(`${name}: Nord → Süd → Nord`, () => {
+      const hin = laufe(world, NORD_Z, SUED_Z, opt);
       expect(hin.fehler).toEqual([]);
       expect(
         hin.angekommen,
         `hin: nach ${hin.ticks} Ticks nicht angekommen`,
       ).toBe(true);
-      const zurueck = laufe(world, HOME_Z, FRONT_Z, opt);
+      const zurueck = laufe(world, SUED_Z, NORD_Z, opt);
       expect(zurueck.fehler).toEqual([]);
       expect(
         zurueck.angekommen,
@@ -229,7 +258,7 @@ describe("Verbindungsgraben — die Ursache (Gegenprobe, AP5-01)", () => {
   });
 
   it("anliegend an der Ostwand weiter dagegen drücken: kein Sprung ans Wandende (vorher: z −20 → weit weg)", () => {
-    const world = createCollisionWorld(sektorGreybox);
+    const world = testgraben();
     // Exakt der Zustand nach dem X-Push des vorigen Ticks.
     let pos: Vec3 = { x: WAND_INNEN - RADIUS, y: SOHLE, z: -20 };
     for (let t = 0; t < 10; t += 1) {
@@ -249,7 +278,7 @@ describe("Verbindungsgraben — die Ursache (Gegenprobe, AP5-01)", () => {
   });
 
   it("anliegend an der Westwand weiter dagegen drücken: kein Sprung ans Wandende (vorher: z −25 → weit weg)", () => {
-    const world = createCollisionWorld(sektorGreybox);
+    const world = testgraben();
     let pos: Vec3 = { x: -(WAND_INNEN - RADIUS), y: SOHLE, z: -25 };
     for (let t = 0; t < 10; t += 1) {
       const r = moveCapsule(
@@ -265,91 +294,5 @@ describe("Verbindungsgraben — die Ursache (Gegenprobe, AP5-01)", () => {
       expect(r.pos.y).toBeCloseTo(SOHLE, 6);
       pos = r.pos;
     }
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Durch die Spieler-Sim selbst (Controller + moveCapsule + FALL_LIMIT).
-// ---------------------------------------------------------------------------
-
-function cmd(mx: number, my: number, sprint: boolean): InputCommand {
-  return {
-    move: { x: mx, y: my },
-    look: { dx: 0, dy: 0 },
-    buttons: {
-      fire: false,
-      aim: false,
-      sprint,
-      interact: false,
-      ability: false,
-      jump: false,
-      reload: false,
-    },
-  };
-}
-
-describe("Verbindungsgraben — Spieler-Sim, hin und zurück mit Wandkontakt (AP5-01)", () => {
-  /** Seed, dessen Spawn der mittlere ist (0 · 18,2 — vor der Express-Mündung). */
-  function mittlererSeed(): number {
-    const mitte = sektorGreybox.meta.spielerSpawn[0]!;
-    for (let seed = 1; seed < 100; seed += 1) {
-      const p = createSim(seed, sektorGreybox, { waves: false }).getState()
-        .player.pos;
-      if (p.x === mitte.x && p.z === mitte.z) {
-        return seed;
-      }
-    }
-    throw new Error("kein Seed mit mittlerem Spawn gefunden");
-  }
-
-  it("Süden durch den Express-Laufgraben, im Südkorridor an der Ostwand schleifend, zurück nach Norden — kein Tick über Sprint × dt", () => {
-    const sim = createSim(mittlererSeed(), sektorGreybox, { waves: false });
-    // yaw 0: move.y = −1 → −Z (Richtung Home), move.x = +1 → +X (Ostwand).
-    // AP6-01d: der Express-Laufgraben ist durchgehend — die Kapsel darf auf
-    // der ganzen Strecke an der Ostwand schleifen.
-    // Umkehrpunkt an der Home-Mündung: dahinter liegt der Home-Graben (und
-    // hinter dem der mittlere Abstiegs-Unterstand) — der Durchlauf soll den
-    // Laufgraben messen, nicht die Treppe.
-    let zurueck = false;
-    const plan = (t: number): InputCommand => {
-      const p = sim.getState().player.pos;
-      if (p.z <= HOME_Z) {
-        zurueck = true;
-      }
-      if (t < 60) return cmd(0, -1, false); // in die Parados-Mündung
-      if (!zurueck) {
-        const anWand = p.z < 13;
-        if (!anWand && Math.abs(p.x) > 0.5)
-          return cmd(p.x > 0 ? -1 : 1, -1, true);
-        return cmd(anWand ? 1 : 0, -1, true);
-      }
-      // zurück: auf die Mittellinie schleifen, dann geradeaus nach Norden.
-      if (Math.abs(p.x) > 0.5) return cmd(p.x > 0 ? -1 : 1, 0, true);
-      return cmd(0, 1, true);
-    };
-    let prev = sim.getState().player.pos;
-    let minZ = Infinity;
-    let maxZDanach = -Infinity;
-    const fehler: string[] = [];
-    for (let t = 0; t < 60 * 38; t += 1) {
-      sim.tick(plan(t), DT);
-      const p = sim.getState().player.pos;
-      const dh = Math.hypot(p.x - prev.x, p.z - prev.z);
-      if (dh > SPRINT * DT + TOLERANZ) {
-        fehler.push(
-          `Tick ${t}: Sprung ${dh.toFixed(3)} m von (${prev.x.toFixed(2)}, ${prev.z.toFixed(2)}) nach (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`,
-        );
-      }
-      if (Math.abs(p.y - prev.y) > STEP_HEIGHT + TOLERANZ) {
-        fehler.push(`Tick ${t}: vertikaler Sprung → y ${p.y.toFixed(2)}`);
-      }
-      minZ = Math.min(minZ, p.z);
-      if (zurueck) maxZDanach = Math.max(maxZDanach, p.z);
-      prev = p;
-    }
-    expect(fehler).toEqual([]);
-    // Wirklich durchquert: bis in den Home-Graben und wieder zurück in den Frontgraben.
-    expect(minZ).toBeLessThan(GRABEN_SUED);
-    expect(maxZDanach).toBeGreaterThan(GRABEN_NORD);
   });
 });

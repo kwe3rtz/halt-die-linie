@@ -1,4 +1,4 @@
-// Gegner-Klassen (AP5-06): drei Statistik-Varianten der Linieninfanterie im
+// Gegner-Klassen (AP5-06): drei Gegner-Klassen (Schlurfer, Läufer, Brocken) im
 // Zusammenspiel mit Waffe, Marsch-Streuung und dem echten Labyrinth. Prüft,
 // dass die Klassen spürbar sind (Treffer bis zum Tod, Tempo-Bänder ohne
 // Überlappung), fair bleiben (kein Einholen eines gehenden Spielers) und die
@@ -17,11 +17,7 @@ import { WALK_SPEED } from "./index";
 import type { NavGraph } from "./sektor";
 import { spawnIntervall, wellenHpFaktor } from "./wave";
 import type { EnemyDef } from "../data/schema";
-import {
-  linieninfanterie,
-  linieninfanterieSchnell,
-  linieninfanterieSchwer,
-} from "../data/gegner";
+import { schlurfer, laeufer, brocken } from "../data/gegner";
 import { sektorGreybox } from "../data/sektor";
 import { standardWaffe } from "../data/waffen";
 
@@ -41,9 +37,7 @@ describe("Gegner-Klassen — Werte im Zusammenspiel (AP5-06)", () => {
     };
     for (const welle of [1, 2, 3, 4]) {
       expect(
-        [linieninfanterie, linieninfanterieSchnell, linieninfanterieSchwer].map(
-          (k) => treffer(k, welle),
-        ),
+        [schlurfer, laeufer, brocken].map((k) => treffer(k, welle)),
       ).toEqual([2, 1, 3]);
     }
   });
@@ -53,17 +47,17 @@ describe("Gegner-Klassen — Werte im Zusammenspiel (AP5-06)", () => {
       min: BASIS_TEMPO * def.tempo * (1 - TEMPO_STREUUNG),
       max: BASIS_TEMPO * def.tempo * (1 + TEMPO_STREUUNG),
     });
-    const schwer = band(linieninfanterieSchwer);
-    const normal = band(linieninfanterie);
-    const schnell = band(linieninfanterieSchnell);
+    const schwer = band(brocken);
+    const normal = band(schlurfer);
+    const schnell = band(laeufer);
     expect(schwer.max).toBeLessThan(normal.min);
     expect(normal.max).toBeLessThan(schnell.min);
   });
 
-  it("fair: auch die schnellste schnelle Linieninfanterie holt einen gehenden Spieler nicht ein", () => {
-    expect(
-      BASIS_TEMPO * linieninfanterieSchnell.tempo * (1 + TEMPO_STREUUNG),
-    ).toBeLessThan(WALK_SPEED);
+  it("fair: auch der schnellste Läufer holt einen gehenden Spieler nicht ein", () => {
+    expect(BASIS_TEMPO * laeufer.tempo * (1 + TEMPO_STREUUNG)).toBeLessThan(
+      WALK_SPEED,
+    );
   });
 });
 
@@ -73,23 +67,25 @@ describe("Gegner-Klassen — gemischte Welle auf dem echten Sektor (AP5-06)", ()
     knoten: sektorGreybox.meta.navGraph.knoten,
     kanten: sektorGreybox.meta.navGraph.kanten.map((k) => ({ ...k })),
   };
-  const spieler = { x: 0, y: -2.5, z: -20 }; // tief im Hinterland, außer Sicht der Anmarschroute
+  // Am Südende des Grabenstummels: hinter dem Parados, außer Sicht der
+  // Anmarschroute (HL-02 — ein Hinterland gibt es nicht mehr).
+  const spieler = { x: 0, y: -2.5, z: 10 };
 
   it("17 Gegner (7 normal, 5 schnell, 5 schwer) kommen alle ohne Watchdog-Eingriff an — Marschzeit klar nach Klasse gestaffelt", () => {
     // Zusammensetzung fest statt gewürfelt und Streuung neutral (0,5/0,5):
     // der einzige Unterschied zwischen den Gegnern ist die Klasse.
     const reihe: EnemyDef[] = [];
     const muster = [
-      linieninfanterie,
-      linieninfanterieSchnell,
-      linieninfanterieSchwer,
-      linieninfanterie,
-      linieninfanterieSchnell,
-      linieninfanterieSchwer,
-      linieninfanterie,
+      schlurfer,
+      laeufer,
+      brocken,
+      schlurfer,
+      laeufer,
+      brocken,
+      schlurfer,
     ];
     for (let i = 0; i < 17; i += 1) {
-      reihe.push(muster[i % muster.length] ?? linieninfanterie);
+      reihe.push(muster[i % muster.length] ?? schlurfer);
     }
     const punkte = sektorGreybox.meta.feindAnmarsch;
     const abschnitte = ["front"];
@@ -98,7 +94,7 @@ describe("Gegner-Klassen — gemischte Welle auf dem echten Sektor (AP5-06)", ()
       graph,
       verloren: new Set<string>(),
       frontZiel: sektorGreybox.meta.frontLinie.zielKnoten,
-      homeZiel: sektorGreybox.meta.homeLinie.zielKnoten,
+      grabenZiel: sektorGreybox.meta.frontLinie.grabenZiel,
       reinfKnoten: sektorGreybox.meta.frontLinie.reinfKnoten,
       onDespawn: (e: EnemyEntity) => despawned.push(e.id),
     };
@@ -112,7 +108,7 @@ describe("Gegner-Klassen — gemischte Welle auf dem echten Sektor (AP5-06)", ()
       const t = tick * DT;
       if (id <= reihe.length && t >= naechsterSpawn) {
         const p = punkte[(id - 1) % punkte.length] ?? punkte[0];
-        const def = reihe[id - 1] ?? linieninfanterie;
+        const def = reihe[id - 1] ?? schlurfer;
         if (p) {
           list.push(
             spawnEnemy(def, id, p, 1, abschnitte[0] ?? "front", {
@@ -153,9 +149,9 @@ describe("Gegner-Klassen — gemischte Welle auf dem echten Sektor (AP5-06)", ()
         .map(([k, a]) => a - (spawnZeit.get(k) ?? a))
         .sort((a, b) => a - b);
     const median = (xs: number[]) => xs[Math.floor(xs.length / 2)] ?? NaN;
-    const schnell = marsch(linieninfanterieSchnell);
-    const normal = marsch(linieninfanterie);
-    const schwer = marsch(linieninfanterieSchwer);
+    const schnell = marsch(laeufer);
+    const normal = marsch(schlurfer);
+    const schwer = marsch(brocken);
     expect(schnell).toHaveLength(5);
     expect(normal).toHaveLength(7);
     expect(schwer).toHaveLength(5);

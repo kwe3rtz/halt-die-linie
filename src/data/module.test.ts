@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createCollisionWorld, STEP_HEIGHT } from "../sim/collision";
 import type { LevelBox } from "../sim/collision";
 import {
+  abstiegUnterstand,
   einrasten,
   feuertrittTief,
   grabenWand,
@@ -10,6 +11,8 @@ import {
   sandsackKrone,
   traverseBlock,
   verkleidung,
+  ABSTIEG_KOPFFREIHEIT,
+  ABSTIEG_STUFEN,
   BRUSTWEHR_OBERKANTE,
   FEUERTRITT_OBERKANTE,
   GRABEN_SOHLE,
@@ -237,5 +240,86 @@ describe("kartengrenze — unsichtbarer Kollider (AP5-03)", () => {
         expect(b.unsichtbar, typ).toBeUndefined();
       }
     }
+  });
+});
+
+describe("Graben-Look-Baukasten — Einzelmodule (AP6-01c)", () => {
+  it("verkleidung / sandsackKrone / laufrost liefern endliche Boxen mit Material", () => {
+    const s = seg({ x: -5, z: 2 }, { x: 5, z: 2 }, BRUSTWEHR_OBERKANTE, {
+      x: 0,
+      z: -1,
+    });
+    const boxes = [
+      ...verkleidung(s, { vonY: FEUERTRITT_OBERKANTE }),
+      ...sandsackKrone(s, { oberkante: PARAPET_OBERKANTE }),
+      ...laufrost({
+        minX: -5,
+        maxX: 5,
+        minZ: -2,
+        maxZ: 0,
+        sohle: GRABEN_SOHLE,
+      }),
+    ];
+    expect(boxes.length).toBeGreaterThan(6);
+    expect(boxes.every(endlich)).toBe(true);
+    expect(boxes.every((b) => b.oberflaeche !== undefined)).toBe(true);
+    // Sandsack-Krone endet auf PARAPET_OBERKANTE.
+    const saecke = boxes.filter((b) => b.oberflaeche === "sandsack");
+    expect(saecke.length).toBeGreaterThan(3);
+    for (const b of saecke) {
+      expect(oberkante(b)).toBeCloseTo(PARAPET_OBERKANTE, 5);
+    }
+  });
+
+  it("feuertrittTief: vier Stufen, jeder Anstieg < STEP_HEIGHT, Auge auf der Bank ≈ Kronenhöhe", () => {
+    const stufen = feuertrittTief({
+      minX: -4,
+      maxX: 4,
+      zToe: 0.6,
+      zWand: 2.6,
+    });
+    expect(stufen.length).toBe(4);
+    const tops = stufen.map(oberkante).sort((a, b) => a - b);
+    const kette = [GRABEN_SOHLE, ...tops];
+    for (let i = 1; i < kette.length; i += 1) {
+      expect(kette[i]! - kette[i - 1]!).toBeLessThanOrEqual(STEP_HEIGHT + 1e-9);
+    }
+    // Bank = oberste Stufe.
+    const bank = tops.at(-1)!;
+    expect(bank).toBeCloseTo(FEUERTRITT_OBERKANTE, 5);
+    expect(Math.abs(bank + PLAYER_EYE - PARAPET_OBERKANTE)).toBeLessThanOrEqual(
+      0.15,
+    );
+  });
+
+  it("abstiegUnterstand: geschlossene Kiste, 12 Treppenstufen < STEP_HEIGHT, 2,3 m Kopffreiheit", () => {
+    const boxes = abstiegUnterstand({
+      schacht: { x: 0, z: -9 },
+      richtungZ: -1,
+    });
+    expect(boxes.every(endlich)).toBe(true);
+    // Treppenstufen = holz-Boxen unterhalb der Grabensohle, ihre Oberkanten.
+    const treppe = boxes
+      .filter(
+        (b) => b.oberflaeche === "holz" && oberkante(b) < GRABEN_SOHLE - 0.05,
+      )
+      .map(oberkante)
+      .sort((a, b) => b - a);
+    expect(treppe.length).toBe(ABSTIEG_STUFEN); // AP6-01d: 8 → 12 (flacher)
+    const kette = [GRABEN_SOHLE, ...treppe];
+    for (let i = 1; i < kette.length; i += 1) {
+      expect(kette[i - 1]! - kette[i]!).toBeLessThanOrEqual(STEP_HEIGHT + 1e-9);
+    }
+    // Anstieg je Stufe ≤ ~0,22 m (Spieltest-Korrektur 3: „flacher").
+    for (let i = 1; i < kette.length; i += 1) {
+      expect(kette[i - 1]! - kette[i]!).toBeLessThanOrEqual(0.22);
+    }
+    // Raumboden (laufrost) → Deckenunterkante = lichte Höhe ~2,3 m.
+    const boden = boxes.find((b) => b.oberflaeche === "laufrost")!;
+    const decke = boxes
+      .filter((b) => b.oberflaeche === "holz" && b.center.y > -4.2)
+      .reduce((min, b) => Math.min(min, b.center.y - b.size.y / 2), Infinity);
+    expect(decke - oberkante(boden)).toBeCloseTo(ABSTIEG_KOPFFREIHEIT, 5);
+    expect(decke - oberkante(boden)).toBeGreaterThanOrEqual(2.25);
   });
 });

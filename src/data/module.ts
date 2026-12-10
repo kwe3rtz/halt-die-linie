@@ -24,7 +24,7 @@ export const RASTER = 4;
 //     AP6-01c ist jetzt global (vorher lokale `*_TIEF`-Konstanten neben den
 //     alten Werten). Zielvorlage: `tickets/erledigt/AP6-01c-*.md` §1. ---
 
-/** Geländeoberkante: Feld, Niemandsland, Parados-Rücken, Home-Feld. */
+/** Geländeoberkante: Feld, Niemandsland, Parados-Rücken, Hinterland. */
 export const OBERFLAECHE = 0;
 /**
  * Grabensohle: 2,7 m unter Feld (AP6-01d, war 1,8). Man steht *unten drin*,
@@ -33,11 +33,13 @@ export const OBERFLAECHE = 0;
  */
 export const GRABEN_SOHLE = -2.7;
 /**
- * Feuertritt-Bank: −0,90, über **vier** flache Stufen à 0,45 m von der Sohle
- * (jede < `STEP_HEIGHT`). Auge auf der Bank = −0,90 + 1,6 = +0,70 = exakt
- * Kronenhöhe → über die Kimme schießbar, Kopf gedeckt.
+ * Feuertritt-Bank: −0,80, über **vier** flache Stufen à 0,475 m von der Sohle
+ * (jede < `STEP_HEIGHT` 0,5). Auge auf der Bank = −0,80 + 1,6 = +0,80, also
+ * 10 cm über der Kronenhöhe 0,70 → freier Blick über die Kimme.
+ * Spieltest Maximilian (10.12.): „ein kleines Stück höher" (vorher −0,90,
+ * Auge genau auf Kronenhöhe).
  */
-export const FEUERTRITT_OBERKANTE = -0.9;
+export const FEUERTRITT_OBERKANTE = -0.8;
 /**
  * Oberkante der **Erd-Brustwehr** (ohne Sandsack-Krone). 0,58 > `STEP_HEIGHT`
  * (0,5) über der Feld-/Niemandsland-Oberfläche → die Krone ist keine
@@ -334,8 +336,8 @@ function segAchsen(seg: WandSegment): SegAchsen {
  * ein Stück vor der Basiswand-Fläche. Alles `nurRender` (AP6-01d): der
  * Kollider ist die Basiswand dahinter, hier hängt niemand mehr an einer Kante.
  * `opt.vonY` hebt den Ansatz an (z. B. über den Feuertritt, damit die Pfosten
- * die Bank nicht verstellen), `opt.material` schaltet auf den Beton-Verbau der
- * Home-Line um.
+ * die Bank nicht verstellen), `opt.material` schaltet auf ein anderes
+ * Verbau-Material um (z. B. Beton).
  */
 export function verkleidung(
   seg: WandSegment,

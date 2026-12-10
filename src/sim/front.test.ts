@@ -7,7 +7,7 @@ import {
 } from "./front";
 import { spawnEnemy, damageEnemy, type EnemyEntity } from "./enemies";
 import type { FrontLinie } from "./sektor";
-import { linieninfanterie } from "../data/gegner";
+import { schlurfer } from "../data/gegner";
 
 const DT = 1 / 60;
 
@@ -21,13 +21,14 @@ function linie(): FrontLinie {
     bauSlots: [],
     depot: { x: 0, y: 0, z: 12 },
     zielKnoten: "front-front",
+    grabenZiel: "rl-3",
     reinfKnoten: "reinforcement-front",
     hintenKanten: [],
   };
 }
 
 function gegner(x: number, z: number, id = 1): EnemyEntity {
-  return spawnEnemy(linieninfanterie, id, { x, y: 0, z }, 1, "front");
+  return spawnEnemy(schlurfer, id, { x, y: 0, z }, 1, "front");
 }
 
 interface Lauf {
@@ -54,18 +55,9 @@ describe("front — createFrontState", () => {
     expect(f.id).toBe("front");
     expect(f.zustand).toBe("stabil");
     expect(f.druck).toBe(0);
-    expect(f.depotVerloren).toBe(false);
     expect(f.breschen).toHaveLength(1);
     expect(f.breschen[0]?.offen).toBe(false);
     expect(f.breschen[0]?.hp).toBeGreaterThan(0);
-  });
-
-  it("brescheHpFaktor > 1 befestigt die Linie (Home-Line)", () => {
-    const normal = createFrontState(linie());
-    const fest = createFrontState(linie(), 2.5);
-    expect(fest.breschen[0]?.hp ?? 0).toBeGreaterThan(
-      normal.breschen[0]?.hp ?? 9,
-    );
   });
 });
 
@@ -189,7 +181,6 @@ describe("front — Zustandsmaschine", () => {
     expect(f.zustand).toBe("gebrochen");
     laufe(f, 240, { enemies: [gegner(0, 12)], onVerloren });
     expect(f.zustand).toBe("verloren");
-    expect(f.depotVerloren).toBe(true);
     expect(onVerloren).toHaveBeenCalledTimes(1);
     expect(onVerloren).toHaveBeenCalledWith("front");
     // bleibt terminal — kein weiterer Callback, kein Selbst-Zurückflip.
@@ -232,7 +223,6 @@ describe("front — Erholung", () => {
   it("nie aus verloren heraus", () => {
     const f = createFrontState(linie());
     f.zustand = "verloren";
-    f.depotVerloren = true;
     laufe(f, 6000);
     expect(f.zustand).toBe("verloren");
   });

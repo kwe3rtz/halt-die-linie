@@ -1,15 +1,12 @@
 // Wave-Director: Gegner kommen in Wellen. Eine endliche Angriffskraft (Zähler,
-// KONZEPT.md §6) zermürbt sich mit jedem Spawn; ist sie leer und das Feld frei,
+// design.md §6) sinkt mit jedem Spawn; ist sie leer und das Feld frei,
 // gilt der Hauptangriff als „vorbei" — es sei denn, der Einsatz ist im Finale
 // (AP4-04): dann folgen kleine Reservewellen (`reserve`), bis das Finale endet.
 // Deterministisch: injizierte Zeit (`dt`) und `Rng`, kein Babylon/Math.random.
 import type { Vec3 } from "./math";
 import type { Rng } from "./rng";
-import {
-  linieninfanterie,
-  linieninfanterieSchnell,
-  linieninfanterieSchwer,
-} from "../data/gegner";
+import { schlurfer, laeufer, brocken } from "../data/gegner";
+import { START_ANGRIFFSKRAFT } from "../data/einsatz";
 
 export type WavePhase = "aufbau" | "welle" | "pause" | "reserve" | "vorbei";
 
@@ -34,13 +31,9 @@ export interface WaveState {
 
 // Alle Zahlen PLATZHALTER (Balance: KONZEPT.md §9.6). Stand AP5-04 (erste
 // echte Tuning-Iteration nach dem zweiten Spieltest — „zu wenige Gegner, keine
-// Eskalation"): Wellen starten größer, wachsen steiler, spawnen dichter, und
-// das Budget reicht für die höheren Wellen. Der Uhr-Preis je Gegner (1 je
-// Spawn + Zermürbung je Kill, `einsatz.ts`) ist unverändert — mit Front-Kills
-// (3 je Gegner) trägt die Angriffskraft fünf volle Wellen (5·8·11·14·17 = 55
-// Gegner), wer sich an die Home-Line zurückzieht (1,5 je Gegner), bekommt
-// entsprechend mehr und größere Wellen.
-export const START_ANGRIFFSKRAFT = 150;
+// Eskalation"): Wellen starten größer, wachsen steiler, spawnen dichter. Die
+// Start-Angriffskraft (= Spawn-Budget, 1 je Spawn) liegt seit HL-02 in
+// `src/data/einsatz.ts`: 55 tragen fünf volle Wellen (5·8·11·14·17 Gegner).
 const AUFBAU_DAUER = 3; // s bis Welle 1
 const PAUSE_DAUER = 3; // s zwischen Wellen (der Anmarsch dauert ohnehin ~16 s)
 /** Gegner in Welle 1. */
@@ -86,15 +79,15 @@ export interface GegnerAnteil {
 }
 
 /**
- * Klassen-Mischung der Wellen (AP5-06): drei Statistik-Varianten der Linien-
- * infanterie (`src/data/gegner.ts`), gleiches Verhalten. Gewichte sind relativ
+ * Klassen-Mischung der Wellen (AP5-06): drei Gegner-Klassen (Schlurfer, Läufer,
+ * Brocken; `src/data/gegner.ts`), gleiches Verhalten. Gewichte sind relativ
  * und PLATZHALTER — die Basis bleibt die Mehrheit, schnell und schwer sind die
  * Würze. Hauptwellen und Reservewellen ziehen aus derselben Mischung.
  */
 export const GEGNER_MISCHUNG: readonly GegnerAnteil[] = [
-  { defId: linieninfanterie.id, gewicht: 60 },
-  { defId: linieninfanterieSchnell.id, gewicht: 20 },
-  { defId: linieninfanterieSchwer.id, gewicht: 20 },
+  { defId: schlurfer.id, gewicht: 60 },
+  { defId: laeufer.id, gewicht: 20 },
+  { defId: brocken.id, gewicht: 20 },
 ];
 
 /**
@@ -112,7 +105,7 @@ export function waehleGegner(rng: Rng): string {
     }
   }
   // Nur bei Rundungsrest exakt am oberen Rand erreichbar.
-  return GEGNER_MISCHUNG.at(-1)?.defId ?? linieninfanterie.id;
+  return GEGNER_MISCHUNG.at(-1)?.defId ?? schlurfer.id;
 }
 
 export interface WaveContext {

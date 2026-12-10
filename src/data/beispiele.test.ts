@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  kaiserreichStub,
-  langgewehrM98Stub,
-  linieninfanterieStub,
-  schuetzeStub,
-} from "./beispiele";
+import { kaiserreichStub, langgewehrM98Stub, schuetzeStub } from "./beispiele";
 
 // Reiner Kompilier-/Existenz-Check — die Stubs sind Platzhalter ohne Logik.
 describe("schema placeholder examples", () => {
@@ -14,11 +9,9 @@ describe("schema placeholder examples", () => {
     expect(langgewehrM98Stub.nachladeArt).toBe("ladestreifen");
   });
 
-  it("class / nation / enemy stubs carry their ids", () => {
+  it("class / nation stubs carry their ids", () => {
     expect(schuetzeStub.id).toBe("schuetze");
     expect(schuetzeStub.bonusKategorie).toBe("repetiergewehr");
     expect(kaiserreichStub.vertrauteWaffen).toContain("langgewehr-m98");
-    expect(linieninfanterieStub.mode).toBe("tag");
-    expect(linieninfanterieStub.konterHaerte).toBe("weich");
   });
 });

@@ -21,11 +21,8 @@ import type { EnemyView, SimState, SektorMeta, ZonenId } from "../sim";
 import { brescheTag, zoneAt } from "../sim";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
-import {
-  linieninfanterie,
-  linieninfanterieSchnell,
-  linieninfanterieSchwer,
-} from "../data/gegner";
+import { schlurfer, laeufer, brocken } from "../data/gegner";
+import { NACHT, type Rgb } from "./nachtlicht";
 
 const SHOT_EFFECT_MS = 50;
 const ENEMY_HIT_FLASH_MS = 90;
@@ -39,11 +36,13 @@ const ENEMY_HEIGHT = 1.8;
 // Tönung unterscheidet die Klasse — dezent, Greybox-Niveau. Basis in
 // gesichtslosem Feldgrau, die schnelle Klasse heller und sandfarben, die
 // schwere dunkler und kühler. Unbekannte Ids fallen auf Feldgrau zurück.
-const ENEMY_FELDGRAU = new Color3(0.34, 0.36, 0.31);
+// HL-02: alle drei heller als der Niemandsland-Boden (Werte in `nachtlicht.ts`).
+const farbe3 = (c: Rgb): Color3 => new Color3(c[0], c[1], c[2]);
+const ENEMY_FELDGRAU = farbe3(NACHT.gegnerFeldgrau);
 const ENEMY_KLASSEN_FARBE: ReadonlyMap<string, Color3> = new Map([
-  [linieninfanterie.id, ENEMY_FELDGRAU],
-  [linieninfanterieSchnell.id, new Color3(0.6, 0.54, 0.34)],
-  [linieninfanterieSchwer.id, new Color3(0.2, 0.21, 0.26)],
+  [schlurfer.id, ENEMY_FELDGRAU],
+  [laeufer.id, farbe3(NACHT.gegnerLaeufer)],
+  [brocken.id, farbe3(NACHT.gegnerBrocken)],
 ]);
 // Im Angriff halb zur alten Rotbraun-Tönung hin gemischt: der Zustand bleibt
 // lesbar, die Klasse auch.
@@ -94,27 +93,19 @@ function lerpAngle(a: number, b: number, t: number): number {
 // Zonen-Farbtöne — Nacht-Palette (AP6-01, AP6-06 angehoben): entsättigt und
 // klar „Nacht", aber je Zone noch unterscheidbar (KONZEPT.md §3 Lesbarkeit) und
 // nirgends nahe Schwarz. Feindseite kalt-rötlich, Niemandsland erdig, Frontlinie
-// am hellsten (Bezugsanker), Hinterland oliv, Home-Line kühl-blau (befestigt).
+// am hellsten (Bezugsanker). Hinterland und Home-Line sind seit HL-02 weg.
 // AP6-06: jeder Kanal ~+0,06 — die Greybox fiel im Spieltest an lichtfernen
 // Stellen ins Schwarze; die Relativabstände (Zonen-Lesbarkeit) bleiben.
-const ZONEN_TON: Record<ZonenId, [number, number, number]> = {
+const ZONEN_TON: Record<ZonenId, Rgb> = {
   feindseite: [0.18, 0.15, 0.16],
-  niemandsland: [0.19, 0.18, 0.16],
+  niemandsland: NACHT.niemandslandBoden,
   frontlinie: [0.26, 0.25, 0.22],
-  hinterland: [0.19, 0.21, 0.18],
-  homeline: [0.18, 0.2, 0.25],
 };
 
 export function createRenderer(
   canvas: HTMLCanvasElement,
   level: LevelData,
   meta?: SektorMeta,
-  /**
-   * Nur die isolierte `?probe`-Dev-Szene (AP6-01c): hart platzierte
-   * Nacht-Lichter, weil sie kein `SektorMeta` mitbringt. Im echten Spiel
-   * `undefined` — die Lichter kommen dort aus `meta.lichter`.
-   */
-  probe?: { lichter?: readonly Vec3[] },
 ): Renderer {
   const engine = new Engine(canvas, true, { stencil: true });
   const scene = new Scene(engine);
@@ -122,17 +113,22 @@ export function createRenderer(
   // preventDefault auf pointerdown die Maus-Ereignisse – Linksklicks gingen
   // verloren. Eingaben liest allein `src/input`.
   scene.detachControl();
-  // Nacht (AP6-01): dunkelblauer Nachthimmel. Kein „Tag mit Fog", aber hell
-  // genug, dass die Grabenstruktur lesbar bleibt.
-  scene.clearColor = new Color4(0.07, 0.08, 0.12, 1);
-  // Sichtweite: dunkler Dunst — die Nacht schluckt die Außenkante, aber Front
-  // und Home-Line bleiben klar lesbar. AP6-06: Ende von 68 → 88 m, damit die
-  // Grabenstruktur über ~25–30 m trägt statt schon bei ~15 m ins Schwarze zu
-  // fallen. Fog-Farbe = Nachthimmel, nie reines Schwarz.
+  // Jedes Material sieht Himmel, Mond und alle Laternen (Babylon-Standard
+  // wären nur 4 Lichter — dann blieben die Vorfeld-Laternen wirkungslos).
+  scene.onNewMaterialAddedObservable.add((m) => {
+    if (m instanceof StandardMaterial) {
+      m.maxSimultaneousLights = NACHT.lichterJeMaterial;
+    }
+  });
+  // Nacht (AP6-01, HL-02): dunkelblauer Nachthimmel. Alle Werte in
+  // `nachtlicht.ts` — Ziele müssen auf 40 m erkennbar sein (design.md §5),
+  // deshalb beginnt der Nebel erst bei 40 m. Nebelfarbe = Nachthimmel.
+  const [hr, hg, hb] = NACHT.himmel;
+  scene.clearColor = new Color4(hr, hg, hb, 1);
   scene.fogMode = Scene.FOGMODE_LINEAR;
-  scene.fogColor = new Color3(0.07, 0.08, 0.12);
-  scene.fogStart = 28;
-  scene.fogEnd = 88;
+  scene.fogColor = farbe3(NACHT.himmel);
+  scene.fogStart = NACHT.nebelStart;
+  scene.fogEnd = NACHT.nebelEnde;
 
   // Mondlicht (AP6-06 neu abgestimmt): der Hemispheric ist der globale Boden —
   // kräftig genug, dass KEINE Fläche als reines Schwarz rendert, auch ohne
@@ -141,12 +137,12 @@ export function createRenderer(
   // Kanten. Die warmen Akzente kommen von den statischen Lichtern
   // (`meta.lichter`) — die sind jetzt Akzent, nicht Scheinwerfer.
   const sky = new HemisphericLight("sky", new Vector3(0, 1, 0), scene);
-  sky.intensity = 0.9;
-  sky.diffuse = new Color3(0.55, 0.6, 0.75);
-  sky.groundColor = new Color3(0.26, 0.28, 0.34);
+  sky.intensity = NACHT.himmelIntensitaet;
+  sky.diffuse = farbe3(NACHT.himmelFarbe);
+  sky.groundColor = farbe3(NACHT.himmelBodenFarbe);
   const sun = new DirectionalLight("mond", new Vector3(-0.3, -1, 0.4), scene);
-  sun.intensity = 0.4;
-  sun.diffuse = new Color3(0.6, 0.65, 0.82);
+  sun.intensity = NACHT.mondIntensitaet;
+  sun.diffuse = farbe3(NACHT.mondFarbe);
 
   const camera = new FreeCamera("player", new Vector3(0, EYE_HEIGHT, 0), scene);
   camera.minZ = 0.1;
@@ -428,7 +424,7 @@ export function createRenderer(
   // Welt-Geometrie zusammengefasst, und zwar je **Material und Zonen-Band**:
   // nur je Material zu mergen ergäbe wenige riesige Meshes, die das Frustum-
   // Culling nie mehr verwerfen kann (im Graben sieht man ~20 m weit). Die
-  // Bänder kommen aus `meta.zonen` (Feindseite … Home-Line), ohne Meta bleibt
+  // Bänder kommen aus `meta.zonen` (Feindseite … Frontlinie), ohne Meta bleibt
   // es ein Band. Zur Laufzeit schaltbare (`tag`) Boxen bleiben Einzel-Meshes —
   // sonst ließe sich eine offene Bresche nicht mehr ausblenden.
   const bandVon = (box: LevelBox): number => {
@@ -510,8 +506,8 @@ export function createRenderer(
     landmarkMesh.renderingGroupId = GROUP_WORLD;
   }
 
-  // Munitionsdepots (AP5-02): eine Kiste je Linien-Depot — Front an der
-  // Parados, Home im Unterstand. Reine Markierung ohne Kollision; ob der
+  // Munitionskiste (AP5-02, HL-02): eine Kiste am Linien-Depot im Laufgang.
+  // Reine Markierung ohne Kollision; ob der
   // Spieler nah genug steht, entscheidet die Sim (`DEPOT_REICHWEITE`).
   const depotMeshes: Mesh[] = [];
   let depotMat: StandardMaterial | null = null;
@@ -525,7 +521,7 @@ export function createRenderer(
     depotDeckelMat = new StandardMaterial("depotDeckel", scene);
     depotDeckelMat.disableLighting = true;
     depotDeckelMat.emissiveColor = new Color3(0.9, 0.72, 0.25);
-    for (const ab of [meta.frontLinie, meta.homeLinie]) {
+    for (const ab of [meta.frontLinie]) {
       // Depot-Marker liegt 0,2 m über der Sohle — Kiste (0,5 hoch) steht auf.
       const kiste = MeshBuilder.CreateBox(
         `depot_${ab.id}`,
@@ -549,7 +545,7 @@ export function createRenderer(
     }
   }
 
-  // Frontlinie + Home-Line (AP4-03/06): Trümmer je aufgerissener Bresche,
+  // Frontlinie (AP4-03/06): Trümmer je aufgerissener Bresche,
   // Rauch über einer gebrochenen/verlorenen Linie. Grob — Feinschliff in AP4-05.
   interface FrontVisual {
     truemmer: Mesh[];
@@ -560,7 +556,7 @@ export function createRenderer(
   let truemmerMat: StandardMaterial | null = null;
   if (meta) {
     truemmerMat = flachMat("truemmer", 0.2, 0.18, 0.16);
-    for (const ab of [meta.frontLinie, meta.homeLinie]) {
+    for (const ab of [meta.frontLinie]) {
       const truemmer = ab.parapetBreschen.map((pos, i) => {
         // AP6-01b: flacher Schutthaufen in der Lücke (vorher ein 1,3 m hoher
         // Quader, der im Greybox wie eine umgefallene Box las). Sitzt tief in
@@ -642,7 +638,7 @@ export function createRenderer(
   // (Spieltest-Korrektur 2): statt eines 0,5-m-Würfels („Feuertonne") eine
   // **4-Box-Greybox-Laterne** — Fuß-Tank, emissiver Glaszylinder, Deckel,
   // Bügel; ~0,25 × 0,5 m, ohne Kollider. Ein echtes Laternen-Modell ist
-  // Backlog. Genutzt für `meta.lichter` (Sektor) wie für `probe.lichter`.
+  // Backlog. Genutzt für `meta.lichter` (Sektor).
   let glasMat: StandardMaterial | null = null;
   let blechMat: StandardMaterial | null = null;
   const baueNachtLicht = (pos: Vec3, i: number): void => {
@@ -678,11 +674,11 @@ export function createRenderer(
       new Vector3(pos.x, pos.y + 0.45, pos.z),
       scene,
     );
-    licht.diffuse = new Color3(1, 0.7, 0.4);
-    // AP6-06: Intensität 14 → 2,4 und Reichweite 26 → 15 — warmer Akzent-Schein
-    // über dem globalen Ambient-Boden, kein Scheinwerfer (kein Washout).
-    licht.intensity = 2.4;
-    licht.range = 15;
+    licht.diffuse = farbe3(NACHT.laterneFarbe);
+    // Warmer Akzent-Schein über dem globalen Ambient-Boden, kein Scheinwerfer
+    // (kein Washout). Kein Schatten (design.md §13).
+    licht.intensity = NACHT.laterneIntensitaet;
+    licht.range = NACHT.laterneReichweite;
     licht.falloffType = PointLight.FALLOFF_GLTF;
     nachtLichter.push(licht);
   };
@@ -691,10 +687,9 @@ export function createRenderer(
     // Leit-„Spines" (AP4-05) werden seit AP5-05 nicht mehr gezeichnet;
     // `meta.spineRouten` bleibt als Datenmodell (KONZEPT.md §10).
 
-    // Linien-Schilder (FRONT / HOME) an der jeweiligen Grabenlinie, Y-Billboard.
+    // Linien-Schild (FRONT) an der Grabenlinie, Y-Billboard.
     for (const [ab, text, z] of [
       [meta.frontLinie, "FRONT", meta.frontLinie.bounds.maxZ - 8] as const,
-      [meta.homeLinie, "HOME", meta.homeLinie.bounds.maxZ + 1] as const,
     ]) {
       const tex = new DynamicTexture(
         `schild_${ab.id}`,
@@ -726,49 +721,12 @@ export function createRenderer(
       leitMeshes.push(schild);
     }
 
-    // Zonen-Tore: Pylone an den Rückzugs-Übergängen (Frontlinie → Hinterland,
-    // Hinterland → Home-Line), aus den Linien-Bounds abgeleitet.
-    const torMat = emissivMat("zonentor", [0.55, 0.53, 0.42]);
-    const tore: [number, number][] = [];
-    for (const ab of [meta.frontLinie, meta.homeLinie]) {
-      const rand = Math.min(ab.bounds.maxX - 3, 30);
-      const z = ab.bounds.minZ + 1;
-      tore.push([-rand, z], [rand, z]);
-    }
-    for (const [x, z] of tore) {
-      const pylon = MeshBuilder.CreateBox(
-        `zonentor_${x}_${z}`,
-        { width: 0.5, height: 4.5, depth: 0.5 },
-        scene,
-      );
-      pylon.position.set(x, 1.2, z);
-      pylon.material = torMat;
-      pylon.isPickable = false;
-      pylon.renderingGroupId = GROUP_WORLD;
-      leitMeshes.push(pylon);
-    }
-
-    // Instandsetzungs-Punkte (AP6-04): niedriger leuchtender Marker je Linie.
-    const instandMat = emissivMat("instand", [0.9, 0.72, 0.25]);
-    for (const ip of meta.instandPunkte) {
-      const m = MeshBuilder.CreateBox(
-        `instand_${ip.linie}`,
-        { width: 0.6, height: 1.2, depth: 0.6 },
-        scene,
-      );
-      m.position.set(ip.pos.x, ip.pos.y + 0.6, ip.pos.z);
-      m.material = instandMat;
-      m.isPickable = false;
-      m.renderingGroupId = GROUP_WORLD;
-      leitMeshes.push(m);
-    }
+    // HL-02: die Zonen-Tore (Pylone am Rückzugs-Übergang ins Hinterland)
+    // entfallen — der Grabenabschnitt hat kein Hinterland mehr.
 
     // Nacht-Lichter (AP6-01): statische Feuertonnen / Leuchtfeuer.
     meta.lichter.forEach(baueNachtLicht);
   }
-
-  // Probe-Szene (AP6-01c): hart platzierte Lichter statt `meta.lichter`.
-  probe?.lichter?.forEach(baueNachtLicht);
 
   const resize = () => engine.resize();
   window.addEventListener("resize", resize);
@@ -849,7 +807,6 @@ export function createRenderer(
 
       syncEnemies(state.enemies, now);
       syncFront(state.front);
-      syncFront(state.home);
 
       // Schadens-Flash / Tod-Abdunkeln.
       const hp = state.player.hp;

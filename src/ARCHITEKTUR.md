@@ -59,16 +59,18 @@ den State pro Frame, pollen nichts.
 darf `window` / `AudioContext`, importiert aus `src/sim` nur Typen und liest den
 State). `createAudio()` diffed den State frame-zu-frame (`beobachteEreignisse` —
 rein) und spielt Platzhalter-Töne (Oszillatoren) auf strategische Ereignisse:
-`AudioEreignis` `linie-verloren` → **Signalhorn aus Richtung Home-Line**
-(StereoPanner, `panFuerPeilung(relPeilung(...))`), Phase `finale` → Signalhorn +
+`AudioEreignis` `linie-verloren` → **Signalhorn aus Richtung der
+Munitionskiste** (`frontLinie.depot`, seit HL-02; StereoPanner,
+`panFuerPeilung(relPeilung(...))`), Phase `finale` → Signalhorn +
 Truppen-Ruf. Default leise, stummschaltbar mit **T**. Eine Callout-Grammatik
 über die realen Linien-/Zonennamen kommt mit dem VO-Paket (AP7) — die alten
 Platzhalter-Konstanten sind mit AP6-02 raus.
 
-## First-Person-Controller, Kollision, Test-Level
+## First-Person-Controller, Kollision, Level-Daten
 
-- `src/data/testlevel.ts` beschreibt ein Grabenstück als reine Quader-Liste
-  (`{ center, size }`, Vec3) plus Spawn-Punkte. **Eine Quelle** für Render-Meshes
+- Level sind reine Quader-Listen (`LevelData`: `{ center, size }`, Vec3) plus
+  Spawn-Punkte; `src/data/sektor.ts` ist die Quelle (`testlevel.ts` und die
+  `?probe`-Szene sind mit HL-02 entfernt). **Eine Quelle** für Render-Meshes
   (`src/render`) und Sim-Collider (`src/sim/collision`). Keine Babylon-Typen.
   Render-Hinweise je Box: `tag` (schaltbar, AP4-06) und `unsichtbar` (nur
   Kollision, AP5-03).
@@ -87,14 +89,15 @@ Platzhalter-Konstanten sind mit AP6-02 raus.
   Spielerposition (+ Augenhöhe) und Rotation aus `yaw`/`pitch` — kein
   `attachControl`, die Sim ist die Wahrheit. Mit `meta` (Sektor): Zonen-Material
   je Box (`zoneAt`), Landmark-Pfosten, `syncFront` (Trümmer/Rauch je Linie,
-  AP4-03), FRONT/HOME-Schilder (`DynamicTexture`), Zonen-Tore an den zwei
-  Rückzugs-Übergängen, geschärfte Zonen-Farbtöne. Die Leit-„Spines" aus
+  AP4-03), FRONT-Schild (`DynamicTexture`), Zonen-Tore am Rückzugs-Übergang
+  hinter der Front, geschärfte Zonen-Farbtöne (seit HL-02 nur noch die
+  Frontlinie — HOME-Schild, Home-Depot/-Trümmer und Instand-Marker sind raus). Die Leit-„Spines" aus
   AP4-05 (`meta.spineRouten`: Farb-Polylinie + Pfosten + geometrische Symbole
   je Route) werden seit AP5-05 nicht mehr gezeichnet — nur noch Datenmodell.
   Gegner: eine Kapsel je Id (Hitbox = Sichtbares), Tönung je `defId`
   (Gegner-Klasse, AP5-06), HP-Balken als Billboard.
 - Regressionsschutz: Golden-/Replay-Test in `src/sim/sim.test.ts`
-  (Seed + Kommandosequenz → identischer End-State; nutzt ein Inline-Testlevel,
+  (Seed + Kommandosequenz → identischer End-State; nutzt ein Inline-Level,
   nicht den Sektor).
 
 ## Sektor (AP4)
@@ -105,11 +108,15 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   `kartengrenze`. Vertikale Kennwerte (`GRABEN_SOHLE` −1,8 / `PARAPET_OBERKANTE`
   +0,55 / `FEUERTRITT_OBERKANTE` −0,95) als Greybox-Startwerte. **Derselbe
   Baukasten ist für den späteren Labyrinth-Generator gedacht.**
-- `src/data/sektor.ts` — `sektorGreybox: SektorData`, der handgebaute Sektor aus
-  KONZEPT.md §3 (seit AP6-01 der Nacht-Sektor, s. u.), aus `modul(...)` +
-  Roh-Quadern. EINE Quelle für Render + Sim. `main.ts` fährt den Sektor;
-  `testlevel.ts` bleibt für AP1–AP3-Tests.
-- `src/sim/sektor.ts` — Typen (`ZonenId`, `SektorMeta`,
+- `src/data/sektor.ts` — `sektorGreybox: SektorData`, seit HL-02 der kompakte
+  **Grabenabschnitt** (design.md §5): Feuergraben mit 4 Nischen, 3 Traversen und
+  Laufgang, Niemandsland mit Trichtern, Spawns hinter Erdwällen, durchgehender
+  Parados mit einem abgeschlossenen Verbindungsgraben-Stummel; Hinterland,
+  VG-Netz und Home-Line sind weg. Dazu `abschnitt: AbschnittDef` (Nischen mit
+  Brüstungslinie + Kletterpunkt, Spawnpunkte, Fund-/Requisiten-Kandidaten,
+  Munitionskiste, `uebergangStrecke`). EINE Quelle für Render + Sim.
+- `src/sim/sektor.ts` — Typen (`ZonenId`, `SektorMeta`, `NischeDef`,
+  `AbschnittDef`,
   `SektorData extends LevelData`, `FrontLinie`, `NavGraph`, `SpineRoute` …) +
   reine Helfer `zoneAt` / `frontLinieAt` / `inBoundsXZ` / `pruefeSektorMeta`.
   Kein Babylon, keine Logik — `SektorMeta.spineRouten` (AP4-05) ist ein reines
@@ -118,7 +125,8 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   deterministisch), `naechsterKnoten`, `imSichtkegel`. Der `SektorMeta.navGraph`
   ist handgepflegt in `src/data/sektor.ts`. `updateEnemies` bekommt einen
   optionalen `nav`-Kontext: damit folgen Gegner Wegpunkten (Anmarsch →
-  Niemandsland → Front, nach Durchbruch → Home), ohne = gerader Weg wie bisher.
+  Niemandsland → Front, nach Durchbruch → `frontLinie.grabenZiel` im Laufgang,
+  HL-02), ohne = gerader Weg wie bisher.
   Neuberechnung
   nur bei Zielwechsel. `createSim` arbeitet auf einer Graph-Kopie (die
   exportierte `sektorGreybox` bleibt unmutiert).
@@ -128,28 +136,27 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   (ungehalten sinkt die Bresche-HP, bei 0 offen). Erholung nur eine Stufe
   zurück Richtung `stabil`, nie aus `verloren`. `updateFront(f, ctx, dt)` ist
   rein/in-place und schreibt **eine** Linie fort — `createSim` ruft es je Tick
-  **zweimal** (Frontlinie, dann Home-Line; `ctx.linie` sagt welche, die
-  Home-Line startet befestigt, `createFrontState(linie, faktor)`). Der
+  für die Frontlinie (seit HL-02 die einzige Linie). Der
   `onVerloren(id)`-Callback verdrahtet in `createSim` das AP4-02-Verhalten
   (Nav-Kanten nach hinten aus `frontLinie.hintenKanten`, Infiltrations-Spawn am
   `reinfKnoten`, Depot verloren); eine offene Bresche öffnet zusätzlich den
-  `frontLinie.brescheZugang` (`vorfront ↔ bresche-front`). `SimState.front` /
-  `SimState.home` sind Ein-Element-Listen (Zustand + offene Breschen) fürs
-  HUD/Render. Sim-Eingänge: `rueckerobern(id)` (`verloren → gebrochen`, nur bei
-  leerer Linie) und der Testeingang `_setLinieVerloren("front" | "home", bool)`
-  (dünn über der Maschine, erzwingt den Endzustand).
+  `frontLinie.brescheZugang` (`vorfront ↔ bresche-front`). `SimState.front`
+  ist eine Ein-Element-Liste (Zustand + offene Breschen) fürs HUD/Render.
+  Testeingang `_setLinieVerloren("front", bool)` (dünn über der Maschine,
+  erzwingt den Endzustand). `SimState.home` und `rueckerobern` sind seit HL-02
+  geparkt (design.md §17).
 - `src/sim/einsatz.ts` (AP4-04) — der Einsatzbogen über dem Wave-Director:
   `aufbau → wellen → finale → vorbei` mit `ergebnis: offen | gewonnen | verloren`.
   Ist die endliche `wave.angriffskraft` gebrochen und die Spawn-Queue leer, läuft
   im `finale` ein fester Countdown („Entsatz in N s"); abgelaufen → `gewonnen`,
   dann wartet die Maschine auf `entscheide("extrahieren" | "verlaengern")`
-  (verlängern = zweiter, kürzerer Countdown, `reserveStufe++`). Home-Line
-  `verloren` **oder** `truppAus` → `verloren`, in jeder Phase.
-  **Die Uhr:** `zermuerbungProKill(zone, verloren)` — jeder Kill zieht
-  zusätzlich Angriffskraft ab, je Todeszone (`frontlinie` am meisten, `homeline`
-  am wenigsten; eine schon verlorene Frontlinie zählt wie offenes Feld).
-  `createSim` ruft das im tödlichen Treffer. `SimState.einsatz`
-  (`phase / finaleRest / ergebnis`).
+  (verlängern = zweiter, kürzerer Countdown, `reserveStufe++`). `truppAus` →
+  `verloren`, in jeder Phase. `SimState.einsatz` (`phase / finaleRest /
+ergebnis`). **HL-02:** die Zermürbungs-Uhr (`zermuerbungProKill`) und der
+  Verlust über die Home-Line sind geparkt (design.md §17, Geschichte in git) —
+  Kills ziehen keine Angriffskraft mehr ab. `START_ANGRIFFSKRAFT` (55 = fünf
+  volle Wellen 5·8·11·14·17) liegt in `src/data/einsatz.ts` und ist reines
+  Spawn-Budget.
 - `src/sim/wave.ts` (AP4-04) — neue Phase `reserve`: statt `vorbei` schaltet der
   Director im Finale (`ctx.finale`) auf kleine Nachschub-Reservewellen
   (`RESERVE_*`, mit `ctx.reserveStufe` skaliert); `ctx.finale` false → `vorbei`.
@@ -222,7 +229,10 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   auffüllen"). `E` (Flanke, wie `entscheide`) setzt die Reserve auf
   `WeaponDef.reserve` — außer im Finale nach `gewonnen`, wo `E` weiter
   extrahiert. Ein gefallener Abschnitt hat sein Depot verloren (KONZEPT §3 „die
-  Uhr"), `rueckerobern` gibt es zurück; im Tod kein Auffüllen (der Respawn
+  Uhr"), `rueckerobern` gibt es zurück. **Seit HL-02 überholt:** kein
+  `depotVerloren` mehr — die Munitionskiste bleibt auch nach dem Fall der
+  Front nutzbar (einzige Munitionsquelle, Rückeroberung geparkt; die Brüstung
+  kommt in HL-06). Im Tod kein Auffüllen (der Respawn
   füllt ohnehin). Renderer: Kiste je Depot, ohne Kollision. Testeingang
   `_setReserve`. Keine Kosten/Budgets — die Nachschub-Ökonomie (§9.6) bleibt
   ein eigenes Paket.
@@ -272,15 +282,15 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   „stehen im Boden", Symbole allein würden schweben). `SpineRoute` /
   `meta.spineRouten` bleiben als Daten für eine spätere Lesbarkeits-Lösung;
   A/B/C-Schilder, Zonen-Tore und Kompass sind unverändert.
-- **AP5-06 Gegner-Klassen.** Drei `EnemyDef`s der Linieninfanterie in
-  `src/data/gegner.ts` — normal (Tempo 1 / 100 HP / 10 Schaden), schnell
-  (`linieninfanterie-schnell`: 1,5 / 60 / 7) und schwer
-  (`linieninfanterie-schwer`: 0,65 / 180 / 16) — reine Statistik-Varianten:
-  derselbe `verhaltensTag`, dieselbe Bewegungs-/Nahkampflogik in `enemies.ts`
+- **AP5-06 Gegner-Klassen.** Drei `EnemyDef`s in
+  `src/data/gegner.ts` (Felder `id`, `name`, `hp`, `tempo`, `schaden`,
+  `schlagIntervall`) — `schlurfer` (Tempo 1 / 100 HP / 10 Schaden), `laeufer`
+  (1,5 / 60 / 7) und `brocken` (0,65 / 180 / 16), Schlag alle 1,1 s — reine
+  Statistik-Varianten: dieselbe Bewegungs-/Nahkampflogik in `enemies.ts`
   (dort wirkt nur `def.tempo`/`def.hp`/`def.schaden`, keine Verzweigung nach
   Klasse). HP auf das Langgewehr M98 (85) gerechnet: 1 · 2 · 3 Treffer bis
   Welle 4; die Tempo-Bänder überlappen auch mit ±15 % Marsch-Streuung nicht,
-  und die schnellste schnelle (4,49 m/s) holt einen gehenden Spieler
+  und der schnellste Läufer (4,49 m/s) holt einen gehenden Spieler
   (`WALK_SPEED` 4,5) nicht ein. Der Wave-Director (`wave.ts`) zieht die Klasse
   je geplantem Gegner gewichtet aus `GEGNER_MISCHUNG` (60/20/20, Platzhalter)
   über `waehleGegner(ctx.rng)` — beim Planen der Haupt- **und** Reservewellen
@@ -324,12 +334,10 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   Feuertritt-Stufe + Bank** zusammen ab (drei Lücken-Stücke, dasselbe Etikett)
   — sonst blockiert die Bank den Feind, der durch die offene Bresche kommt.
   `unterstand()` hat jetzt einen Boden (man fällt nicht durch).
-- **Renderer (`src/render/index.ts`) Nacht:** fast schwarzer Himmel, dichter
-  dunkler Dunst (`fogStart` 14, `fogEnd` 58), Mond-Ambient ~0,16; je
-  `meta.lichter` ein statischer `PointLight` + emissives „Feuertonne"-Mesh
-  (keine dynamischen Lichter). Zonen-Farbtöne durchweg dunkel, aber
-  unterscheidbar; Linien-Schilder FRONT/HOME, Zonen-Tore + Instand-Marker aus
-  den Meta-Bounds abgeleitet.
+- **Renderer (`src/render/index.ts`) Nacht:** Himmel, Dunst, Ambient und
+  Lichter siehe Abschnitt „Nachtlicht (HL-02)“ weiter unten (dort die
+  aktuellen Werte); je `meta.lichter` ein statischer `PointLight` + emissives
+  „Feuertonne"-Mesh (keine dynamischen Lichter).
 - **Tests:** `navgraph-begehbarkeit.test.ts` auf den neuen Graphen umgestellt
   (Pflicht-Sicherheitsnetz — jede Kante beidseitig begehbar, Ist + „alles
   offen"). `sektor.test.ts` komplett neu (Wohlgeformtheit, `zoneAt`,
@@ -437,7 +445,7 @@ gebaut), `src/data/module.ts` (neue Bauteile) und ein Renderer-Feinschliff.
 
 **Der echte Sektor (`sektor.ts`) und die Golden-Anker sind unberührt.** Alles
 neu ist additiv: neue Exporte in `module.ts`, ein optionales `oberflaeche`-Feld,
-eine isolierte `?probe`-Dev-Szene. AP6-01d rollt den Look auf den ganzen Sektor
+eine isolierte `?probe`-Dev-Szene (mit HL-02 entfernt). AP6-01d rollt den Look auf den ganzen Sektor
 und macht den globalen Schnitt (Golden-Rebaseline).
 
 - **`LevelBox.oberflaeche?: Oberflaeche`** (`src/sim/collision.ts`) — reine
@@ -445,10 +453,9 @@ und macht den globalen Schnitt (Golden-Rebaseline).
   die Sim/Kollision liest es nie. Ungesetzt bzw. `erde` = heutiges Verhalten.
 - **`src/render/index.ts`:** `Map<Oberflaeche, StandardMaterial>` (flache
   Nacht-Farben, `specularColor` 0). `boxMaterial` prüft `box.oberflaeche` zuerst,
-  sonst exakt der alte Pfad (Zonen-Ton / Greybox). Vierter Parameter
-  `probe?: { lichter }` — nur die `?probe`-Szene bringt so ihre Nacht-Lichter
-  mit (sie hat kein `SektorMeta`); der Feuertonnen-Bauer ist in `baueNachtLicht`
-  herausgezogen und dient beiden Pfaden. Keine Texturen (KONZEPT.md §9.10).
+  sonst exakt der alte Pfad (Zonen-Ton / Greybox). Der Feuertonnen-Bauer ist in
+  `baueNachtLicht` herausgezogen. (Der damalige vierte Parameter `probe` ist mit
+  HL-02 entfernt.) Keine Texturen (KONZEPT.md §9.10).
 - **`src/data/module.ts` — neue Helfer (lokale Kennwerte `SOHLE_TIEF` −2,7 /
   `BRUSTWEHR_TIEF` 0,58 / `PARAPET_KRONE_TIEF` 0,70 / `FEUERTRITT_TIEF` −0,90 /
   `PARADOS_KRONE_TIEF` 0,30):**
@@ -463,17 +470,35 @@ und macht den globalen Schnitt (Golden-Rebaseline).
     `abstiegUnterstandLoch(...)` liefert die XZ-Aussparung im Auffangboden. Der
     AP6-01b-Rückstand `unterstand()` (flacher Fallback) ist damit gelöst —
     `unterstand()` selbst bleibt bis AP6-01d im Ist (Sektor nutzt es noch).
-- **`src/data/probe-graben.ts` (neu):** eine isolierte `LevelData` (kein `meta`)
+- **`src/data/probe-graben.ts` (Historie, mit HL-02 gelöscht):** eine isolierte `LevelData` (kein `meta`)
   — 1 tiefe Feuernische (verkleidet, 4-Stufen-Feuertritt, Sandsack-Krone,
   Laufrost) + 1 Erd-Traverse (teilt die Feuerlinie) + ~8 m
   Verbindungsgraben-Stumpf + 1 Abstiegs-Unterstand. `?probe` in `main.ts`
-  (kleiner geguardeter Zweig, `starteProbe`) lädt sie statt des Sektors, ohne
+  (`starteProbe`) lud sie statt des Sektors, ohne
   HUD/Kompass/Wellen.
-- **Tests:** `src/data/probe-graben.test.ts` — Baukasten-Einheitstests +
-  Begehbarkeit der Probe-Szene (Feuertritt-Stufen, Parapet-Krone nicht
+- **Tests:** `probe-graben.test.ts` (Historie) — Baukasten-Einheitstests
+  (heute in `src/data/module.test.ts`) + Begehbarkeit der Probe-Szene (Feuertritt-Stufen, Parapet-Krone nicht
   begehbar, durchgehender Boden, Treppe hinab → Raumboden mit Kopffreiheit →
   hinauf, kein Durchfallen). `sim.test.ts`-Golden-Anker + alle Sektor-Tests
   **unverändert grün**.
+
+### Nachtlicht (HL-02) — Ziele auf 40 m erkennbar
+
+- **`src/render/nachtlicht.ts`** (rein, kein Babylon-Import) hält alle Werte
+  der Nacht: Himmel-/Nebelfarbe, linearer Nebel (`nebelStart` 40 / `nebelEnde`
+  110), Hemisphären-Himmel (1,05), Mond (0,5, Richtungslicht ohne Schatten),
+  Laternen (2,4 / 15 m), Niemandsland-Boden und die Gegner-Tönung je Klasse
+  (heller und kühler als der Boden). `sichtAnteil(distanz)` bildet den
+  linearen Nebel nach. `src/render/index.ts` liest nur noch von dort.
+- **Lichter je Material:** Babylons `StandardMaterial` nimmt standardmäßig nur
+  4 Lichter (Himmel, Mond, zwei Laternen) — die Vorfeld-Laternen leuchteten
+  ins Leere. Der Renderer setzt `maxSimultaneousLights` = 8 für jedes neue
+  `StandardMaterial` (`onNewMaterialAddedObservable`). Kein Licht wirft
+  Schatten (design.md §13: höchstens eines, frei für die Leuchtrakete).
+- **Tests:** `src/render/nachtlicht.test.ts` — 40 m mindestens 75 % sichtbar,
+  Nebel nicht vor 40 m, Randwerte, höchstens 6 Laternen im Abschnitt, jedes
+  Material sieht alle Laternen, alle Gegnerklassen mindestens 1,6× so hell wie
+  der Niemandsland-Boden.
 
 ## Bundle-Größe
 

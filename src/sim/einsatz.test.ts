@@ -3,7 +3,6 @@ import {
   createEinsatzState,
   entscheide,
   updateEinsatz,
-  zermuerbungProKill,
   FINALE_COUNTDOWN,
   VERLAENGERN_COUNTDOWN,
   type EinsatzKontext,
@@ -16,7 +15,6 @@ function ctx(over: Partial<EinsatzKontext> = {}): EinsatzKontext {
     wavePhase: "welle",
     angriffskraftGebrochen: false,
     spawnQueueLeer: false,
-    homeVerloren: false,
     truppAus: false,
     ...over,
   };
@@ -26,34 +24,6 @@ function tick(state = createEinsatzState(), c: EinsatzKontext, n: number) {
   for (let i = 0; i < n; i += 1) updateEinsatz(state, c, DT);
   return state;
 }
-
-describe("einsatz — zermuerbungProKill", () => {
-  it("Frontlinie zählt am meisten, Home-Line am wenigsten", () => {
-    const front = zermuerbungProKill("frontlinie", false);
-    const hinterland = zermuerbungProKill("hinterland", false);
-    const home = zermuerbungProKill("homeline", false);
-    expect(front).toBeGreaterThan(hinterland);
-    expect(hinterland).toBeGreaterThan(home);
-  });
-
-  it("verlorene Frontlinie zählt nur noch wie Hinterland", () => {
-    expect(zermuerbungProKill("frontlinie", true)).toBe(
-      zermuerbungProKill("hinterland", false),
-    );
-  });
-
-  it("Niemandsland/Feindseite zwischen Front und Hinterland, außerhalb wie Hinterland", () => {
-    expect(zermuerbungProKill("niemandsland", false)).toBeGreaterThan(
-      zermuerbungProKill("hinterland", false),
-    );
-    expect(zermuerbungProKill("feindseite", false)).toBe(
-      zermuerbungProKill("niemandsland", false),
-    );
-    expect(zermuerbungProKill(null, false)).toBe(
-      zermuerbungProKill("hinterland", false),
-    );
-  });
-});
 
 describe("einsatz — Phasenmaschine", () => {
   it("aufbau → wellen, sobald der Director die Aufbauphase verlässt", () => {
@@ -128,11 +98,11 @@ describe("einsatz — Phasenmaschine", () => {
     expect(s.reserveStufe).toBe(0);
   });
 
-  it("alle Home-Abschnitte verloren → ergebnis verloren, in jeder Phase", () => {
+  it("Trupp aus → ergebnis verloren, in jeder Phase", () => {
     for (const start of ["aufbau", "wellen", "finale"] as const) {
       const s = createEinsatzState();
       s.phase = start;
-      updateEinsatz(s, ctx({ homeVerloren: true }), DT);
+      updateEinsatz(s, ctx({ truppAus: true }), DT);
       expect(s.phase).toBe("vorbei");
       expect(s.ergebnis).toBe("verloren");
     }
@@ -149,7 +119,7 @@ describe("einsatz — Phasenmaschine", () => {
     const s = createEinsatzState();
     s.phase = "vorbei";
     s.ergebnis = "gewonnen";
-    updateEinsatz(s, ctx({ homeVerloren: true }), DT);
+    updateEinsatz(s, ctx({ truppAus: true }), DT);
     expect(s.ergebnis).toBe("gewonnen");
   });
 
@@ -174,11 +144,10 @@ describe("einsatz — Phasenmaschine", () => {
 });
 
 describe("einsatz — 'gewonnen' ist geschützt (AP4-06, Audit H4)", () => {
-  it("Home-Verlust / Trupp aus kippen ein erreichtes 'gewonnen' nicht mehr", () => {
+  it("Trupp aus kippt ein erreichtes 'gewonnen' nicht mehr", () => {
     const s = createEinsatzState();
     s.phase = "finale";
     s.ergebnis = "gewonnen";
-    updateEinsatz(s, ctx({ homeVerloren: true }), DT);
     updateEinsatz(s, ctx({ truppAus: true }), DT);
     expect(s.phase).toBe("finale");
     expect(s.ergebnis).toBe("gewonnen");
@@ -194,7 +163,7 @@ describe("einsatz — 'gewonnen' ist geschützt (AP4-06, Audit H4)", () => {
     s.ergebnis = "gewonnen";
     entscheide(s, "verlaengern");
     expect(s.ergebnis).toBe("offen");
-    updateEinsatz(s, ctx({ homeVerloren: true }), DT);
+    updateEinsatz(s, ctx({ truppAus: true }), DT);
     expect(s.phase).toBe("vorbei");
     expect(s.ergebnis).toBe("verloren");
   });

@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { sektorGreybox } from "../data/sektor";
+import { NACHT, sichtAnteil } from "./nachtlicht";
+
+describe("Nachtlicht: Ziele auf 40 m erkennbar (design.md §5, HL-02)", () => {
+  it("bei 40 m sind mindestens 75 % sichtbar", () => {
+    expect(sichtAnteil(40)).toBeGreaterThanOrEqual(0.75);
+  });
+
+  it("nebel beginnt nicht vor 40 m", () => {
+    expect(NACHT.nebelStart).toBeGreaterThanOrEqual(40);
+    expect(sichtAnteil(39.9)).toBe(1);
+  });
+
+  it("vor dem nebelbeginn ist alles voll sichtbar", () => {
+    expect(sichtAnteil(0)).toBe(1);
+    expect(sichtAnteil(NACHT.nebelStart)).toBe(1);
+  });
+
+  it("ab dem nebelende ist nichts mehr sichtbar", () => {
+    expect(sichtAnteil(NACHT.nebelEnde)).toBe(0);
+    expect(sichtAnteil(NACHT.nebelEnde + 50)).toBe(0);
+  });
+
+  it("dazwischen fällt die sicht linear", () => {
+    const mitte = (NACHT.nebelStart + NACHT.nebelEnde) / 2;
+    expect(sichtAnteil(mitte)).toBeCloseTo(0.5);
+  });
+
+  it("die spawn-wälle (rund 44 m vom laufgang) liegen noch klar im sichtbaren", () => {
+    expect(sichtAnteil(44)).toBeGreaterThanOrEqual(0.75);
+  });
+
+  it("höchstens sechs laternen im abschnitt (60 fps auf integrierter grafik)", () => {
+    expect(sektorGreybox.meta?.lichter.length).toBeLessThanOrEqual(6);
+  });
+
+  it("jedes material sieht mond, himmel und alle laternen", () => {
+    // Babylons StandardMaterial nimmt sonst nur die ersten 4 Lichter der
+    // Szene: Himmel, Mond und zwei Laternen — die übrigen leuchten ins Leere.
+    const laternen = sektorGreybox.meta?.lichter.length ?? 0;
+    expect(NACHT.lichterJeMaterial).toBeGreaterThanOrEqual(2 + laternen);
+  });
+
+  it("gegner heben sich vom niemandsland-boden ab", () => {
+    const hell = (c: readonly [number, number, number]) =>
+      0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    const boden = hell(NACHT.niemandslandBoden);
+    for (const farbe of [
+      NACHT.gegnerFeldgrau,
+      NACHT.gegnerLaeufer,
+      NACHT.gegnerBrocken,
+    ]) {
+      expect(hell(farbe) / boden).toBeGreaterThanOrEqual(1.6);
+    }
+  });
+});

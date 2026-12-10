@@ -1,51 +1,42 @@
-// Der handgebaute Nacht-Sektor aus KONZEPT.md §3 als reine Daten — in AP6-01d
-// im **Graben-Look** und im geschrumpften „schlanke Front"-Grundriss neu
-// gebaut. EINE Quelle für Render-Meshes (`src/render`) und Sim-Collider
-// (`src/sim/collision`).
+// Der Grabenabschnitt (design.md §5) als reine Daten — EINE Quelle für
+// Render-Meshes (`src/render`) und Sim-Collider (`src/sim/collision`).
 //
-// Von der Feindseite nach hinten (KONZEPT.md §3):
-//   Feindseite → Niemandsland → Frontlinie → Hinterland → Home-Line.
+// HL-02: der alte Nacht-Sektor (AP6-01d, „schlanke Front") ist auf **einen
+// kompakten Abschnitt** zurückgeschnitten. Hinterland, Verbindungsgraben-Netz,
+// Home-Line-Bunker und die Abstiegs-Unterstände sind weg (design.md §5 „Aus
+// dem alten Sektor fallen weg"). Von Norden (Feindseite) nach Süden:
 //
-// Aufbau (AP6-01d):
-//  - **Feuergraben (Front, z 17…26)** — schlank und gezähnt: 4 Feuernischen,
-//    3 Erd-Traversen dazwischen (der „Zahn"), durchgehender Laufgang dahinter,
-//    Parados mit den 3 Verbindungsgraben-Mündungen + 2 Ausstiegsrampen.
-//    Sohle −2,7 · Feuertritt −0,90 (4 Stufen) · Brustwehr 0,58 + Sandsack-Krone
-//    0,70. Zwei Bresche-Punkte: „Panzerwrack" (West-Nische, reines Loch) und
-//    „Pumpenstand" (Mitte-Ost, mit Nav-Knoten). Zwei Sap-Rampen als permanente
-//    Anmarsch-Schleusen.
-//  - **Niemandsland (z 28…58)** — Trichter, Draht, Turmruine, eine quer
-//    laufende begehbare Alt-Frontlinie.
-//  - **Hinterland (z −30…12)** — kein offenes Feld, aber auch **kein Stütz-
-//    oder Reservegraben** mehr: 3 Verbindungsgräben Front↔Home, die beiden
-//    äußeren **gewunden** (Dog-Legs), der mittlere gerade (Express-Laufgraben,
-//    der zügige Runback). Dazwischen Geländeinseln mit Deckung, außen offene
-//    Flanken-Felder. Die Anzahl ist ein Parameter (`VG_ANZAHL`).
-//  - **Home-Line (z −42…−32)** — der **Bunker**: Beton-Verbau, 3 Feuernischen
-//    + 2 Traversen, Feuertritt + Brustwehr, offene Flanken mit 2 Rampen und
-//    **3 echte Abstiegs-Unterstände** (Munitionslager · Verbandsplatz ·
-//    Feldkommandeur) unter der Rückwand. Unterstände sind Spieler-Schutzraum
-//    und stehen **nicht** im Nav-Graph.
-//  - **Ein durchgehender Sohle-Auffangboden** unter dem ganzen Sektor, mit
-//    lokalen Aussparungen unter den 3 Unterständen (deren Bodenplatten dichten
-//    ab): keine Lücke, durch die eine Kapsel aus der Welt fällt (Jank-Pass).
+//  - **Feindseite (z 58…72)** — feindliches Grabenstück als Silhouette, davor
+//    drei Erdwälle, hinter denen die Toten außer Sicht spawnen.
+//  - **Niemandsland (z 26…58)** — Trichter, Draht, Turmruine, eine quer
+//    laufende begehbare Alt-Frontlinie, zwei Sap-Rampen in den Graben.
+//  - **Feuergraben (z 15,6…26)** — gezähnt: 4 Feuernischen, 3 Erd-Traversen
+//    dazwischen, durchgehender Laufgang mit der Munitionskiste. Sohle −2,7 ·
+//    Feuertritt −0,80 (4 Stufen) · Brustwehr 0,58 + Sandsack-Krone 0,70. Zwei
+//    Bresche-Punkte („Pumpenstand" x 7 mit Nav-Knoten, „Panzerwrack" x −21).
+//  - **Parados** durchgehend, nur eine Mündung: ein kurzer, am Ende
+//    abgeschlossener Verbindungsgraben-Stummel (der Weg zum Übergang, HL-08).
+//    Südgrenze z 8.
+//  - **Ein durchgehender Sohle-Auffangboden** unter dem ganzen Abschnitt:
+//    keine Lücke, durch die eine Kapsel aus der Welt fällt (Jank-Pass).
 //
-// Der Sektor liefert genau EINE `frontLinie` (id "front") + EINE `homeLinie`
-// (id "home"). Die Rollen-Felder tragen das Nav-Wissen (AP6-02).
+// Neben `sektorGreybox` (Boxen, Spawns, Meta) liefert die Datei `abschnitt`
+// mit den spielrelevanten Plätzen (Nischen, Spawns, Fund-/Requisiten-Plätze,
+// Kiste, Übergangsstrecke).
 import type { Vec3 } from "../sim/math";
 import type { Aabb, LevelBox } from "../sim/collision";
 import type {
+  AbschnittDef,
   NavGraph,
   NavKante,
   NavKnoten,
+  NischeDef,
   SektorData,
   SektorMeta,
   ZonenId,
 } from "../sim/sektor";
 import { brescheTag } from "../sim/sektor";
 import {
-  abstiegUnterstand,
-  abstiegUnterstandLoch,
   bodenPlatten,
   feuertrittTief,
   grabenWand,
@@ -70,17 +61,14 @@ function raw(center: Vec3, size: Vec3): LevelBox {
 // Grundmaße
 // ---------------------------------------------------------------------------
 
-// Kartengrenze (unsichtbare Sperrwände, AP5-03). AP6-01d: von x ±44 / z −60…92
-// auf x ±32 / z −48…72 geschrumpft („größer heißt tiefer und gewundener, nicht
-// weiter" — KONZEPT.md §3 Maßstab).
+// Kartengrenze (unsichtbare Sperrwände, AP5-03). HL-02: Süden von z −48 auf
+// z 8 — hinter dem Parados liegt nur noch der Grabenstummel.
 const GRENZE_X = 32;
 const GRENZE_NORD = 72;
-const GRENZE_SUED = -48;
+const GRENZE_SUED = 8;
 
 // Zonen-Grenzen (lückenlose Z-Bänder über die volle Breite).
-const HOME_MAX_Z = -30;
-const HINTER_MIN_Z = -30;
-const FRONT_MIN_Z = 12;
+const FRONT_MIN_Z = 12; // Linien-Bounds: Feuergraben + Parados, ohne Stummel-Ende
 const FRONT_MAX_Z = 28;
 const NL_MIN_Z = 28;
 const NL_MAX_Z = 58;
@@ -108,183 +96,31 @@ const NISCHEN_X = [-21, -7, 7, 21];
 const TRAVERSEN_X = [-14, 0, 14];
 const TRAVERSE_HALB = 2.5;
 
-// --- Home-Line (der Bunker) ------------------------------------------------
-const HOME_BW_Z0 = -33.8; // Brustwehr-Innenfläche (Graben bei kleinerem z)
-const HOME_BW_DICKE = 1.8; // → Außenkante z −32,0
-const HOME_FT_TOE = -36.2;
-const HOME_NISCHE_Z0 = -38.4;
-const HOME_LG_Z0 = -40.8; // Südkante Laufgang = Rückwand-Innenfläche
-const HOME_RUECK_DICKE = 1.4; // → Rückwand-Außenkante z −42,2
-const HOME_RUECK_AUSSEN = HOME_LG_Z0 - HOME_RUECK_DICKE; // −42,2
-/** Halbe Länge der Home-Brustwehr — außen bleiben die Flanken offen. */
-const HOME_WAND_X = 26;
-const HOME_TRAVERSEN_X = [-8, 8];
-const HOME_TRAVERSE_HALB = 2.2;
-/** x-Mitte der beiden Home-Flankenrampen (jenseits der Brustwehr-Enden). */
-const HOME_FLANKE_X = 29;
-
-// ---------------------------------------------------------------------------
-// Verbindungsgräben — Anzahl als Parameter (Grill Q12 / BACKLOG)
-// ---------------------------------------------------------------------------
-
-interface VgSlot {
-  /** Kurz-Id (Nav-Knoten heißen `vg-<id><n>`, Parados-Mündung `parados-<id>`). */
-  id: string;
-  /** x-Mitte an der Front- und an der Home-Mündung. */
-  x: number;
-  /** Halbe lichte Weite an der Sohle. */
-  halb: number;
-  /** Nav-Knoten im Front-Laufgang, der auf die Parados-Mündung zeigt. */
-  paradosNachbar: string;
-  /** Dog-Leg: x-Mitte des versetzten Mittelstücks (fehlt = gerade). */
-  versatzX?: number;
-  /** z der beiden Knicke (nur mit `versatzX`). */
-  knickZ?: [number, number];
-}
-
-/**
- * Die verfügbaren Verbindungsgraben-Plätze in Prioritätsreihenfolge. Der
- * Express-Laufgraben (gerade, der zügige Runback) ist immer dabei, die beiden
- * gewundenen Seitengräben kommen danach. `VG_ANZAHL` nimmt die ersten N —
- * eine Ein-Zeilen-Änderung baut 1, 2 oder 3 Gräben, Parados-Mündungen,
- * Home-Parapet-Lücken und Nav-Graph folgen automatisch.
- *
- * Der **echte** Schalter (Seed- oder Schwierigkeits-abgeleitet) ist Backlog —
- * hier wird nur das Datenmodell parametrisiert und fest 3 gebaut.
- */
-const VG_SLOTS: readonly VgSlot[] = [
-  // Mitte: der gerade Express-Laufgraben, der engste (2,0 m lichte Weite). Die
-  // lange durchgehende Wand ist zugleich die AP5-01-Teleport-Gegenprobe
-  // (`collision-verbindungsgraben.test.ts`).
-  { id: "m", x: 0, halb: 1.0, paradosNachbar: "rl-b" },
-  {
-    id: "w",
-    x: -16,
-    halb: 1.3,
-    paradosNachbar: "rl-a",
-    versatzX: -23,
-    knickZ: [4, -14],
-  },
-  {
-    id: "e",
-    x: 16,
-    halb: 1.3,
-    paradosNachbar: "rl-c",
-    versatzX: 23,
-    knickZ: [4, -14],
-  },
-];
-const VG_ANZAHL = 3;
-const VGS = VG_SLOTS.slice(0, VG_ANZAHL);
-
-/** Ein gerades Grabenstück (Kanal) in Weltkoordinaten. */
-interface Kanal {
-  /** Achse: `true` = längs X (Querstück), `false` = längs Z. */
-  entlangX: boolean;
-  /** Lichter Bereich (die begehbare Sohle). */
-  klar: Rechteck;
-}
-
-/** Zerlegt einen Verbindungsgraben in seine geraden Kanäle (Dog-Legs inklusive). */
-function vgKanaele(vg: VgSlot, vonZ: number, bisZ: number): Kanal[] {
-  const h = vg.halb;
-  const laengs = (x: number, z0: number, z1: number): Kanal => ({
-    entlangX: false,
-    klar: {
-      minX: x - h,
-      maxX: x + h,
-      minZ: Math.min(z0, z1),
-      maxZ: Math.max(z0, z1),
-    },
-  });
-  const quer = (z: number, x0: number, x1: number): Kanal => ({
-    entlangX: true,
-    klar: {
-      minX: Math.min(x0, x1) - h,
-      maxX: Math.max(x0, x1) + h,
-      minZ: z - h,
-      maxZ: z + h,
-    },
-  });
-  if (vg.versatzX === undefined || vg.knickZ === undefined) {
-    return [laengs(vg.x, bisZ, vonZ)];
-  }
-  const [zA, zB] = vg.knickZ;
-  return [
-    laengs(vg.x, zA - h, vonZ),
-    quer(zA, vg.x, vg.versatzX),
-    laengs(vg.versatzX, zB - h, zA + h),
-    quer(zB, vg.versatzX, vg.x),
-    laengs(vg.x, bisZ, zB + h),
-  ];
-}
-
-/**
- * Baut die Wände eines Grabennetzes aus seinen Kanälen: je Kanal beide
- * Seitenwände, unterbrochen überall dort, wo ein **anderer** Kanal die
- * Wandfläche kreuzt (die Knicke der Dog-Legs). Dazu je Kanal ein Laufrost.
- */
-function kanalNetz(kanaele: readonly Kanal[]): LevelBox[] {
-  const out: LevelBox[] = [];
-  for (const k of kanaele) {
-    const { klar } = k;
-    out.push(...laufrost({ ...klar }));
-    // Für beide Seiten: Wandfläche + Normale in den Graben.
-    const seiten: { face: number; n: number }[] = k.entlangX
-      ? [
-          { face: klar.minZ, n: 1 },
-          { face: klar.maxZ, n: -1 },
-        ]
-      : [
-          { face: klar.minX, n: 1 },
-          { face: klar.maxX, n: -1 },
-        ];
-    const von = k.entlangX ? klar.minX : klar.minZ;
-    const bis = k.entlangX ? klar.maxX : klar.maxZ;
-    for (const s of seiten) {
-      // Lücken: wo ein anderer Kanal genau diese Wandfläche schneidet.
-      const luecken = kanaele
-        .filter((o) => o !== k)
-        .flatMap((o) => {
-          const querMin = k.entlangX ? o.klar.minZ : o.klar.minX;
-          const querMax = k.entlangX ? o.klar.maxZ : o.klar.maxX;
-          if (s.face <= querMin + 1e-6 || s.face >= querMax - 1e-6) {
-            return [];
-          }
-          const a = Math.max(von, k.entlangX ? o.klar.minX : o.klar.minZ);
-          const b = Math.min(bis, k.entlangX ? o.klar.maxX : o.klar.maxZ);
-          return b - a > 1e-6 ? [{ mitte: (a + b) / 2, breite: b - a }] : [];
-        });
-      out.push(
-        ...grabenWand({
-          a: k.entlangX ? { x: von, z: s.face } : { x: s.face, z: von },
-          b: k.entlangX ? { x: bis, z: s.face } : { x: s.face, z: bis },
-          normale: k.entlangX ? { x: 0, z: s.n } : { x: s.n, z: 0 },
-          krone: VG_LIPPE,
-          dicke: 1.2,
-          luecken,
-        }),
-      );
-    }
-  }
-  return out;
-}
+// --- Verbindungsgraben-Stummel (Übergang, HL-08) ---------------------------
+/** x-Mitte der einzigen Parados-Mündung (hinter der mittleren Traverse). */
+const STUMMEL_X = 0;
+/** Halbe lichte Weite an der Sohle (2,4 m). */
+const STUMMEL_HALB = 1.2;
+/** Lichtes Südende — dahinter schließt eine Querwand den Stummel ab. */
+const STUMMEL_ENDE_Z = 9.5;
+const STUMMEL_KLAR: Rechteck = {
+  minX: STUMMEL_X - STUMMEL_HALB,
+  maxX: STUMMEL_X + STUMMEL_HALB,
+  minZ: STUMMEL_ENDE_Z,
+  maxZ: PARADOS_Z_AUSSEN,
+};
 
 // ---------------------------------------------------------------------------
 // Breschen (AP4-03/06): EINE Quelle für Geometrie (getaggte Wand-Segmente) und
 // Meta (`parapetBreschen`). Reihenfolge = Tag-Index:
 //   [0] „Pumpenstand"  — Mitte-Ost-Nische, mit Nav-Knoten `bresche-front`,
 //   [1] „Panzerwrack"  — West-Nische, nur physisches Loch (Audit M7 → AP7).
-// Die Home-Line hat gar keinen Bresche-Nav-Zugang.
+// HL-06 ersetzt die Breschen durch die Brüstung je Nische.
 // ---------------------------------------------------------------------------
 const BRESCHE_Y = -1.9; // Mitte der Lücke — der Renderer setzt darauf die Trümmer
 const BRESCHEN_FRONT: Vec3[] = [
   { x: 7, y: BRESCHE_Y, z: BW_Z0 + BW_DICKE / 2 },
   { x: -21, y: BRESCHE_Y, z: BW_Z0 + BW_DICKE / 2 },
-];
-const BRESCHEN_HOME: Vec3[] = [
-  { x: 20, y: BRESCHE_Y, z: HOME_BW_Z0 + HOME_BW_DICKE / 2 },
-  { x: -20, y: BRESCHE_Y, z: HOME_BW_Z0 + HOME_BW_DICKE / 2 },
 ];
 
 /** Permanente Sap-Lücken in der Brustwehr (x-Mitten) — die Anmarsch-Schleusen. */
@@ -292,9 +128,27 @@ const SAP_X = [-7, 21];
 const SAP_HALB = 1.3;
 const SAP_LAENGE = 6.5; // Rampe Feld → Sohle, nördlich der Brustwehr
 
-/** x-Mitten der beiden Parados-Ausstiegsrampen (Laufgang ↔ Hinterland-Feld). */
-const PARADOS_RAMPE_X = [-11, 11];
-const PARADOS_RAMPE_B = 4;
+// --- Feind-Spawns (design.md §5: „außer Sicht am Rand des Niemandslands") ---
+/**
+ * Drei Spawnplätze hinter je einem Erdwall (2,4 m hoch, 8 m breit). Der Wall
+ * steht 1,7…2,9 m vor dem Spawn — so deckt er auch die schrägen Sichtlinien
+ * vom äußersten Feuertritt (Auge 10 cm über Kronenhöhe). Die Toten treten seitlich
+ * hinter dem Wall hervor (`aus` = Richtung, in die der Ausgang liegt).
+ */
+const SPAWN_Z = 61.5;
+const SPAWNS = [
+  { id: "w", x: -18, aus: -1 },
+  { id: "m", x: 0, aus: 1 },
+  { id: "e", x: 18, aus: 1 },
+] as const;
+const WALL_Z = 59.2; // Mitte des Erdwalls (z 58,6 … 59,8)
+const WALL_TIEFE = 1.2;
+const WALL_HALB = 4;
+const WALL_HOEHE = 2.4;
+/** Seitlicher Versatz der Austritts-Knoten neben dem Wall. */
+const AUSTRITT_DX = 6.5;
+/** z der Austritts-Knoten südlich des Walls. */
+const AUSTRITT_Z = 56.5;
 
 function aabb(minX: number, minZ: number, maxX: number, maxZ: number): Aabb {
   // Zonen/Linien sind Säulen über die volle Höhe — nur X/Z werden geprüft.
@@ -307,22 +161,6 @@ function aabb(minX: number, minZ: number, maxX: number, maxZ: number): Aabb {
 
 /** Unterkante aller Geländeplatten — überlappt den Sohle-Auffangboden. */
 const FELD_UNTEN = SOHLE - 0.3;
-
-/** Geländeplatte, Oberkante y = 0 (liegt über dem Sohle-Auffangboden). */
-function feld(rect: Rechteck): LevelBox {
-  return raw(
-    {
-      x: (rect.minX + rect.maxX) / 2,
-      y: (FELD_UNTEN + OBERFLAECHE) / 2,
-      z: (rect.minZ + rect.maxZ) / 2,
-    },
-    {
-      x: rect.maxX - rect.minX,
-      y: OBERFLAECHE - FELD_UNTEN,
-      z: rect.maxZ - rect.minZ,
-    },
-  );
-}
 
 function feldRoh(cx: number, cz: number, sx: number, sz: number): LevelBox {
   return raw({ x: cx, y: -1.0, z: cz }, { x: sx, y: 2.0, z: sz });
@@ -351,25 +189,6 @@ function deckung(
 // Geometrie
 // ---------------------------------------------------------------------------
 
-/** Die lichten Kanäle aller Verbindungsgräben (auch für die Feld-Aussparung). */
-const VG_KANAELE: Kanal[] = VGS.flatMap((vg) =>
-  vgKanaele(vg, PARADOS_Z_AUSSEN, HOME_BW_Z0),
-);
-
-/** Die drei Abstiegs-Unterstände der Home-Line (Schacht-Mitten in der Sohle). */
-const UNTERSTAENDE = [
-  { id: "munlager", x: -16 },
-  { id: "verbandsplatz", x: 0 },
-  { id: "feldkommandeur", x: 16 },
-] as const;
-const US_SCHACHT_Z = HOME_LG_Z0;
-const US_LOECHER: Rechteck[] = UNTERSTAENDE.map((u) =>
-  abstiegUnterstandLoch({
-    schacht: { x: u.x, z: US_SCHACHT_Z },
-    richtungZ: -1,
-  }),
-);
-
 /** Die begehbare Rinne der verfallenen Alt-Frontlinie im Niemandsland. */
 const ALT_RINNE: Rechteck = { minX: -30, maxX: 30, minZ: 42, maxZ: 46 };
 // 0,4 m tief — flacher als STEP_HEIGHT (0,5), also ohne Sprung hinein UND heraus.
@@ -384,10 +203,9 @@ const SAP_KLAR: Rechteck[] = SAP_X.map((x) => ({
 }));
 
 const boxes: LevelBox[] = [
-  // === Sohle-Auffangboden — EINE durchgehende Platte unter dem ganzen Sektor
-  //     (Oberkante = GRABEN_SOHLE), nur unter den drei Abstiegs-Unterständen
-  //     ausgespart (deren eigene Bodenplatten dichten ab). Jeder Graben läuft
-  //     darauf; keine Lücke, durch die eine Kapsel aus der Welt fällt. =========
+  // === Sohle-Auffangboden — EINE durchgehende Platte unter dem ganzen
+  //     Abschnitt (Oberkante = GRABEN_SOHLE). Jeder Graben läuft darauf; keine
+  //     Lücke, durch die eine Kapsel aus der Welt fällt. =====================
   ...bodenPlatten(
     {
       minX: -GRENZE_X - 6,
@@ -395,7 +213,7 @@ const boxes: LevelBox[] = [
       minZ: GRENZE_SUED - 8,
       maxZ: GRENZE_NORD + 8,
     },
-    US_LOECHER,
+    [],
     CATCH_UNTEN,
     SOHLE,
   ),
@@ -419,7 +237,7 @@ const boxes: LevelBox[] = [
   feldRoh(-185, 12, 300, 760), // West (x −335 … −35)
   feldRoh(185, 12, 300, 760), // Ost (x 35 … 335)
   feldRoh(0, 274, 96, 400), // Nord (ab z = 74)
-  feldRoh(0, -250, 96, 400), // Süd (bis z = −50)
+  feldRoh(0, GRENZE_SUED - 4 - 200, 96, 400), // Süd (bis z = 4)
   // Flache Trichterränder / Erdhaufen im Umland (≤ 1,1 m — keine Wand).
   deckung(-42, 34, 8, 6, 0.8),
   deckung(-48, -16, 9, 7, 1.0),
@@ -427,12 +245,12 @@ const boxes: LevelBox[] = [
   deckung(48, -22, 10, 7, 1.1),
   deckung(-14, 84, 9, 6, 0.8),
   deckung(18, 90, 7, 5, 0.7),
-  deckung(-12, -60, 7, 5, 0.7),
-  deckung(20, -66, 8, 6, 1.0),
+  deckung(-12, -6, 7, 5, 0.7),
+  deckung(20, -12, 8, 6, 1.0),
 
   // === Feindseite (z 58…72) — feindliches Grabenstück + Anmarschwege. Für den
   //     Spieler nicht betretbar: unsichtbare Sperrwand bei z = 64 (nördlich der
-  //     Spawn-Punkte z ≈ 60–61). =============================================
+  //     Spawn-Punkte z 61,5). ================================================
   {
     ...raw({ x: 0, y: 2, z: 64 }, { x: 2 * GRENZE_X + 4, y: 8, z: 0.6 }),
     unsichtbar: true,
@@ -445,6 +263,12 @@ const boxes: LevelBox[] = [
   raw({ x: -20, y: 1.0, z: 71 }, { x: 11, y: 3.0, z: 4 }),
   raw({ x: 1, y: 1.0, z: 71 }, { x: 12, y: 3.0, z: 4 }),
   raw({ x: 21, y: 1.0, z: 71 }, { x: 11, y: 3.0, z: 4 }),
+  // Die drei Erdwälle vor den Spawnplätzen (HL-02): sichtbare, kollidierende
+  // Deckung — `raycast` ignoriert unsichtbare Kollider, die Sichtdeckung muss
+  // echte Geometrie sein.
+  ...SPAWNS.map((s) =>
+    deckung(s.x, WALL_Z, 2 * WALL_HALB, WALL_TIEFE, WALL_HOEHE),
+  ),
 
   // === Niemandsland + Feindseite: Geländefläche (z 26…76) mit Aussparungen
   //     für die zwei Sap-Rampen und die Alt-Frontlinien-Rinne. ===============
@@ -490,9 +314,11 @@ const boxes: LevelBox[] = [
   deckung(-25, 51, 6, 5, 1.4),
   deckung(26, 51, 6, 5, 1.4),
   deckung(7, 50, 5, 5, 1.5),
-  // Deckung, hinter der der verdeckte `reinforcement-front`-Knoten liegt
-  // (westlich davon, außerhalb aller Nav-Kanten).
-  deckung(-2, 33.5, 5, 3, 1.6),
+  // Mauerrest, hinter dem der verdeckte `reinforcement-front`-Knoten liegt
+  // (nördlich davon, feindseitig bei (−2 · 35,75), außerhalb aller Nav-Kanten).
+  // 2,0 m hoch: verdeckt auch den Kopf (y + 1,7) vor allen Nischen-Augen —
+  // geprüft in `src/data/sektor.test.ts`.
+  deckung(-2, 33.5, 5, 3, 2.0),
   // Draht / flache Trichter (≤ 0,45 m — überschreitbar, dürfen auf Bahnen).
   deckung(-16, 32, 4, 3, 0.4),
   deckung(0, 33, 4, 3, 0.4),
@@ -522,7 +348,7 @@ const boxes: LevelBox[] = [
     }),
   ]),
 
-  // === Frontlinie (z 17…26) — der gezähnte Feuergraben ======================
+  // === Feuergraben (z 15,6…26) — gezähnt =====================================
   // Brustwehr: Erd-Basiswand (der Kollider) + Verkleidung über der Feuertritt-
   // Bank + Sandsack-Krone. Lücken: 2 Sap-Schleusen (permanent) und die zwei
   // Bresche-Segmente (getaggt — `setKolliderAktiv` reißt sie auf).
@@ -570,8 +396,8 @@ const boxes: LevelBox[] = [
     maxZ: NISCHE_Z0,
   }),
   ...nischenLaufrost(),
-  // Parados (Südwand) — flache Krone, Lücken für die Verbindungsgraben-
-  // Mündungen und die zwei Ausstiegsrampen.
+  // Parados (Südwand) — flache Krone, durchgehend bis auf die eine Mündung des
+  // Grabenstummels.
   ...grabenWand({
     a: { x: -GRENZE_X, z: LG_Z0 },
     b: { x: GRENZE_X, z: LG_Z0 },
@@ -579,125 +405,46 @@ const boxes: LevelBox[] = [
     krone: PARADOS_OBERKANTE,
     dicke: PARADOS_DICKE,
     sandsack: PARADOS_OBERKANTE,
-    luecken: [
-      ...VGS.map((vg) => ({ mitte: vg.x, breite: 2 * vg.halb })),
-      ...PARADOS_RAMPE_X.map((x) => ({ mitte: x, breite: PARADOS_RAMPE_B })),
-    ],
+    luecken: [{ mitte: STUMMEL_X, breite: 2 * STUMMEL_HALB }],
   }),
-  // Zwei Ausstiegstreppen in den Parados-Lücken (KONZEPT §3: „unter Druck
-  // rausklettern"). Sieben Stufen à 0,39 m füllen die Wandstärke — sie liegen
-  // **in** der Lücke, der Laufgang dahinter bleibt frei.
-  ...PARADOS_RAMPE_X.flatMap((x) =>
-    feuertrittTief({
-      minX: x - PARADOS_RAMPE_B / 2,
-      maxX: x + PARADOS_RAMPE_B / 2,
-      zToe: LG_Z0,
-      zWand: PARADOS_Z_AUSSEN,
-      bank: OBERFLAECHE,
-      stufen: 7,
-    }),
-  ),
 
-  // === Hinterland (z −30…12) — Geländeinseln + die Verbindungsgräben ========
-  ...hinterlandFeld(),
-  ...kanalNetz(VG_KANAELE),
-  // Geschützstellungen (Sandsackringe) + Baracken-Ruinen als Deckung auf den
-  // Inseln — mit Abstand zu den Grabenkanten.
-  ...modul("geschuetzstellung", { x: -28, y: 0, z: 6 }, 0, { breite: 5 }),
-  ...modul("geschuetzstellung", { x: 28, y: 0, z: -16 }, 0, { breite: 5 }),
-  deckung(-8, 8, 6, 4, 1.6), // Baracken-Ruine Mittelinsel Nord
-  deckung(8, -8, 6, 4, 1.6), // Baracken-Ruine Mittelinsel Mitte
-  deckung(-8, -24, 6, 4, 1.4), // Trichter SW
-  deckung(9, -26, 6, 4, 1.4), // Trichter SE
-  deckung(-28, -26, 5, 5, 1.6), // West-Flanke Süd
-  deckung(28, 8, 5, 5, 1.6), // Ost-Flanke Nord
-  deckung(-19, -4, 3.2, 6, 1.2), // Dog-Leg-Insel West
-  deckung(19, -4, 3.2, 6, 1.2), // Dog-Leg-Insel Ost
-
-  // === Home-Line (z −42…−32) — der Bunker ==================================
-  // Brustwehr in Beton-Verbau, nur x −26…26 (die Flanken bleiben offen — dort
-  // steigt der Feind über die zwei Rampen ein). Permanente Lücken an den
-  // Verbindungsgraben-Mündungen, dazu die zwei getaggten Bresche-Segmente.
+  // === Verbindungsgraben-Stummel (z 9,5…15,6) — der Weg zum Übergang (HL-08),
+  //     am Südende abgeschlossen. ============================================
+  ...laufrost({ ...STUMMEL_KLAR }),
   ...grabenWand({
-    a: { x: -HOME_WAND_X, z: HOME_BW_Z0 },
-    b: { x: HOME_WAND_X, z: HOME_BW_Z0 },
-    normale: { x: 0, z: -1 },
-    krone: BRUSTWEHR_OBERKANTE,
-    dicke: HOME_BW_DICKE,
-    vonY: FEUERTRITT_OBERKANTE,
-    verbau: "beton",
-    sandsack: PARAPET_OBERKANTE,
-    luecken: [
-      ...VGS.map((vg) => ({ mitte: vg.x, breite: 2 * vg.halb })),
-      {
-        mitte: BRESCHEN_HOME[0]!.x,
-        breite: BRESCHE_BREITE,
-        tag: brescheTag("home", 0),
-      },
-      {
-        mitte: BRESCHEN_HOME[1]!.x,
-        breite: BRESCHE_BREITE,
-        tag: brescheTag("home", 1),
-      },
-    ],
+    a: { x: STUMMEL_KLAR.minX, z: STUMMEL_KLAR.minZ },
+    b: { x: STUMMEL_KLAR.minX, z: STUMMEL_KLAR.maxZ },
+    normale: { x: 1, z: 0 },
+    krone: VG_LIPPE,
+    dicke: 1.2,
   }),
-  ...homeFeuertrittAbschnitte(),
-  // Zwei Beton-Traversen zwischen den drei Home-Nischen.
-  ...HOME_TRAVERSEN_X.flatMap((x) =>
-    traverseBlock({
-      minX: x - HOME_TRAVERSE_HALB,
-      maxX: x + HOME_TRAVERSE_HALB,
-      minZ: HOME_NISCHE_Z0,
-      maxZ: HOME_BW_Z0 + HOME_BW_DICKE,
-      verbau: "beton",
-    }),
-  ),
-  ...laufrost({
-    minX: -GRENZE_X,
-    maxX: GRENZE_X,
-    minZ: HOME_LG_Z0,
-    maxZ: HOME_NISCHE_Z0,
-  }),
-  ...homeNischenLaufrost(),
-  // Rückwand mit den drei Abstiegs-Schächten (Lücken so breit wie der Schacht
-  // samt Verbau).
   ...grabenWand({
-    a: { x: -GRENZE_X, z: HOME_LG_Z0 },
-    b: { x: GRENZE_X, z: HOME_LG_Z0 },
+    a: { x: STUMMEL_KLAR.maxX, z: STUMMEL_KLAR.minZ },
+    b: { x: STUMMEL_KLAR.maxX, z: STUMMEL_KLAR.maxZ },
+    normale: { x: -1, z: 0 },
+    krone: VG_LIPPE,
+    dicke: 1.2,
+  }),
+  // Abschluss: Querwand über die volle lichte Weite (samt Seitenwand-Stärke).
+  ...grabenWand({
+    a: { x: STUMMEL_KLAR.minX - 1.2, z: STUMMEL_ENDE_Z },
+    b: { x: STUMMEL_KLAR.maxX + 1.2, z: STUMMEL_ENDE_Z },
     normale: { x: 0, z: 1 },
-    krone: PARADOS_OBERKANTE,
-    dicke: HOME_RUECK_DICKE,
-    verbau: "beton",
-    luecken: UNTERSTAENDE.map((u) => ({ mitte: u.x, breite: 2.4 })),
+    krone: VG_LIPPE,
+    dicke: 1.0,
   }),
-  // Die drei echten Abstiegs-Unterstände (Treppe hinab, Raum unter der Sohle,
-  // 2,3 m Kopffreiheit) — Munitionslager · Verbandsplatz · Feldkommandeur.
-  ...UNTERSTAENDE.flatMap((u) =>
-    abstiegUnterstand({
-      schacht: { x: u.x, z: US_SCHACHT_Z },
-      richtungZ: -1,
-      kappeBis: OBERFLAECHE,
-    }),
-  ),
-  // Geländefläche südlich der Rückwand (die Unterstände liegen darunter).
+
+  // === Feld hinter dem Parados (z 4…15,6) mit der Stummel-Aussparung. =======
   ...bodenPlatten(
     {
       minX: -GRENZE_X - 4,
       maxX: GRENZE_X + 4,
       minZ: GRENZE_SUED - 4,
-      maxZ: HOME_RUECK_AUSSEN,
+      maxZ: PARADOS_Z_AUSSEN,
     },
-    US_LOECHER,
+    [STUMMEL_KLAR],
     FELD_UNTEN,
     OBERFLAECHE,
-  ),
-  // Zwei Flankenrampen Hinterland-Feld → Home-Graben (x ±29, jenseits der
-  // Brustwehr-Enden — hier steigt auch der Feind ein).
-  ...[-HOME_FLANKE_X, HOME_FLANKE_X].flatMap((x) =>
-    modul("rampe", { x, y: 0, z: HOME_BW_Z0 + HOME_BW_DICKE }, 180, {
-      laenge: 6,
-      breite: 6,
-    }),
   ),
 ];
 
@@ -731,33 +478,6 @@ function feuertrittAbschnitte(): LevelBox[] {
   return out;
 }
 
-/** Dasselbe für die Home-Line (Lücken: VG-Mündungen + Breschen). */
-function homeFeuertrittAbschnitte(): LevelBox[] {
-  const luecken = [
-    ...VGS.map((vg) => ({ von: vg.x - vg.halb, bis: vg.x + vg.halb })),
-    ...BRESCHEN_HOME.map((b) => ({
-      von: b.x - BRESCHE_BREITE / 2,
-      bis: b.x + BRESCHE_BREITE / 2,
-    })),
-  ].sort((a, b) => a.von - b.von);
-  const out: LevelBox[] = [];
-  let cursor = -HOME_WAND_X;
-  for (const l of [...luecken, { von: HOME_WAND_X, bis: HOME_WAND_X }]) {
-    if (l.von - cursor > 0.05) {
-      out.push(
-        ...feuertrittTief({
-          minX: cursor,
-          maxX: l.von,
-          zToe: HOME_FT_TOE,
-          zWand: HOME_BW_Z0,
-        }),
-      );
-    }
-    cursor = Math.max(cursor, l.bis);
-  }
-  return out;
-}
-
 /** Laufrost in den vier Feuernischen (zwischen den Traversen). */
 function nischenLaufrost(): LevelBox[] {
   const kanten = [
@@ -779,80 +499,11 @@ function nischenLaufrost(): LevelBox[] {
   return out;
 }
 
-/** Laufrost in den drei Home-Nischen. */
-function homeNischenLaufrost(): LevelBox[] {
-  const kanten = [
-    -GRENZE_X,
-    ...HOME_TRAVERSEN_X.flatMap((x) => [
-      x - HOME_TRAVERSE_HALB,
-      x + HOME_TRAVERSE_HALB,
-    ]),
-    GRENZE_X,
-  ];
-  const out: LevelBox[] = [];
-  for (let i = 0; i < kanten.length; i += 2) {
-    out.push(
-      ...laufrost({
-        minX: kanten[i]!,
-        maxX: kanten[i + 1]!,
-        minZ: HOME_NISCHE_Z0,
-        maxZ: HOME_FT_TOE,
-      }),
-    );
-  }
-  return out;
-}
-
-/**
- * Das Hinterland-Feld: eine Handzerlegung in wenige große Platten statt einer
- * Gitter-Subtraktion — die Verbindungsgräben schneiden sonst hunderte
- * Mini-Platten heraus (Kollider-Budget). Die Streifen ergeben sich aus den
- * lichten Kanälen; zwischen ihnen liegen die Geländeinseln.
- */
-function hinterlandFeld(): LevelBox[] {
-  const minZ = HOME_BW_Z0 + HOME_BW_DICKE; // −32
-  const maxZ = PARADOS_Z_AUSSEN; // 15,6
-  // In X an allen Längskanal-Kanten aufteilen; je Streifen schneiden die
-  // Kanäle, die ihn überdecken, Z-Stücke heraus.
-  const kanten = [
-    -GRENZE_X - 4,
-    ...VG_KANAELE.filter((k) => !k.entlangX).flatMap((k) => [
-      k.klar.minX,
-      k.klar.maxX,
-    ]),
-    GRENZE_X + 4,
-  ].sort((a, b) => a - b);
-  const out: LevelBox[] = [];
-  for (let i = 0; i < kanten.length - 1; i += 1) {
-    const x0 = kanten[i]!;
-    const x1 = kanten[i + 1]!;
-    if (x1 - x0 < 0.05) {
-      continue;
-    }
-    const mitteX = (x0 + x1) / 2;
-    const schnitte = VG_KANAELE.filter(
-      (k) => mitteX > k.klar.minX && mitteX < k.klar.maxX,
-    )
-      .map((k) => k.klar)
-      .sort((a, b) => a.minZ - b.minZ);
-    let cursor = minZ;
-    for (const s of [...schnitte, { minZ: maxZ, maxZ }]) {
-      if (s.minZ - cursor > 0.05) {
-        out.push(feld({ minX: x0, maxX: x1, minZ: cursor, maxZ: s.minZ }));
-      }
-      cursor = Math.max(cursor, s.maxZ);
-    }
-  }
-  return out;
-}
-
 // ---------------------------------------------------------------------------
-// Nav-Graph (AP4-02) — handgepflegt entlang der begehbaren Route, 65 Knoten.
-// Das Nav-Netz deckt bewusst nur die Grabenrouten ab (die Feind-KI läuft
-// darin); die Geländeinseln sind Deckung/Roam-Raum (Roam-Nav → AP6-05). Jede
-// Kante schuldet dem Begehbarkeits-Test (`navgraph-begehbarkeit.test.ts`).
-// Die drei Abstiegs-Unterstände stehen **nicht** im Graphen — Spieler-
-// Schutzraum, nie Feind-Route.
+// Nav-Graph (AP4-02) — handgepflegt entlang der begehbaren Route. Das Nav-Netz
+// deckt die Anmarschwege und den Feuergraben ab (die Feind-KI läuft darin).
+// Jede Kante schuldet dem Begehbarkeits-Test (`navgraph-begehbarkeit.test.ts`).
+// Der Grabenstummel steht **nicht** im Graphen — nie Feind-Route.
 // ---------------------------------------------------------------------------
 
 function nk(
@@ -872,38 +523,16 @@ function eng(k: NavKnoten): NavKnoten {
 
 const LAUFGANG_Z = (LG_Z0 + NISCHE_Z0) / 2; // 18,2
 const NISCHE_Z = (NISCHE_Z0 + FT_TOE) / 2; // 20,6
-const PARADOS_Z = (PARADOS_Z_AUSSEN + LG_Z0) / 2; // 16,3
 const LUECKE_Z = BW_Z0 + BW_DICKE / 2; // 25,1
-const HOME_NISCHE_Z = (HOME_NISCHE_Z0 + HOME_FT_TOE) / 2; // −37,3
-const HOME_LAUFGANG_Z = (HOME_LG_Z0 + HOME_NISCHE_Z0) / 2; // −39,6
-const HOME_LUECKE_Z = HOME_BW_Z0 + HOME_BW_DICKE / 2; // −32,9
-
-/** Nav-Knoten der Verbindungsgräben, aus `VG_SLOTS` abgeleitet. */
-function vgKnoten(): NavKnoten[] {
-  return VGS.flatMap((vg) => {
-    const id = (n: number) => `vg-${vg.id}${n}`;
-    if (vg.versatzX === undefined || vg.knickZ === undefined) {
-      // Gerader Express-Laufgraben: gleichmäßige Kette.
-      const zs = [13, 3, -9, -21, -29];
-      return zs.map((z, i) => nk(id(i + 1), vg.x, z, "hinterland", IN_GRABEN));
-    }
-    const [zA, zB] = vg.knickZ;
-    return [
-      nk(id(1), vg.x, 13, "hinterland", IN_GRABEN),
-      eng(nk(id(2), vg.x, zA, "hinterland", IN_GRABEN)),
-      eng(nk(id(3), vg.versatzX, zA, "hinterland", IN_GRABEN)),
-      eng(nk(id(4), vg.versatzX, zB, "hinterland", IN_GRABEN)),
-      eng(nk(id(5), vg.x, zB, "hinterland", IN_GRABEN)),
-      nk(id(6), vg.x, -29, "hinterland", IN_GRABEN),
-    ];
-  });
-}
 
 const navKnoten: NavKnoten[] = [
-  // --- Feindseite: Spawn-/Anmarschknoten (verdeckt hinter Silhouette + Distanz)
-  nk("spawn-w", -18, 60, "feindseite"),
-  nk("spawn-m", 0, 61, "feindseite"),
-  nk("spawn-e", 18, 60, "feindseite"),
+  // --- Feindseite: die Spawnplätze hinter den Erdwällen und je zwei Austritts-
+  //     Knoten (seitlich am Wall vorbei, dann südlich davor).
+  ...SPAWNS.flatMap((s) => [
+    nk(`spawn-${s.id}`, s.x, SPAWN_Z, "feindseite"),
+    nk(`aus-${s.id}1`, s.x + s.aus * AUSTRITT_DX, SPAWN_Z, "feindseite"),
+    nk(`aus-${s.id}2`, s.x + s.aus * AUSTRITT_DX, AUSTRITT_Z, "niemandsland"),
+  ]),
 
   // --- Niemandsland: drei Bahnen (x −16 / 0 / +16), die Alt-Frontlinie quer
   //     (z ≈ 44, begehbare Rinne) und die zwei Sap-Schleusen.
@@ -920,12 +549,11 @@ const navKnoten: NavKnoten[] = [
   nk("nm-w2", -16, 37, "niemandsland"),
   nk("nm-m2", 0, 37, "niemandsland"),
   nk("nm-e2", 16, 37, "niemandsland"),
-  // Verdeckter Verstärkungs-/Watchdog-Reloc-Knoten (nie im Sichtfeld) — hinter
-  // der Deckungsruine bei (−15, 34,5).
-  // Nah an der „Pumpenstand"-Bresche: nach einem Linienfall infiltriert der
-  // Feind genau dort, wo die Krise sitzt (KONZEPT.md §3 „materialisieren nie
-  // im Sichtfeld" — der Knoten liegt hinter der Ruine bei (−2 · 33,5)).
-  nk("reinforcement-front", 2, 34, "niemandsland"),
+  // Verdeckter Verstärkungs-/Watchdog-Reloc-Knoten (nie im Sichtfeld) — nah an
+  // der „Pumpenstand"-Bresche: nach einem Linienfall infiltriert der Feind
+  // genau dort, wo die Krise sitzt (der Knoten liegt feindseitig hinter dem
+  // Mauerrest bei (−2 · 33,5) — von keiner Nische aus sichtbar).
+  nk("reinforcement-front", -2, 35.75, "niemandsland"),
   // Direkt vor der Frontlinie: die zwei Sap-Köpfe (Horchposten am Rampenkopf)
   // und der Anmarschpunkt vor der Pumpenstand-Bresche.
   nk("vorfront-w", SAP_X[0]!, 34.5, "niemandsland"),
@@ -933,7 +561,7 @@ const navKnoten: NavKnoten[] = [
   nk("vorfront-e", SAP_X[1]!, 34.5, "niemandsland"),
 
   // --- Frontlinie: Sap-Schleusen (eng), vier Feuernischen, Laufgang mit den
-  //     Traversen-Durchgängen (eng), Bresche, Parados-Mündungen (eng).
+  //     Traversen-Durchgängen (eng), Bresche.
   eng(nk("sap-w", SAP_X[0]!, LUECKE_Z, "frontlinie", IN_GRABEN)),
   eng(nk("sap-e", SAP_X[1]!, LUECKE_Z, "frontlinie", IN_GRABEN)),
   nk("front-fw", NISCHEN_X[0]!, NISCHE_Z, "frontlinie", IN_GRABEN),
@@ -954,26 +582,6 @@ const navKnoten: NavKnoten[] = [
   eng(nk("rl-a", TRAVERSEN_X[0]!, LAUFGANG_Z, "frontlinie", IN_GRABEN)),
   eng(nk("rl-b", TRAVERSEN_X[1]!, LAUFGANG_Z, "frontlinie", IN_GRABEN)),
   eng(nk("rl-c", TRAVERSEN_X[2]!, LAUFGANG_Z, "frontlinie", IN_GRABEN)),
-  ...VGS.map((vg) =>
-    eng(nk(`parados-${vg.id}`, vg.x, PARADOS_Z, "frontlinie", IN_GRABEN)),
-  ),
-
-  // --- Hinterland: die Verbindungsgräben (Mitte gerade, außen gewunden).
-  ...vgKnoten(),
-
-  // --- Home-Line (Feind über die VG-Mündungen, die Breschen und die zwei
-  //     Flankenrampen x ±29).
-  eng(nk("home-graben", 0, HOME_LUECKE_Z, "homeline", IN_GRABEN)),
-  nk("hb-w", -16, HOME_NISCHE_Z, "homeline", IN_GRABEN),
-  nk("home-ziel", 0, HOME_NISCHE_Z, "homeline", IN_GRABEN),
-  nk("hb-e", 16, HOME_NISCHE_Z, "homeline", IN_GRABEN),
-  nk("hrl-w", -16, HOME_LAUFGANG_Z, "homeline", IN_GRABEN),
-  nk("hrl-m", 0, HOME_LAUFGANG_Z, "homeline", IN_GRABEN),
-  nk("hrl-e", 16, HOME_LAUFGANG_Z, "homeline", IN_GRABEN),
-  eng(nk("hrl-a", -8, HOME_LAUFGANG_Z, "homeline", IN_GRABEN)),
-  eng(nk("hrl-b", 8, HOME_LAUFGANG_Z, "homeline", IN_GRABEN)),
-  eng(nk("home-w", -HOME_FLANKE_X, -39, "homeline", IN_GRABEN)),
-  eng(nk("home-e", HOME_FLANKE_X, -39, "homeline", IN_GRABEN)),
 ];
 
 const auf = (von: string, nach: string): NavKante => ({
@@ -987,31 +595,17 @@ const zu = (von: string, nach: string): NavKante => ({
   offen: false,
 });
 
-/** Kanten der Verbindungsgräben + ihre Anbindung vorn und hinten. */
-function vgKanten(): NavKante[] {
-  const out: NavKante[] = [];
-  for (const vg of VGS) {
-    const id = (n: number) => `vg-${vg.id}${n}`;
-    const n = vg.versatzX === undefined ? 5 : 6;
-    for (let i = 1; i < n; i += 1) {
-      out.push(auf(id(i), id(i + 1)));
-    }
-    // Frontlinie → Hinterland: startet zu; AP4-03 öffnet sie beim Linienfall
-    // (`frontLinie.hintenKanten`).
-    out.push(zu(`parados-${vg.id}`, id(1)));
-    // Hinterland → Home-Line.
-    out.push(auf(id(n), vg.id === "m" ? "home-graben" : `hb-${vg.id}`));
-  }
-  return out;
-}
-
 const navKanten: NavKante[] = [
-  // Spawns → Niemandsland
-  auf("spawn-w", "nm-w1"),
-  auf("spawn-m", "nm-m1"),
-  auf("spawn-e", "nm-e1"),
-  auf("spawn-m", "nm-w1"),
-  auf("spawn-m", "nm-e1"),
+  // Spawns → seitlich am Erdwall vorbei → Niemandsland
+  ...SPAWNS.flatMap((s) => [
+    auf(`spawn-${s.id}`, `aus-${s.id}1`),
+    auf(`aus-${s.id}1`, `aus-${s.id}2`),
+  ]),
+  auf("aus-w2", "nm-w1"),
+  auf("aus-m2", "nm-m1"),
+  auf("aus-m2", "nm-w1"),
+  auf("aus-m2", "nm-e1"),
+  auf("aus-e2", "nm-e1"),
   // Niemandsland-Bahnen → Alt-Frontlinie (quer begehbar) → weiter nach Süden
   auf("nm-w1", "alt-w"),
   auf("nm-m1", "alt-m"),
@@ -1034,8 +628,9 @@ const navKanten: NavKante[] = [
   // Niemandsland → die drei Anmarschpunkte vor der Linie. Bewusst KEINE
   // Querkante zwischen ihnen: die drei Bahnen bleiben getrennt, und der Raum
   // dazwischen kann Deckung tragen.
+  // Verstärkungs-Knoten: Sackgasse hinter dem Mauerrest, nur über nm-m2
+  // angebunden (eine Kante nach `vorfront` liefe durch den Mauerrest).
   auf("nm-m2", "reinforcement-front"),
-  auf("reinforcement-front", "vorfront"),
   auf("nm-w2", "vorfront-w"),
   auf("nm-m2", "vorfront"),
   auf("nm-e2", "vorfront-e"),
@@ -1059,24 +654,6 @@ const navKanten: NavKante[] = [
   auf("rl-b", "rl-3"),
   auf("rl-3", "rl-c"),
   auf("rl-c", "rl-4"),
-  // Laufgang → Parados-Mündungen: je über den Traversen-Durchgang direkt
-  // davor — nur dort führt eine gerade Linie sauber durch die Wandlücke.
-  ...VGS.map((vg) => auf(vg.paradosNachbar, `parados-${vg.id}`)),
-  // Verbindungsgräben (inkl. `hintenKanten` und Home-Anschluss)
-  ...vgKanten(),
-  // Home-Line
-  auf("home-graben", "home-ziel"),
-  auf("hb-w", "hrl-w"),
-  auf("home-ziel", "hrl-m"),
-  auf("hb-e", "hrl-e"),
-  auf("hrl-w", "hrl-a"),
-  auf("hrl-a", "hrl-m"),
-  auf("hrl-m", "hrl-b"),
-  auf("hrl-b", "hrl-e"),
-  auf("home-w", "hb-w"),
-  auf("home-e", "hb-e"),
-  auf("home-w", "hrl-w"),
-  auf("home-e", "hrl-e"),
 ];
 
 const navGraph: NavGraph = { knoten: navKnoten, kanten: navKanten };
@@ -1085,8 +662,18 @@ const navGraph: NavGraph = { knoten: navKnoten, kanten: navKanten };
 // Semantische Metadaten
 // ---------------------------------------------------------------------------
 
+/** Die Munitionskiste im Laufgang, zwischen zweiter Nische und Mitte. */
+const MUNITIONSKISTE: Vec3 = { x: -3, y: IN_GRABEN, z: LAUFGANG_Z };
+
+/** Feind-Spawnpunkte (= `feindAnmarsch` = `abschnitt.spawnPunkte`). */
+const FEIND_SPAWNS: Vec3[] = SPAWNS.map((s) => ({
+  x: s.x,
+  y: AUF_FELD,
+  z: SPAWN_Z,
+}));
+
 const meta: SektorMeta = {
-  // Lückenlose Z-Bänder über die volle Breite (Feindseite nach hinten).
+  // Lückenlose Z-Bänder über die volle Breite (Feindseite nach Süden).
   zonen: [
     {
       id: "feindseite",
@@ -1098,19 +685,13 @@ const meta: SektorMeta = {
     },
     {
       id: "frontlinie",
-      bounds: aabb(-GRENZE_X, FRONT_MIN_Z, GRENZE_X, FRONT_MAX_Z),
-    },
-    {
-      id: "hinterland",
-      bounds: aabb(-GRENZE_X, HINTER_MIN_Z, GRENZE_X, FRONT_MIN_Z),
-    },
-    {
-      id: "homeline",
-      bounds: aabb(-GRENZE_X, GRENZE_SUED, GRENZE_X, HOME_MAX_Z),
+      bounds: aabb(-GRENZE_X, GRENZE_SUED, GRENZE_X, FRONT_MAX_Z),
     },
   ],
   frontLinie: {
     id: "front",
+    // Feuergraben + Parados. Das Südende des Grabenstummels (z < 12) liegt
+    // bewusst außerhalb: wer dort steht, hält die Linie nicht.
     bounds: aabb(-GRENZE_X, FRONT_MIN_Z, GRENZE_X, FRONT_MAX_Z),
     parapetBreschen: BRESCHEN_FRONT,
     bauSlots: NISCHEN_X.slice(0, 3).map((x) => ({
@@ -1118,78 +699,24 @@ const meta: SektorMeta = {
       y: IN_GRABEN,
       z: NISCHE_Z,
     })),
-    // Depot im Laufgang hinter der zweiten Nische (aus der Schusslinie).
-    depot: { x: -3, y: IN_GRABEN, z: LAUFGANG_Z },
+    // Depot = die Munitionskiste im Laufgang (aus der Schusslinie).
+    depot: MUNITIONSKISTE,
     zielKnoten: "front-front",
+    // Nach dem Fall der Front: der Laufgang direkt hinter der „Pumpenstand"-
+    // Nische (x 7) — kein Engstellen-Knoten, damit der Gegner dort ankommt.
+    grabenZiel: "rl-3",
     reinfKnoten: "reinforcement-front",
     brescheZugang: { bresche: "bresche-front", davor: "vorfront" },
-    hintenKanten: VGS.map(
-      (vg) => [`parados-${vg.id}`, `vg-${vg.id}1`] as const,
-    ),
-  },
-  homeLinie: {
-    id: "home",
-    // Enger als das Zonen-Band (z −48…−30): der eigentliche Home-Graben
-    // (Brustwehr z −32 … Rückwand z −42,2). Die Unterstände dahinter zählen
-    // nicht als „Linie" (Druck / „gehalten" / Gegner-an-Linie).
-    bounds: aabb(
-      -GRENZE_X,
-      HOME_RUECK_AUSSEN,
-      GRENZE_X,
-      HOME_BW_Z0 + HOME_BW_DICKE,
-    ),
-    parapetBreschen: BRESCHEN_HOME,
-    bauSlots: [
-      { x: -8, y: IN_GRABEN, z: HOME_NISCHE_Z },
-      { x: 8, y: IN_GRABEN, z: HOME_NISCHE_Z },
-    ],
-    depot: { x: -5, y: IN_GRABEN, z: HOME_LAUFGANG_Z },
-    zielKnoten: "home-ziel",
-    reinfKnoten: "",
+    // HL-02: kein Hinterland mehr — es gibt keinen Rückweg, der öffnen könnte.
     hintenKanten: [],
   },
-  feindAnmarsch: [
-    { x: -18, y: AUF_FELD, z: 60 },
-    { x: 0, y: AUF_FELD, z: 61 },
-    { x: 18, y: AUF_FELD, z: 60 },
-  ],
-  homeZugaenge: [
-    { id: "mitte", pos: { x: 0, y: IN_GRABEN, z: HOME_LUECKE_Z } },
-    { id: "west", pos: { x: -HOME_FLANKE_X, y: IN_GRABEN, z: -39 } },
-    { id: "ost", pos: { x: HOME_FLANKE_X, y: IN_GRABEN, z: -39 } },
-  ],
+  feindAnmarsch: FEIND_SPAWNS,
   landmark: { x: -9, y: 0, z: 39 },
-  instandPunkte: [
-    {
-      linie: "front",
-      pos: { x: BRESCHEN_FRONT[0]!.x, y: IN_GRABEN, z: NISCHE_Z },
-    },
-    // Seitlich im Home-Laufgang — nicht mittig vor dem Unterstands-Schacht.
-    { linie: "home", pos: { x: 5, y: IN_GRABEN, z: HOME_LAUFGANG_Z } },
-  ],
   // Statische Orientierungs-Lichter für die Nacht (Petroleum-Laternen auf der
-  // Grabensohle bzw. dem Feld) — je Zone mindestens eins in Reichweite
-  // (Jank-Pass „Licht-Extreme": keine ganz dunkle Zone; y sitzt am Boden, keine
-  // schwebenden Glut-Klötze). Die drei Unterstände sind geschlossene Räume und
-  // brauchen je eins.
+  // Grabensohle bzw. dem Feld): Kiste, Nischen, Vorfeld. Die Helligkeit stimmt
+  // HL-02 Task 6 ab.
   lichter: [
-    { x: -8, y: IN_GRABEN, z: HOME_LAUFGANG_Z }, // Home-Laufgang West
-    { x: 8, y: IN_GRABEN, z: HOME_LAUFGANG_Z }, // Home-Laufgang Ost
-    { x: 0, y: IN_GRABEN, z: HOME_NISCHE_Z }, // Home-Nische Mitte (Ziel)
-    { x: -16, y: SOHLE - 2.3, z: -45.5 }, // Munitionslager (unter Tage)
-    { x: 0, y: SOHLE - 2.3, z: -45.5 }, // Verbandsplatz
-    { x: 16, y: SOHLE - 2.3, z: -45.5 }, // Feldkommandeur-Bunker
-    // Je Verbindungsgraben eins — aus `VGS` abgeleitet, damit `VG_ANZAHL`
-    // auch die Beleuchtung mitzieht (gerader Graben: auf der Mittellinie,
-    // gewundener: im versetzten Dog-Leg-Stück).
-    ...VGS.map((vg) => ({
-      x: vg.versatzX ?? vg.x,
-      y: IN_GRABEN,
-      z: vg.versatzX === undefined ? -14 : -5,
-    })),
-    { x: 28, y: 0.4, z: -16 }, // Hinterland-Ost-Flanke (Geschützstellung)
-    { x: -28, y: 0.4, z: 6 }, // Hinterland-West-Flanke
-    { x: -3, y: IN_GRABEN, z: LAUFGANG_Z }, // Feuergraben-Laufgang (Depot)
+    { x: -3, y: IN_GRABEN, z: LAUFGANG_Z }, // Laufgang an der Munitionskiste
     { x: -21, y: IN_GRABEN, z: NISCHE_Z }, // West-Nische (deckt „Panzerwrack" mit ab)
     { x: 14, y: IN_GRABEN, z: LAUFGANG_Z }, // Feuergraben Ost
     { x: -9, y: 8.4, z: 39 }, // Landmark-Turm (Leuchtkugel oben auf der Ruine)
@@ -1211,4 +738,62 @@ export const sektorGreybox: SektorData = {
   spawnPoints: meta.spielerSpawn,
   enemySpawnPoints: meta.feindAnmarsch,
   meta,
+};
+
+// ---------------------------------------------------------------------------
+// Der Abschnitt (HL-02): die spielrelevanten Plätze
+// ---------------------------------------------------------------------------
+
+/** Halbe Länge der Brüstungslinie je Nische (die Nischen sind 9 m breit). */
+const BRUESTUNG_HALB = 3.5;
+
+const NISCHEN: NischeDef[] = NISCHEN_X.map((x, i) => ({
+  id: `nische-${i + 1}`,
+  bruestungsLinie: {
+    a: { x: x - BRUESTUNG_HALB, y: BRUSTWEHR_OBERKANTE, z: BW_Z0 + BW_DICKE },
+    b: { x: x + BRUESTUNG_HALB, y: BRUSTWEHR_OBERKANTE, z: BW_Z0 + BW_DICKE },
+  },
+  // Feldseitig 1 m vor der Brustwehr-Außenkante, mittig vor der Nische.
+  kletterPunkt: { x, y: AUF_FELD, z: BW_Z0 + BW_DICKE + 1.0 },
+}));
+
+export const abschnitt: AbschnittDef = {
+  nischen: NISCHEN,
+  spawnPunkte: FEIND_SPAWNS,
+  // Feste Plätze für die Fundstellen (Leiche, Kiste, Tornister): im Laufgang,
+  // in den Nischen, am Ende des Grabenstummels und im Vorfeld — dort frei von
+  // Trichterrändern, Draht und Sap-Rampen.
+  fundKandidaten: [
+    { x: -27, y: IN_GRABEN, z: LAUFGANG_Z },
+    { x: -10.5, y: IN_GRABEN, z: LAUFGANG_Z },
+    { x: 10.5, y: IN_GRABEN, z: LAUFGANG_Z },
+    { x: 27, y: IN_GRABEN, z: LAUFGANG_Z },
+    { x: -25, y: IN_GRABEN, z: NISCHE_Z },
+    { x: -10, y: IN_GRABEN, z: NISCHE_Z },
+    { x: 4, y: IN_GRABEN, z: NISCHE_Z },
+    { x: 18, y: IN_GRABEN, z: NISCHE_Z },
+    { x: STUMMEL_X, y: IN_GRABEN, z: STUMMEL_ENDE_Z + 0.8 },
+    { x: -11, y: AUF_FELD, z: 30 },
+    { x: 12, y: AUF_FELD, z: 30.5 },
+    { x: -20, y: ALT_RINNE_SOHLE + 0.2, z: 44 },
+  ],
+  // Requisiten an den Wänden (Parados, Traversen-Flanken) und im Vorfeld.
+  requisitenKandidaten: [
+    { x: -24, y: IN_GRABEN, z: LG_Z0 + 0.4 },
+    { x: -9, y: IN_GRABEN, z: LG_Z0 + 0.4 },
+    { x: 5, y: IN_GRABEN, z: LG_Z0 + 0.4 },
+    { x: 19, y: IN_GRABEN, z: LG_Z0 + 0.4 },
+    { x: 29, y: IN_GRABEN, z: LG_Z0 + 0.4 },
+    { x: -16.9, y: IN_GRABEN, z: NISCHE_Z },
+    { x: 11.1, y: IN_GRABEN, z: NISCHE_Z },
+    { x: -20, y: AUF_FELD, z: 31 },
+    { x: 20, y: AUF_FELD, z: 40 },
+  ],
+  munitionskiste: MUNITIONSKISTE,
+  // Laufgang → Parados-Mündung → abgeschlossenes Südende des Stummels.
+  uebergangStrecke: [
+    { x: STUMMEL_X, y: IN_GRABEN, z: LAUFGANG_Z },
+    { x: STUMMEL_X, y: IN_GRABEN, z: (LG_Z0 + PARADOS_Z_AUSSEN) / 2 },
+    { x: STUMMEL_X, y: IN_GRABEN, z: STUMMEL_ENDE_Z + 0.6 },
+  ],
 };

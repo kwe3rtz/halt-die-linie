@@ -18,7 +18,7 @@ import { createSim, type InputCommand } from "./index";
 import { createRng } from "./rng";
 import type { NavGraph } from "./sektor";
 import { GEGNER_MISCHUNG, spawnIntervall, wellenGroesse } from "./wave";
-import { linieninfanterie } from "../data/gegner";
+import { schlurfer } from "../data/gegner";
 import { sektorGreybox } from "../data/sektor";
 
 const DT = 1 / 60;
@@ -50,7 +50,9 @@ describe("Wellen-Eskalation — Labyrinth-Durchsatz einer großen Welle", () => 
     knoten: sektorGreybox.meta.navGraph.knoten,
     kanten: sektorGreybox.meta.navGraph.kanten.map((k) => ({ ...k })),
   };
-  const spieler = { x: 0, y: -2.5, z: -20 }; // tief im Hinterland, außer Sicht der Anmarschroute
+  // Am Südende des Grabenstummels: hinter dem Parados, außer Sicht der
+  // Anmarschroute (HL-02 — ein Hinterland gibt es nicht mehr).
+  const spieler = { x: 0, y: -2.5, z: 10 };
 
   /**
    * Lässt `anzahl` Gegner im Welle-5-Takt anmarschieren; liefert die
@@ -66,7 +68,7 @@ describe("Wellen-Eskalation — Labyrinth-Durchsatz einer großen Welle", () => 
       graph,
       verloren: new Set<string>(),
       frontZiel: sektorGreybox.meta.frontLinie.zielKnoten,
-      homeZiel: sektorGreybox.meta.homeLinie.zielKnoten,
+      grabenZiel: sektorGreybox.meta.frontLinie.grabenZiel,
       reinfKnoten: sektorGreybox.meta.frontLinie.reinfKnoten,
       onDespawn: (e: EnemyEntity) => despawned.push(e.id),
     };
@@ -87,7 +89,7 @@ describe("Wellen-Eskalation — Labyrinth-Durchsatz einer großen Welle", () => 
         if (p) {
           list.push(
             spawnEnemy(
-              linieninfanterie,
+              schlurfer,
               id,
               p,
               1,
@@ -264,7 +266,7 @@ describe("Wellen-Eskalation — ganzer Einsatz mit idealisiertem Schützen (Seed
         0.1 * gesehen.size,
       );
     }
-    expect(klassen.get(linieninfanterie.id) ?? 0).toBeGreaterThanOrEqual(
+    expect(klassen.get(schlurfer.id) ?? 0).toBeGreaterThanOrEqual(
       0.4 * gesehen.size,
     );
   });

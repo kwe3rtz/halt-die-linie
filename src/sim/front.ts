@@ -1,4 +1,4 @@
-// Frontlinie & Home-Line: Besitz, Bresche, Fall (AP4-03, auf eine Linie
+// Frontlinie: Besitz, Bresche, Fall (AP4-03, auf eine Linie
 // reduziert in AP6-02). Eine Zustandsmaschine je Linie über die Geometrie/Meta
 // aus `src/data/sektor.ts`. Reine, in-place fortgeschriebene Logik — kein
 // Babylon, kein Math.random, Zeit nur als `dt` (goldene Regel).
@@ -9,9 +9,8 @@
 // per `onVerloren`-Callback — dort hängt die Sim das AP4-02-Verhalten an
 // (Nav-Kanten nach hinten öffnen, Infiltrations-Spawn, Depot als verloren).
 //
-// Der Nacht-Sektor hat genau zwei Linien: die Frontlinie und die (befestigte)
-// Home-Line. `updateFront` schreibt jeweils eine Linie fort — die Sim ruft es
-// zweimal auf. Die „gehalten solange ein Spieler in den Linien-Bounds steht"-
+// Der Grabenabschnitt hat genau eine Linie, die Frontlinie (die Home-Line ist
+// seit HL-02 geparkt, design.md §17). `updateFront` schreibt sie fort. Die „gehalten solange ein Spieler in den Linien-Bounds steht"-
 // Logik ist bewusst noch die einfache Variante (AP6-01 TODO 2); der Umbau auf
 // einen Druck-Radius ist AP6-02b.
 import type { Vec3 } from "./math";
@@ -53,8 +52,8 @@ export interface LinienFront {
    * zurück Richtung `stabil` bei `T3_ERHOLUNG`. Nie aus `verloren`.
    */
   ruheTimer: number;
-  /** Depot der Linie verloren — Uhr-Effekt in AP4-04. */
-  depotVerloren: boolean;
+  // HL-02: kein `depotVerloren` mehr — die Kiste bleibt auch nach dem Fall der
+  // Front nutzbar (einzige Munitionsquelle); die Brüstung kommt in HL-06.
 }
 
 // --- Schwellen / Zeiten: PLATZHALTER (Spieltest — Ticket „Offene Rückfragen"). --
@@ -84,7 +83,7 @@ const BRESCHE_SPIELER_RADIUS = 3.5;
 /** Kontext, den `updateFront` je Tick für **eine** Linie bekommt. */
 export interface FrontKontext {
   enemies: readonly EnemyEntity[];
-  /** Die Linien-Geometrie (Frontlinie **oder** Home-Line — dieselbe Maschine). */
+  /** Die Linien-Geometrie (die Frontlinie). */
   linie: FrontLinie;
   /** Positionen lebender Spieler (solo: eine, oder leer im Tod). */
   spielerPositionen: readonly Vec3[];
@@ -94,13 +93,9 @@ export interface FrontKontext {
 
 /**
  * Baut den Anfangszustand einer Linie (`stabil`, Breschen heil) aus ihrer Meta.
- * `brescheHpFaktor > 1` = befestigt (die Home-Line startet so, AP4-04).
  */
-export function createFrontState(
-  linie: FrontLinie,
-  brescheHpFaktor = 1,
-): LinienFront {
-  const hp = BRESCHE_MAX_HP * brescheHpFaktor;
+export function createFrontState(linie: FrontLinie): LinienFront {
+  const hp = BRESCHE_MAX_HP;
   return {
     id: linie.id,
     zustand: "stabil",
@@ -114,7 +109,6 @@ export function createFrontState(
     angriffTimer: 0,
     verlorenTimer: 0,
     ruheTimer: 0,
-    depotVerloren: false,
   };
 }
 
@@ -124,7 +118,8 @@ function abstandXZ(a: Vec3, b: Vec3): number {
 
 /**
  * Schreibt **eine** Linie um `dt` fort. Mutiert `f` in-place.
- * `verloren` ist ein Endzustand — nur `rueckerobern` (Sim-Eingang) holt da raus.
+ * `verloren` ist ein Endzustand — nur der Testeingang `_setLinieVerloren` setzt
+ * die Linie zurück (Rückeroberung seit HL-02 geparkt).
  */
 export function updateFront(
   f: LinienFront,
@@ -203,7 +198,6 @@ export function updateFront(
     f.verlorenTimer = 0;
   } else if (f.zustand === "gebrochen" && f.verlorenTimer >= T2_VERLOREN) {
     f.zustand = "verloren";
-    f.depotVerloren = true;
     for (const b of f.breschen) {
       b.offen = true;
     }

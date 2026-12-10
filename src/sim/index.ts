@@ -35,12 +35,8 @@ import {
   type EnemyZustand,
   type NavKontext,
 } from "./enemies";
-import { imSichtkegel } from "./navgraph";
 import type { FrontLinie, NavGraph, SektorData } from "./sektor";
 import {
-  inBoundsXZ,
-  zoneAt,
-  frontLinieAt,
   brescheTag,
   naechstesDepot,
   pruefeSektorMeta,
@@ -56,7 +52,6 @@ import {
   createEinsatzState,
   entscheide,
   updateEinsatz,
-  zermuerbungProKill,
   type EinsatzPhase,
   type EinsatzErgebnis,
   type EinsatzState,
@@ -84,15 +79,14 @@ export type {
   ZonenId,
   ZonenEintrag,
   FrontLinie,
-  HomeZugang,
   SektorMeta,
   SektorData,
   NavKnoten,
   NavKante,
   NavGraph,
 } from "./sektor";
-export { zoneAt, frontLinieAt, inBoundsXZ, brescheTag } from "./sektor";
-export { kuerzesterPfad, naechsterKnoten, imSichtkegel } from "./navgraph";
+export { zoneAt, inBoundsXZ, brescheTag } from "./sektor";
+export { kuerzesterPfad, naechsterKnoten } from "./navgraph";
 export type { LinienZustand, LinienFront, BreschenZustand } from "./front";
 export type { EinsatzPhase, EinsatzErgebnis, EinsatzWahl } from "./einsatz";
 
@@ -150,18 +144,8 @@ export interface SimState {
     breschen: readonly boolean[];
   }[];
   /**
-   * Die Home-Line (AP4-04) — gleiche Form wie `front`, als Ein-Element-Liste.
-   * Leer ohne Sektor-Meta. `verloren` = Einsatz verloren.
-   */
-  home: readonly {
-    id: string;
-    zustand: LinienZustand;
-    breschenOffen: number;
-    breschen: readonly boolean[];
-  }[];
-  /**
    * Einsatzbogen (AP4-04): Phase, Finale-Countdown, Ergebnis. Ohne Sektor-Meta
-   * bleibt der Einsatz im `aufbau` (die Uhr braucht die Zonen).
+   * bleibt der Einsatz im `aufbau`.
    */
   einsatz: {
     phase: EinsatzPhase;
@@ -247,14 +231,6 @@ export interface Sim {
    */
   _setKanteOffen: (von: string, nach: string, offen: boolean) => void;
   /**
-   * AP4-03: eine verlorene Linie zurückerobern — nur wenn gerade **kein
-   * Gegner** an der Linie steht. Setzt `verloren → gebrochen`, schließt die
-   * Nav-Kanten nach hinten wieder und macht das Depot wieder verfügbar.
-   * Kosten / KI-Trupp kommen mit der Nachschub-Ökonomie (späteres Paket).
-   * Kein automatisches Zurückflippen. `linieId` = `"front"` | `"home"`.
-   */
-  rueckerobern: (linieId: string) => void;
-  /**
    * AP4-04: Spieler-Entscheidung nach „Entsatz eingetroffen" (`einsatz.phase
    * === "finale"`, `ergebnis === "gewonnen"`). `extrahieren` beendet den Einsatz,
    * `verlaengern` startet einen weiteren, kürzeren Countdown mit härteren
@@ -263,10 +239,10 @@ export interface Sim {
   entscheide: (wahl: EinsatzWahl) => void;
   /**
    * Testeingang (dünn über der AP4-03-Zustandsmaschine): erzwingt für die
-   * Frontlinie (`"front"`) oder die Home-Line (`"home"`) direkt den
-   * End-/Ausgangszustand. `true` = `verloren`, `false` = zurück auf `stabil`.
+   * Frontlinie (`"front"`) direkt den End-/Ausgangszustand. `true` =
+   * `verloren`, `false` = zurück auf `stabil`.
    */
-  _setLinieVerloren: (linie: "front" | "home", verloren: boolean) => void;
+  _setLinieVerloren: (linie: "front", verloren: boolean) => void;
   /**
    * AP4-04-Testeingang: der Trupp ist ausgeschaltet (Koop-Verlustbedingung;
    * solo respawnt der Spieler ewig). Setzt den Einsatz auf `verloren`.
@@ -293,7 +269,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-/** Eingefrorene HUD/Render-Sicht auf eine Linie (Front oder Home, AP4-03/04). */
+/** Eingefrorene HUD/Render-Sicht auf eine Linie (AP4-03). */
 function linieView(f: LinienFront) {
   return Object.freeze({
     id: f.id,
@@ -324,8 +300,8 @@ export interface SimOptions {
   /** Wave-Director aktivieren (im echten Spiel an; Tests opten ein). */
   waves?: boolean;
   /**
-   * Start-Angriffskraft (Uhr). Default `START_ANGRIFFSKRAFT`. Tests setzen sie
-   * klein, um das Finale schnell zu erreichen.
+   * Start-Angriffskraft (= Spawn-Budget). Default `START_ANGRIFFSKRAFT` aus
+   * `src/data`. Tests setzen sie klein, um das Finale schnell zu erreichen.
    */
   startAngriffskraft?: number;
 }
@@ -374,12 +350,11 @@ export function createSim(
   // Eigene Graph-Kopie: die Kanten-Offen-Flags sind pro Sim veränderlich, die
   // exportierte `sektorGreybox` darf nicht mutiert werden.
   const sektorMeta = (level as Partial<SektorData>).meta;
-  // Audit N2: genau eine wohlgeformte Front- + Home-Linie beim Laden erzwingen.
+  // Audit N2: genau eine wohlgeformte Frontlinie beim Laden erzwingen.
   if (sektorMeta) {
     pruefeSektorMeta(sektorMeta);
   }
   const frontMeta: FrontLinie | undefined = sektorMeta?.frontLinie;
-  const homeMeta: FrontLinie | undefined = sektorMeta?.homeLinie;
   const navGraph: NavGraph | undefined = sektorMeta
     ? {
         knoten: sektorMeta.navGraph.knoten,
@@ -391,31 +366,26 @@ export function createSim(
   const frontLinieState: LinienFront | undefined = frontMeta
     ? createFrontState(frontMeta)
     : undefined;
-  // Home-Line über dieselbe Maschine, aber befestigt (AP4-04).
-  const HOME_BRESCHE_FAKTOR = 2.5;
-  const homeLinieState: LinienFront | undefined = homeMeta
-    ? createFrontState(homeMeta, HOME_BRESCHE_FAKTOR)
-    : undefined;
-  const linien: readonly FrontLinie[] =
-    frontMeta && homeMeta ? [frontMeta, homeMeta] : [];
+  const linien: readonly FrontLinie[] = frontMeta ? [frontMeta] : [];
   const linieMeta = (id: string): FrontLinie | undefined =>
     linien.find((l) => l.id === id);
   // Einsatzbogen (AP4-04). Ohne Sektor-Meta bleibt der Einsatz im `aufbau`.
   const einsatzState: EinsatzState = createEinsatzState();
   let truppAus = false;
   const navKontext: NavKontext | undefined =
-    navGraph && frontMeta && homeMeta
+    navGraph && frontMeta
       ? {
           graph: navGraph,
           verloren: verloreneLinien,
           // Ziel-Nav-Knoten aus den Linien-Metadaten (Audit H2): solange die
           // Frontlinie hält, laufen die Gegner auf `frontZiel`; fällt sie,
-          // fluten sie zu `homeZiel`. `reinfKnoten` = verdeckter Reloc-Knoten.
+          // fluten sie in den Laufgang (`grabenZiel`, HL-02).
+          // `reinfKnoten` = verdeckter Reloc-Knoten.
           frontZiel: frontMeta.zielKnoten,
-          homeZiel: homeMeta.zielKnoten,
+          grabenZiel: frontMeta.grabenZiel,
           reinfKnoten: frontMeta.reinfKnoten,
           // Watchdog-Despawn (AP4-06): der Gegner war nie zu erreichen — seine
-          // Angriffskraft geht an den Director zurück, kein Nachschub, keine Uhr.
+          // Angriffskraft geht an den Director zurück, kein Nachschub.
           onDespawn: () => {
             wave.angriffskraft = Math.min(
               angriffskraftMax,
@@ -460,21 +430,13 @@ export function createSim(
     }
   };
 
-  // AP4-03: Übergang nach `verloren` verdrahtet das AP4-02-Verhalten (die
-  // Home-Line hat keine `hintenKanten` → der Kanten-Loop läuft leer).
+  // AP4-03: Übergang nach `verloren` verdrahtet das AP4-02-Verhalten.
   const onLinieVerloren = (id: string): void => {
     setLinieVerloren(id, true);
   };
 
-  const linieState = (id: string): LinienFront | undefined => {
-    if (frontLinieState?.id === id) {
-      return frontLinieState;
-    }
-    if (homeLinieState?.id === id) {
-      return homeLinieState;
-    }
-    return undefined;
-  };
+  const linieState = (id: string): LinienFront | undefined =>
+    frontLinieState?.id === id ? frontLinieState : undefined;
 
   // Welche Bresche (Index) hängt am Nav-Zugang der Linie? Die Kante ins
   // Niemandsland öffnet nur für genau diese Bresche (AP4-06, Audit M7) — die
@@ -514,10 +476,8 @@ export function createSim(
   // nach jedem `updateFront` und nach den direkten Zustandsänderungen, damit
   // Kollision und Nav nie auseinanderlaufen.
   const syncBreschen = (): void => {
-    for (const f of [frontLinieState, homeLinieState]) {
-      if (!f) {
-        continue;
-      }
+    const f = frontLinieState;
+    if (f) {
       f.breschen.forEach((b, i) =>
         setKolliderAktiv(world, brescheTag(f.id, i), !b.offen),
       );
@@ -529,40 +489,15 @@ export function createSim(
     }
   };
 
-  const linieBesetzt = (id: string): boolean => {
-    const meta = linieMeta(id);
-    if (!meta) {
-      return false;
-    }
-    return enemies.some(
-      (e) => e.zustand !== "tot" && inBoundsXZ(meta.bounds, e.pos),
-    );
-  };
-
-  const rueckerobern = (linieId: string): void => {
-    const f = linieState(linieId);
-    if (!f || f.zustand !== "verloren" || linieBesetzt(linieId)) {
-      return;
-    }
-    f.zustand = "gebrochen";
-    f.verlorenTimer = 0;
-    f.ruheTimer = 0;
-    f.depotVerloren = false;
-    setLinieVerloren(linieId, false);
-    syncBreschen();
-  };
-
   const forceLinieVerloren = (id: string, verloren: boolean): void => {
     const f = linieState(id);
     if (f && verloren) {
       f.zustand = "verloren";
-      f.depotVerloren = true;
       for (const b of f.breschen) {
         b.offen = true;
       }
     } else if (f) {
       f.zustand = "stabil";
-      f.depotVerloren = false;
       f.druck = 0;
       f.angriffTimer = 0;
       f.verlorenTimer = 0;
@@ -582,7 +517,7 @@ export function createSim(
     hpFaktor = 1,
     linie?: string,
   ): void => {
-    const def = gegnerDefs[defId];
+    const def = gegnerDefs.find((d) => d.id === defId);
     if (!def) {
       return;
     }
@@ -590,18 +525,15 @@ export function createSim(
     // mehr, AP6-02); ohne Sektor-Meta bleibt die Zuweisung leer.
     const a = linie ?? frontMeta?.id ?? "";
     let p = pos;
-    // Infiltration: verlorene Linie → verdeckter Verstärkungs-Knoten, aber nie
-    // im Hinterland im Sichtkegel des Spielers.
+    // Infiltration: verlorene Linie → verdeckter Verstärkungs-Knoten. Der
+    // Knoten liegt per Daten verdeckt im Niemandsland (feindseitig hinter
+    // dem Mauerrest, von keiner Nische aus sichtbar — `src/data/sektor.ts`);
+    // die alte Hinterland-Sichtkegel-Sperre ist mit dem Hinterland geparkt
+    // (HL-02) — sie griff für diesen Knoten nie.
     const reinf = linieMeta(a)?.reinfKnoten;
     if (a !== "" && verloreneLinien.has(a) && navGraph && reinf) {
       const rk = navGraph.knoten.find((k) => k.id === reinf);
-      if (
-        rk &&
-        !(
-          rk.zone === "hinterland" &&
-          imSichtkegel(player.pos, player.yaw, rk.pos)
-        )
-      ) {
+      if (rk) {
         p = rk.pos;
       }
     }
@@ -737,22 +669,8 @@ export function createSim(
           ) {
             toedlich = true;
             nachschub += NACHSCHUB_PRO_KILL;
-            // Die Uhr (AP4-04): der Tod zermürbt die Angriffskraft, je weiter
-            // vorn desto mehr. Eine schon verlorene Frontlinie zählt wie
-            // offenes Feld.
-            if (sektorMeta) {
-              const zone = zoneAt(sektorMeta, getroffen.pos);
-              const aId =
-                zone === "frontlinie"
-                  ? frontLinieAt(sektorMeta, getroffen.pos)
-                  : null;
-              const verloren =
-                aId !== null && linieState(aId)?.zustand === "verloren";
-              wave.angriffskraft = Math.max(
-                0,
-                wave.angriffskraft - zermuerbungProKill(zone, verloren),
-              );
-            }
+            // Kills zermürben die Angriffskraft nicht (Zermürbungs-Uhr seit
+            // HL-02 geparkt, design.md §17) — sie sinkt nur je Spawn.
           }
         }
         lastShot = Object.freeze({
@@ -780,24 +698,14 @@ export function createSim(
       navKontext,
     );
 
-    // Frontlinie + Home-Line (AP4-03/04): Druck, Breschen, stabil→…→verloren.
-    if (frontMeta && homeMeta && frontLinieState && homeLinieState) {
+    // Frontlinie (AP4-03): Druck, Breschen, stabil→…→verloren.
+    if (frontMeta && frontLinieState) {
       const spielerPositionen: Vec3[] = combat.tot ? [] : [player.pos];
       updateFront(
         frontLinieState,
         {
           enemies,
           linie: frontMeta,
-          spielerPositionen,
-          onVerloren: onLinieVerloren,
-        },
-        dt,
-      );
-      updateFront(
-        homeLinieState,
-        {
-          enemies,
-          linie: homeMeta,
           spielerPositionen,
           onVerloren: onLinieVerloren,
         },
@@ -826,16 +734,11 @@ export function createSim(
 
     // Munitionsdepot in Reichweite (AP5-02)? Nur lebendig — nach den Gegner-
     // Treffern dieses Ticks geprüft, damit HUD-Hinweis und Tod nie zusammen
-    // stehen. Eine gefallene Linie hat ihr Depot verloren (`depotVerloren`,
-    // KONZEPT.md §3 „die Uhr"); `rueckerobern` gibt es zurück.
+    // stehen. HL-02: Kiste bleibt, Brüstung kommt in HL-06 — auch nach dem
+    // Fall der Front füllt die Kiste auf (einzige Munitionsquelle).
     depotInReichweite = combat.tot
       ? null
-      : naechstesDepot(
-          linien,
-          player.pos,
-          DEPOT_REICHWEITE,
-          (id) => linieState(id)?.depotVerloren === false,
-        );
+      : naechstesDepot(linien, player.pos, DEPOT_REICHWEITE);
 
     // Finale-Entscheidung als Eingabe-Kommando (AP4-06, Audit H4): nach
     // „Entsatz eingetroffen" beendet `interact` (E) den Einsatz, `ability` (Q)
@@ -864,7 +767,7 @@ export function createSim(
       weapon.reserve = weaponDef.reserve;
     }
 
-    // Einsatzbogen (AP4-04): aufbau → wellen → finale → vorbei + die Uhr.
+    // Einsatzbogen (AP4-04): aufbau → wellen → finale → vorbei.
     if (sektorMeta) {
       updateEinsatz(
         einsatzState,
@@ -872,7 +775,6 @@ export function createSim(
           wavePhase: wave.phase,
           angriffskraftGebrochen: wave.angriffskraft <= 0,
           spawnQueueLeer: wave.spawnQueue.length === 0,
-          homeVerloren: homeLinieState?.zustand === "verloren",
           truppAus,
         },
         dt,
@@ -930,7 +832,6 @@ export function createSim(
       }),
       // Als Ein-Element-Liste (genau eine Linie) — leer ohne Sektor-Meta.
       front: Object.freeze(frontLinieState ? [linieView(frontLinieState)] : []),
-      home: Object.freeze(homeLinieState ? [linieView(homeLinieState)] : []),
       einsatz: Object.freeze({
         phase: einsatzState.phase,
         finaleRest: einsatzState.finaleRest,
@@ -945,7 +846,6 @@ export function createSim(
     applyDamage: (menge, quelle) => applyDamage(combat, menge, quelle),
     spawnEnemy: (defId, pos, linie) => spawnEnemyById(defId, pos, 1, linie),
     _setKanteOffen: setKanteOffen,
-    rueckerobern,
     entscheide: (wahl) => entscheide(einsatzState, wahl),
     _setLinieVerloren: forceLinieVerloren,
     _setTruppAus: (aus) => {
