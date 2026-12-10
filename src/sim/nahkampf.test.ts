@@ -373,7 +373,10 @@ describe("Regeln Nachladen, Sprint, Schlag (Spieltest 10.12.)", () => {
     vor?: boolean;
     nahkampf?: boolean;
   }): InputCommand {
-    const c = command({ fire: teile.fire, nahkampf: teile.nahkampf });
+    const c = command({
+      fire: teile.fire ?? false,
+      nahkampf: teile.nahkampf ?? false,
+    });
     return {
       ...c,
       move: { x: 0, y: teile.vor ? 1 : 0 },
