@@ -33,11 +33,13 @@ export const OBERFLAECHE = 0;
  */
 export const GRABEN_SOHLE = -2.7;
 /**
- * Feuertritt-Bank: −0,90, über **vier** flache Stufen à 0,45 m von der Sohle
- * (jede < `STEP_HEIGHT`). Auge auf der Bank = −0,90 + 1,6 = +0,70 = exakt
- * Kronenhöhe → über die Kimme schießbar, Kopf gedeckt.
+ * Feuertritt-Bank: −0,80, über **vier** flache Stufen à 0,475 m von der Sohle
+ * (jede < `STEP_HEIGHT` 0,5). Auge auf der Bank = −0,80 + 1,6 = +0,80, also
+ * 10 cm über der Kronenhöhe 0,70 → freier Blick über die Kimme.
+ * Spieltest Maximilian (10.12.): „ein kleines Stück höher" (vorher −0,90,
+ * Auge genau auf Kronenhöhe).
  */
-export const FEUERTRITT_OBERKANTE = -0.9;
+export const FEUERTRITT_OBERKANTE = -0.8;
 /**
  * Oberkante der **Erd-Brustwehr** (ohne Sandsack-Krone). 0,58 > `STEP_HEIGHT`
  * (0,5) über der Feld-/Niemandsland-Oberfläche → die Krone ist keine

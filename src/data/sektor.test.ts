@@ -163,7 +163,7 @@ describe("Grabenabschnitt (HL-02)", () => {
 
   /**
    * Augen: auf jedem Laufgang-Knoten (y + 1,6) und auf dem Feuertritt jeder
-   * Nische — dort liegt das Auge auf Kronenhöhe und sieht über die Brust-
+   * Nische — dort liegt das Auge 10 cm über der Kronenhöhe und sieht über die Brust-
    * wehr. Je Nische zwei Standplätze links/rechts der Lücke (Sap/Bresche).
    */
   const augen = (): { name: string; p: Vec3 }[] => [
@@ -204,8 +204,11 @@ describe("Grabenabschnitt (HL-02)", () => {
 
   it("kein Spawnpunkt ist vom Laufgang aus sichtbar", () => {
     expect(augen().length).toBeGreaterThanOrEqual(7 + 8);
-    // Gegenprobe: das Feuertritt-Auge liegt wirklich auf Kronenhöhe.
-    expect(FEUERTRITT_OBERKANTE + PLAYER_EYE).toBeCloseTo(PARAPET_OBERKANTE, 6);
+    // Gegenprobe: das Feuertritt-Auge liegt 10 cm über der Kronenhöhe.
+    expect(FEUERTRITT_OBERKANTE + PLAYER_EYE).toBeCloseTo(
+      PARAPET_OBERKANTE + 0.1,
+      6,
+    );
     expect(abschnitt.spawnPunkte.flatMap(werSieht)).toEqual([]);
   });
 

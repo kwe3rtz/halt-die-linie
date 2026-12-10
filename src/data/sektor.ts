@@ -12,7 +12,7 @@
 //    laufende begehbare Alt-Frontlinie, zwei Sap-Rampen in den Graben.
 //  - **Feuergraben (z 15,6…26)** — gezähnt: 4 Feuernischen, 3 Erd-Traversen
 //    dazwischen, durchgehender Laufgang mit der Munitionskiste. Sohle −2,7 ·
-//    Feuertritt −0,90 (4 Stufen) · Brustwehr 0,58 + Sandsack-Krone 0,70. Zwei
+//    Feuertritt −0,80 (4 Stufen) · Brustwehr 0,58 + Sandsack-Krone 0,70. Zwei
 //    Bresche-Punkte („Pumpenstand" x 7 mit Nav-Knoten, „Panzerwrack" x −21).
 //  - **Parados** durchgehend, nur eine Mündung: ein kurzer, am Ende
 //    abgeschlossener Verbindungsgraben-Stummel (der Weg zum Übergang, HL-08).
@@ -132,7 +132,7 @@ const SAP_LAENGE = 6.5; // Rampe Feld → Sohle, nördlich der Brustwehr
 /**
  * Drei Spawnplätze hinter je einem Erdwall (2,4 m hoch, 8 m breit). Der Wall
  * steht 1,7…2,9 m vor dem Spawn — so deckt er auch die schrägen Sichtlinien
- * vom äußersten Feuertritt (Auge auf Kronenhöhe). Die Toten treten seitlich
+ * vom äußersten Feuertritt (Auge 10 cm über Kronenhöhe). Die Toten treten seitlich
  * hinter dem Wall hervor (`aus` = Richtung, in die der Ausgang liegt).
  */
 const SPAWN_Z = 61.5;
