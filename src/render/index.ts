@@ -7,7 +7,6 @@ import {
   DirectionalLight,
   DynamicTexture,
   Engine,
-  FreeCamera,
   HemisphericLight,
   Mesh,
   MeshBuilder,
@@ -29,6 +28,7 @@ import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
 import { NACHT, type Rgb } from "./nachtlicht";
+import { erzeugeSpielerKamera, richteKamera } from "./kamera";
 import { sichtfeldRad } from "./sichtfeld";
 import {
   bildschirmRuck,
@@ -169,7 +169,7 @@ export function createRenderer(
   sun.intensity = NACHT.mondIntensitaet;
   sun.diffuse = farbe3(NACHT.mondFarbe);
 
-  const camera = new FreeCamera("player", new Vector3(0, EYE_HEIGHT, 0), scene);
+  const camera = erzeugeSpielerKamera(scene, EYE_HEIGHT);
   camera.minZ = 0.1;
   camera.fov = 1.15;
 
@@ -916,8 +916,9 @@ export function createRenderer(
       // Der Kamerastoß kommt additiv nach oben dazu (Sim-Pitch bleibt unberührt),
       // die Summe ist auf das Pitch-Limit der Sim geklemmt (kein Überschlag).
       const stoss = schussEffekt.stoss(now);
-      camera.rotation.set(
-        -pitchMitStoss(
+      richteKamera(
+        camera,
+        pitchMitStoss(
           lerp(prev.pitch, curr.pitch, t),
           stoss.pitch,
           PITCH_LIMIT,
