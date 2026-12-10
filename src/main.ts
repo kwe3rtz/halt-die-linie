@@ -1,5 +1,6 @@
 // Einstiegspunkt: verdrahtet Input -> Loop -> Sim -> Renderer + HUD + Debug-Overlay
-// + Audio (AP4-05). Kompass und Lagekarte sind geparkt (HL-01).
+// + Audio (AP4-05) + Pause-Menü mit Einstellungen (#38). Kompass und Lagekarte
+// sind geparkt (HL-01).
 // Die Sektor-Daten sind die eine Quelle für Sim-Collider und Render-Meshes.
 import { abschnitt, sektorGreybox } from "./data/sektor";
 import { createInput } from "./input";
@@ -8,10 +9,26 @@ import { createRenderer } from "./render";
 import { createSim, type SimState } from "./sim";
 import { createDebugOverlay } from "./ui/debug";
 import { createHud } from "./ui/hud";
+import {
+  createMenue,
+  ladeEinstellungen,
+  speichereEinstellungen,
+} from "./ui/einstellungen";
+import { verbindePause, type PauseSteuerung } from "./ui/pause";
+import type { Einstellungen } from "./data/einstellungen";
 import { createAudio } from "./audio";
 import { startwaffe } from "./startwaffe";
 
 const SEED = 1;
+
+/** `localStorage` kann schon beim Zugriff werfen (gesperrte Cookies). */
+function holeSpeicher(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 function starteSektor(el: HTMLCanvasElement): void {
   // Der Wave-Director spawnt die Gegner (Spawnpunkte aus dem Sektor).
@@ -27,6 +44,24 @@ function starteSektor(el: HTMLCanvasElement): void {
   const overlay = createDebugOverlay();
   const hud = createHud();
   const audio = createAudio();
+
+  // Einstellungen (#38): laden, anwenden, bei jeder Änderung speichern.
+  const speicher = holeSpeicher();
+  const anwenden = (e: Einstellungen): void => {
+    input.setBlick(e.empfindlichkeit, e.yUmkehren);
+    audio.setLautstaerke(e.lautstaerke);
+    renderer.setSichtfeld(e.sichtfeldGrad);
+  };
+  const einstellungen = ladeEinstellungen(speicher);
+  anwenden(einstellungen);
+  let pause: PauseSteuerung | null = null;
+  const menue = createMenue(document.body, einstellungen, {
+    onAendern: (e) => {
+      anwenden(e);
+      speichereEinstellungen(speicher, e);
+    },
+    onWeiter: () => pause?.weiter(),
+  });
 
   // Peilziel fürs Audio-Panning: die Munitionskiste im Laufgang (HL-02).
   const kistePos = abschnitt.munitionskiste;
@@ -72,7 +107,22 @@ function starteSektor(el: HTMLCanvasElement): void {
 
   loop.start();
 
+  // Pause = kein Pointer-Lock (Esc). Ein Klick auf den Canvas fängt die Maus
+  // weiterhin direkt (Input-Layer), das Menü folgt dem Lock-Wechsel.
+  pause = verbindePause({
+    istGesperrt: () => document.pointerLockElement === el,
+    sperren: () => el.requestPointerLock(),
+    aufSperrwechsel: (cb) => {
+      document.addEventListener("pointerlockchange", cb);
+      return () => document.removeEventListener("pointerlockchange", cb);
+    },
+    loop,
+    menue,
+  });
+
   window.addEventListener("beforeunload", () => {
+    pause?.dispose();
+    menue.dispose();
     loop.stop();
     input.dispose();
     renderer.dispose();

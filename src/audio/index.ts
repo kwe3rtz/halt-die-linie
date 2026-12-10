@@ -119,6 +119,11 @@ export interface Audio {
     kistePos: { x: number; z: number },
   ): void;
   setStumm(stumm: boolean): void;
+  /**
+   * Gesamtlautstärke 0..1 (#38): Bus-Gain = `BUS_GAIN · wert`. Wird gemerkt
+   * und gilt auch für einen Bus, der erst beim ersten Ton entsteht.
+   */
+  setLautstaerke(wert: number): void;
   dispose(): void;
 }
 
@@ -134,6 +139,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
 
   let ctx: AudioContext | null = null;
   let stumm = false;
+  let lautstaerke = 1;
 
   // Kleiner Stumm-Indikator (nur sichtbar wenn stumm).
   const badge = doc.createElement("div");
@@ -197,7 +203,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
   const holeBus = (ac: AudioContext): AudioNode => {
     if (!bus || busCtx !== ac) {
       const gain = ac.createGain();
-      gain.gain.value = BUS_GAIN;
+      gain.gain.value = BUS_GAIN * lautstaerke;
       const kompressor = ac.createDynamicsCompressor();
       gain.connect(kompressor).connect(ac.destination);
       bus = gain;
@@ -356,6 +362,12 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     setStumm: (next) => {
       stumm = next;
       badge.hidden = !next;
+    },
+    setLautstaerke: (wert) => {
+      lautstaerke = Number.isFinite(wert) ? Math.max(0, Math.min(1, wert)) : 1;
+      if (bus) {
+        bus.gain.value = BUS_GAIN * lautstaerke;
+      }
     },
     dispose: () => {
       win.removeEventListener("keydown", onKeyDown);

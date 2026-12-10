@@ -81,6 +81,8 @@ export interface Renderer {
     alpha: number,
     ereignisse: readonly SimEreignis[],
   ): void;
+  /** Vertikales Sichtfeld in Grad (#38). */
+  setSichtfeld(grad: number): void;
   dispose(): void;
 }
 
@@ -784,6 +786,9 @@ export function createRenderer(
   let lastTick = -1;
 
   return {
+    setSichtfeld: (grad) => {
+      camera.fov = (grad * Math.PI) / 180;
+    },
     sync: (state, alpha, ereignisse) => {
       const incoming = toSnapshot(state);
       if (curr === null || state.tick !== lastTick) {
