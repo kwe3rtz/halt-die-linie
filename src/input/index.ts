@@ -18,7 +18,8 @@ export type InputAction =
   | "interact"
   | "ability"
   | "jump"
-  | "reload";
+  | "reload"
+  | "nahkampf";
 
 /** Aktion → `KeyboardEvent.code`. Datengetrieben, zur Laufzeit umbelegbar. */
 export type KeyBindings = Record<InputAction, string>;
@@ -33,14 +34,17 @@ export const defaultBindings: KeyBindings = {
   ability: "KeyQ",
   jump: "Space",
   reload: "KeyR",
+  // Spatenschlag (HL-04), zusätzlich zur rechten Maustaste.
+  nahkampf: "KeyV",
 };
 
 /**
  * Maustasten sind fest verdrahtet (nicht per `code` umbelegbar):
- * linke Taste = feuern, rechte Taste = zielen.
+ * linke Taste = feuern, rechte Taste = Spatenschlag (HL-04). Zielen (`aim`)
+ * bleibt im Kommando, ist aber vorerst immer false (Setzung HL-04).
  */
 const MOUSE_BUTTON_FIRE = 0;
-const MOUSE_BUTTON_AIM = 2;
+const MOUSE_BUTTON_NAHKAMPF = 2;
 
 export interface Input {
   /** Schnappschuss des aktuellen Zustands; setzt die `look`-Deltas zurück. */
@@ -69,6 +73,9 @@ export function createInput(target: HTMLElement): Input {
   // wieder losgelassen sind. So geht ein kurzer Klick zwischen zwei Ticks nicht
   // verloren; die Sim wertet nur die Flanke aus.
   const seitPollGedrueckt = new Set<number>();
+  // Dasselbe für Tasten (`KeyboardEvent.code`): ein kurzer Druck auf V
+  // zwischen zwei Ticks löst den Schlag trotzdem aus.
+  const seitPollTasten = new Set<string>();
   let lookDx = 0;
   let lookDy = 0;
 
@@ -76,6 +83,7 @@ export function createInput(target: HTMLElement): Input {
 
   const onKeyDown = (event: KeyboardEvent) => {
     pressedKeys.add(event.code);
+    seitPollTasten.add(event.code);
   };
   const onKeyUp = (event: KeyboardEvent) => {
     pressedKeys.delete(event.code);
@@ -85,6 +93,7 @@ export function createInput(target: HTMLElement): Input {
     pressedKeys.clear();
     pressedMouseButtons.clear();
     seitPollGedrueckt.clear();
+    seitPollTasten.clear();
   };
 
   // #34: Maustasten kommen über Pointer-Ereignisse und werden allein aus der
@@ -96,7 +105,7 @@ export function createInput(target: HTMLElement): Input {
   const gleicheTastenAb = (event: MouseEvent) => {
     const tasten: ReadonlyArray<[number, number]> = [
       [1, MOUSE_BUTTON_FIRE],
-      [2, MOUSE_BUTTON_AIM],
+      [2, MOUSE_BUTTON_NAHKAMPF],
     ];
     for (const [bit, taste] of tasten) {
       if ((event.buttons & bit) !== 0) {
@@ -114,7 +123,7 @@ export function createInput(target: HTMLElement): Input {
     gleicheTastenAb(event);
   };
   const onContextMenu = (event: Event) => {
-    // Rechtsklick = zielen, kein Browser-Kontextmenü über dem Canvas.
+    // Rechtsklick = Spatenschlag, kein Browser-Kontextmenü über dem Canvas.
     event.preventDefault();
   };
   const onPointerMove = (event: MouseEvent) => {
@@ -175,21 +184,24 @@ export function createInput(target: HTMLElement): Input {
           fire:
             pressedMouseButtons.has(MOUSE_BUTTON_FIRE) ||
             seitPollGedrueckt.has(MOUSE_BUTTON_FIRE),
-          aim:
-            pressedMouseButtons.has(MOUSE_BUTTON_AIM) ||
-            seitPollGedrueckt.has(MOUSE_BUTTON_AIM),
+          // Zielen gibt es vorerst nicht (Setzung HL-04).
+          aim: false,
           sprint: pressedKeys.has(bindings.sprint),
           interact: pressedKeys.has(bindings.interact),
           ability: pressedKeys.has(bindings.ability),
           jump: pressedKeys.has(bindings.jump),
           reload: pressedKeys.has(bindings.reload),
-          // Taste kommt in HL-04 Task 2.
-          nahkampf: false,
+          nahkampf:
+            pressedMouseButtons.has(MOUSE_BUTTON_NAHKAMPF) ||
+            seitPollGedrueckt.has(MOUSE_BUTTON_NAHKAMPF) ||
+            pressedKeys.has(bindings.nahkampf) ||
+            seitPollTasten.has(bindings.nahkampf),
         },
       };
       lookDx = 0;
       lookDy = 0;
       seitPollGedrueckt.clear();
+      seitPollTasten.clear();
       return command;
     },
     setBinding: (action, code) => {
@@ -211,6 +223,7 @@ export function createInput(target: HTMLElement): Input {
       pressedKeys.clear();
       pressedMouseButtons.clear();
       seitPollGedrueckt.clear();
+      seitPollTasten.clear();
     },
   };
 }

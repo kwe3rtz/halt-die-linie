@@ -58,6 +58,27 @@ export interface WeaponHandling {
   rueckstoss: number;
 }
 
+/**
+ * Rückstoß-Gefühl einer Schusswaffe (HL-04, nur Darstellung): der Kamerastoß
+ * je Schuss. Überlappende Stöße summieren sich, so klettert Dauerfeuer von
+ * allein. Werte in rad bzw. ms (Setzung, Feinbau im Spieltest).
+ */
+export interface RueckstossGefuehl {
+  /** Grundstoß nach oben, rad. */
+  rad: number;
+  /** Bis der Stoß abgeklungen ist, ms. */
+  dauerMs: number;
+  /** Größter seitlicher Anteil (± × rad). */
+  seit: number;
+  /** Die Höhe streut um ± diesen Anteil. */
+  streuung: number;
+}
+
+/** Wie sich eine Waffe anfühlt (nur Client, die Sim liest das nicht). */
+export interface WaffenGefuehl {
+  rueckstoss: RueckstossGefuehl;
+}
+
 export interface WeaponDef {
   id: Id;
   /** Mittel fiktionalisierter Anzeigename. WAFFEN.md „Benennung". */
@@ -79,6 +100,8 @@ export interface WeaponDef {
   /** Nur im Einsatz zu finden/kaufen, nicht im Loadout. WAFFEN.md „Wandwaffen". */
   wandwaffe: boolean;
   feelTags: FeelTag[];
+  /** Darstellungswerte (HL-04): Kamerastoß je Schuss. */
+  gefuehl: WaffenGefuehl;
 }
 
 // ---------------------------------------------------------------------------

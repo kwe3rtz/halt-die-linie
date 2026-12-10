@@ -32,6 +32,9 @@ function makeDef(over: Partial<WeaponDef> = {}): WeaponDef {
     nation: "neutral",
     wandwaffe: false,
     feelTags: [],
+    gefuehl: {
+      rueckstoss: { rad: 0.05, dauerMs: 220, seit: 0.3, streuung: 0.25 },
+    },
     ...over,
   };
 }

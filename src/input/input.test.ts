@@ -139,11 +139,43 @@ describe("input layer", () => {
     expect(input.poll().buttons.fire).toBe(false);
   });
 
-  it("kurzer rechtsklick zwischen zwei polls ergibt einmal aim", () => {
+  it("kurzer rechtsklick zwischen zwei polls ergibt einmal nahkampf", () => {
     pointer(canvas, "pointerdown", 2, 2);
     pointer(canvas, "pointerup", 2, 0);
-    expect(input.poll().buttons.aim).toBe(true);
-    expect(input.poll().buttons.aim).toBe(false);
+    expect(input.poll().buttons.nahkampf).toBe(true);
+    expect(input.poll().buttons.nahkampf).toBe(false);
+  });
+
+  it("rechte maustaste setzt nahkampf, aim bleibt false (HL-04)", () => {
+    pointer(canvas, "pointerdown", 2, 2);
+    const cmd = input.poll();
+    expect(cmd.buttons.nahkampf).toBe(true);
+    expect(cmd.buttons.aim).toBe(false);
+    expect(cmd.buttons.fire).toBe(false);
+    pointer(canvas, "pointerup", 2, 0);
+    expect(input.poll().buttons.nahkampf).toBe(false);
+  });
+
+  it("linksklick setzt kein nahkampf", () => {
+    pointer(canvas, "pointerdown", 0, 1);
+    const cmd = input.poll();
+    expect(cmd.buttons.fire).toBe(true);
+    expect(cmd.buttons.nahkampf).toBe(false);
+  });
+
+  it("taste V setzt nahkampf, solange sie gehalten wird", () => {
+    expect(defaultBindings.nahkampf).toBe("KeyV");
+    press("KeyV");
+    expect(input.poll().buttons.nahkampf).toBe(true);
+    release("KeyV");
+    expect(input.poll().buttons.nahkampf).toBe(false);
+  });
+
+  it("kurzer druck auf V zwischen zwei polls geht nicht verloren", () => {
+    press("KeyV");
+    release("KeyV");
+    expect(input.poll().buttons.nahkampf).toBe(true);
+    expect(input.poll().buttons.nahkampf).toBe(false);
   });
 
   it("linksklick bei gehaltener rechter taste kommt über pointermove an", () => {
@@ -152,11 +184,11 @@ describe("input layer", () => {
     pointer(canvas, "pointermove", -1, 3);
     let cmd = input.poll();
     expect(cmd.buttons.fire).toBe(true);
-    expect(cmd.buttons.aim).toBe(true);
+    expect(cmd.buttons.nahkampf).toBe(true);
     pointer(canvas, "pointermove", -1, 2);
     cmd = input.poll();
     expect(cmd.buttons.fire).toBe(false);
-    expect(cmd.buttons.aim).toBe(true);
+    expect(cmd.buttons.nahkampf).toBe(true);
   });
 
   it("pointermove mit gehaltener taste lässt sie gedrückt", () => {

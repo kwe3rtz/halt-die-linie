@@ -30,6 +30,10 @@ export const langgewehrM98: WeaponDef = {
   nation: "kaiserreich",
   wandwaffe: false,
   feelTags: ["hoher-schaden", "langsam", "praezise", "lange-reichweite"],
+  // Großes Kaliber stößt stärker (Setzung HL-04).
+  gefuehl: {
+    rueckstoss: { rad: 0.05, dauerMs: 220, seit: 0.3, streuung: 0.25 },
+  },
 };
 
 /**
@@ -65,6 +69,10 @@ export const sturmMp18: WeaponDef = {
     "kurze-reichweite",
     "hoher-rueckstoss",
   ],
+  // Kleiner, kurzer Stoß je Schuss; im Dauerfeuer summiert er sich (HL-04).
+  gefuehl: {
+    rueckstoss: { rad: 0.013, dauerMs: 90, seit: 0.5, streuung: 0.35 },
+  },
 };
 
 /** Standard-Startwaffe des Spielers in AP2. */

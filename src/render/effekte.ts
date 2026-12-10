@@ -3,6 +3,8 @@
 // seit dem Auslöser (Schuss, Treffer, Tod). Vor dem Auslöser (alterMs < 0)
 // und nach dem Verlauf liefern alle Funktionen ihren Ruhewert.
 // Die Babylon-Seite (Licht, Splitter) liegt in `effekte-szene.ts`.
+import type { RueckstossGefuehl } from "../data/schema";
+import { langgewehrM98, sturmMp18 } from "../data/waffen";
 import type { Vec3 } from "../sim/math";
 
 /** 0..1 auf [0, 1] begrenzt. */
@@ -28,42 +30,82 @@ export function muendungslicht(alterMs: number): number {
   return 1 - alterMs / MUENDUNGSLICHT_MS;
 }
 
-// --- Kamerastoß -------------------------------------------------------------
+// --- Kamerastoß (HL-04: je Waffe aus den Daten) ---------------------------
 
-export const STOSS_MS = 140;
-export const STOSS_RAD = 0.035;
-/** Zeitpunkt der Spitze: schneller Anstieg, langsames Zurückfedern. */
-const STOSS_SPITZE_MS = 30;
+/** Spitze des Stoßes als Anteil der Dauer: schneller Anstieg. */
+const STOSS_SPITZE_ANTEIL = 0.2;
 
 /**
- * Pitch-Zusatz in rad (nach oben): linear auf `STOSS_RAD` bis 30 ms, dann
- * quadratisch zurück auf 0 bei `STOSS_MS`.
+ * Normierter Stoßverlauf 0..1: linear auf 1 bei 20 % der Dauer, dann
+ * quadratisch zurück auf 0 bei `dauerMs`. Vor dem Auslöser und danach 0.
  */
-export function kameraStoss(alterMs: number): number {
-  if (alterMs <= 0 || alterMs >= STOSS_MS) {
+export function stossVerlauf(alterMs: number, dauerMs: number): number {
+  if (alterMs <= 0 || alterMs >= dauerMs) {
     return 0;
   }
-  if (alterMs < STOSS_SPITZE_MS) {
-    return (STOSS_RAD * alterMs) / STOSS_SPITZE_MS;
+  const spitze = dauerMs * STOSS_SPITZE_ANTEIL;
+  if (alterMs < spitze) {
+    return alterMs / spitze;
   }
-  const rest =
-    1 - anteil(alterMs - STOSS_SPITZE_MS, STOSS_MS - STOSS_SPITZE_MS);
-  return STOSS_RAD * rest * rest;
+  const rest = 1 - anteil(alterMs - spitze, dauerMs - spitze);
+  return rest * rest;
+}
+
+const RUECKSTOSS_JE_WAFFE: ReadonlyMap<string, RueckstossGefuehl> = new Map(
+  [langgewehrM98, sturmMp18].map((w) => [w.id, w.gefuehl.rueckstoss]),
+);
+
+/** Rückstoß-Werte zur Waffen-Id eines `schuss`; unbekannt → die des M98. */
+export function rueckstossFuer(waffeId: string): RueckstossGefuehl {
+  return RUECKSTOSS_JE_WAFFE.get(waffeId) ?? langgewehrM98.gefuehl.rueckstoss;
+}
+
+/** Ein laufender Kamerastoß (einer je Schuss). */
+export interface AktiverStoss {
+  /** Auslösezeit, ms (Render-Uhr). */
+  start: number;
+  /** Höhe dieses Stoßes nach oben, rad (schon gestreut). */
+  rad: number;
+  /** Seitlicher Anteil als Vielfaches von `rad`, − links … + rechts. */
+  seit: number;
+  dauerMs: number;
 }
 
 /**
- * Zufälliges Rückstoß-Muster je Schuss (Spieltest 10.12.: „nicht immer der
- * gleiche Rückstoß"). `u1`, `u2` gleichverteilt in [0, 1). `hoch` skaliert den
- * Stoß nach oben (0,75…1,25), `seit` ist der seitliche Anteil als Vielfaches
- * von `kameraStoss` (−0,45 links … +0,45 rechts).
+ * Ein Stoß aus den Waffenwerten. `u1`, `u2` gleichverteilt in [0, 1) (im Client
+ * aus `Math.random`): `u1` streut die Höhe um ± `streuung`, `u2` wählt die
+ * Seite in ± `seit` (Spieltest 10.12.: „nicht immer der gleiche Rückstoß").
  */
-export interface StossMuster {
-  hoch: number;
-  seit: number;
+export function erzeugeStoss(
+  g: RueckstossGefuehl,
+  start: number,
+  u1: number,
+  u2: number,
+): AktiverStoss {
+  return {
+    start,
+    rad: g.rad * (1 + (u1 * 2 - 1) * g.streuung),
+    seit: (u2 * 2 - 1) * g.seit,
+    dauerMs: g.dauerMs,
+  };
 }
 
-export function stossMuster(u1: number, u2: number): StossMuster {
-  return { hoch: 0.75 + 0.5 * u1, seit: (u2 * 2 - 1) * 0.45 };
+/**
+ * Summe aller laufenden Stöße in rad: `pitch` nach oben, `yaw` seitlich.
+ * Überlappende Stöße addieren sich – Dauerfeuer klettert von allein.
+ */
+export function summiereStoesse(
+  stoesse: readonly AktiverStoss[],
+  now: number,
+): { pitch: number; yaw: number } {
+  let pitch = 0;
+  let yaw = 0;
+  for (const s of stoesse) {
+    const v = stossVerlauf(now - s.start, s.dauerMs);
+    pitch += s.rad * v;
+    yaw += s.rad * s.seit * v;
+  }
+  return { pitch, yaw };
 }
 
 /**
@@ -76,6 +118,54 @@ export function pitchMitStoss(
   max: number,
 ): number {
   return Math.max(-max, Math.min(max, pitch + stoss));
+}
+
+// --- Spaten (HL-04) ---------------------------------------------------------
+
+export const SPATEN_SCHWUNG_MS = 260;
+/** Spitze des Schwungs als Anteil: schnell ausholen, langsamer zurück. */
+const SCHWUNG_SPITZE_ANTEIL = 0.35;
+
+/** Viewmodel-Schwung 0..1..0 über `SPATEN_SCHWUNG_MS` (Sinus-Flanken). */
+export function spatenSchwung(alterMs: number): number {
+  if (alterMs <= 0 || alterMs >= SPATEN_SCHWUNG_MS) {
+    return 0;
+  }
+  const u = alterMs / SPATEN_SCHWUNG_MS;
+  if (u < SCHWUNG_SPITZE_ANTEIL) {
+    return Math.sin((Math.PI / 2) * (u / SCHWUNG_SPITZE_ANTEIL));
+  }
+  const r = (u - SCHWUNG_SPITZE_ANTEIL) / (1 - SCHWUNG_SPITZE_ANTEIL);
+  return Math.max(0, Math.cos((Math.PI / 2) * r));
+}
+
+export const RUCK_MS = 120;
+export const RUCK_RAD = 0.025;
+
+/**
+ * Bildschirmruck bei `wucht` in rad (Kamera-Rollen): anderthalb Schwingungen,
+ * quadratisch abklingend auf 0 bei `RUCK_MS`. Nie über `RUCK_RAD`.
+ */
+export function bildschirmRuck(alterMs: number): number {
+  if (alterMs <= 0 || alterMs >= RUCK_MS) {
+    return 0;
+  }
+  const u = alterMs / RUCK_MS;
+  const rest = 1 - u;
+  return RUCK_RAD * Math.sin(Math.PI * 3 * u) * rest * rest;
+}
+
+/** Ausschlag des Taumelns eines betäubten Gegners, rad. */
+export const TAUMEL_RAD = 0.18;
+/** Periode einer Taumel-Schwingung, ms. */
+export const TAUMEL_PERIODE_MS = 220;
+
+/**
+ * Seitliches Kippen (Rollen) eines betäubten Gegners (`EnemyView.betaeubt`):
+ * schwingt mit `TAUMEL_PERIODE_MS` um ± `TAUMEL_RAD`. `zeitMs` = Render-Uhr.
+ */
+export function taumelWinkel(zeitMs: number): number {
+  return TAUMEL_RAD * Math.sin((2 * Math.PI * zeitMs) / TAUMEL_PERIODE_MS);
 }
 
 // --- Zucken -----------------------------------------------------------------

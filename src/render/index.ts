@@ -30,8 +30,11 @@ import type { Vec3 } from "../sim/math";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
 import { NACHT, type Rgb } from "./nachtlicht";
 import {
+  bildschirmRuck,
   kippRichtung,
   pitchMitStoss,
+  spatenSchwung,
+  taumelWinkel,
   umfallRichtung,
   umfallTempo,
   umfallWinkel,
@@ -182,9 +185,45 @@ export function createRenderer(
   );
   viewmodel.material = viewmodelMat;
   viewmodel.parent = camera;
-  viewmodel.position.set(0.17, -0.15, 0.95);
+  const VIEWMODEL_Y = -0.15;
+  viewmodel.position.set(0.17, VIEWMODEL_Y, 0.95);
   viewmodel.isPickable = false;
   viewmodel.renderingGroupId = GROUP_VIEWMODEL;
+
+  // Grabenspaten (HL-04): Stiel und Blatt an einem Drehpunkt unten links vor
+  // der Kamera. In Ruhe ausgeblendet; bei `schlag` schwingt er durchs Bild
+  // (`spatenSchwung`), das Gewehr taucht dabei nach unten weg.
+  const spatenDreh = new TransformNode("spatenDreh", scene);
+  spatenDreh.parent = camera;
+  spatenDreh.position.set(-0.12, -0.5, 0.55);
+  const stielMat = new StandardMaterial("spatenStiel", scene);
+  stielMat.diffuseColor = new Color3(0.32, 0.22, 0.12);
+  stielMat.specularColor = new Color3(0, 0, 0);
+  const blattMat = new StandardMaterial("spatenBlatt", scene);
+  blattMat.diffuseColor = new Color3(0.3, 0.31, 0.3);
+  blattMat.specularColor = new Color3(0.15, 0.15, 0.15);
+  const spatenStiel = MeshBuilder.CreateBox(
+    "spatenStiel",
+    { width: 0.03, height: 0.36, depth: 0.03 },
+    scene,
+  );
+  spatenStiel.position.set(0, 0.18, 0);
+  spatenStiel.material = stielMat;
+  const spatenBlatt = MeshBuilder.CreateBox(
+    "spatenBlatt",
+    { width: 0.15, height: 0.18, depth: 0.012 },
+    scene,
+  );
+  spatenBlatt.position.set(0, 0.45, 0);
+  spatenBlatt.material = blattMat;
+  for (const m of [spatenStiel, spatenBlatt]) {
+    m.parent = spatenDreh;
+    m.isPickable = false;
+    m.renderingGroupId = GROUP_VIEWMODEL;
+  }
+  spatenDreh.setEnabled(false);
+  let schlagSeit = -Infinity;
+  let ruckSeit = -Infinity;
 
   // Treffer-Effekte (HL-03): Schuss (Blitz, Tracer, Mündungslicht, Stoß) und
   // Kopftreffer-Splitter — Babylon-Teil in `effekte-szene.ts`.
@@ -350,12 +389,14 @@ export function createRenderer(
       // Euler-Reihenfolge Y-X-Z: Gieren dreht lokal +z in die Kipprichtung,
       // positives Nicken kippt lokal +y dorthin (Kippachse quer zum Schuss).
       const kippNach = v.fall?.richtung ?? richtung;
+      // HL-04: Betäubte Gegner taumeln (seitliches Schwanken um die
+      // Blickachse), solange die Sim `betaeubt` meldet.
       v.kipp.rotation.set(
         v.totSeit === null || v.fall === null
           ? 0
           : umfallWinkel((now - v.totSeit) * v.fall.tempo),
         Math.atan2(kippNach.x, kippNach.z),
-        0,
+        !tot && e.betaeubt ? taumelWinkel(now) : 0,
       );
 
       v.barBg.setEnabled(!tot);
@@ -812,6 +853,16 @@ export function createRenderer(
           schussRichtung = e.richtung;
           continue;
         }
+        // HL-04: Spaten – jeder Schlag schwingt das Viewmodel, Wucht auf
+        // einen überlebenden Gegner gibt einen kurzen Bildschirmruck.
+        if (e.art === "schlag") {
+          schlagSeit = now;
+          continue;
+        }
+        if (e.art === "wucht") {
+          ruckSeit = now;
+          continue;
+        }
         if (e.art !== "treffer" && e.art !== "kill") {
           continue;
         }
@@ -844,8 +895,17 @@ export function createRenderer(
           PITCH_LIMIT,
         ),
         lerpAngle(prev.yaw, curr.yaw, t) + stoss.yaw,
-        0,
+        bildschirmRuck(now - ruckSeit),
       );
+
+      // Spatenschwung: von unten links schräg nach vorn durchs Bild.
+      const schwung = spatenSchwung(now - schlagSeit);
+      spatenDreh.setEnabled(schwung > 0);
+      if (schwung > 0) {
+        spatenDreh.position.y = -0.5 + 0.3 * schwung;
+        spatenDreh.rotation.set(0.9 - 1.6 * schwung, 0, 0.7 - 1.3 * schwung);
+      }
+      viewmodel.position.y = VIEWMODEL_Y - 0.14 * schwung;
       schussEffekt.aktualisieren(now);
       kopfSplitter.aktualisieren(now);
 
@@ -874,6 +934,11 @@ export function createRenderer(
       kopfSplitter.dispose();
       viewmodel.material?.dispose();
       viewmodel.dispose();
+      spatenStiel.dispose();
+      spatenBlatt.dispose();
+      spatenDreh.dispose();
+      stielMat.dispose();
+      blattMat.dispose();
       screenFx.material?.dispose();
       screenFx.dispose();
       for (const v of enemyVisuals.values()) {
