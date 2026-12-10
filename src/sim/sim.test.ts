@@ -3,7 +3,7 @@ import { createSim, type InputCommand, type LevelData } from "./index";
 import { add, dirFromYawPitch, length, scale, vec3 } from "./math";
 import { createRng } from "./rng";
 import { sektorGreybox } from "../data/sektor";
-import { START_ANGRIFFSKRAFT } from "../data/einsatz";
+import { ETAPPE_AUFBAU_S } from "../data/wirtschaft";
 import { langgewehrM98 } from "../data/waffen";
 
 const DT = 1 / 60;
@@ -375,13 +375,14 @@ describe("first-person controller — wave director", () => {
     const sim = createSim(1, waveWorld, { waves: true });
     expect(sim.getState().wave.phase).toBe("aufbau");
 
-    // Aufbau 3 s
-    for (let i = 0; i < 200; i += 1) sim.tick(command(), DT);
+    // Aufbau 5 s (HL-05: Pfiff, dann 5 s bis zum ersten Spawn)
+    for (let i = 0; i < (ETAPPE_AUFBAU_S + 0.3) * 60; i += 1)
+      sim.tick(command(), DT);
     const s = sim.getState();
     expect(s.wave.phase).toBe("welle");
     expect(s.wave.welle).toBe(1);
     expect(s.enemies.length).toBeGreaterThan(0);
-    expect(s.wave.angriffskraftRest).toBeLessThan(START_ANGRIFFSKRAFT);
+    expect(s.wave.verbleibend).toBe(3); // Welle 1 der Etappe 1: 3 Gegner
   });
 
   it("deterministisch: gleicher Seed -> gleicher Wellenverlauf", () => {
@@ -392,7 +393,7 @@ describe("first-person controller — wave director", () => {
       return {
         phase: s.wave.phase,
         welle: s.wave.welle,
-        ak: s.wave.angriffskraftRest,
+        verbleibend: s.wave.verbleibend,
         gegner: s.enemies.map((e) => [e.id, e.pos.x, e.pos.z]),
       };
     };
@@ -454,14 +455,21 @@ describe("golden replay", () => {
     // Werte oben sind unverändert (eigene Rng-Ströme, keine Sim-Regel geändert).
     // HL-02: Start-Angriffskraft 150 → 55 (Datenwert in `src/data/einsatz.ts`)
     // — exakt −95, weiter 3 Spawns: 55 − 3 = 52. Alles andere bitgleich.
-    expect(s.wave.angriffskraftRest).toBe(52);
-    expect(s.enemies.length).toBe(3);
-    expect(s.enemies.map((e) => e.defId)).toEqual([
-      "schlurfer",
-      "brocken",
-      "schlurfer",
-    ]);
+    //
+    // HL-05 (Neubaseline, begründet): die Wellen sind nach design.md §6 neu
+    // gebaut — Angriffskraft entfällt, 5 s Aufbau statt 3 s, Spawn-Abstand
+    // 2,5 s ±25 % statt 1,4 s, Etappe 1 zieht nur Schlurfer. **Regelabhängig**
+    // und deshalb BEWUSST anders: im 6-s-Fenster nur noch 1 Spawn (bei 5 s,
+    // der nächste käme frühestens bei 6,875 s) statt 3, Klasse `schlurfer`,
+    // `verbleibend` 3 (2 in der Warteschlange + 1 lebend), Einsatz `laeuft`.
+    // Die **Spielerwerte** oben (Position, Blick, HP, Munition) sind
+    // bitgleich — eigene Rng-Ströme, keine Spielerregel geändert.
+    expect(s.wave.etappe).toBe(1);
+    expect(s.wave.verbleibend).toBe(3);
+    expect(s.enemies.length).toBe(1);
+    expect(s.enemies.map((e) => e.defId)).toEqual(["schlurfer"]);
     expect(s.nachschub).toBe(0);
+    expect(s.einsatz.phase).toBe("laeuft");
   });
 });
 
@@ -510,7 +518,7 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // Gegenprobe (AP6-01b-Disziplin): Determinismus-Doppellauf (Test oben, per
     // Wegwerf-Skript zusätzlich mit `JSON.stringify` bestätigt) · voller
     // Headless-Einsatz Seed 1/2/7 → gewonnen, Wellen 5·8·11·14·17, 0 Despawns
-    // (`wave-eskalation.test.ts` deckt Seed 1 als Test ab).
+    // (`wave-eskalation.test.ts` deckte Seed 1 ab; seit HL-05 gelöscht).
     //
     // HL-02: Start-Angriffskraft 150 → 55 (Datenwert, `src/data/einsatz.ts`;
     // ohne Zermürbung ist sie reines Spawn-Budget). Der Anker sinkt dadurch
@@ -525,46 +533,48 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // (Welle, Angriffskraft, Klassenmischung, Zielknoten, Linie, Zustand,
     // Einsatzphase) stehen bitgleich wie vorher. Gegenprobe: zwei Läufe mit
     // identischem `JSON.stringify` des geprüften Ausschnitts.
+    //
+    // HL-05 (Neubaseline, begründet): Etappe mit vier Wellen nach design.md
+    // §6 — Angriffskraft und Finale entfallen. **Regelabhängig** und BEWUSST
+    // anders: 5 s Aufbau, Spawn alle 2,5 s ±25 % → im 10-s-Fenster ist
+    // Welle 1 (3 Gegner, 15 % von 24) komplett gespawnt statt 5 Gegner;
+    // Etappe 1 zieht nur Schlurfer; `verbleibend` 3 statt Angriffskraft 50;
+    // Einsatzphase `laeuft` statt `wellen`/`offen`/Finale-Rest. Weil der
+    // Director-Rng jetzt anders gezogen wird (keine Dreier-Mischung, anderer
+    // Takt), liegt der erste Gegner an einem anderen Anmarschpunkt
+    // (8,621 | 57,506) → (19,507 | 56,254) — **positionsabhängig** über den
+    // Rng-Wurf, nicht über eine Nav-Regel. Unverändert: Spielerposition
+    // (bitgleich), Linie `"front"`, Zielknoten `front-front`, Zustand
+    // `anmarsch`, Frontlinie stabil. Gegenprobe: Determinismus-Doppellauf
+    // (Test oben) grün.
     expect(s.tick).toBe(600);
     expect(s.player.pos.x).toBeCloseTo(0.6891, 3);
     expect(s.player.pos.z).toBeCloseTo(17.3631, 3);
     expect(s.wave.welle).toBe(1);
-    expect(s.wave.angriffskraftRest).toBe(50); // 55 − 5 Spawns
+    expect(s.wave.verbleibend).toBe(3); // Warteschlange leer + 3 lebend
     expect(s.nachschub).toBe(0);
 
-    expect(s.enemies.length).toBe(5);
+    expect(s.enemies.length).toBe(3);
     const nach = [...s.enemies].sort((a, b) => a.id - b.id);
-    expect(nach.map((e) => e.abschnitt)).toEqual([
-      "front",
-      "front",
-      "front",
-      "front",
-      "front",
-    ]);
+    expect(nach.map((e) => e.abschnitt)).toEqual(["front", "front", "front"]);
     expect(nach.map((e) => e.zielKnoten)).toEqual([
-      "front-front",
-      "front-front",
       "front-front",
       "front-front",
       "front-front",
     ]);
     expect(nach.every((e) => e.zustand === "anmarsch")).toBe(true);
-    // Klassenmischung aus dem Director-Rng (AP5-06, unverändert).
+    // Etappe 1: nur Schlurfer (HL-05).
     expect(nach.map((e) => e.defId)).toEqual([
-      "brocken",
-      "laeufer",
       "schlurfer",
-      "brocken",
+      "schlurfer",
       "schlurfer",
     ]);
-    expect(nach[0]?.pos.x).toBeCloseTo(8.621, 2);
-    expect(nach[0]?.pos.z).toBeCloseTo(57.506, 2);
+    expect(nach[0]?.pos.x).toBeCloseTo(19.507, 2);
+    expect(nach[0]?.pos.z).toBeCloseTo(56.254, 2);
 
     expect(s.front.map((f) => f.id)).toEqual(["front"]);
     expect(s.front.map((f) => f.zustand)).toEqual(["stabil"]);
     expect(s.front.every((f) => f.breschenOffen === 0)).toBe(true);
-    expect(s.einsatz.phase).toBe("wellen");
-    expect(s.einsatz.ergebnis).toBe("offen");
-    expect(s.einsatz.finaleRest).toBe(0);
+    expect(s.einsatz.phase).toBe("laeuft");
   });
 });

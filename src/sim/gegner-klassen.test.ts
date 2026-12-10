@@ -15,7 +15,7 @@ import {
 } from "./enemies";
 import { WALK_SPEED } from "./index";
 import type { NavGraph } from "./sektor";
-import { spawnIntervall, wellenHpFaktor } from "./wave";
+import { hpFaktor } from "./wave";
 import type { EnemyDef } from "../data/schema";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
 import { sektorGreybox } from "../data/sektor";
@@ -24,9 +24,12 @@ import { standardWaffe } from "../data/waffen";
 const DT = 1 / 60;
 
 describe("Gegner-Klassen — Werte im Zusammenspiel (AP5-06)", () => {
-  it("Treffer bis zum Tod mit dem Langgewehr M98: normal 2 · schnell 1 · schwer 3 — in den Wellen 1 bis 4", () => {
-    const treffer = (def: EnemyDef, welle: number): number => {
-      const e = spawnEnemy(def, 1, { x: 0, y: 0, z: 0 }, wellenHpFaktor(welle));
+  // HL-05: die HP wachsen je Etappe (+20 %) statt je Welle (+12 %). In den
+  // Etappen 1 bis 3 bleibt das Muster 2 · 1 · 3; ab Etappe 4 (Läufer 96 HP)
+  // braucht auch der Läufer zwei Schuss — gewollt, die Toten werden zäher.
+  it("Treffer bis zum Tod mit dem Langgewehr M98: normal 2 · schnell 1 · schwer 3 — in den Etappen 1 bis 3", () => {
+    const treffer = (def: EnemyDef, etappe: number): number => {
+      const e = spawnEnemy(def, 1, { x: 0, y: 0, z: 0 }, hpFaktor(etappe));
       let n = 0;
       let tot = false;
       while (!tot) {
@@ -35,11 +38,12 @@ describe("Gegner-Klassen — Werte im Zusammenspiel (AP5-06)", () => {
       }
       return n;
     };
-    for (const welle of [1, 2, 3, 4]) {
+    for (const etappe of [1, 2, 3]) {
       expect(
-        [schlurfer, laeufer, brocken].map((k) => treffer(k, welle)),
+        [schlurfer, laeufer, brocken].map((k) => treffer(k, etappe)),
       ).toEqual([2, 1, 3]);
     }
+    expect(treffer(laeufer, 4)).toBe(2);
   });
 
   it("Tempo-Bänder überlappen nicht — auch mit ±15 % Marsch-Streuung ist jede schwere langsamer als jede normale, jede normale langsamer als jede schnelle", () => {
@@ -119,7 +123,9 @@ describe("Gegner-Klassen — gemischte Welle auf dem echten Sektor (AP5-06)", ()
           spawnZeit.set(id, t);
         }
         id += 1;
-        naechsterSpawn = t + spawnIntervall(5);
+        // Dichter Strom (0,8 s, der Takt der früheren Welle 5) als
+        // Belastungsprobe — dichter als der Etappen-Takt von 2,5 s.
+        naechsterSpawn = t + 0.8;
       }
       list = updateEnemies(
         list,
@@ -131,7 +137,7 @@ describe("Gegner-Klassen — gemischte Welle auf dem echten Sektor (AP5-06)", ()
         nav,
       );
       for (const e of list) {
-        // Nur der Anmarschweg zählt (siehe wave-eskalation.test.ts).
+        // Nur der Anmarschweg zählt.
         if (!ankunft.has(e.id)) maxFest = Math.max(maxFest, e.festVersuche);
         if (!ankunft.has(e.id) && e.pos.z <= 19) ankunft.set(e.id, t);
       }

@@ -2,14 +2,14 @@
 // Darf `window` / `AudioContext` benutzen, importiert aus `src/sim` nur Typen und
 // liest den State. Reagiert auf strategische Sim-Ereignisse:
 //   - Linie verloren  → Signalhorn aus Richtung der Munitionskiste (Panning)
-//   - Phase `finale`   → Signalhorn + Truppen-Ruf
+//   - Etappe gehalten  → Signalhorn + Truppen-Ruf (HL-05, vorläufig)
 // Platzhalter-Töne (Oszillatoren), stummschaltbar (Taste `T`), Default leise.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
 import type { SimEreignis, SimState } from "../sim";
 
 export type AudioEreignis =
-  { typ: "linie-verloren"; id: string } | { typ: "finale" };
+  { typ: "linie-verloren"; id: string } | { typ: "gehalten" };
 
 /**
  * Vergleicht zwei States und liefert die hörbaren Ereignisse. Rein — kein Audio,
@@ -29,8 +29,8 @@ export function beobachteEreignisse(
       out.push({ typ: "linie-verloren", id: f.id });
     }
   }
-  if (prev.einsatz.phase !== "finale" && next.einsatz.phase === "finale") {
-    out.push({ typ: "finale" });
+  if (prev.einsatz.phase !== "gehalten" && next.einsatz.phase === "gehalten") {
+    out.push({ typ: "gehalten" });
   }
   return out;
 }
@@ -69,7 +69,10 @@ export function klangFuer(
       return { klang: e.art, waffe: e.waffe };
     case "treffer":
       return { klang: e.kopf ? "kopftreffer" : "treffer" };
+    // Signalhorn und Pfiff der Etappe kommen mit HL-05 Task 2.
     case "kill":
+    case "welleStart":
+    case "welleBricht":
       return null;
   }
 }

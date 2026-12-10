@@ -130,7 +130,7 @@ export interface NavKontext {
   reinfKnoten: string;
   /**
    * Watchdog-Ausgang (AP4-06): der Gegner ist endgültig festgefahren und wird
-   * aus der Liste entfernt — der Aufrufer schreibt die Angriffskraft zurück.
+   * aus der Liste entfernt — er zählt als erledigt (HL-05: kein Nachspawn).
    */
   onDespawn?: (e: EnemyEntity) => void;
 }
@@ -265,7 +265,7 @@ function erreichbarerKnoten(
  *     Knoten beim Spieler, wenn der Gegner schon am Zielknoten war).
  *  2. Relokation auf den verdeckten `nav.reinfKnoten` (wie die Infiltration;
  *     liegt im Niemandsland, nie im Sichtfeld). `""` → übersprungen.
- *  3. Despawn (Aufrufer bekommt `onDespawn`, schreibt die Angriffskraft zurück).
+ *  3. Despawn (Aufrufer bekommt `onDespawn`; der Gegner zählt als erledigt).
  * Liefert `false`, wenn der Gegner entfernt wurde.
  */
 function loeseFest(

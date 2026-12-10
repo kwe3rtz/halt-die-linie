@@ -1,433 +1,393 @@
+// Etappe mit vier Wellen (HL-05, design.md §6 „Wellen innerhalb einer
+// Etappe“). Erst die acht Regeln aus dem Issue am reinen Director, dann die
+// Review-Focus-Fälle (1, 2 am Director; 3, 5 über `createSim`).
 import { describe, expect, it } from "vitest";
 import { createRng } from "./rng";
-import { START_ANGRIFFSKRAFT } from "../data/einsatz";
 import {
-  BASIS_ANZAHL,
-  createWaveState,
-  GEGNER_MISCHUNG,
-  RESERVE_BASIS,
-  RESERVE_ZUWACHS,
-  SPAWN_BESCHLEUNIGUNG,
-  SPAWN_INTERVALL_MIN,
-  SPAWN_INTERVALL_START,
-  SPAWN_JITTER,
-  spawnIntervall,
+  createEtappenWellen,
+  gegnerAnzahl,
+  gegnerMischung,
+  hpFaktor,
   updateWave,
-  waehleGegner,
-  wellenGroesse,
-  wellenHpFaktor,
-  ZUWACHS,
+  wellenGroessen,
   type WaveContext,
   type WaveState,
 } from "./wave";
-import { gegnerDefs, schlurfer } from "../data/gegner";
+import type { SimEreignis } from "./ereignisse";
+import {
+  createSim,
+  type InputCommand,
+  type LevelData,
+  type Sim,
+} from "./index";
+import {
+  ETAPPE_AUFBAU_S,
+  MAX_LEBENDE_GEGNER,
+  SPAWN_ABSTAND_S,
+  SPAWN_STREUUNG,
+  WELLE_SPAETESTENS_S,
+  WELLEN_PAUSE_S,
+} from "../data/wirtschaft";
 
 const DT = 1 / 60;
 
-function makeCtx(lebende = 0) {
-  const spawns: Array<{ defId: string; hpFaktor: number }> = [];
+interface Spawn {
+  t: number;
+  defId: string;
+  hpFaktor: number;
+  welle: number;
+}
+
+/**
+ * Kleiner Prüfstand für den reinen Director: zählt lebende Gegner selbst mit.
+ * `sofortTot` = jeder Gegner fällt im Moment seines Spawns (starker Spieler).
+ */
+function pruefstand(etappe: number, seed = 1) {
+  const s: WaveState = createEtappenWellen(etappe);
+  const l = {
+    s,
+    t: 0,
+    lebend: 0,
+    sofortTot: false,
+    maxLebend: 0,
+    spawns: [] as Spawn[],
+    ereignisse: [] as { t: number; e: SimEreignis }[],
+  };
   const ctx: WaveContext = {
-    lebendeGegner: lebende,
+    lebendeGegner: 0,
     spawnPunkte: [
       { x: 0, y: 1, z: 20 },
-      { x: 2, y: 1, z: 20 },
+      { x: 4, y: 1, z: 20 },
     ],
-    rng: createRng(1),
-    spawn: (defId, _pos, hpFaktor) => {
-      spawns.push({ defId, hpFaktor });
+    rng: createRng(seed),
+    spawn: (defId, _pos, faktor) => {
+      l.spawns.push({ t: l.t, defId, hpFaktor: faktor, welle: s.welle });
+      if (!l.sofortTot) l.lebend += 1;
+    },
+    melde: (e) => l.ereignisse.push({ t: l.t, e }),
+  };
+  const tick = (n = 1): void => {
+    for (let i = 0; i < n; i += 1) {
+      l.t += DT;
+      ctx.lebendeGegner = l.lebend;
+      updateWave(s, ctx, DT);
+      l.maxLebend = Math.max(l.maxLebend, l.lebend);
+    }
+  };
+  const bis = (pred: () => boolean, maxS = 600): void => {
+    for (let i = 0; i < maxS * 60 && !pred(); i += 1) tick();
+  };
+  const starts = () => l.ereignisse.filter((x) => x.e.art === "welleStart");
+  const brueche = () => l.ereignisse.filter((x) => x.e.art === "welleBricht");
+  return { l, tick, bis, starts, brueche };
+}
+
+describe("Etappe — Zahlen (HL-05)", () => {
+  it("gegnerAnzahl: Etappe 1 → 24, Etappe 10 → 78", () => {
+    expect(gegnerAnzahl(1)).toBe(24);
+    expect(gegnerAnzahl(10)).toBe(78);
+    expect(gegnerAnzahl(2)).toBe(30);
+  });
+
+  it("hpFaktor: Etappe 1 → 1,0, Etappe 6 → 2,0", () => {
+    expect(hpFaktor(1)).toBeCloseTo(1.0, 9);
+    expect(hpFaktor(6)).toBeCloseTo(2.0, 9);
+    expect(hpFaktor(2)).toBeCloseTo(1.2, 9);
+  });
+
+  it("wellenGroessen summieren sich exakt zur Gegneranzahl", () => {
+    for (let n = 1; n <= 20; n += 1) {
+      const g = wellenGroessen(n);
+      expect(g).toHaveLength(4);
+      expect(g.reduce((a, b) => a + b, 0)).toBe(gegnerAnzahl(n));
+      // Anteile 15/20/30/35 % abgerundet, Rundungsrest in die letzte Welle.
+      expect(g[0]).toBe(Math.floor(gegnerAnzahl(n) * 0.15 + 1e-9));
+    }
+    expect(wellenGroessen(1)).toEqual([3, 4, 7, 10]);
+    expect(wellenGroessen(10)).toEqual([11, 15, 23, 29]);
+  });
+});
+
+describe("Etappe — Wellen-Director (HL-05)", () => {
+  it("Etappe 1 spawnt nur Schlurfer; Etappe 3 keinen Brocken; Etappe 4 alle drei", () => {
+    expect(gegnerMischung(1).map((a) => a.defId)).toEqual(["schlurfer"]);
+    expect(gegnerMischung(3).map((a) => a.defId)).toEqual([
+      "schlurfer",
+      "laeufer",
+    ]);
+    const arten = (etappe: number): Set<string> => {
+      const alle = new Set<string>();
+      for (let seed = 1; seed <= 25; seed += 1) {
+        const p = pruefstand(etappe, seed);
+        p.l.sofortTot = true;
+        p.bis(() => p.l.s.phase === "gebrochen");
+        expect(p.l.spawns).toHaveLength(gegnerAnzahl(etappe));
+        for (const sp of p.l.spawns) alle.add(sp.defId);
+        expect(p.l.spawns.every((sp) => sp.hpFaktor === hpFaktor(etappe))).toBe(
+          true,
+        );
+      }
+      return alle;
+    };
+    expect([...arten(1)].sort()).toEqual(["schlurfer"]);
+    expect([...arten(3)].sort()).toEqual(["laeufer", "schlurfer"]);
+    expect([...arten(4)].sort()).toEqual(["brocken", "laeufer", "schlurfer"]);
+  });
+
+  it("gestaffelter Spawn alle 2,5 s ±25 %", () => {
+    const unten = SPAWN_ABSTAND_S * (1 - SPAWN_STREUUNG); // 1,875 s
+    const oben = SPAWN_ABSTAND_S * (1 + SPAWN_STREUUNG); // 3,125 s
+    const abstaende: number[] = [];
+    for (let seed = 1; seed <= 30; seed += 1) {
+      const p = pruefstand(10, seed);
+      p.bis(() => p.l.s.welle === 1 && p.l.s.warteschlange.length === 0);
+      const w1 = p.l.spawns.filter((sp) => sp.welle === 1);
+      expect(w1).toHaveLength(wellenGroessen(10)[0]!);
+      // Pfiff, dann ETAPPE_AUFBAU_S bis zum ersten Spawn.
+      expect(w1[0]!.t).toBeGreaterThanOrEqual(ETAPPE_AUFBAU_S - 1e-9);
+      expect(w1[0]!.t).toBeLessThan(ETAPPE_AUFBAU_S + 2 * DT);
+      for (let i = 1; i < w1.length; i += 1) {
+        abstaende.push(w1[i]!.t - w1[i - 1]!.t);
+      }
+    }
+    for (const a of abstaende) {
+      // Tick-Raster: höchstens ein Tick später als der gewürfelte Abstand.
+      expect(a).toBeGreaterThanOrEqual(unten - 1e-9);
+      expect(a).toBeLessThanOrEqual(oben + DT + 1e-9);
+    }
+    // Wirklich gestreut, kein Metronom.
+    expect(Math.min(...abstaende)).toBeLessThan(2.1);
+    expect(Math.max(...abstaende)).toBeGreaterThan(2.9);
+  });
+
+  it("nächste Welle 4 s nach Tod der letzten, spätestens 45 s nach Wellenbeginn", () => {
+    // Starker Spieler: jeder fällt sofort → 4 s nach dem letzten Tod.
+    const stark = pruefstand(1);
+    stark.l.sofortTot = true;
+    stark.bis(() => stark.starts().length >= 2);
+    const letzterW1 = stark.l.spawns.filter((sp) => sp.welle === 1).at(-1)!;
+    const start2 = stark.starts()[1]!;
+    expect(start2.e).toEqual({ art: "welleStart", etappe: 1, welle: 2 });
+    const pause = start2.t - letzterW1.t;
+    expect(pause).toBeGreaterThanOrEqual(WELLEN_PAUSE_S);
+    expect(pause).toBeLessThan(WELLEN_PAUSE_S + 3 * DT);
+
+    // Niemand fällt → die nächste Welle kommt genau 45 s nach Wellenbeginn
+    // (Review Focus 2): die Wellen überlappen, die Lebenden bleiben.
+    const schwach = pruefstand(1);
+    schwach.bis(() => schwach.starts().length >= 2);
+    const [s1, s2] = schwach.starts();
+    expect(s1!.e).toEqual({ art: "welleStart", etappe: 1, welle: 1 });
+    expect(s2!.t - s1!.t).toBeCloseTo(WELLE_SPAETESTENS_S, 1);
+    expect(schwach.l.lebend).toBe(wellenGroessen(1)[0]);
+    expect(schwach.l.s.welle).toBe(2);
+    schwach.tick(30 * 60);
+    expect(schwach.l.lebend).toBe(
+      wellenGroessen(1)[0]! + wellenGroessen(1)[1]!,
+    );
+  });
+
+  it("Rest einer Welle, die nach 45 s noch nicht ganz gespawnt ist, wandert vorn in die nächste — keiner geht verloren", () => {
+    // Etappe 20: Welle 1 hat 20 Gegner, das sind im Mittel 47,5 s Anmarsch.
+    const p = pruefstand(20, 3);
+    p.l.sofortTot = true;
+    p.bis(() => p.starts().length >= 2);
+    const w1 = p.l.spawns.length;
+    expect(w1).toBeLessThan(wellenGroessen(20)[0]!);
+    expect(p.l.s.warteschlange.length).toBe(
+      wellenGroessen(20)[0]! - w1 + wellenGroessen(20)[1]!,
+    );
+    p.bis(() => p.l.s.phase === "gebrochen", 2000);
+    expect(p.l.spawns).toHaveLength(gegnerAnzahl(20));
+  });
+
+  it("welle bricht erst, wenn die 4. Welle komplett tot ist", () => {
+    const p = pruefstand(1);
+    p.bis(() => p.l.s.welle === 4 && p.l.s.warteschlange.length === 0);
+    expect(p.l.spawns).toHaveLength(24);
+    p.tick(60 * 60);
+    expect(p.l.s.phase).toBe("welle");
+    expect(p.brueche()).toHaveLength(0);
+    // Bis auf einen tot → hält weiter.
+    p.l.lebend = 1;
+    p.tick(10 * 60);
+    expect(p.l.s.phase).toBe("welle");
+    expect(p.brueche()).toHaveLength(0);
+    // Der letzte fällt → die Welle bricht, genau einmal.
+    p.l.lebend = 0;
+    p.tick();
+    expect(p.l.s.phase).toBe("gebrochen");
+    expect(p.brueche().map((x) => x.e)).toEqual([
+      { art: "welleBricht", etappe: 1 },
+    ]);
+    p.tick(120 * 60);
+    expect(p.l.spawns).toHaveLength(24);
+    expect(p.brueche()).toHaveLength(1);
+    expect(p.starts()).toHaveLength(4);
+  });
+
+  it("nie mehr als 30 lebende Gegner; Rest wird zurückgehalten", () => {
+    const p = pruefstand(10);
+    p.tick(300 * 60);
+    expect(p.l.maxLebend).toBe(MAX_LEBENDE_GEGNER);
+    expect(p.l.lebend).toBe(MAX_LEBENDE_GEGNER);
+    expect(p.l.s.welle).toBe(4);
+    const zurueck = p.l.s.warteschlange.length;
+    expect(zurueck).toBe(gegnerAnzahl(10) - MAX_LEBENDE_GEGNER);
+    // Einer fällt → genau einer rückt nach.
+    p.l.lebend -= 1;
+    p.tick(4 * 60);
+    expect(p.l.lebend).toBe(MAX_LEBENDE_GEGNER);
+    expect(p.l.s.warteschlange.length).toBe(zurueck - 1);
+  });
+
+  it("Review Focus 1: Welle 4 ist erledigt, aber ein zurückgehaltener Gegner steht noch aus → kein Bruch", () => {
+    const p = pruefstand(10);
+    p.tick(300 * 60); // Welle 4 läuft, 30 leben, 48 warten
+    expect(p.l.s.warteschlange.length).toBeGreaterThan(0);
+    // Ab jetzt fällt jeder sofort, auch alle bisher Lebenden.
+    p.l.lebend = 0;
+    p.l.sofortTot = true;
+    let sahLeerTrotzWarteschlange = false;
+    while (p.l.s.phase !== "gebrochen" && p.l.t < 2000) {
+      if (p.l.s.warteschlange.length > 0) sahLeerTrotzWarteschlange = true;
+      p.tick();
+      if (p.l.s.warteschlange.length > 0) {
+        expect(p.l.s.phase).not.toBe("gebrochen");
+      }
+    }
+    expect(sahLeerTrotzWarteschlange).toBe(true);
+    expect(p.l.s.phase).toBe("gebrochen");
+    // Gebrochen erst mit dem letzten der 78.
+    expect(p.l.spawns).toHaveLength(gegnerAnzahl(10));
+    expect(p.brueche()).toHaveLength(1);
+  });
+});
+
+// --- Sim-Ebene: Review Focus 3 und 5 -----------------------------------------
+
+const flach: LevelData = {
+  boxes: [{ center: { x: 0, y: -0.5, z: 0 }, size: { x: 80, y: 1, z: 80 } }],
+  spawnPoints: [{ x: 0, y: 1, z: 0 }],
+  enemySpawnPoints: [{ x: 0, y: 1, z: 30 }],
+};
+
+function leer(): InputCommand {
+  return {
+    move: { x: 0, y: 0 },
+    look: { dx: 0, dy: 0 },
+    buttons: {
+      fire: false,
+      aim: false,
+      sprint: false,
+      interact: false,
+      ability: false,
+      jump: false,
+      reload: false,
     },
   };
-  return { ctx, spawns };
 }
 
-/** Tickt bis `pred` erfüllt ist; liefert die Anzahl Ticks (oder -1). */
-function runUntil(
-  s: WaveState,
-  ctx: WaveContext,
-  pred: () => boolean,
-  max = 6000,
-): number {
-  for (let i = 0; i < max; i += 1) {
-    updateWave(s, ctx, DT);
-    if (pred()) return i;
+/** Erledigt alle lebenden Gegner über den Testeingang (`damageEnemy`). */
+function toeteAlle(sim: Sim): void {
+  for (const e of sim.getState().enemies) {
+    if (e.zustand !== "tot") sim._schadeGegner(e.id, 9999);
   }
-  return -1;
 }
 
-function tick(s: WaveState, ctx: WaveContext, n: number): void {
-  for (let i = 0; i < n; i += 1) updateWave(s, ctx, DT);
-}
+const maxId = (sim: Sim): number =>
+  Math.max(0, ...sim.getState().enemies.map((e) => e.id));
 
-describe("wave director", () => {
-  it("startet mit aufbau und voller Angriffskraft", () => {
-    const s = createWaveState();
-    expect(s.phase).toBe("aufbau");
-    expect(s.welle).toBe(0);
-    expect(s.angriffskraft).toBe(START_ANGRIFFSKRAFT);
+describe("Etappe in der Sim (HL-05)", () => {
+  it("SimState zeigt Etappe, Welle, vier Wellen, Phase und verbleibende Gegner", () => {
+    const sim = createSim(1, flach, { waves: true });
+    let s = sim.getState();
+    expect(s.wave).toEqual({
+      etappe: 1,
+      welle: 0,
+      wellenAnzahl: 4,
+      phase: "aufbau",
+      verbleibend: 0,
+    });
+    expect(s.einsatz).toEqual({ phase: "laeuft" });
+    for (let i = 0; i < (ETAPPE_AUFBAU_S + 0.5) * 60; i += 1)
+      sim.tick(leer(), DT);
+    s = sim.getState();
+    expect(s.wave.welle).toBe(1);
+    expect(s.wave.phase).toBe("welle");
+    // Warteschlange (2) + Lebende (1) der laufenden Welle.
+    expect(s.wave.verbleibend).toBe(3);
   });
 
-  it("nach der Aufbauphase beginnt Welle 1 mit einer Spawn-Queue von BASIS_ANZAHL (5)", () => {
-    const s = createWaveState();
-    const { ctx } = makeCtx();
-    const t = runUntil(s, ctx, () => s.phase === "welle");
-    expect(t).toBeGreaterThan(0);
-    expect(s.welle).toBe(1);
-    expect(s.spawnQueue.length).toBe(5);
-    expect(s.spawnQueue.length).toBe(BASIS_ANZAHL);
+  it("SimOptions.etappe startet direkt in Etappe N, Gegner zäher", () => {
+    const sim = createSim(1, flach, { waves: true, etappe: 6 });
+    expect(sim.getState().wave.etappe).toBe(6);
+    for (let i = 0; i < (ETAPPE_AUFBAU_S + 0.5) * 60; i += 1)
+      sim.tick(leer(), DT);
+    const e = sim.getState().enemies[0]!;
+    const basis = { schlurfer: 100, laeufer: 60, brocken: 180 }[
+      e.defId as "schlurfer"
+    ];
+    expect(e.maxHp).toBe(basis * 2);
   });
 
-  it("spawnt gestaffelt (Welle-1-Takt ± Jitter) und zieht pro Spawn Angriffskraft ab", () => {
-    const s = createWaveState();
-    const { ctx, spawns } = makeCtx(1); // ein Gegner „lebt" -> Welle endet nicht
-    runUntil(s, ctx, () => spawns.length === 1);
-    const t2 = runUntil(s, ctx, () => spawns.length === 2);
-    const t3 = runUntil(s, ctx, () => spawns.length === 3);
-    // 1,4 s ± 25 % → 1,05 … 1,75 s (63 … 105 Ticks, ±1 Tick Rundung).
-    const minTicks = Math.floor(1.4 * (1 - SPAWN_JITTER) * 60) - 1;
-    const maxTicks = Math.ceil(1.4 * (1 + SPAWN_JITTER) * 60) + 1;
-    expect(t2).toBeGreaterThanOrEqual(minTicks);
-    expect(t2).toBeLessThanOrEqual(maxTicks);
-    expect(t3).toBeGreaterThanOrEqual(minTicks);
-    expect(t3).toBeLessThanOrEqual(maxTicks);
-    expect(s.angriffskraft).toBe(START_ANGRIFFSKRAFT - 3);
-  });
-
-  it("Welle geschafft -> Pause -> Welle 2: mehr Gegner (+ZUWACHS), höherer HP-Faktor", () => {
-    const s = createWaveState();
-    const { ctx, spawns } = makeCtx(0);
-
-    runUntil(s, ctx, () => s.phase === "pause");
-    expect(spawns.length).toBe(5);
-    expect(spawns.every((x) => x.hpFaktor === 1)).toBe(true);
-    const nachWelle1 = spawns.length;
-
-    runUntil(s, ctx, () => s.phase === "welle" && s.welle === 2);
-    runUntil(s, ctx, () => s.spawnQueue.length === 0);
-    const welle2 = spawns.slice(nachWelle1);
-    expect(welle2.length).toBe(8);
-    expect(welle2.length).toBe(BASIS_ANZAHL + ZUWACHS);
-    expect(welle2.every((x) => x.hpFaktor > 1)).toBe(true);
-  });
-
-  it("kein Spawn während der Pause", () => {
-    const s = createWaveState();
-    const { ctx, spawns } = makeCtx(0);
-    runUntil(s, ctx, () => s.phase === "pause");
-    const vorPause = spawns.length;
-    tick(s, ctx, 120); // 2 s — Pause dauert 3 s
-    expect(s.phase).toBe("pause");
-    expect(spawns.length).toBe(vorPause);
-  });
-
-  it("Angriffskraft erschöpft + leeres Feld -> 'vorbei', kein weiterer Spawn", () => {
-    const s = createWaveState();
-    s.angriffskraft = 3;
-    const { ctx, spawns } = makeCtx(0);
-
-    runUntil(s, ctx, () => s.phase === "vorbei");
-    expect(s.angriffskraft).toBe(0);
-    expect(spawns.length).toBe(3);
-
-    tick(s, ctx, 600);
-    expect(spawns.length).toBe(3);
-    expect(s.phase).toBe("vorbei");
-  });
-});
-
-describe("wave director — Finale-Reservewellen (AP4-04)", () => {
-  it("im Finale: statt 'vorbei' geht der Director auf 'reserve' und spawnt nach", () => {
-    const s = createWaveState();
-    s.angriffskraft = 2;
-    const { ctx, spawns } = makeCtx(0);
-    ctx.finale = true;
-
-    runUntil(s, ctx, () => s.phase === "reserve");
-    expect(spawns.length).toBe(2); // der Hauptangriff ist durch
-    const vorReserve = spawns.length;
-
-    // Nach ~8 s wird eine Reservewelle (RESERVE_BASIS = 6) angesetzt.
-    runUntil(s, ctx, () => s.spawnQueue.length > 0, 900);
-    expect(s.spawnQueue.length).toBe(6);
-    expect(s.spawnQueue.length).toBe(RESERVE_BASIS);
-    runUntil(s, ctx, () => s.spawnQueue.length === 0, 900);
-    expect(spawns.length - vorReserve).toBe(6);
-    expect(s.angriffskraft).toBe(0); // Reserve zehrt nicht an der Angriffskraft
-  });
-
-  it("reserveStufe eskaliert die Reservewellen-Größe", () => {
-    const s = createWaveState();
-    s.angriffskraft = 0;
-    s.phase = "reserve";
-    s.phaseTimer = 8;
-    const { ctx } = makeCtx(0);
-    ctx.finale = true;
-    ctx.reserveStufe = 2; // Basis 6 + 2*3 = 12
-
-    runUntil(s, ctx, () => s.spawnQueue.length > 0, 900);
-    expect(s.spawnQueue.length).toBe(12);
-    expect(s.spawnQueue.length).toBe(RESERVE_BASIS + 2 * RESERVE_ZUWACHS);
-  });
-
-  it("Finale vorbei (ctx.finale=false) → 'reserve' endet in 'vorbei'", () => {
-    const s = createWaveState();
-    s.angriffskraft = 0;
-    s.phase = "reserve";
-    s.phaseTimer = 8;
-    const { ctx } = makeCtx(0);
-    ctx.finale = false;
-
-    updateWave(s, ctx, DT);
-    expect(s.phase).toBe("vorbei");
-  });
-});
-
-describe("wave director — Tick-Reihenfolge & Einfrieren (AP4-06)", () => {
-  it("erschöpfte Angriffskraft geht immer zuerst auf 'reserve'; ohne finale fällt sie im nächsten Tick auf 'vorbei'", () => {
-    const s = createWaveState();
-    s.angriffskraft = 3;
-    const { ctx, spawns } = makeCtx(0);
-    // ctx.finale ist nicht gesetzt (kein Einsatzbogen) — trotzdem zuerst reserve.
-    expect(
-      runUntil(s, ctx, () => s.phase !== "welle" && s.welle === 1),
-    ).toBeGreaterThan(0);
-    expect(s.phase).toBe("reserve");
-    updateWave(s, ctx, DT);
-    expect(s.phase).toBe("vorbei");
-    expect(spawns.length).toBe(3);
-  });
-
-  it("im Tick eines Spawns wechselt die Phase nicht (der frische Gegner zählt noch nicht als lebend)", () => {
-    const s = createWaveState();
-    s.angriffskraft = 1;
-    const { ctx, spawns } = makeCtx(0);
-    runUntil(s, ctx, () => spawns.length === 1);
-    // Queue ist leer, „Feld leer", Angriffskraft 0 — aber der Spawn war gerade.
-    expect(s.spawnQueue.length).toBe(0);
-    expect(s.angriffskraft).toBe(0);
-    expect(s.phase).toBe("welle");
-    updateWave(s, ctx, DT);
-    expect(s.phase).toBe("reserve");
-  });
-
-  it("eingefroren: im 'reserve'-Regime kommen keine neuen Spawns, bis die Sperre fällt", () => {
-    const s = createWaveState();
-    s.angriffskraft = 0;
-    s.phase = "reserve";
-    s.phaseTimer = 8;
-    const { ctx, spawns } = makeCtx(0);
-    ctx.finale = true;
-    ctx.eingefroren = true;
-    tick(s, ctx, 60 * 60);
-    expect(spawns.length).toBe(0);
-    expect(s.spawnQueue.length).toBe(0);
-    expect(s.phase).toBe("reserve");
-    ctx.eingefroren = false;
-    expect(runUntil(s, ctx, () => spawns.length > 0, 1200)).toBeGreaterThan(-1);
-  });
-});
-
-// Regressionstest gegen Audit H3: Reihenfolge wie in `createSim` (updateWave VOR
-// updateEinsatz). Fällt die Angriffskraft exakt auf 0, während das Feld im
-// selben Tick leer wird, muss der Director trotzdem ins Reserve-Regime — vorher
-// blieb er auf `vorbei` und das Finale lief ohne Wellen. (Seit HL-02 zermürben
-// Kills nicht mehr; der Test setzt die Angriffskraft direkt.)
-describe("wave ↔ einsatz — Verdrahtungsreihenfolge (AP4-06, Audit H3)", () => {
-  it("letzter Kill bricht die Angriffskraft und leert das Feld im selben Tick → reserve, nicht vorbei", async () => {
-    const { createEinsatzState, updateEinsatz } = await import("./einsatz");
-    const wave = createWaveState();
-    const einsatz = createEinsatzState();
-    const { ctx, spawns } = makeCtx(0);
-    let lebende = 0;
-    ctx.spawn = () => {
-      spawns.push({ defId: "x", hpFaktor: 1 });
-      lebende += 1;
-    };
-    const step = () => {
-      ctx.lebendeGegner = lebende;
-      ctx.finale = einsatz.phase === "finale";
-      ctx.eingefroren = einsatz.ergebnis === "gewonnen";
-      updateWave(wave, ctx, DT);
-      updateEinsatz(
-        einsatz,
-        {
-          wavePhase: wave.phase,
-          angriffskraftGebrochen: wave.angriffskraft <= 0,
-          spawnQueueLeer: wave.spawnQueue.length === 0,
-          truppAus: false,
-        },
-        DT,
-      );
-    };
-    // Welle 1 komplett spawnen (Aufbau 3 s + 5 Spawns à ≤ 1,75 s).
-    for (let i = 0; i < 60 * 12; i += 1) step();
-    expect(wave.phase).toBe("welle");
-    expect(lebende).toBe(5);
-    // Angriffskraft direkt heruntergesetzt …
-    wave.angriffskraft = Math.max(0, wave.angriffskraft - 6);
-    lebende = 1;
-    step();
-    // … und im Tick des letzten Kills liegt sie exakt auf 0.
-    wave.angriffskraft = 2;
-    wave.angriffskraft = Math.max(0, wave.angriffskraft - 2);
-    lebende = 0;
-    step();
-    expect(einsatz.phase).toBe("finale");
-    expect(wave.phase).toBe("reserve");
-    // Im Finale kommen Reservewellen.
-    const vorher = spawns.length;
-    for (let i = 0; i < 60 * 30; i += 1) step();
-    expect(spawns.length).toBeGreaterThan(vorher);
-  });
-});
-
-// AP5-04: erste echte Tuning-Iteration — größere, steiler wachsende, dichter
-// gespawnte Wellen und ein Budget, das die höheren Wellen überhaupt erreicht.
-describe("wave director — Eskalation (AP5-04)", () => {
-  it("Wellengröße wächst linear ab BASIS_ANZAHL: 5 · 8 · 11 · 14 · 17", () => {
-    expect([1, 2, 3, 4, 5].map(wellenGroesse)).toEqual([5, 8, 11, 14, 17]);
-    for (let w = 1; w < 12; w += 1) {
-      expect(wellenGroesse(w + 1) - wellenGroesse(w)).toBe(ZUWACHS);
+  it("Review Focus 3: Spieler stirbt in Welle 3 → gefallen, keine weiteren Spawns, kein Respawn", () => {
+    const sim = createSim(5, flach, { waves: true });
+    for (let i = 0; i < 300 * 60 && sim.getState().wave.welle < 3; i += 1) {
+      sim.tick(leer(), DT);
+      toeteAlle(sim);
     }
-    expect(wellenGroesse(1)).toBe(BASIS_ANZAHL);
-    expect(wellenGroesse(0)).toBe(BASIS_ANZAHL); // defensiv: „aufbau" zählt wie Welle 1
-  });
-
-  it("Spawn-Takt wird je Welle kürzer und bleibt an der Untergrenze stehen", () => {
-    expect(spawnIntervall(1)).toBeCloseTo(SPAWN_INTERVALL_START, 6);
-    expect(spawnIntervall(2)).toBeCloseTo(
-      SPAWN_INTERVALL_START - SPAWN_BESCHLEUNIGUNG,
-      6,
-    );
-    expect(spawnIntervall(5)).toBeCloseTo(0.8, 6);
-    for (let w = 1; w < 15; w += 1) {
-      expect(spawnIntervall(w + 1)).toBeLessThanOrEqual(spawnIntervall(w));
-      expect(spawnIntervall(w)).toBeGreaterThanOrEqual(SPAWN_INTERVALL_MIN);
+    expect(sim.getState().wave.welle).toBe(3);
+    // Etwas Anmarsch ohne Abwehr, dann fällt der Mann.
+    for (let i = 0; i < 3 * 60; i += 1) sim.tick(leer(), DT);
+    sim.applyDamage(999);
+    sim.tick(leer(), DT);
+    const id = maxId(sim);
+    expect(sim.getState().einsatz.phase).toBe("gefallen");
+    for (let i = 0; i < 120 * 60; i += 1) {
+      sim.tick(leer(), DT);
+      expect(
+        sim.getState().ereignisse.some((e) => e.art === "welleStart"),
+      ).toBe(false);
     }
-    expect(spawnIntervall(20)).toBe(SPAWN_INTERVALL_MIN);
+    const s = sim.getState();
+    expect(maxId(sim)).toBe(id);
+    expect(s.player.tot).toBe(true);
+    expect(s.player.hp).toBe(0);
+    expect(s.player.respawnRest).toBe(0);
+    expect(s.wave.welle).toBe(3);
+    expect(s.einsatz.phase).toBe("gefallen");
   });
 
-  it("Spawn-Jitter: die Abstände einer Welle liegen im Band ±SPAWN_JITTER und sind nicht alle gleich", () => {
-    const s = createWaveState();
-    s.angriffskraft = 200; // reicht für eine große Welle
-    s.phase = "pause";
-    s.phaseTimer = 0.01;
-    s.welle = 4; // → Welle 5 mit 17 Gegnern im 0,8-s-Takt
-    const { ctx, spawns } = makeCtx(1); // Welle endet nicht (ein Gegner lebt)
-    const zeiten: number[] = [];
-    for (let i = 0; i < 60 * 40 && spawns.length < 17; i += 1) {
-      updateWave(s, ctx, DT);
-      if (spawns.length > zeiten.length) zeiten.push(i * DT);
+  it("Review Focus 5: Leichen nach welleBricht stören nicht; nach „gehalten“ spawnt nichts mehr", () => {
+    const sim = createSim(2, flach, { waves: true });
+    const brueche: SimEreignis[] = [];
+    let leichenBeimBruch = 0;
+    for (let i = 0; i < 400 * 60; i += 1) {
+      sim.tick(leer(), DT);
+      const s = sim.getState();
+      brueche.push(...s.ereignisse.filter((e) => e.art === "welleBricht"));
+      if (s.einsatz.phase === "gehalten") {
+        leichenBeimBruch = s.enemies.filter((e) => e.zustand === "tot").length;
+        break;
+      }
+      toeteAlle(sim);
     }
-    expect(zeiten.length).toBe(17);
-    const abstaende = zeiten.slice(1).map((t, i) => t - (zeiten[i] ?? 0));
-    const basis = spawnIntervall(5);
-    for (const a of abstaende) {
-      expect(a).toBeGreaterThanOrEqual(basis * (1 - SPAWN_JITTER) - DT);
-      expect(a).toBeLessThanOrEqual(basis * (1 + SPAWN_JITTER) + DT);
+    expect(sim.getState().einsatz.phase).toBe("gehalten");
+    expect(sim.getState().wave.phase).toBe("gebrochen");
+    expect(sim.getState().wave.verbleibend).toBe(0);
+    expect(brueche).toEqual([{ art: "welleBricht", etappe: 1 }]);
+    expect(leichenBeimBruch).toBeGreaterThan(0);
+    const id = maxId(sim);
+    expect(id).toBe(24);
+    for (let i = 0; i < 90 * 60; i += 1) {
+      sim.tick(leer(), DT);
+      const ev = sim.getState().ereignisse;
+      expect(
+        ev.some((e) => e.art === "welleStart" || e.art === "welleBricht"),
+      ).toBe(false);
     }
-    const min = Math.min(...abstaende);
-    const max = Math.max(...abstaende);
-    expect(max - min).toBeGreaterThan(0.15); // gestreut, kein Metronom
-  });
-
-  it("Budget: ohne Zermürbung (1 je Spawn) trägt die Angriffskraft genau fünf volle Wellen", () => {
-    const s = createWaveState();
-    const { ctx } = makeCtx(0);
-    const proWelle = new Map<number, number>();
-    // Jeder Spawn stirbt sofort — Kills kosten nichts (HL-02), nur der Spawn.
-    ctx.spawn = () => {
-      proWelle.set(s.welle, (proWelle.get(s.welle) ?? 0) + 1);
-    };
-    runUntil(
-      s,
-      ctx,
-      () => s.phase === "reserve" || s.phase === "vorbei",
-      60000,
-    );
-    expect([...proWelle.entries()].sort((a, b) => a[0] - b[0])).toEqual([
-      [1, 5],
-      [2, 8],
-      [3, 11],
-      [4, 14],
-      [5, 17],
-    ]);
-    expect(s.angriffskraft).toBe(0);
-    expect(START_ANGRIFFSKRAFT).toBe(55);
-  });
-});
-
-// AP5-06: Gegner-Klassen — drei Gegner-Klassen (Schlurfer, Läufer, Brocken),
-// gewichtet aus dem Director-Rng gezogen (kein eigener Zufall).
-describe("wave director — Gegner-Klassen (AP5-06)", () => {
-  const summe = GEGNER_MISCHUNG.reduce((s, a) => s + a.gewicht, 0);
-
-  it("die Mischung nennt drei registrierte Klassen mit positiven Gewichten, die Basis bleibt die Mehrheit", () => {
-    expect(GEGNER_MISCHUNG).toHaveLength(3);
-    for (const a of GEGNER_MISCHUNG) {
-      expect(a.gewicht).toBeGreaterThan(0);
-      // Eine unbekannte Id würde `spawnEnemyById` still verwerfen — die Welle
-      // käme dann nie voll und der Director bliebe stehen.
-      expect(gegnerDefs.some((d) => d.id === a.defId)).toBe(true);
-    }
-    expect(new Set(GEGNER_MISCHUNG.map((a) => a.defId)).size).toBe(3);
-    const basis = GEGNER_MISCHUNG.find((a) => a.defId === schlurfer.id);
-    expect((basis?.gewicht ?? 0) / summe).toBeGreaterThanOrEqual(0.5);
-  });
-
-  it("waehleGegner zieht gewichtet (6000 Ziehungen: Anteile ±3 %-Punkte) und deterministisch", () => {
-    const rng = createRng(11);
-    const n = 6000;
-    const zaehler = new Map<string, number>();
-    for (let i = 0; i < n; i += 1) {
-      const id = waehleGegner(rng);
-      zaehler.set(id, (zaehler.get(id) ?? 0) + 1);
-    }
-    expect(zaehler.size).toBe(GEGNER_MISCHUNG.length);
-    for (const a of GEGNER_MISCHUNG) {
-      const anteil = (zaehler.get(a.defId) ?? 0) / n;
-      expect(Math.abs(anteil - a.gewicht / summe)).toBeLessThan(0.03);
-    }
-    const a = createRng(5);
-    const b = createRng(5);
-    const folgeA = Array.from({ length: 200 }, () => waehleGegner(a));
-    const folgeB = Array.from({ length: 200 }, () => waehleGegner(b));
-    expect(folgeA).toEqual(folgeB);
-  });
-
-  it("Hauptwellen mischen: über die Wellen 1–3 spawnen alle drei Klassen, die Queues bleiben voll besetzt", () => {
-    const s = createWaveState();
-    const { ctx, spawns } = makeCtx(0);
-    runUntil(s, ctx, () => s.welle === 3 && s.phase === "pause", 20000);
-    expect(spawns.length).toBe(5 + 8 + 11);
-    expect([...new Set(spawns.map((x) => x.defId))].sort()).toEqual(
-      GEGNER_MISCHUNG.map((a) => a.defId).sort(),
-    );
-    expect(spawns.every((x) => gegnerDefs.some((d) => d.id === x.defId))).toBe(
-      true,
-    );
-  });
-
-  it("Reservewellen ziehen aus derselben Mischung; HP-Faktor eine Stufe über der letzten Hauptwelle", () => {
-    const s = createWaveState();
-    s.angriffskraft = 0;
-    s.phase = "reserve";
-    s.phaseTimer = 8;
-    s.welle = 5;
-    const { ctx, spawns } = makeCtx(0);
-    ctx.finale = true;
-    // Fünf Reservewellen à 6 Gegner (je 8 s Wartezeit + Spawn-Takt).
-    runUntil(s, ctx, () => spawns.length >= 30, 60 * 120);
-    expect(spawns.length).toBeGreaterThanOrEqual(30);
-    expect([...new Set(spawns.map((x) => x.defId))].sort()).toEqual(
-      GEGNER_MISCHUNG.map((a) => a.defId).sort(),
-    );
-    expect(spawns.every((x) => x.hpFaktor === wellenHpFaktor(6))).toBe(true);
-  });
-
-  it("wellenHpFaktor: Welle 1 = 1, je weitere Welle +12 %", () => {
-    expect(wellenHpFaktor(1)).toBe(1);
-    expect(wellenHpFaktor(0)).toBe(1); // defensiv wie wellenGroesse
-    expect(wellenHpFaktor(2)).toBeCloseTo(1.12, 9);
-    expect(wellenHpFaktor(4)).toBeCloseTo(1.36, 9);
+    expect(sim.getState().enemies.every((e) => e.id <= id)).toBe(true);
+    expect(sim.getState().einsatz.phase).toBe("gehalten");
   });
 });

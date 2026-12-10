@@ -1,114 +1,38 @@
-// Einsatzbogen (AP4-04): die Phasenmaschine über dem Wave-Director.
-//
-// Bogen (design.md §6): `aufbau → wellen → finale → vorbei`. Die endliche
-// Angriffskraft (`wave.ts`) sinkt mit jedem Spawn. Ist sie gebrochen und keine
-// Welle mehr in der Queue, läuft ein Countdown („Entsatz in N s");
-// abgelaufen → gewonnen. Trupp aus → verloren, in jeder Phase. Die
-// Zermürbungs-Uhr und der Verlust über die Home-Line sind seit HL-02 geparkt
-// (design.md §17).
+// Einsatz einer Etappe (HL-05, design.md §4/§6): läuft, bis die Welle bricht
+// (`gehalten`) oder der Mann fällt (`gefallen`). Beides ist endgültig — kein
+// Respawn, kein Finale, keine Entscheidung mehr in der Sim.
 //
 // Rein/in-place, kein Babylon, Zeit nur als `dt` (goldene Regel).
 import type { WavePhase } from "./wave";
 
-export type EinsatzPhase = "aufbau" | "wellen" | "finale" | "vorbei";
-export type EinsatzErgebnis = "offen" | "gewonnen" | "verloren";
-export type EinsatzWahl = "extrahieren" | "verlaengern";
+export type EinsatzPhase = "laeuft" | "gehalten" | "gefallen";
 
 export interface EinsatzState {
   phase: EinsatzPhase;
-  ergebnis: EinsatzErgebnis;
-  /** Sekunden bis „Entsatz eingetroffen" (nur im `finale`, sonst 0). */
-  finaleRest: number;
-  /** 0 = erstes Finale; +1 je `verlaengern` — eskaliert die Reservewellen. */
-  reserveStufe: number;
 }
-
-// --- Zahlen: PLATZHALTER (Spieltest — Ticket „Offene Rückfragen"). -------------
-/** Fester Countdown des Finales. */
-export const FINALE_COUNTDOWN = 90;
-/** Kürzerer Countdown je „verlaengern". */
-export const VERLAENGERN_COUNTDOWN = 45;
 
 /** Kontext, den `updateEinsatz` je Tick bekommt. */
 export interface EinsatzKontext {
   wavePhase: WavePhase;
-  /** `wave.angriffskraft <= 0`. */
-  angriffskraftGebrochen: boolean;
-  /** `wave.spawnQueue.length === 0`. */
-  spawnQueueLeer: boolean;
-  /** Trupp ausgeschaltet (Koop; solo nie — Testeingang). */
-  truppAus: boolean;
+  /** Der Spieler ist tot. */
+  spielerTot: boolean;
 }
 
 export function createEinsatzState(): EinsatzState {
-  return { phase: "aufbau", ergebnis: "offen", finaleRest: 0, reserveStufe: 0 };
-}
-
-/** Schreibt den Einsatzzustand um `dt` fort. Mutiert `state` in-place. */
-export function updateEinsatz(
-  state: EinsatzState,
-  ctx: EinsatzKontext,
-  dt: number,
-): void {
-  if (state.phase === "vorbei") {
-    return;
-  }
-
-  // Verlust schlägt jede Phase — außer ein erreichtes „gewonnen" (der Entsatz
-  // ist da; AP4-06, Audit H4): das ist geschützt, bis der Spieler entscheidet.
-  // `verlaengern` setzt das Ergebnis zurück auf `offen` → wieder verlierbar.
-  if (ctx.truppAus) {
-    if (state.ergebnis === "gewonnen") {
-      return;
-    }
-    state.phase = "vorbei";
-    state.ergebnis = "verloren";
-    state.finaleRest = 0;
-    return;
-  }
-
-  switch (state.phase) {
-    case "aufbau":
-      if (ctx.wavePhase !== "aufbau") {
-        state.phase = "wellen";
-      }
-      return;
-
-    case "wellen":
-      if (ctx.angriffskraftGebrochen && ctx.spawnQueueLeer) {
-        state.phase = "finale";
-        state.finaleRest = FINALE_COUNTDOWN;
-      }
-      return;
-
-    case "finale":
-      // Countdown abgelaufen → gewonnen; wartet dann auf `entscheide`.
-      if (state.ergebnis === "gewonnen") {
-        return;
-      }
-      state.finaleRest = Math.max(0, state.finaleRest - dt);
-      if (state.finaleRest === 0) {
-        state.ergebnis = "gewonnen";
-      }
-      return;
-  }
+  return { phase: "laeuft" };
 }
 
 /**
- * Spieler-Entscheidung nach „Entsatz eingetroffen". Nur wirksam im `finale` mit
- * `ergebnis === "gewonnen"`. `extrahieren` beendet den Einsatz (gewonnen),
- * `verlaengern` startet einen weiteren, kürzeren Countdown mit härteren
- * Reservewellen.
+ * Schreibt den Einsatz fort. Mutiert `state`. Der Tod geht vor: fallen beide
+ * in denselben Tick, gilt `gefallen`.
  */
-export function entscheide(state: EinsatzState, wahl: EinsatzWahl): void {
-  if (state.phase !== "finale" || state.ergebnis !== "gewonnen") {
+export function updateEinsatz(state: EinsatzState, ctx: EinsatzKontext): void {
+  if (state.phase !== "laeuft") {
     return;
   }
-  if (wahl === "extrahieren") {
-    state.phase = "vorbei";
-    return;
+  if (ctx.spielerTot) {
+    state.phase = "gefallen";
+  } else if (ctx.wavePhase === "gebrochen") {
+    state.phase = "gehalten";
   }
-  state.ergebnis = "offen";
-  state.finaleRest = VERLAENGERN_COUNTDOWN;
-  state.reserveStufe += 1;
 }

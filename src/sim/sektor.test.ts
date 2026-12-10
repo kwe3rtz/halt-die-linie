@@ -286,7 +286,8 @@ describe("Nacht-Sektor — in der Sim", () => {
 
   it("der Wave-Director spawnt an den Feind-Anmarschpunkten; die Gegner folgen dem Graphen an die Front", () => {
     const sim = createSim(2, sektorGreybox, { waves: true });
-    for (let i = 0; i < 300; i += 1) sim.tick(command(), DT);
+    // HL-05: 5 s Aufbau bis zum ersten Spawn (vorher 3 s).
+    for (let i = 0; i < 330; i += 1) sim.tick(command(), DT);
     const nachSpawn = sim.getState().enemies;
     expect(nachSpawn.length).toBeGreaterThan(0);
     for (const e of nachSpawn) {
@@ -370,7 +371,7 @@ describe("Nacht-Sektor — Frontlinie (AP4-03/04)", () => {
       expect(f.breschenOffen).toBe(0);
       expect(f.breschen.every((b) => b === false)).toBe(true);
     }
-    expect(s.einsatz.phase).toBe("aufbau");
+    expect(s.einsatz.phase).toBe("laeuft");
   });
 
   it("eine ungehaltene Frontlinie läuft unter Dauerdruck die ganze Kette bis „verloren“ und lenkt die Gegner nach hinten", () => {
@@ -453,28 +454,27 @@ describe("Nacht-Sektor — Frontlinie (AP4-03/04)", () => {
     expect(f.breschenOffen).toBe(0);
   });
 
-  it("Trupp aus → Einsatz verloren", () => {
+  it("Tod → Etappe gefallen (HL-05, kein Respawn)", () => {
     const b = createSim(1, sektorGreybox, { waves: true });
     for (let i = 0; i < 300; i += 1) b.tick(command(), DT);
-    b._setTruppAus(true);
+    b.applyDamage(999);
     b.tick(command(), DT);
-    expect(b.getState().einsatz.ergebnis).toBe("verloren");
+    expect(b.getState().einsatz.phase).toBe("gefallen");
   });
 
-  it("Angriffskraft gebrochen + Queue leer → Finale → gewonnen → extrahieren", () => {
-    const sim = createSim(2, sektorGreybox, {
-      waves: true,
-      startAngriffskraft: 4,
-    });
-    for (let i = 0; i < 500; i += 1) sim.tick(command(), DT);
-    expect(sim.getState().wave.angriffskraftRest).toBe(0);
-    expect(sim.getState().einsatz.phase).toBe("finale");
-    for (let i = 0; i < 100 * 60; i += 1) sim.tick(command(), DT);
-    expect(sim.getState().einsatz.ergebnis).toBe("gewonnen");
-    sim.entscheide("extrahieren");
-    sim.tick(command(), DT);
-    expect(sim.getState().einsatz.phase).toBe("vorbei");
-    expect(sim.getState().einsatz.ergebnis).toBe("gewonnen");
+  it("alle 24 Gegner der Etappe 1 erledigt → die Welle bricht, Etappe gehalten (HL-05)", () => {
+    const sim = createSim(2, sektorGreybox, { waves: true });
+    for (let i = 0; i < 400 * 60; i += 1) {
+      sim.tick(command(), DT);
+      if (sim.getState().einsatz.phase !== "laeuft") break;
+      for (const e of sim.getState().enemies) {
+        if (e.zustand !== "tot") sim._schadeGegner(e.id, 9999);
+      }
+    }
+    const s = sim.getState();
+    expect(s.einsatz.phase).toBe("gehalten");
+    expect(s.wave.phase).toBe("gebrochen");
+    expect(s.wave.welle).toBe(4);
   });
 });
 
@@ -501,26 +501,6 @@ describe("Grabenabschnitt ohne Home-Line (HL-02)", () => {
     expect(e!.pos.z).toBeLessThan(19.4);
     expect(e!.pos.z).toBeGreaterThan(17.0);
     expect(e!.pos.y).toBeLessThan(-2); // unten auf der Grabensohle
-  });
-
-  it("ein einsatz hat 55 angriffskraft und kills zermürben nicht", () => {
-    // Seed 1 → Spawn (−7 · 18,2); ein Gegner direkt davor in der Nische, mit
-    // Geradeausfeuer erlegt. Ohne Wellen spawnt nichts — die Angriffskraft
-    // sinkt nur durch Spawns, nie durch Kills.
-    const sim = createSim(1, sektorGreybox, {
-      enemies: [
-        {
-          defId: "schlurfer",
-          pos: { x: -7, y: -2.3, z: 21 },
-          abschnitt: "front",
-        },
-      ],
-    });
-    expect(sim.getState().wave.angriffskraftMax).toBe(55);
-    for (let i = 0; i < 500; i += 1)
-      sim.tick(command({ fire: i % 40 < 2 }), DT);
-    expect(sim.getState().nachschub).toBe(5); // genau ein Kill
-    expect(sim.getState().wave.angriffskraftRest).toBe(55);
   });
 });
 
@@ -573,24 +553,10 @@ describe("Nacht-Sektor — Kern-Bogen-Fixes (AP4-06)", () => {
     }
     expect(durchDieBresche).toBe(false);
   });
-
-  it("H4: nach 'gewonnen' friert der Director ein; E extrahiert, Q verlängert", () => {
-    const sim = createSim(3, sektorGreybox, {
-      waves: true,
-      startAngriffskraft: 3,
-    });
-    for (let i = 0; i < 110 * 60; i += 1) sim.tick(command(), DT);
-    expect(sim.getState().einsatz.ergebnis).toBe("gewonnen");
-    for (let i = 0; i < 30; i += 1) sim.tick(command({ ability: true }), DT);
-    const s = sim.getState();
-    expect(s.einsatz.ergebnis).toBe("offen");
-    expect(s.einsatz.finaleRest).toBeGreaterThan(44);
-    expect(s.einsatz.finaleRest).toBeLessThanOrEqual(45);
-  });
 });
 
 describe("Nacht-Sektor — Stuck-Watchdog im Wellen-Loop (AP4-06)", () => {
-  it("eingemauerte Spawns werden despawnt (Angriffskraft zurück), der Director schaltet weiter", () => {
+  it("eingemauerte Spawns werden despawnt (zählen als erledigt), die Wellen schalten weiter", () => {
     // Die Kammer liegt auf dem Verstärkungs-Knoten `reinforcement-front`: so
     // führt auch die Watchdog-Relokation (Stufe 2) zurück in die versiegelte
     // Kammer → der Gegner fährt sich final fest und wird despawnt.
@@ -613,24 +579,22 @@ describe("Nacht-Sektor — Stuck-Watchdog im Wellen-Loop (AP4-06)", () => {
       ],
       enemySpawnPoints: [{ x: kammer.x, y: 0.2, z: kammer.z }],
     };
-    const sim = createSim(1, level, {
-      waves: true,
-      startAngriffskraft: 2,
-    });
+    // HL-05: ein despawnter Gegner kommt nicht in die Warteschlange zurück —
+    // sonst hinge die Etappe an einem kaputten Spawnpunkt fest.
+    const sim = createSim(1, level, { waves: true });
     let sahGegner = false;
     let sahPause = false;
-    let ak = 0;
     for (let i = 0; i < 60 * 60; i += 1) {
       sim.tick(command(), DT);
       const s = sim.getState();
       if (s.enemies.length > 0) sahGegner = true;
       if (s.wave.phase === "pause") sahPause = true;
-      ak = s.wave.angriffskraftRest;
       if (sahPause) break;
     }
     expect(sahGegner).toBe(true);
     expect(sim.getState().enemies.length).toBe(0);
-    expect(ak).toBe(2);
+    expect(sim.getState().wave.welle).toBe(1);
+    expect(sim.getState().wave.verbleibend).toBe(0);
     expect(sahPause).toBe(true);
   });
 });

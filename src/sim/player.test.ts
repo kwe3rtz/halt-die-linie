@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createSim, type InputCommand, type LevelData } from "./index";
-import {
-  advancePlayerCombat,
-  applyDamage,
-  createPlayerCombat,
-  DEFAULT_MAX_HP,
-  RESPAWN_DELAY,
-  respawnCombat,
-} from "./player";
+import { applyDamage, createPlayerCombat, DEFAULT_MAX_HP } from "./player";
 
 const DT = 1 / 60;
 
@@ -48,7 +41,7 @@ describe("player combat — pure helpers", () => {
     applyDamage(c, 100, "nahkampf");
     expect(c.hp).toBe(0);
     expect(c.tot).toBe(true);
-    expect(c.respawnRest).toBe(RESPAWN_DELAY);
+    expect(c.respawnRest).toBe(0); // HL-05: kein Respawn
   });
 
   it("ignoriert Schaden im Tod und nicht-positive Mengen", () => {
@@ -61,31 +54,6 @@ describe("player combat — pure helpers", () => {
     expect(c.tot).toBe(true);
     applyDamage(c, 50);
     expect(c.hp).toBe(0);
-  });
-
-  it("advancePlayerCombat zählt nur im Tod und meldet den Respawn-Tick", () => {
-    const c = createPlayerCombat();
-    expect(advancePlayerCombat(c, 10)).toBe(false); // lebendig -> nie
-
-    applyDamage(c, 999);
-    let fired = false;
-    for (let i = 0; i < 10000 && !fired; i += 1) {
-      fired = advancePlayerCombat(c, DT);
-    }
-    expect(fired).toBe(true);
-    expect(c.respawnRest).toBe(0);
-  });
-
-  it("respawnCombat stellt vollen Zustand her", () => {
-    const c = createPlayerCombat();
-    applyDamage(c, 999);
-    respawnCombat(c);
-    expect(c).toEqual({
-      hp: DEFAULT_MAX_HP,
-      maxHp: DEFAULT_MAX_HP,
-      tot: false,
-      respawnRest: 0,
-    });
   });
 });
 
@@ -104,7 +72,7 @@ describe("player combat — über die Sim", () => {
     expect(sim.getState().player.pos.z).toBeGreaterThan(zVor + 0.5);
   });
 
-  it("im Tod: keine Bewegung, kein Feuern; danach voller Respawn am Spawn", () => {
+  it("im Tod: keine Bewegung, kein Feuern; tot bleibt tot (HL-05)", () => {
     const sim = createSim(1, flatWorld);
     for (let i = 0; i < 10; i += 1) sim.tick(command(), DT);
 
@@ -130,15 +98,13 @@ describe("player combat — über die Sim", () => {
     expect(ereignisseImTod).toBe(0);
     expect(s.player.weapon.imLauf).toBe(ammoNachSchuss);
 
-    // Respawn nach RESPAWN_DELAY
-    const bisRespawn = Math.ceil(RESPAWN_DELAY / DT) + 5;
-    for (let i = 0; i < bisRespawn; i += 1) sim.tick(command(), DT);
-    const r = sim.getState().player;
-    expect(r.tot).toBe(false);
-    expect(r.hp).toBe(r.maxHp);
-    expect(r.pos.x).toBeCloseTo(0, 4);
-    expect(r.pos.z).toBeCloseTo(0, 4);
-    expect(r.weapon.imLauf).toBe(5);
-    expect(r.weapon.reserve).toBe(45);
+    // Kein Respawn mehr: auch nach 10 s tot, ohne Countdown, Einsatz gefallen.
+    for (let i = 0; i < 10 * 60; i += 1) sim.tick(command(), DT);
+    const r = sim.getState();
+    expect(r.player.tot).toBe(true);
+    expect(r.player.hp).toBe(0);
+    expect(r.player.respawnRest).toBe(0);
+    expect(r.player.weapon.imLauf).toBe(ammoNachSchuss);
+    expect(r.einsatz.phase).toBe("gefallen");
   });
 });

@@ -13,7 +13,7 @@ import type { SimEreignis, SimState } from "../sim";
 type Zust = "stabil" | "bedraengt" | "gebrochen" | "verloren";
 const st = (
   front: [string, Zust][],
-  phase: SimState["einsatz"]["phase"] = "wellen",
+  phase: SimState["einsatz"]["phase"] = "laeuft",
 ): SimState =>
   ({
     front: front.map(([id, zustand]) => ({
@@ -22,7 +22,7 @@ const st = (
       breschenOffen: 0,
       breschen: [],
     })),
-    einsatz: { phase, finaleRest: 0, ergebnis: "offen" },
+    einsatz: { phase },
   }) as unknown as SimState;
 
 describe("audio — reine Helfer", () => {
@@ -63,10 +63,10 @@ describe("audio — beobachteEreignisse", () => {
     expect(beobachteEreignisse(b, b)).toEqual([]);
   });
 
-  it("Übergang in die Phase 'finale' meldet ein Ereignis", () => {
-    const a = st([], "wellen");
-    const b = st([], "finale");
-    expect(beobachteEreignisse(a, b)).toEqual([{ typ: "finale" }]);
+  it("Übergang in die Phase 'gehalten' meldet ein Ereignis (HL-05)", () => {
+    const a = st([], "laeuft");
+    const b = st([], "gehalten");
+    expect(beobachteEreignisse(a, b)).toEqual([{ typ: "gehalten" }]);
     expect(beobachteEreignisse(b, b)).toEqual([]);
   });
 });
@@ -221,8 +221,8 @@ describe("audio — createAudio (gemocktes WebAudio)", () => {
     expect(panners[0]?.pan.value).toBeLessThan(0);
   });
 
-  it("spielt beim Finale-Übergang (Signal + Truppen-Ruf)", () => {
-    audio.beobachte(st([], "wellen"), st([], "finale"), spieler, 0, kiste);
+  it("spielt, wenn die Etappe gehalten ist (Signal + Truppen-Ruf)", () => {
+    audio.beobachte(st([], "laeuft"), st([], "gehalten"), spieler, 0, kiste);
     // Signalhorn (2 Töne) + Truppen-Ruf → mind. 3 Panner-Knoten.
     expect(panners.length).toBeGreaterThanOrEqual(3);
   });

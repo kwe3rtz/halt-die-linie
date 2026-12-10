@@ -7,11 +7,12 @@ export interface HudData {
   hp: number;
   maxHp: number;
   tot: boolean;
+  /** Seit HL-05 immer 0 (kein Respawn); bleibt für die Schnittstelle. */
   respawnRest: number;
   weapon: { imLauf: number; reserve: number; reloading: boolean };
   wave: SimState["wave"];
   nachschub: number;
-  /** Einsatzbogen (AP4-04) — Finale-Countdown / Ergebnis. Optional. */
+  /** Einsatz der Etappe (HL-05) — gehalten / gefallen. Optional. */
   einsatz?: SimState["einsatz"];
   /**
    * Sim-Ereignisse aller Ticks des aktuellen Frames (HL-03) — Signal für die
@@ -67,7 +68,6 @@ const CSS = `
   overflow: hidden;
 }
 .hdl-hud__bar > span { display: block; height: 100%; width: 0; }
-.hdl-hud__bar--ak { height: 4px; }
 .hdl-hud__death {
   position: absolute;
   inset: 0;
@@ -144,18 +144,16 @@ const PHASE_LABEL: Record<WavePhase, string> = {
   aufbau: "Aufbau",
   welle: "Angriff",
   pause: "Sammeln",
-  reserve: "Reservewellen",
-  vorbei: "Angriff gebrochen",
+  gebrochen: "Die Welle bricht",
 };
 
+// Vorläufige Texte (HL-05, Task 1); Banner und Stopp-Bildschirm folgen.
 function einsatzText(e: NonNullable<HudData["einsatz"]>): string {
-  if (e.phase === "vorbei") {
-    return e.ergebnis === "gewonnen" ? "Einsatz gewonnen" : "Einsatz verloren";
+  if (e.phase === "gehalten") {
+    return "Etappe gehalten";
   }
-  if (e.phase === "finale") {
-    return e.ergebnis === "gewonnen"
-      ? "Entsatz eingetroffen — E extrahieren · Q verlängern"
-      : `Linie halten — Entsatz in ${Math.max(0, Math.ceil(e.finaleRest))} s`;
+  if (e.phase === "gefallen") {
+    return "Etappe verloren";
   }
   return "";
 }
@@ -214,13 +212,10 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   // Welle + Nachschub
   const wavePanel = el("div", "hdl-hud__panel hdl-hud__wave");
   const waveText = el("div");
-  const akBar = el("div", "hdl-hud__bar hdl-hud__bar--ak");
-  const akFill = el("span");
-  akBar.append(akFill);
   const nachschubText = el("div");
   const einsatzLine = el("div", "hdl-hud__einsatz");
   einsatzLine.hidden = true;
-  wavePanel.append(waveText, akBar, nachschubText, einsatzLine);
+  wavePanel.append(waveText, nachschubText, einsatzLine);
 
   // Fadenkreuz + Trefferbestätigung (exakte Bildmitte)
   const crosshair = el("div", "hdl-hud__crosshair");
@@ -267,16 +262,12 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       }
 
       const w = data.wave;
+      const etappeText = `Etappe ${w.etappe}`;
       waveText.textContent =
-        w.phase === "aufbau" || w.phase === "vorbei"
-          ? PHASE_LABEL[w.phase]
-          : `Welle ${w.welle} · ${PHASE_LABEL[w.phase]}`;
-      const akRatio =
-        w.angriffskraftMax > 0
-          ? clamp01(w.angriffskraftRest / w.angriffskraftMax)
-          : 0;
-      akFill.style.width = `${akRatio * 100}%`;
-      akFill.style.background = "#b6402f";
+        w.phase === "aufbau" || w.phase === "gebrochen"
+          ? `${etappeText} · ${PHASE_LABEL[w.phase]}`
+          : `${etappeText} · Welle ${w.welle}/${w.wellenAnzahl} · ${PHASE_LABEL[w.phase]}` +
+            (w.phase === "welle" ? ` · noch ${w.verbleibend}` : "");
       nachschubText.textContent = `Nachschub ${data.nachschub}`;
 
       const et = data.einsatz ? einsatzText(data.einsatz) : "";
@@ -287,7 +278,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
 
       death.classList.toggle("hdl-hud__death--on", data.tot);
       if (data.tot) {
-        deathSub.textContent = `Respawn in ${Math.max(0, Math.ceil(data.respawnRest))} s`;
+        deathSub.textContent = "Die Etappe ist verloren";
       }
 
       // Fadenkreuz verschwindet im Tod (nichts zu zielen).

@@ -11,10 +11,11 @@ const base: HudData = {
   respawnRest: 0,
   weapon: { imLauf: 5, reserve: 45, reloading: false },
   wave: {
+    etappe: 1,
     welle: 1,
+    wellenAnzahl: 4,
     phase: "welle",
-    angriffskraftRest: 55,
-    angriffskraftMax: 60,
+    verbleibend: 3,
   },
   nachschub: 0,
   ereignisse: [],
@@ -74,7 +75,8 @@ describe("hud", () => {
     });
     expect(q(".hdl-hud__hp")?.textContent).toContain("60 / 100");
     expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 / 45");
-    expect(q(".hdl-hud__wave")?.textContent).toContain("Welle 2");
+    expect(q(".hdl-hud__wave")?.textContent).toContain("Etappe 1");
+    expect(q(".hdl-hud__wave")?.textContent).toContain("Welle 2/4");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Angriff");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Nachschub 15");
   });
@@ -95,35 +97,20 @@ describe("hud", () => {
     expect(q(".hdl-hud__wave")?.textContent).not.toContain("Welle");
   });
 
-  it("blendet die Einsatz-Zeile nur im Finale / bei Einsatz-Ende ein", () => {
+  it("blendet die Einsatz-Zeile nur am Ende der Etappe ein (HL-05)", () => {
     const line = () => q(".hdl-hud__einsatz");
     hud.update(base); // kein einsatz übergeben
     expect(line()?.hidden).toBe(true);
 
-    hud.update({
-      ...base,
-      einsatz: { phase: "wellen", finaleRest: 0, ergebnis: "offen" },
-    });
+    hud.update({ ...base, einsatz: { phase: "laeuft" } });
     expect(line()?.hidden).toBe(true);
 
-    hud.update({
-      ...base,
-      einsatz: { phase: "finale", finaleRest: 42.7, ergebnis: "offen" },
-    });
+    hud.update({ ...base, einsatz: { phase: "gehalten" } });
     expect(line()?.hidden).toBe(false);
-    expect(line()?.textContent).toContain("Entsatz in 43 s");
+    expect(line()?.textContent).toBe("Etappe gehalten");
 
-    hud.update({
-      ...base,
-      einsatz: { phase: "finale", finaleRest: 0, ergebnis: "gewonnen" },
-    });
-    expect(line()?.textContent).toContain("extrahieren");
-
-    hud.update({
-      ...base,
-      einsatz: { phase: "vorbei", finaleRest: 0, ergebnis: "verloren" },
-    });
-    expect(line()?.textContent).toBe("Einsatz verloren");
+    hud.update({ ...base, einsatz: { phase: "gefallen" } });
+    expect(line()?.textContent).toBe("Etappe verloren");
   });
 
   it("zeigt den Depot-Hinweis nur, wenn ein Munitionsdepot in Reichweite ist (AP5-02)", () => {
@@ -141,11 +128,13 @@ describe("hud", () => {
     expect(line()?.hidden).toBe(true);
   });
 
-  it("Tod-Overlay mit Countdown, verschwindet beim Respawn", () => {
-    hud.update({ ...base, tot: true, respawnRest: 2.4 });
+  it("Tod-Overlay ohne Respawn-Countdown (HL-05), aus, solange lebendig", () => {
+    hud.update({ ...base, tot: true });
     const death = q(".hdl-hud__death");
     expect(death?.classList.contains("hdl-hud__death--on")).toBe(true);
-    expect(q(".hdl-hud__death-sub")?.textContent).toBe("Respawn in 3 s");
+    expect(q(".hdl-hud__death-sub")?.textContent).toBe(
+      "Die Etappe ist verloren",
+    );
 
     hud.update({ ...base, tot: false });
     expect(death?.classList.contains("hdl-hud__death--on")).toBe(false);
