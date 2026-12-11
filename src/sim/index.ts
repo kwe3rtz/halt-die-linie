@@ -28,13 +28,7 @@ import {
   reload,
   type WeaponState,
 } from "./weapon";
-import {
-  advancePlayerCombat,
-  applyDamage,
-  createPlayerCombat,
-  respawnCombat,
-  type PlayerCombat,
-} from "./player";
+import { applyDamage, createPlayerCombat, type PlayerCombat } from "./player";
 import {
   damageEnemy,
   ENEMY_HEIGHT,
@@ -63,17 +57,16 @@ import {
 } from "./front";
 import {
   createEinsatzState,
-  entscheide,
   updateEinsatz,
   type EinsatzPhase,
-  type EinsatzErgebnis,
   type EinsatzState,
-  type EinsatzWahl,
 } from "./einsatz";
 import { gegnerDefs } from "../data/gegner";
 import {
-  createWaveState,
+  ausstehend,
+  createEtappenWellen,
   updateWave,
+  WELLEN_ANZAHL,
   type WavePhase,
   type WaveState,
 } from "./wave";
@@ -102,7 +95,7 @@ export type {
 export { zoneAt, inBoundsXZ, brescheTag } from "./sektor";
 export { kuerzesterPfad, naechsterKnoten } from "./navgraph";
 export type { LinienZustand, LinienFront, BreschenZustand } from "./front";
-export type { EinsatzPhase, EinsatzErgebnis, EinsatzWahl } from "./einsatz";
+export type { EinsatzPhase } from "./einsatz";
 
 export interface SimState {
   tick: number;
@@ -118,7 +111,7 @@ export interface SimState {
     hp: number;
     maxHp: number;
     tot: boolean;
-    /** Sekunden bis zum Respawn (0, solange lebendig). */
+    /** Seit HL-05 immer 0: der Tod beendet die Etappe, kein Respawn. */
     respawnRest: number;
     /**
      * Linien-Id, deren Munitionsdepot gerade in Reichweite und verfügbar ist
@@ -138,12 +131,19 @@ export interface SimState {
   enemies: readonly EnemyView[];
   /** Einsatz-Währung (`KONZEPT.md` §7). Gutschrift pro Kill. */
   nachschub: number;
-  /** Wave-Director-Stand fürs HUD. */
+  /** Stand der Etappe und ihrer Wellen fürs HUD (HL-05). */
   wave: {
+    etappe: number;
+    /** 1..4, 0 im Aufbau. */
     welle: number;
+    wellenAnzahl: 4;
     phase: WavePhase;
-    angriffskraftRest: number;
-    angriffskraftMax: number;
+    /**
+     * Rest der ganzen Etappe: Warteschlange + lebende Wellen-Gegner + Größen
+     * der Wellen, die noch nicht begonnen haben (24 → 0 in Etappe 1).
+     * Manuell gespawnte Gegner (`spawnEnemy`, `options.enemies`) zählen nicht.
+     */
+    verbleibend: number;
   };
   /**
    * Die Frontlinie: Besitz-/Bruchzustand (AP4-03) für HUD/Render. Als
@@ -158,21 +158,18 @@ export interface SimState {
     breschen: readonly boolean[];
   }[];
   /**
-   * Einsatzbogen (AP4-04): Phase, Finale-Countdown, Ergebnis. Ohne Sektor-Meta
-   * bleibt der Einsatz im `aufbau`.
+   * Einsatz der Etappe (HL-05): `laeuft`, bis die Welle bricht (`gehalten`)
+   * oder der Mann fällt (`gefallen`).
    */
   einsatz: {
     phase: EinsatzPhase;
-    /** Sekunden bis „Entsatz eingetroffen" (nur im `finale`). */
-    finaleRest: number;
-    ergebnis: EinsatzErgebnis;
   };
   /**
    * Ereignisse des letzten Ticks (HL-03), eingefroren; leer, wenn in diesem
    * Tick nichts passiert ist. Reihenfolge: `nachladen`/`leer`/`schuss`, dann
    * `treffer`, dann `kill`; danach der Spaten (HL-04): `schlag`, `treffer`,
-   * `wucht` (Gegner überlebt) bzw. `kill`. Dieselbe Referenz, bis der nächste
-   * Tick läuft.
+   * `wucht` (Gegner überlebt) bzw. `kill`; zuletzt `welleStart`/`welleBricht`
+   * (HL-05). Dieselbe Referenz, bis der nächste Tick läuft.
    */
   ereignisse: readonly SimEreignis[];
 }
@@ -236,23 +233,16 @@ export interface Sim {
    */
   _setKanteOffen: (von: string, nach: string, offen: boolean) => void;
   /**
-   * AP4-04: Spieler-Entscheidung nach „Entsatz eingetroffen" (`einsatz.phase
-   * === "finale"`, `ergebnis === "gewonnen"`). `extrahieren` beendet den Einsatz,
-   * `verlaengern` startet einen weiteren, kürzeren Countdown mit härteren
-   * Reservewellen. Sonst wirkungslos.
-   */
-  entscheide: (wahl: EinsatzWahl) => void;
-  /**
    * Testeingang (dünn über der AP4-03-Zustandsmaschine): erzwingt für die
    * Frontlinie (`"front"`) direkt den End-/Ausgangszustand. `true` =
    * `verloren`, `false` = zurück auf `stabil`.
    */
   _setLinieVerloren: (linie: "front", verloren: boolean) => void;
   /**
-   * AP4-04-Testeingang: der Trupp ist ausgeschaltet (Koop-Verlustbedingung;
-   * solo respawnt der Spieler ewig). Setzt den Einsatz auf `verloren`.
+   * HL-05-Testeingang: fügt dem Gegner `id` direkt Schaden zu (`damageEnemy`),
+   * ohne Schuss, Ereignis oder Nachschub. Unbekannte Id → No-op.
    */
-  _setTruppAus: (aus: boolean) => void;
+  _schadeGegner: (id: number, menge: number) => void;
   /** AP5-02-Testeingang: Reservemunition direkt setzen (≥ 0, ganzzahlig). */
   _setReserve: (menge: number) => void;
 }
@@ -313,13 +303,10 @@ export interface SimOptions {
   weapon?: WeaponDef;
   /** Gegner, die beim Start schon stehen (für Tests / gezieltes Debugging). */
   enemies?: ReadonlyArray<{ defId: string; pos: Vec3; abschnitt?: string }>;
-  /** Wave-Director aktivieren (im echten Spiel an; Tests opten ein). */
+  /** Wellen aktivieren (im echten Spiel an; Tests opten ein). */
   waves?: boolean;
-  /**
-   * Start-Angriffskraft (= Spawn-Budget). Default `START_ANGRIFFSKRAFT` aus
-   * `src/data`. Tests setzen sie klein, um das Finale schnell zu erreichen.
-   */
-  startAngriffskraft?: number;
+  /** Etappe, mit der die Sim startet (HL-05). Standard 1. */
+  etappe?: number;
 }
 
 export function createSim(
@@ -333,9 +320,8 @@ export function createSim(
 
   let tickCount = 0;
   let firePrev = false;
-  // Flanken für die Finale-Entscheidung (AP4-06): E = extrahieren, Q = verlängern.
+  // Flanke für `interact` (E am Munitionsdepot).
   let interactPrev = false;
-  let abilityPrev = false;
   // Ereignisse des zuletzt gelaufenen Ticks (HL-03), eingefroren.
   let ereignisse: readonly SimEreignis[] = Object.freeze([]);
   let nachschub = 0;
@@ -345,11 +331,9 @@ export function createSim(
   const weapon: WeaponState = createWeaponState(weaponDef);
   const nahkampf: NahkampfState = createNahkampfState();
   const combat: PlayerCombat = createPlayerCombat();
-  const wave: WaveState = createWaveState();
-  if (options.startAngriffskraft !== undefined) {
-    wave.angriffskraft = Math.max(0, options.startAngriffskraft);
-  }
-  const angriffskraftMax = wave.angriffskraft;
+  const wave: WaveState = createEtappenWellen(options.etappe ?? 1);
+  // Ids der von den Wellen gespawnten Gegner (für `wave.verbleibend`).
+  const wellenGegner = new Set<number>();
   const waveRng = createRng((seed ^ 0x5a5a5a5a) >>> 0);
   // Individuelle Tempo-/Spur-Streuung je Gegner (AP5-04) aus einem eigenen
   // Strom, damit die Spawnpunkt-Wahl (`waveRng`) nicht verschoben wird.
@@ -387,9 +371,8 @@ export function createSim(
   const linien: readonly FrontLinie[] = frontMeta ? [frontMeta] : [];
   const linieMeta = (id: string): FrontLinie | undefined =>
     linien.find((l) => l.id === id);
-  // Einsatzbogen (AP4-04). Ohne Sektor-Meta bleibt der Einsatz im `aufbau`.
+  // Einsatz der Etappe (HL-05): läuft → gehalten / gefallen.
   const einsatzState: EinsatzState = createEinsatzState();
-  let truppAus = false;
   const navKontext: NavKontext | undefined =
     navGraph && frontMeta
       ? {
@@ -402,14 +385,9 @@ export function createSim(
           frontZiel: frontMeta.zielKnoten,
           grabenZiel: frontMeta.grabenZiel,
           reinfKnoten: frontMeta.reinfKnoten,
-          // Watchdog-Despawn (AP4-06): der Gegner war nie zu erreichen — seine
-          // Angriffskraft geht an den Director zurück, kein Nachschub.
-          onDespawn: () => {
-            wave.angriffskraft = Math.min(
-              angriffskraftMax,
-              wave.angriffskraft + 1,
-            );
-          },
+          // Kein `onDespawn` (HL-05, Setzung): ein vom Watchdog entfernter
+          // Gegner zählt als erledigt (kein Nachschub, kein Nachspawn) —
+          // sonst hinge die Etappe an einem kaputten Spawnpunkt fest.
         }
       : undefined;
 
@@ -568,24 +546,6 @@ export function createSim(
     spawnEnemyById(s.defId, s.pos, 1, s.abschnitt);
   }
 
-  const resetWeapon = (): void => {
-    weapon.imLauf = weaponDef.magazin;
-    weapon.reserve = weaponDef.reserve;
-    weapon.cooldown = 0;
-    weapon.reloadRest = 0;
-    weapon.reloading = false;
-  };
-
-  const respawnPlayer = (): void => {
-    player.pos = { x: spawn.x, y: spawn.y, z: spawn.z };
-    player.vel = { x: 0, y: 0, z: 0 };
-    player.yaw = 0;
-    player.pitch = 0;
-    resetWeapon();
-    nahkampf.cooldown = 0;
-    respawnCombat(combat);
-  };
-
   const step = (cmd: InputCommand, dt: number): void => {
     tickCount += 1;
     // Frisch je Tick; Reihenfolge: nachladen/leer/schuss → treffer → kill.
@@ -725,8 +685,6 @@ export function createSim(
           });
           if (toedlich) {
             nachschub += NACHSCHUB_PRO_KILL;
-            // Kills zermürben die Angriffskraft nicht (Zermürbungs-Uhr seit
-            // HL-02 geparkt, design.md §17) — sie sinkt nur je Spawn.
             neu({
               art: "kill",
               gegnerId: getroffen.id,
@@ -841,18 +799,23 @@ export function createSim(
       syncBreschen();
     }
 
-    // Wave-Director: spawnt neue Gegner (erst ab nächstem Tick aktiv).
-    if (options.waves) {
+    // Wellen der Etappe: spawnen neue Gegner (erst ab nächstem Tick aktiv).
+    // Nur solange der Einsatz läuft — nach dem Tod spawnt nichts mehr (HL-05).
+    if (options.waves && einsatzState.phase === "laeuft" && !combat.tot) {
       updateWave(
         wave,
         {
           lebendeGegner: zaehleLebende(enemies),
           spawnPunkte: enemySpawnPunkte,
           rng: waveRng,
-          spawn: spawnEnemyById,
-          finale: einsatzState.phase === "finale",
-          reserveStufe: einsatzState.reserveStufe,
-          eingefroren: einsatzState.ergebnis === "gewonnen",
+          spawn: (defId, pos, faktor) => {
+            const id = nextEnemyId;
+            spawnEnemyById(defId, pos, faktor);
+            if (nextEnemyId !== id) {
+              wellenGegner.add(id);
+            }
+          },
+          melde: neu,
         },
         dt,
       );
@@ -866,26 +829,11 @@ export function createSim(
       ? null
       : naechstesDepot(linien, player.pos, DEPOT_REICHWEITE);
 
-    // Finale-Entscheidung als Eingabe-Kommando (AP4-06, Audit H4): nach
-    // „Entsatz eingetroffen" beendet `interact` (E) den Einsatz, `ability` (Q)
-    // verlängert. Flanken, damit ein gehaltener Knopf nicht mehrfach zündet;
-    // auch im Tod erlaubt (eine Entscheidung, keine Bewegung). Die Extraktion
-    // hat Vorrang vor dem Munitionsdepot — sonst ist E am Depot „auffüllen".
+    // E am Munitionsdepot (Flanke, damit ein gehaltener Knopf nicht mehrfach
+    // zündet).
     const interactFlanke = cmd.buttons.interact && !interactPrev;
-    const abilityFlanke = cmd.buttons.ability && !abilityPrev;
     interactPrev = cmd.buttons.interact;
-    abilityPrev = cmd.buttons.ability;
-    if (
-      sektorMeta &&
-      einsatzState.phase === "finale" &&
-      einsatzState.ergebnis === "gewonnen"
-    ) {
-      if (interactFlanke) {
-        entscheide(einsatzState, "extrahieren");
-      } else if (abilityFlanke) {
-        entscheide(einsatzState, "verlaengern");
-      }
-    } else if (interactFlanke && depotInReichweite !== null) {
+    if (interactFlanke && depotInReichweite !== null) {
       // Munition auffüllen (AP5-02): volle Reserve, keine Kosten — die
       // Nachschub-Ökonomie (KONZEPT.md §9.6) kommt als eigenes Paket. Ein
       // laufendes Nachladen läuft weiter und liest die Reserve beim nächsten
@@ -893,24 +841,12 @@ export function createSim(
       weapon.reserve = weaponDef.reserve;
     }
 
-    // Einsatzbogen (AP4-04): aufbau → wellen → finale → vorbei.
-    if (sektorMeta) {
-      updateEinsatz(
-        einsatzState,
-        {
-          wavePhase: wave.phase,
-          angriffskraftGebrochen: wave.angriffskraft <= 0,
-          spawnQueueLeer: wave.spawnQueue.length === 0,
-          truppAus,
-        },
-        dt,
-      );
-    }
-
-    // Tod / Respawn.
-    if (advancePlayerCombat(combat, dt)) {
-      respawnPlayer();
-    }
+    // Einsatz (HL-05): Welle gebrochen → gehalten; Tod → gefallen. Kein
+    // Respawn: tot bleibt tot.
+    updateEinsatz(einsatzState, {
+      wavePhase: wave.phase,
+      spielerTot: combat.tot,
+    });
 
     ereignisse = Object.freeze(
       tickEreignisse.map((e) => deepFreezeEreignis(e)),
@@ -956,18 +892,17 @@ export function createSim(
       ),
       nachschub,
       wave: Object.freeze({
+        etappe: wave.etappe,
         welle: wave.welle,
+        wellenAnzahl: WELLEN_ANZAHL,
         phase: wave.phase,
-        angriffskraftRest: wave.angriffskraft,
-        angriffskraftMax,
+        verbleibend:
+          ausstehend(wave) +
+          zaehleLebende(enemies.filter((e) => wellenGegner.has(e.id))),
       }),
       // Als Ein-Element-Liste (genau eine Linie) — leer ohne Sektor-Meta.
       front: Object.freeze(frontLinieState ? [linieView(frontLinieState)] : []),
-      einsatz: Object.freeze({
-        phase: einsatzState.phase,
-        finaleRest: einsatzState.finaleRest,
-        ergebnis: einsatzState.ergebnis,
-      }),
+      einsatz: Object.freeze({ phase: einsatzState.phase }),
       ereignisse,
     });
 
@@ -977,10 +912,12 @@ export function createSim(
     applyDamage: (menge, quelle) => applyDamage(combat, menge, quelle),
     spawnEnemy: (defId, pos, linie) => spawnEnemyById(defId, pos, 1, linie),
     _setKanteOffen: setKanteOffen,
-    entscheide: (wahl) => entscheide(einsatzState, wahl),
     _setLinieVerloren: forceLinieVerloren,
-    _setTruppAus: (aus) => {
-      truppAus = aus;
+    _schadeGegner: (id, menge) => {
+      const e = enemies.find((x) => x.id === id);
+      if (e) {
+        damageEnemy(e, menge, tickCount);
+      }
     },
     _setReserve: (menge) => {
       weapon.reserve = Math.max(0, Math.floor(menge));

@@ -2,14 +2,14 @@
 // Darf `window` / `AudioContext` benutzen, importiert aus `src/sim` nur Typen und
 // liest den State. Reagiert auf strategische Sim-Ereignisse:
 //   - Linie verloren  → Signalhorn aus Richtung der Munitionskiste (Panning)
-//   - Phase `finale`   → Signalhorn + Truppen-Ruf
+//   - Welle 1 beginnt  → Pfiff (HL-05, über das Ereignis `welleStart`)
+//   - Welle bricht     → Signalhorn (HL-05, über das Ereignis `welleBricht`)
 // Platzhalter-Töne (Oszillatoren), stummschaltbar (Taste `T`), Default leise.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
 import type { SimEreignis, SimState } from "../sim";
 
-export type AudioEreignis =
-  { typ: "linie-verloren"; id: string } | { typ: "finale" };
+export type AudioEreignis = { typ: "linie-verloren"; id: string };
 
 /**
  * Vergleicht zwei States und liefert die hörbaren Ereignisse. Rein — kein Audio,
@@ -28,9 +28,6 @@ export function beobachteEreignisse(
     if (f.zustand === "verloren" && alt && alt.zustand !== "verloren") {
       out.push({ typ: "linie-verloren", id: f.id });
     }
-  }
-  if (prev.einsatz.phase !== "finale" && next.einsatz.phase === "finale") {
-    out.push({ typ: "finale" });
   }
   return out;
 }
@@ -58,6 +55,8 @@ export type KlangId =
   | "leer"
   | "treffer"
   | "kopftreffer"
+  | "pfiff"
+  | "signalhorn"
   | "schwung"
   | "wucht";
 
@@ -75,6 +74,11 @@ export function klangFuer(
       return { klang: e.art, waffe: e.waffe };
     case "treffer":
       return { klang: e.kopf ? "kopftreffer" : "treffer" };
+    // Der Pfiff eröffnet die Etappe (Welle 1); spätere Wellen bleiben still.
+    case "welleStart":
+      return e.welle === 1 ? { klang: "pfiff" } : null;
+    case "welleBricht":
+      return { klang: "signalhorn" };
     case "kill":
       return null;
     // Spaten (HL-04): jeder Schlag rauscht durch die Luft, ein überlebender
@@ -294,6 +298,31 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     osc.stop(now + dauer + 0.02);
   };
 
+  /** Trillerpfeife: hoher Sinus, zwei kurze Stöße mit Tonhöhen-Hub. */
+  const pfiff = (ac: AudioContext): void => {
+    for (const [start, dauer] of [
+      [0, 0.18],
+      [0.24, 0.32],
+    ] as const) {
+      const now = ac.currentTime + start;
+      const osc = ac.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(2300, now);
+      osc.frequency.exponentialRampToValueAtTime(2700, now + dauer);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.16, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dauer);
+      osc.connect(g).connect(holeBus(ac));
+      osc.onended = () => {
+        osc.disconnect();
+        g.disconnect();
+      };
+      osc.start(now);
+      osc.stop(now + dauer + 0.02);
+    }
+  };
+
   /**
    * Luftzug: Bandpass-Rauschen, dessen Mittenfrequenz in `dauer` von `von`
    * nach `nach` gleitet, mit weichem Ein- und Ausblenden.
@@ -357,6 +386,12 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         rauschen(ac, "highpass", 2500, 0.05, 0.2);
         schlag(ac, 190, 0.09, 0.22);
         break;
+      case "pfiff":
+        pfiff(ac);
+        break;
+      case "signalhorn":
+        signalhorn(0);
+        break;
       case "schwung":
         // Spaten zischt durch die Luft: Rauschen, hell → dunkel.
         rauschSweep(ac, 2600, 700, 0.18, 0.14);
@@ -373,7 +408,6 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     ton(196, 0.5, pan, "sawtooth");
     ton(262, 0.45, pan, "sawtooth");
   };
-  const truppenRuf = (): void => ton(440, 0.18, 0, "square");
 
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.code === "KeyT") {
@@ -407,9 +441,6 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         const pan = panFuerPeilung(relPeilung(playerPos, yaw, kistePos));
         if (ev.typ === "linie-verloren") {
           signalhorn(pan);
-        } else {
-          signalhorn(pan);
-          truppenRuf();
         }
       }
     },

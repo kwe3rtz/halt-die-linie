@@ -11,10 +11,11 @@ const base: HudData = {
   respawnRest: 0,
   weapon: { imLauf: 5, reserve: 45, reloading: false },
   wave: {
+    etappe: 1,
     welle: 1,
+    wellenAnzahl: 4,
     phase: "welle",
-    angriffskraftRest: 55,
-    angriffskraftMax: 60,
+    verbleibend: 3,
   },
   nachschub: 0,
   ereignisse: [],
@@ -74,8 +75,8 @@ describe("hud", () => {
     });
     expect(q(".hdl-hud__hp")?.textContent).toContain("60 / 100");
     expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 / 45");
-    expect(q(".hdl-hud__wave")?.textContent).toContain("Welle 2");
-    expect(q(".hdl-hud__wave")?.textContent).toContain("Angriff");
+    expect(q(".hdl-hud__wave")?.textContent).toContain("Etappe 1");
+    expect(q(".hdl-hud__wave")?.textContent).toContain("Welle 2/4");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Nachschub 15");
   });
 
@@ -89,41 +90,48 @@ describe("hud", () => {
     expect(q(".hdl-hud__reload")?.hidden).toBe(false);
   });
 
-  it("Aufbauphase zeigt keinen Wellen-Zähler", () => {
-    hud.update({ ...base, wave: { ...base.wave, welle: 0, phase: "aufbau" } });
-    expect(q(".hdl-hud__wave")?.textContent).toContain("Aufbau");
-    expect(q(".hdl-hud__wave")?.textContent).not.toContain("Welle");
+  it("Aufbau: 'gleich geht's los' ohne Wellen-Zähler (HL-05)", () => {
+    hud.update({
+      ...base,
+      wave: { ...base.wave, welle: 0, phase: "aufbau", verbleibend: 24 },
+    });
+    expect(q(".hdl-hud__wave-titel")?.textContent).toBe(
+      "Etappe 1 · gleich geht's los",
+    );
   });
 
-  it("blendet die Einsatz-Zeile nur im Finale / bei Einsatz-Ende ein", () => {
-    const line = () => q(".hdl-hud__einsatz");
-    hud.update(base); // kein einsatz übergeben
-    expect(line()?.hidden).toBe(true);
+  it("Welle: 'Etappe 1 · Welle 2/4' und darunter 'noch 12' (HL-05)", () => {
+    hud.update({
+      ...base,
+      wave: { ...base.wave, welle: 2, verbleibend: 12 },
+    });
+    expect(q(".hdl-hud__wave-titel")?.textContent).toBe("Etappe 1 · Welle 2/4");
+    expect(q(".hdl-hud__wave-rest")?.textContent).toBe("noch 12");
+  });
+
+  it("Banner 'Die Welle bricht' erscheint mit dem Ereignis und bleibt stehen", () => {
+    const banner = () => q(".hdl-hud__banner");
+    hud.update(base);
+    expect(banner()?.hidden).toBe(true);
 
     hud.update({
       ...base,
-      einsatz: { phase: "wellen", finaleRest: 0, ergebnis: "offen" },
+      wave: { ...base.wave, welle: 4, phase: "gebrochen", verbleibend: 0 },
+      ereignisse: [{ art: "welleBricht", etappe: 1 }],
     });
-    expect(line()?.hidden).toBe(true);
+    expect(banner()?.hidden).toBe(false);
+    expect(q(".hdl-hud__banner-titel")?.textContent).toBe("Die Welle bricht");
+    expect(q(".hdl-hud__banner-sub")?.textContent).toBe("Etappe 1 gehalten");
 
+    // Folgeframe ohne Ereignis: Banner bleibt, solange der Einsatz gehalten ist.
     hud.update({
       ...base,
-      einsatz: { phase: "finale", finaleRest: 42.7, ergebnis: "offen" },
+      wave: { ...base.wave, welle: 4, phase: "gebrochen", verbleibend: 0 },
+      einsatz: { phase: "gehalten" },
+      ereignisse: [],
     });
-    expect(line()?.hidden).toBe(false);
-    expect(line()?.textContent).toContain("Entsatz in 43 s");
-
-    hud.update({
-      ...base,
-      einsatz: { phase: "finale", finaleRest: 0, ergebnis: "gewonnen" },
-    });
-    expect(line()?.textContent).toContain("extrahieren");
-
-    hud.update({
-      ...base,
-      einsatz: { phase: "vorbei", finaleRest: 0, ergebnis: "verloren" },
-    });
-    expect(line()?.textContent).toBe("Einsatz verloren");
+    expect(banner()?.hidden).toBe(false);
+    expect(q(".hdl-hud__wave-rest")?.hidden).toBe(true);
   });
 
   it("zeigt den Depot-Hinweis nur, wenn ein Munitionsdepot in Reichweite ist (AP5-02)", () => {
@@ -141,11 +149,15 @@ describe("hud", () => {
     expect(line()?.hidden).toBe(true);
   });
 
-  it("Tod-Overlay mit Countdown, verschwindet beim Respawn", () => {
-    hud.update({ ...base, tot: true, respawnRest: 2.4 });
+  it("Tod-Overlay ohne Respawn-Countdown (HL-05), aus, solange lebendig", () => {
+    hud.update({ ...base, tot: true });
     const death = q(".hdl-hud__death");
     expect(death?.classList.contains("hdl-hud__death--on")).toBe(true);
-    expect(q(".hdl-hud__death-sub")?.textContent).toBe("Respawn in 3 s");
+    expect(q(".hdl-hud__death-title")?.textContent).toBe("Gefallen");
+    expect(q(".hdl-hud__death-sub")?.textContent).toBe(
+      "Seite neu laden für einen neuen Versuch",
+    );
+    expect(death?.textContent).not.toMatch(/\d/); // kein Respawn-Countdown
 
     hud.update({ ...base, tot: false });
     expect(death?.classList.contains("hdl-hud__death--on")).toBe(false);

@@ -44,7 +44,11 @@ export type SimEreignis =
       pos: Vec3;
       /** Waagerechte, normierte Stoßrichtung (Spieler → Gegner). */
       richtung: Vec3;
-    };
+    }
+  /** Eine Welle der Etappe beginnt (HL-05); `welle` 1..4. */
+  | { art: "welleStart"; etappe: number; welle: number }
+  /** „Die Welle bricht“: die 4. Welle ist komplett tot (HL-05). */
+  | { art: "welleBricht"; etappe: number };
 
 /** true, wenn der Trefferpunkt y in der Kopfzone liegt (fussY + hoehe − KOPF_ZONE_M ≤ y). */
 export function istKopftreffer(

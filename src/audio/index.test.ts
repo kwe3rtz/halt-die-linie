@@ -13,7 +13,7 @@ import type { SimEreignis, SimState } from "../sim";
 type Zust = "stabil" | "bedraengt" | "gebrochen" | "verloren";
 const st = (
   front: [string, Zust][],
-  phase: SimState["einsatz"]["phase"] = "wellen",
+  phase: SimState["einsatz"]["phase"] = "laeuft",
 ): SimState =>
   ({
     front: front.map(([id, zustand]) => ({
@@ -22,7 +22,7 @@ const st = (
       breschenOffen: 0,
       breschen: [],
     })),
-    einsatz: { phase, finaleRest: 0, ergebnis: "offen" },
+    einsatz: { phase },
   }) as unknown as SimState;
 
 describe("audio — reine Helfer", () => {
@@ -63,11 +63,10 @@ describe("audio — beobachteEreignisse", () => {
     expect(beobachteEreignisse(b, b)).toEqual([]);
   });
 
-  it("Übergang in die Phase 'finale' meldet ein Ereignis", () => {
-    const a = st([], "wellen");
-    const b = st([], "finale");
-    expect(beobachteEreignisse(a, b)).toEqual([{ typ: "finale" }]);
-    expect(beobachteEreignisse(b, b)).toEqual([]);
+  it("'gehalten' kommt über das Ereignis welleBricht, nicht über den State-Vergleich", () => {
+    const a = st([], "laeuft");
+    const b = st([], "gehalten");
+    expect(beobachteEreignisse(a, b)).toEqual([]);
   });
 });
 
@@ -225,10 +224,23 @@ describe("audio — createAudio (gemocktes WebAudio)", () => {
     expect(panners[0]?.pan.value).toBeLessThan(0);
   });
 
-  it("spielt beim Finale-Übergang (Signal + Truppen-Ruf)", () => {
-    audio.beobachte(st([], "wellen"), st([], "finale"), spieler, 0, kiste);
-    // Signalhorn (2 Töne) + Truppen-Ruf → mind. 3 Panner-Knoten.
-    expect(panners.length).toBeGreaterThanOrEqual(3);
+  it("welleBricht: Signalhorn (2 Töne) genau einmal, auch bei Phasenwechsel", () => {
+    audio.beobachte(st([], "laeuft"), st([], "gehalten"), spieler, 0, kiste);
+    expect(panners.length).toBe(0); // State-Diff spielt nichts doppelt
+    audio.ereignisse([{ art: "welleBricht", etappe: 1 }]);
+    expect(panners.length).toBe(2);
+  });
+
+  it("welleStart Welle 1: Pfiff über den Bus", () => {
+    audio.ereignisse([{ art: "welleStart", etappe: 1, welle: 1 }]);
+    expect(anDestination.length).toBe(1); // nur der Kompressor des Busses
+    expect(gains.length).toBeGreaterThan(1);
+    expect(busGain()).toBeCloseTo(0.8, 6);
+  });
+
+  it("welleStart späterer Wellen bleibt stumm", () => {
+    audio.ereignisse([{ art: "welleStart", etappe: 1, welle: 2 }]);
+    expect(gains.length).toBe(0);
   });
 
   it("stummgeschaltet erzeugt keinen AudioContext / kein Signal", () => {
@@ -300,6 +312,16 @@ describe("audio — klangFuer", () => {
     });
     expect(klangFuer(treffer(false))).toEqual({ klang: "treffer" });
     expect(klangFuer(treffer(true))).toEqual({ klang: "kopftreffer" });
+  });
+
+  it("welleStart nur für Welle 1 → Pfiff, welleBricht → Signalhorn", () => {
+    expect(klangFuer({ art: "welleStart", etappe: 1, welle: 1 })).toEqual({
+      klang: "pfiff",
+    });
+    expect(klangFuer({ art: "welleStart", etappe: 1, welle: 2 })).toBeNull();
+    expect(klangFuer({ art: "welleBricht", etappe: 1 })).toEqual({
+      klang: "signalhorn",
+    });
   });
 
   it("Spaten (HL-04): schlag → schwung, wucht → wucht", () => {

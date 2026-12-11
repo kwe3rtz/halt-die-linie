@@ -6,6 +6,7 @@ import { abschnitt, sektorGreybox } from "./data/sektor";
 import { createInput } from "./input";
 import { createLoop } from "./loop";
 import { createRenderer } from "./render";
+import { startEtappe } from "./etappe-start";
 import { createSim, type SimEreignis, type SimState } from "./sim";
 import { createDebugOverlay } from "./ui/debug";
 import { createHud } from "./ui/hud";
@@ -35,9 +36,11 @@ function starteSektor(el: HTMLCanvasElement): void {
   // Startwaffe: Langgewehr; die automatische Sturm-MP 18 nur über `?mp18`
   // (Testwaffe, AP6-06). `standardWaffe` bleibt Sim-Default → Golden-Anker
   // unberührt.
+  const params = new URLSearchParams(window.location.search);
   const sim = createSim(SEED, sektorGreybox, {
     waves: true,
-    weapon: startwaffe(new URLSearchParams(window.location.search)),
+    etappe: startEtappe(params),
+    weapon: startwaffe(params),
   });
   const renderer = createRenderer(el, sektorGreybox, sektorGreybox.meta);
   const input = createInput(el);

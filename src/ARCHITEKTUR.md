@@ -145,21 +145,18 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   Testeingang `_setLinieVerloren("front", bool)` (dünn über der Maschine,
   erzwingt den Endzustand). `SimState.home` und `rueckerobern` sind seit HL-02
   geparkt (design.md §17).
-- `src/sim/einsatz.ts` (AP4-04) — der Einsatzbogen über dem Wave-Director:
-  `aufbau → wellen → finale → vorbei` mit `ergebnis: offen | gewonnen | verloren`.
-  Ist die endliche `wave.angriffskraft` gebrochen und die Spawn-Queue leer, läuft
-  im `finale` ein fester Countdown („Entsatz in N s"); abgelaufen → `gewonnen`,
-  dann wartet die Maschine auf `entscheide("extrahieren" | "verlaengern")`
-  (verlängern = zweiter, kürzerer Countdown, `reserveStufe++`). `truppAus` →
-  `verloren`, in jeder Phase. `SimState.einsatz` (`phase / finaleRest /
-ergebnis`). **HL-02:** die Zermürbungs-Uhr (`zermuerbungProKill`) und der
-  Verlust über die Home-Line sind geparkt (design.md §17, Geschichte in git) —
-  Kills ziehen keine Angriffskraft mehr ab. `START_ANGRIFFSKRAFT` (55 = fünf
-  volle Wellen 5·8·11·14·17) liegt in `src/data/einsatz.ts` und ist reines
-  Spawn-Budget.
-- `src/sim/wave.ts` (AP4-04) — neue Phase `reserve`: statt `vorbei` schaltet der
-  Director im Finale (`ctx.finale`) auf kleine Nachschub-Reservewellen
-  (`RESERVE_*`, mit `ctx.reserveStufe` skaliert); `ctx.finale` false → `vorbei`.
+- `src/sim/wave.ts` / `src/sim/einsatz.ts` (**HL-05**, ersetzt Angriffskraft,
+  Reservewellen und Finale aus AP4-04/HL-02) — eine Etappe hat
+  `G(n) = 24 + 6 × (n − 1)` Gegner in vier Wellen (15/20/30/35 %), Spawn alle
+  2,5 s ±25 %, nächste Welle 4 s nach dem Tod der letzten, spätestens 45 s nach
+  Wellenbeginn (ein Rest der Warteschlange wandert vorn mit), höchstens 30
+  lebende Gegner, HP-Faktor `1 + 0,2 × (n − 1)`, Mischung Schlurfer / Läufer ab
+  2 / Brocken ab 4. Alle Zahlen in `src/data/wirtschaft.ts`. Phasen
+  `aufbau → welle ↔ pause → gebrochen`, Ereignisse `welleStart` /
+  `welleBricht`. Der Einsatz kennt nur `laeuft | gehalten | gefallen`; der Tod
+  beendet die Etappe (kein Respawn, keine Spawns mehr). `SimState.wave` =
+  `{ etappe, welle, wellenAnzahl, phase, verbleibend }` (Rest der ganzen
+  Etappe), `SimOptions.etappe`.
 
 ### Kern-Bogen-Fixes (AP4-06, nach dem Audit `AUDIT-2026-09-04-ap4.md`)
 
@@ -187,20 +184,14 @@ ergebnis`). **HL-02:** die Zermürbungs-Uhr (`zermuerbungProKill`) und der
 - **Stuck-Watchdog** (`enemies.ts`): `stillstand` zählt Sekunden ohne
   Fortschritt im Anmarsch (`FEST_ZEIT` 4 s); gestaffelt: 1. Pfad neu von einem in
   Kniehöhe sichtbaren Knoten, die blockierte Kante gesperrt · 2. Relokation auf
-  `reinforcement-<abschnitt>` · 3. Despawn über `NavKontext.onDespawn` —
-  `createSim` schreibt +1 Angriffskraft zurück (kein Nachschub, keine Uhr).
+  `reinforcement-<abschnitt>` · 3. Despawn (`NavKontext.onDespawn`); seit
+  HL-05 zählt ein despawnter Gegner als erledigt (kein Nachspawn).
   Die Wave-Bedingung `lebendeGegner === 0` bleibt dadurch korrekt.
-- **Tick-Reihenfolge Wave ↔ Einsatz:** `updateWave` läuft weiter vor
-  `updateEinsatz`, aber bei erschöpfter Angriffskraft geht der Director immer
-  zuerst auf `reserve` und fällt erst im nächsten Tick bei `!ctx.finale` auf
-  `vorbei`; im Tick eines Spawns findet kein Phasenwechsel statt (der frische
-  Gegner steckt noch nicht in `lebendeGegner`).
-- **Finale-Entscheidung als Eingabe:** `interact` (E) = `extrahieren`,
-  `ability` (Q) = `verlaengern`, flankengesteuert in `createSim.step`, nur bei
-  `finale` + `gewonnen`. Solange `gewonnen` und nicht entschieden:
-  `WaveContext.eingefroren` (keine Reservespawns) und die Verlustprüfung in
-  `einsatz.ts` kippt das Ergebnis nicht mehr; `verlaengern` → `offen` → wieder
-  verlierbar.
+- **Tick-Reihenfolge Wave ↔ Einsatz:** `updateWave` läuft vor
+  `updateEinsatz`; im Tick eines Spawns findet kein Phasenwechsel statt (der
+  frische Gegner steckt noch nicht in `lebendeGegner`). (`reserve`/`vorbei`
+  seit HL-05 entfallen.)
+- **Finale-Entscheidung als Eingabe:** seit HL-05 entfallen (kein Finale mehr).
 
 ### Boxhead-Kern (AP5)
 
@@ -273,9 +264,10 @@ ergebnis`). **HL-02:** die Zermürbungs-Uhr (`zermuerbungProKill`) und der
   **Rampenfuß** (±20, −23,5) statt oben an der Rampenkante — von der Sohle aus
   galten sie sonst im 3-m-Radius als erreicht, der nächste Wegpunkt lag quer
   hinter dem Home-Parapet. F3-Overlay zeigt die lebenden Gegner. Regressions-
-  netze: `wave-eskalation.test.ts` (große Welle ohne Watchdog durchs
-  Labyrinth, Streuung zieht die Kette auseinander, ganzer Einsatz mit
-  idealisiertem Schützen), Verhaltens-Tests in `enemies.test.ts`.
+  netze: `wave-eskalation.test.ts` (dichter Strom von 17 Gegnern ohne Watchdog
+  durchs Labyrinth, Streuung zieht die Kette auseinander, seit HL-05 eine
+  ganze Etappe 1 mit idealisiertem Schützen bis `gehalten`),
+  Verhaltens-Tests in `enemies.test.ts`.
 - **AP5-05 Leit-Spines unsichtbar.** Reine Render-Änderung: Polylinie,
   Pfosten und geometrische Symbole je Spine-Route werden nicht mehr erzeugt
   (die Linien wirkten im Spieltest wie Stricke auf den Feldern, die Pfosten
