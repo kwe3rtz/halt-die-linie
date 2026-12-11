@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 10. Dezember 2026 · HL-03 auf `main`, HL-04 wartet auf Test (PR #39), HL-05 in Arbeit (PR #41).
+**Stand:** 11. Dezember 2026 · HL-03 auf `main`, HL-04 wartet auf Test (PR #39), HL-05 in Arbeit (PR #41).
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -12,10 +12,11 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 - **Läuft:** HL-05 Die Etappe – [PR #41](https://github.com/kwe3rtz/halt-die-linie/pull/41) (Entwurf, Detailplan steht; gebaut in der Chat-Sitzung vom 10.12.)
 - **Wartet auf Test durch Maximilian:**
-  - HL-04 Der Grabenspaten – [PR #39](https://github.com/kwe3rtz/halt-die-linie/pull/39), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-39/ (dazu Rückstoß je Waffe)
+  - HL-04 Der Grabenspaten – [PR #39](https://github.com/kwe3rtz/halt-die-linie/pull/39), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-39/ (Spieltest eingearbeitet, schiefes Bild behoben)
+  - HL-05 Die Etappe – [PR #41](https://github.com/kwe3rtz/halt-die-linie/pull/41), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-41/
 - **Aufgabe für Maximilian:** –
-- **Offene Fragen an Maximilian:** In #39: Was genau ist beim Rennen schief (Horizont gekippt oder Ränder verzerrt)? Ließ sich nicht nachstellen.
-- **Als Nächstes:** HL-05 fertig bauen. Danach braucht ein Issue das Label `bereit` (z. B. HL-06 Die Brüstung) – zurzeit hat keins.
+- **Offene Fragen an Maximilian:** In #41: Signalhorn als Ende klar? Etappe zu lang/kurz? Tod = Einsatz sofort vorbei passend?
+- **Als Nächstes:** nach Freigabe #39 und #41 mergen (der zweite Merge braucht Handarbeit, Hinweise in #41), dann HL-06 Die Brüstung.
 
 ## Version 1 – Pakete
 
@@ -46,6 +47,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-11 | Chat: schiefes Bild in #39 war der Up-Vektor der Kamera nach dem Spatenruck (behoben in 7bd4f34); HL-05 (#41) abschließend geprüft, `?etappe` geklemmt, zum Testen |
 | 2026-12-10 | Bau-Lauf (geplant): nichts gebaut – HL-05 wird gerade in der Chat-Sitzung gebaut (#41, nicht doppelt anfassen), #39 wartet auf Test, kein Issue mit `bereit`, keine offenen Fehler |
 | 2026-12-10 | Chat: #40 freigegeben und gemergt; Spieltest #39 eingearbeitet (Spaten 2,2 m, kein Schlag beim Nachladen, Sprint bricht Nachladen ab); Vormerkung: Waffen später auf „zu casual?“ prüfen |
 | 2026-12-10 | Chat: #38 Einstellungen-Menü gebaut (Pause bei Esc, Empfindlichkeit, Y-Achse, Lautstärke, Sichtfeld; Klick zum Mausfang schießt nicht mehr), PR #40 zum Testen |
