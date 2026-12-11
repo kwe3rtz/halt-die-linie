@@ -375,7 +375,7 @@ describe("first-person controller — wave director", () => {
     const sim = createSim(1, waveWorld, { waves: true });
     expect(sim.getState().wave.phase).toBe("aufbau");
 
-    // Aufbau 5 s (HL-05: Pfiff, dann 5 s bis zum ersten Spawn)
+    // Aufbau 5 s (HL-05: 5 s bis zur ersten Welle, der Pfiff kommt mit ihr)
     for (let i = 0; i < (ETAPPE_AUFBAU_S + 0.3) * 60; i += 1)
       sim.tick(command(), DT);
     const s = sim.getState();
@@ -519,7 +519,8 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // Gegenprobe (AP6-01b-Disziplin): Determinismus-Doppellauf (Test oben, per
     // Wegwerf-Skript zusätzlich mit `JSON.stringify` bestätigt) · voller
     // Headless-Einsatz Seed 1/2/7 → gewonnen, Wellen 5·8·11·14·17, 0 Despawns
-    // (`wave-eskalation.test.ts` deckte Seed 1 ab; seit HL-05 gelöscht).
+    // (`wave-eskalation.test.ts` deckte Seed 1 ab; seit HL-05 prüft es den
+    // Durchsatz der Etappen-Wellen).
     //
     // HL-02: Start-Angriffskraft 150 → 55 (Datenwert, `src/data/einsatz.ts`;
     // ohne Zermürbung ist sie reines Spawn-Budget). Der Anker sinkt dadurch

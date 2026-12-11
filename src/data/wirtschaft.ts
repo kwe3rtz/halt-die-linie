@@ -20,7 +20,7 @@ export const WELLE_SPAETESTENS_S = 45;
 export const HP_ZUWACHS_JE_ETAPPE = 0.2;
 /** Höchstens so viele lebende Gegner; der Rest wird zurückgehalten. */
 export const MAX_LEBENDE_GEGNER = 30;
-/** Setzung: Pfiff zum Etappenbeginn, dann 5 s bis zum ersten Spawn. */
+/** Setzung: 5 s Aufbau bis zur ersten Welle; der Pfiff kommt mit Welle 1. */
 export const ETAPPE_AUFBAU_S = 5;
 
 /**
@@ -36,3 +36,6 @@ export const MISCHUNG: readonly {
   { defId: laeufer.id, gewicht: 25, abEtappe: 2 },
   { defId: brocken.id, gewicht: 15, abEtappe: 4 },
 ];
+
+/** Debug-Schalter `?etappe=N`: höchste Start-Etappe (Etappe 99 = 612 Gegner). */
+export const MAX_START_ETAPPE = 99;

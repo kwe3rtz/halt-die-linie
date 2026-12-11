@@ -14,4 +14,11 @@ describe("startEtappe", () => {
     expect(startEtappe(new URLSearchParams("?etappe=4"))).toBe(4);
     expect(startEtappe(new URLSearchParams("?etappe=2.7"))).toBe(2);
   });
+
+  it("klemmt große Werte auf höchstens 99 (kein Einfrieren)", () => {
+    expect(startEtappe(new URLSearchParams("?etappe=99"))).toBe(99);
+    expect(startEtappe(new URLSearchParams("?etappe=150"))).toBe(99);
+    expect(startEtappe(new URLSearchParams("?etappe=1e9"))).toBe(99);
+    expect(startEtappe(new URLSearchParams("?etappe=Infinity"))).toBe(1);
+  });
 });
