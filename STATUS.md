@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 11. Dezember 2026 · HL-06 (#42) auf `main`, HL-08 in Arbeit.
+**Stand:** 11. Dezember 2026 · HL-06 (#42) auf `main`, HL-08 wartet auf Test (#43).
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,11 +10,12 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Läuft:** HL-08 Stopp-Bildschirm und Vorrücken
-- **Wartet auf Test durch Maximilian:** –
+- **Läuft:** –
+- **Wartet auf Test durch Maximilian:**
+  - HL-08 Stopp-Bildschirm und Vorrücken – [PR #43](https://github.com/kwe3rtz/halt-die-linie/pull/43), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-43/
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue` und `hl-05-etappe` auf GitHub löschen (Seite „Branches“).
-- **Offene Fragen an Maximilian:** –
-- **Als Nächstes:** HL-07 Die Toten bekommen Körper (Modelle/Animationen; ggf. Mixamo-Konto, Claude sagt vorher Bescheid) oder HL-08 Stopp-Bildschirm und Vorrücken.
+- **Offene Fragen an Maximilian:** In #43: Stopp-Bildschirm übersichtlich? Übergang 20–30 s zu lang? Ist klar, was beim Tod verloren geht?
+- **Als Nächstes:** HL-09 Der Unterstand und der Spielstand (hängt an HL-08) bzw. HL-07 Körper (Asset-Frage offen).
 
 ## Version 1 – Pakete
 
@@ -27,7 +28,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 | HL-05 | Die Etappe: vier Wellen, dann bricht sie | auf `main` (#41) |
 | HL-06 | Die Brüstung | auf `main` (#42) |
 | HL-07 | Die Toten bekommen Körper | offen |
-| HL-08 | Stopp-Bildschirm und Vorrücken | in Arbeit |
+| HL-08 | Stopp-Bildschirm und Vorrücken | zum Testen (#43) |
 | HL-09 | Der Unterstand und der Spielstand | offen |
 | HL-10 | Erste Upgrades kaufen | offen |
 | HL-11 | Gewicht, Ausdauer, Stahlhelm | offen |
@@ -45,6 +46,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-11 | Chat: HL-08 gebaut (Sold, Stopp-Bildschirm, Atempause, Vorrücken mit Nachzüglern, neu gewürfelter Abschnitt, Gefallen-Bildschirm, neuer Einsatz ohne Neuladen), geprüft und nachgebessert, PR #43 zum Testen |
 | 2026-12-11 | Chat: Freigabe → #42 (HL-06) gemergt; HL-08 begonnen |
 | 2026-12-11 | Chat: HL-06 Brüstung abschließend geprüft und nachgebessert (Kletterbahn über die Krone, Schlag über die Brüstung nur in Spatenreichweite, Flicken nur von der Grabenseite), PR #42 zum Testen |
 | 2026-12-11 | Chat: Freigabe → #39 (HL-04) und #41 (HL-05) gemergt, Konflikte beim zweiten Merge aufgelöst |
