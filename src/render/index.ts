@@ -23,7 +23,7 @@ import type {
   SektorMeta,
   ZonenId,
 } from "../sim";
-import { brescheTag, PITCH_LIMIT, zoneAt } from "../sim";
+import { PITCH_LIMIT, zoneAt } from "../sim";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
@@ -43,6 +43,8 @@ import {
   zucken,
 } from "./effekte";
 import { erzeugeKopfSplitter, erzeugeSchussEffekt } from "./effekte-szene";
+import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
+import { PARAPET_OBERKANTE } from "../data/module";
 
 const ENEMY_HIT_FLASH_MS = 90;
 const BILLBOARD_ALL = 7;
@@ -526,11 +528,6 @@ export function createRenderer(
     return umlandMat; // außerhalb aller Zonen = Umland (AP5-03)
   };
 
-  // Getaggte Boxen (Bresche-Segmente, AP4-06) werden ausgeblendet, sobald die
-  // Sim den Kollider abschaltet — dieselbe Konvention `brescheTag`. Ein Tag
-  // deckt mehrere Boxen ab (Wandstück + Verkleidung + Sandsäcke), deshalb eine
-  // Liste je Etikett.
-  const tagMeshes = new Map<string, Mesh[]>();
   const meshes: Mesh[] = [];
   // AP6-01d: der Sektor im Graben-Look bringt ~1 700 Boxen mit (Formdetail).
   // Ein Mesh je Box wäre ein Draw-Call je Box — deshalb wird die **statische**
@@ -539,7 +536,7 @@ export function createRenderer(
   // Culling nie mehr verwerfen kann (im Graben sieht man ~20 m weit). Die
   // Bänder kommen aus `meta.zonen` (Feindseite … Frontlinie), ohne Meta bleibt
   // es ein Band. Zur Laufzeit schaltbare (`tag`) Boxen bleiben Einzel-Meshes —
-  // sonst ließe sich eine offene Bresche nicht mehr ausblenden.
+  // sonst ließen sie sich nicht mehr einzeln ausblenden.
   const bandVon = (box: LevelBox): number => {
     if (!meta) {
       return 0;
@@ -564,12 +561,8 @@ export function createRenderer(
     mesh.material = mat;
     mesh.renderingGroupId = GROUP_WORLD;
     if (box.tag !== undefined) {
-      const liste = tagMeshes.get(box.tag);
-      if (liste) {
-        liste.push(mesh);
-      } else {
-        tagMeshes.set(box.tag, [mesh]);
-      }
+      // Zur Laufzeit schaltbare Box: bleibt ein Einzel-Mesh (HL-06: der
+      // Abschnitt hat keine mehr).
       meshes.push(mesh);
       return;
     }
@@ -658,75 +651,116 @@ export function createRenderer(
     }
   }
 
-  // Frontlinie (AP4-03/06): Trümmer je aufgerissener Bresche,
-  // Rauch über einer gebrochenen/verlorenen Linie. Grob — Feinschliff in AP4-05.
-  interface FrontVisual {
-    truemmer: Mesh[];
-    rauch: Mesh;
-    rauchMat: StandardMaterial;
+  // Brüstung (HL-06): je Nische eine Reihe Sandsack-Blöcke auf der Krone, wo
+  // die statische Krone ausgespart ist (`kroneAus`). Maße wie die statische
+  // Krone (`sandsackKrone`): Oberkante `PARAPET_OBERKANTE`, 0,35 hoch, 0,45
+  // tief, 0,1 m wandwärts versetzt — über der Erd-Brustwehr (0,58) liegen also
+  // 0,12 m, die Sichtlinie bleibt frei. Ein Block = eine Lage Flicken.
+  // Offen: zusätzlich der flache, dunkle Erdkegel an der Außenkante (das alte
+  // Bresche-Trümmer-Mesh).
+  interface SegmentVisual {
+    id: string;
+    /** West-Ende, Breite und Tiefe (z) der Block-Reihe. */
+    x0: number;
+    breite: number;
+    z: number;
+    bloecke: Mesh[];
+    kegel: Mesh;
+    /** Zuletzt gezeigter Stand — nur bei Änderung umschalten. */
+    hp: number;
+    offen: boolean;
   }
-  const frontVisuals = new Map<string, FrontVisual>();
-  let truemmerMat: StandardMaterial | null = null;
+  const SACK_HOEHE = 0.35;
+  const SACK_TIEFE = 0.45;
+  const SACK_FUGE = 0.12;
+  const segmentVisuals: SegmentVisual[] = [];
+  let kegelMat: StandardMaterial | null = null;
+  const sackMat = oberflaecheMat.get("sandsack") ?? parapetMat;
   if (meta) {
-    truemmerMat = flachMat("truemmer", 0.2, 0.18, 0.16);
-    for (const ab of [meta.frontLinie]) {
-      const truemmer = ab.parapetBreschen.map((pos, i) => {
-        // AP6-01b: flacher Schutthaufen in der Lücke (vorher ein 1,3 m hoher
-        // Quader, der im Greybox wie eine umgefallene Box las). Sitzt tief in
-        // der Bresche, liest sich als aufgeschütteter Erdkegel.
-        const m = MeshBuilder.CreateBox(
-          `bresche_${ab.id}_${i}`,
-          { width: 2.4, height: 0.55, depth: 1.3 },
-          scene,
-        );
-        m.position.set(pos.x, pos.y - 0.55, pos.z);
-        m.material = truemmerMat;
-        m.isPickable = false;
-        m.renderingGroupId = GROUP_WORLD;
-        m.setEnabled(false);
-        return m;
-      });
-      const mx = (ab.bounds.minX + ab.bounds.maxX) / 2;
-      const mz = (ab.bounds.minZ + ab.bounds.maxZ) / 2;
-      const abRauchMat = new StandardMaterial(`rauch_${ab.id}`, scene);
-      abRauchMat.disableLighting = true;
-      abRauchMat.emissiveColor = new Color3(0.12, 0.12, 0.13);
-      abRauchMat.alpha = 0.3;
-      const rauch = MeshBuilder.CreatePlane(
-        `rauch_${ab.id}`,
-        { width: 11, height: 7 },
+    kegelMat = flachMat("erdkegel", 0.2, 0.18, 0.16);
+    meta.nischen.forEach((n, ni) => {
+      const innen = n.bruestungsLinie;
+      const aussen = n.angriffsLinie;
+      // Wandwärts = von der Innenkante Richtung Feld (die Brustwehr läuft
+      // entlang x, die Nischen liegen nebeneinander).
+      const wandwaerts = Math.sign(aussen.a.z - innen.a.z) || 1;
+      // Erdkegel: flacher Schutthaufen, halb eingesunken, an der Außenkante.
+      const kegel = MeshBuilder.CreateBox(
+        `erdkegel_${n.id}`,
+        { width: 2.4, height: 0.55, depth: 1.3 },
         scene,
       );
-      rauch.position.set(mx, 4.5, mz);
-      rauch.billboardMode = BILLBOARD_ALL;
-      rauch.material = abRauchMat;
-      rauch.isPickable = false;
-      rauch.renderingGroupId = GROUP_WORLD;
-      rauch.setEnabled(false);
-      frontVisuals.set(ab.id, { truemmer, rauch, rauchMat: abRauchMat });
-    }
+      kegel.position.set(
+        (aussen.a.x + aussen.b.x) / 2,
+        aussen.a.y,
+        aussen.a.z - wandwaerts * 0.4,
+      );
+      kegel.material = kegelMat;
+      kegel.isPickable = false;
+      kegel.renderingGroupId = GROUP_WORLD;
+      kegel.setEnabled(false);
+      segmentVisuals[ni] = {
+        id: n.id,
+        x0: Math.min(innen.a.x, innen.b.x),
+        breite: Math.abs(innen.b.x - innen.a.x),
+        z: innen.a.z + wandwaerts * 0.1,
+        bloecke: [],
+        kegel,
+        hp: NaN,
+        offen: false,
+      };
+    });
   }
 
-  const syncFront = (front: Readonly<SimState>["front"]): void => {
-    for (const f of front) {
-      // Offene Bresche: Parapet-Segment weg (die Sim hat den Kollider
-      // abgeschaltet), Trümmer an.
-      f.breschen.forEach((offen, i) => {
-        for (const m of tagMeshes.get(brescheTag(f.id, i)) ?? []) {
-          m.setEnabled(!offen);
-        }
-      });
-      const v = frontVisuals.get(f.id);
-      if (!v) {
-        continue;
-      }
-      v.truemmer.forEach((m, i) => m.setEnabled(f.breschen[i] === true));
-      const rauchAn = f.zustand === "gebrochen" || f.zustand === "verloren";
-      v.rauch.setEnabled(rauchAn);
-      if (rauchAn) {
-        v.rauchMat.alpha = f.zustand === "verloren" ? 0.44 : 0.26;
-      }
+  /** Legt die Block-Reihe eines Segments (neu) an: `anzahl` gleich breite Blöcke. */
+  const baueBloecke = (v: SegmentVisual, anzahl: number): void => {
+    for (const m of v.bloecke) {
+      m.dispose();
     }
+    v.bloecke = [];
+    const teilung = anzahl > 0 ? v.breite / anzahl : v.breite;
+    for (let i = 0; i < anzahl; i += 1) {
+      const m = MeshBuilder.CreateBox(
+        `sandsack_${v.id}_${i}`,
+        {
+          width: Math.max(0.1, teilung - SACK_FUGE),
+          height: SACK_HOEHE,
+          depth: SACK_TIEFE,
+        },
+        scene,
+      );
+      m.position.set(
+        v.x0 + teilung * (i + 0.5),
+        PARAPET_OBERKANTE - SACK_HOEHE / 2,
+        v.z,
+      );
+      m.material = sackMat;
+      m.isPickable = false;
+      m.renderingGroupId = GROUP_WORLD;
+      v.bloecke.push(m);
+    }
+    v.hp = NaN; // Sichtbarkeit neu setzen
+  };
+
+  const syncBruestung = (bruestung: Readonly<SimState>["bruestung"]): void => {
+    bruestung.forEach((sg, i) => {
+      const v = segmentVisuals[i];
+      if (!v) {
+        return;
+      }
+      const anzahl = lagenAnzahl(sg.maxHp);
+      if (v.bloecke.length !== anzahl) {
+        baueBloecke(v, anzahl);
+      }
+      if (v.hp === sg.hp && v.offen === sg.offen) {
+        return;
+      }
+      v.hp = sg.hp;
+      v.offen = sg.offen;
+      const sichtbar = sichtbareLagen(anzahl, sg.hp);
+      v.bloecke.forEach((m, j) => m.setEnabled(sichtbar[j] === true));
+      v.kegel.setEnabled(sg.offen);
+    });
   };
 
   // --- Lesbarkeit: Linien-Schilder, Zonen-Tore, Instand-Marker, Nacht-Lichter -
@@ -939,7 +973,7 @@ export function createRenderer(
       kopfSplitter.aktualisieren(now);
 
       syncEnemies(state.enemies, now);
-      syncFront(state.front);
+      syncBruestung(state.bruestung);
 
       // Schadens-Flash / Tod-Abdunkeln.
       const hp = state.player.hp;
@@ -982,15 +1016,15 @@ export function createRenderer(
       }
       depotMat?.dispose();
       depotDeckelMat?.dispose();
-      for (const v of frontVisuals.values()) {
-        for (const m of v.truemmer) {
+      // Sandsack-Material gehört der Palette (`oberflaecheMat`, unten).
+      for (const v of segmentVisuals) {
+        for (const m of v.bloecke) {
           m.dispose();
         }
-        v.rauch.dispose();
-        v.rauchMat.dispose();
+        v.kegel.dispose();
       }
-      frontVisuals.clear();
-      truemmerMat?.dispose();
+      segmentVisuals.length = 0;
+      kegelMat?.dispose();
       for (const m of leitMeshes) {
         m.dispose();
       }

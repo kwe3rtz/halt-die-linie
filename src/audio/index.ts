@@ -1,36 +1,14 @@
 // Direktionales Audio (AP4-05, minimal) — reiner Client, **außerhalb der Sim**.
 // Darf `window` / `AudioContext` benutzen, importiert aus `src/sim` nur Typen und
 // liest den State. Reagiert auf strategische Sim-Ereignisse:
-//   - Linie verloren  → Signalhorn aus Richtung der Munitionskiste (Panning)
 //   - Welle 1 beginnt  → Pfiff (HL-05, über das Ereignis `welleStart`)
 //   - Welle bricht     → Signalhorn (HL-05, über das Ereignis `welleBricht`)
+//   - Segment offen    → Einbruch (HL-06, `segmentOffen`)
+//   - Lage gelegt      → Sandsack (HL-06, `segmentGeflickt`)
 // Platzhalter-Töne (Oszillatoren), stummschaltbar (Taste `T`), Default leise.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
-import type { SimEreignis, SimState } from "../sim";
-
-export type AudioEreignis = { typ: "linie-verloren"; id: string };
-
-/**
- * Vergleicht zwei States und liefert die hörbaren Ereignisse. Rein — kein Audio,
- * kein `window`. `prev === undefined` (erster Frame) meldet nichts.
- */
-export function beobachteEreignisse(
-  prev: Readonly<SimState> | undefined,
-  next: Readonly<SimState>,
-): AudioEreignis[] {
-  const out: AudioEreignis[] = [];
-  if (!prev) {
-    return out;
-  }
-  for (const f of next.front) {
-    const alt = prev.front.find((x) => x.id === f.id);
-    if (f.zustand === "verloren" && alt && alt.zustand !== "verloren") {
-      out.push({ typ: "linie-verloren", id: f.id });
-    }
-  }
-  return out;
-}
+import type { SimEreignis } from "../sim";
 
 /** Relativer Peilwinkel Spieler→Ziel, [-π, π]. 0 = geradeaus, + = rechts. */
 export function relPeilung(
@@ -58,7 +36,9 @@ export type KlangId =
   | "pfiff"
   | "signalhorn"
   | "schwung"
-  | "wucht";
+  | "wucht"
+  | "einbruch"
+  | "sandsack";
 
 /**
  * Ordnet ein Sim-Ereignis einem Klang zu (rein). `kill` → null: der Treffer-Ton
@@ -81,6 +61,11 @@ export function klangFuer(
       return { klang: "signalhorn" };
     case "kill":
       return null;
+    // Brüstung (HL-06): ein Segment bricht ein, eine Lage Sandsäcke liegt.
+    case "segmentOffen":
+      return { klang: "einbruch" };
+    case "segmentGeflickt":
+      return { klang: "sandsack" };
     // Spaten (HL-04): jeder Schlag rauscht durch die Luft, ein überlebender
     // Gegner bekommt den dumpfen Wucht-Ton dazu.
     case "schlag":
@@ -125,15 +110,6 @@ const MAX_KLAENGE_PRO_FRAME = 8;
 export interface Audio {
   /** Pro Frame: Sim-Ereignisse (Schuss, Treffer, Nachladen …) hörbar machen. */
   ereignisse(liste: readonly SimEreignis[]): void;
-  /** Pro Frame: Ereignisse zwischen `prev` und `next` abspielen. */
-  beobachte(
-    prev: Readonly<SimState> | undefined,
-    next: Readonly<SimState>,
-    playerPos: { x: number; z: number },
-    yaw: number,
-    /** Munitionskiste (`frontLinie.depot`) — Peilziel fürs Panning. */
-    kistePos: { x: number; z: number },
-  ): void;
   setStumm(stumm: boolean): void;
   /**
    * Gesamtlautstärke 0..1 (#38): Bus-Gain = `BUS_GAIN · wert`. Wird gemerkt
@@ -401,6 +377,17 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         schlag(ac, 85, 0.16, 0.3);
         rauschen(ac, "lowpass", 320, 0.09, 0.16);
         break;
+      case "einbruch":
+        // Brüstung bricht: tiefes Poltern, rutschende Erde hinterher.
+        schlag(ac, 60, 0.45, 0.34);
+        rauschen(ac, "lowpass", 260, 0.5, 0.22);
+        rauschen(ac, "lowpass", 480, 0.3, 0.12, 0.12);
+        break;
+      case "sandsack":
+        // Ein Sack plumpst auf die Lage: kurzer dumpfer Klopfer mit Sandrieseln.
+        schlag(ac, 110, 0.1, 0.22);
+        rauschen(ac, "bandpass", 900, 0.12, 0.1);
+        break;
     }
   };
 
@@ -434,14 +421,6 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         }
         spieleKlang(ac, k.klang, k.waffe);
         n += 1;
-      }
-    },
-    beobachte: (prev, next, playerPos, yaw, kistePos) => {
-      for (const ev of beobachteEreignisse(prev, next)) {
-        const pan = panFuerPeilung(relPeilung(playerPos, yaw, kistePos));
-        if (ev.typ === "linie-verloren") {
-          signalhorn(pan);
-        }
       }
     },
     setStumm: (next) => {

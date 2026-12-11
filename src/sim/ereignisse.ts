@@ -48,7 +48,11 @@ export type SimEreignis =
   /** Eine Welle der Etappe beginnt (HL-05); `welle` 1..4. */
   | { art: "welleStart"; etappe: number; welle: number }
   /** „Die Welle bricht“: die 4. Welle ist komplett tot (HL-05). */
-  | { art: "welleBricht"; etappe: number };
+  | { art: "welleBricht"; etappe: number }
+  /** Ein Brüstungs-Segment ist durchbrochen (HL-06); `pos` = Mitte der Linie. */
+  | { art: "segmentOffen"; segment: string; pos: Vec3 }
+  /** Der Spieler hat eine Lage geflickt (HL-06). */
+  | { art: "segmentGeflickt"; segment: string; hp: number; pos: Vec3 };
 
 /** true, wenn der Trefferpunkt y in der Kopfzone liegt (fussY + hoehe − KOPF_ZONE_M ≤ y). */
 export function istKopftreffer(

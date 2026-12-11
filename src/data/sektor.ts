@@ -8,12 +8,14 @@
 //
 //  - **Feindseite (z 58…72)** — feindliches Grabenstück als Silhouette, davor
 //    drei Erdwälle, hinter denen die Toten außer Sicht spawnen.
-//  - **Niemandsland (z 26…58)** — Trichter, Draht, Turmruine, eine quer
-//    laufende begehbare Alt-Frontlinie, zwei Sap-Rampen in den Graben.
-//  - **Feuergraben (z 15,6…26)** — gezähnt: 4 Feuernischen, 3 Erd-Traversen
+//  - **Niemandsland (z 25,4…58)** — Trichter, Draht, Turmruine, eine quer
+//    laufende begehbare Alt-Frontlinie. Kein offener Weg in den Graben: die
+//    Toten ziehen vor ihr Brüstungs-Segment und klettern erst hinein, wenn es
+//    offen ist (HL-06).
+//  - **Feuergraben (z 15,6…25,4)** — gezähnt: 4 Feuernischen, 3 Erd-Traversen
 //    dazwischen, durchgehender Laufgang mit der Munitionskiste. Sohle −2,7 ·
-//    Feuertritt −0,80 (4 Stufen) · Brustwehr 0,58 + Sandsack-Krone 0,70. Zwei
-//    Bresche-Punkte („Pumpenstand" x 7 mit Nav-Knoten, „Panzerwrack" x −21).
+//    Feuertritt −0,80 (4 Stufen, durchgehend) · Brustwehr 0,58 + Sandsack-
+//    Krone 0,70, durchgehend; vor jeder Nische ein Brüstungs-Segment (HL-06).
 //  - **Parados** durchgehend, nur eine Mündung: ein kurzer, am Ende
 //    abgeschlossener Verbindungsgraben-Stummel (der Weg zum Übergang, HL-08).
 //    Südgrenze z 8.
@@ -35,7 +37,6 @@ import type {
   SektorMeta,
   ZonenId,
 } from "../sim/sektor";
-import { brescheTag } from "../sim/sektor";
 import {
   bodenPlatten,
   feuertrittTief,
@@ -43,7 +44,6 @@ import {
   laufrost,
   modul,
   traverseBlock,
-  BRESCHE_BREITE,
   BRUSTWEHR_OBERKANTE,
   FEUERTRITT_OBERKANTE,
   GRABEN_SOHLE,
@@ -78,12 +78,14 @@ const CATCH_UNTEN = SOHLE - 0.8;
 const IN_GRABEN = SOHLE + 0.2; // Marker knapp über der Grabensohle (−2,5)
 const AUF_FELD = 0.2; // Marker knapp über der Geländeoberkante
 
-/** Oberkante einer Verbindungsgraben-/Sap-Wand: niedrige Lippe über dem Feld. */
+/** Oberkante einer Verbindungsgraben-Wand: niedrige Lippe über dem Feld. */
 const VG_LIPPE = OBERFLAECHE + 0.25;
 
 // --- Feuergraben (Front) ---------------------------------------------------
 const BW_Z0 = 24.2; // Brustwehr-Innenfläche (Kollider-Ebene, Graben bei kleinerem z)
-const BW_DICKE = 1.8; // → Außenkante z 26,0
+// HL-06: 1,8 → 1,2 m, damit der Spaten (2,2 m) einen Toten vor der Außenkante
+// erreicht (Spieler an der Wand z 23,85, Toter an der Angriffslinie z 25,8).
+const BW_DICKE = 1.2; // → Außenkante z 25,4
 const FT_TOE = 21.8; // grabenseitige Kante der untersten Feuertritt-Stufe
 const NISCHE_Z0 = 19.4; // Südkante der Feuernischen = Nordkante Laufgang
 const LG_Z0 = 17.0; // Südkante Laufgang = Parados-Innenfläche
@@ -92,6 +94,26 @@ const PARADOS_Z_AUSSEN = LG_Z0 - PARADOS_DICKE; // 15,6
 
 /** x-Mitten der vier Feuernischen (die Traversen liegen dazwischen). */
 const NISCHEN_X = [-21, -7, 7, 21];
+/** Nav-Knoten in den vier Nischen (West → Ost). */
+const NISCHEN_KNOTEN = ["front-fw", "front-w", "front-front", "front-e"];
+/** Halbe Länge eines Brüstungs-Segments (die Nischen sind 9 m breit). */
+const BRUESTUNG_HALB = 3.5;
+/** z der Angriffslinie: 0,4 m vor der Brustwehr-Außenkante. */
+const ANGRIFF_Z = BW_Z0 + BW_DICKE + 0.4;
+/** z des Kletterpunkts (= `vor-N`): 1 m vor der Außenkante. */
+const KLETTER_Z = BW_Z0 + BW_DICKE + 1.0;
+/**
+ * Landepunkt nach dem Klettern (HL-06, Task 3): auf der dritten der vier
+ * Feuertritt-Stufen (Oberkante −1,275, ab z 23,0), 0,2 m hinter ihrer
+ * Vorderkante. Die Kapsel (r 0,35) endet so 0,05 m vor der obersten Stufe
+ * (ab z 23,6) und steht frei; auf der obersten Stufe selbst (0,6 m tief)
+ * stünde sie halb in der Brustwehr oder im Spieler.
+ */
+const LANDE_STUFE = 2;
+const LANDE_Y =
+  GRABEN_SOHLE +
+  ((LANDE_STUFE + 1) / 4) * (FEUERTRITT_OBERKANTE - GRABEN_SOHLE);
+const LANDE_Z = FT_TOE + (LANDE_STUFE / 4) * (BW_Z0 - FT_TOE) + 0.2;
 /** x-Mitten der drei Erd-Traversen, halbe Breite 2,5. */
 const TRAVERSEN_X = [-14, 0, 14];
 const TRAVERSE_HALB = 2.5;
@@ -109,24 +131,6 @@ const STUMMEL_KLAR: Rechteck = {
   minZ: STUMMEL_ENDE_Z,
   maxZ: PARADOS_Z_AUSSEN,
 };
-
-// ---------------------------------------------------------------------------
-// Breschen (AP4-03/06): EINE Quelle für Geometrie (getaggte Wand-Segmente) und
-// Meta (`parapetBreschen`). Reihenfolge = Tag-Index:
-//   [0] „Pumpenstand"  — Mitte-Ost-Nische, mit Nav-Knoten `bresche-front`,
-//   [1] „Panzerwrack"  — West-Nische, nur physisches Loch (Audit M7 → AP7).
-// HL-06 ersetzt die Breschen durch die Brüstung je Nische.
-// ---------------------------------------------------------------------------
-const BRESCHE_Y = -1.9; // Mitte der Lücke — der Renderer setzt darauf die Trümmer
-const BRESCHEN_FRONT: Vec3[] = [
-  { x: 7, y: BRESCHE_Y, z: BW_Z0 + BW_DICKE / 2 },
-  { x: -21, y: BRESCHE_Y, z: BW_Z0 + BW_DICKE / 2 },
-];
-
-/** Permanente Sap-Lücken in der Brustwehr (x-Mitten) — die Anmarsch-Schleusen. */
-const SAP_X = [-7, 21];
-const SAP_HALB = 1.3;
-const SAP_LAENGE = 6.5; // Rampe Feld → Sohle, nördlich der Brustwehr
 
 // --- Feind-Spawns (design.md §5: „außer Sicht am Rand des Niemandslands") ---
 /**
@@ -193,14 +197,6 @@ function deckung(
 const ALT_RINNE: Rechteck = { minX: -30, maxX: 30, minZ: 42, maxZ: 46 };
 // 0,4 m tief — flacher als STEP_HEIGHT (0,5), also ohne Sprung hinein UND heraus.
 const ALT_RINNE_SOHLE = -0.4;
-
-/** Die zwei Sap-Rampen (Feld → Grabensohle) als lichte Rechtecke. */
-const SAP_KLAR: Rechteck[] = SAP_X.map((x) => ({
-  minX: x - SAP_HALB,
-  maxX: x + SAP_HALB,
-  minZ: BW_Z0 + BW_DICKE,
-  maxZ: BW_Z0 + BW_DICKE + SAP_LAENGE,
-}));
 
 const boxes: LevelBox[] = [
   // === Sohle-Auffangboden — EINE durchgehende Platte unter dem ganzen
@@ -270,8 +266,8 @@ const boxes: LevelBox[] = [
     deckung(s.x, WALL_Z, 2 * WALL_HALB, WALL_TIEFE, WALL_HOEHE),
   ),
 
-  // === Niemandsland + Feindseite: Geländefläche (z 26…76) mit Aussparungen
-  //     für die zwei Sap-Rampen und die Alt-Frontlinien-Rinne. ===============
+  // === Niemandsland + Feindseite: Geländefläche (z 25,4…76) mit Aussparung
+  //     für die Alt-Frontlinien-Rinne. ======================================
   ...bodenPlatten(
     {
       minX: -GRENZE_X - 4,
@@ -279,7 +275,7 @@ const boxes: LevelBox[] = [
       minZ: BW_Z0 + BW_DICKE,
       maxZ: GRENZE_NORD + 4,
     },
-    [...SAP_KLAR, ALT_RINNE],
+    [ALT_RINNE],
     FELD_UNTEN,
     OBERFLAECHE,
   ),
@@ -323,35 +319,11 @@ const boxes: LevelBox[] = [
   deckung(-16, 32, 4, 3, 0.4),
   deckung(0, 33, 4, 3, 0.4),
   deckung(16, 32, 4, 3, 0.4),
-  // Zwei Sap-Rampen: von der Feldkante (z 32,5) hinab auf die Grabensohle an
-  // der Brustwehr-Lücke — permanente Anmarsch-Schleuse UND Ausstieg für den
-  // Spieler. 14 flache Stufen (`modul("rampe")`).
-  ...SAP_X.flatMap((x) => [
-    ...modul("rampe", { x, y: 0, z: BW_Z0 + BW_DICKE + SAP_LAENGE }, 180, {
-      laenge: SAP_LAENGE,
-      breite: 2 * SAP_HALB,
-    }),
-    // Seitenwände der Sap-Rampe (niedrige Lippe, man steigt notfalls hinein).
-    ...grabenWand({
-      a: { x: x - SAP_HALB, z: BW_Z0 + BW_DICKE },
-      b: { x: x - SAP_HALB, z: BW_Z0 + BW_DICKE + SAP_LAENGE },
-      normale: { x: 1, z: 0 },
-      krone: VG_LIPPE,
-      dicke: 1.2,
-    }),
-    ...grabenWand({
-      a: { x: x + SAP_HALB, z: BW_Z0 + BW_DICKE },
-      b: { x: x + SAP_HALB, z: BW_Z0 + BW_DICKE + SAP_LAENGE },
-      normale: { x: -1, z: 0 },
-      krone: VG_LIPPE,
-      dicke: 1.2,
-    }),
-  ]),
 
-  // === Feuergraben (z 15,6…26) — gezähnt =====================================
+  // === Feuergraben (z 15,6…25,4) — gezähnt ===================================
   // Brustwehr: Erd-Basiswand (der Kollider) + Verkleidung über der Feuertritt-
-  // Bank + Sandsack-Krone. Lücken: 2 Sap-Schleusen (permanent) und die zwei
-  // Bresche-Segmente (getaggt — `setKolliderAktiv` reißt sie auf).
+  // Bank + Sandsack-Krone, durchgehend ohne Lücke (HL-06). Über den vier
+  // Brüstungs-Segmenten fehlt die Krone — dort setzt der Renderer die Lagen.
   ...grabenWand({
     a: { x: -GRENZE_X, z: BW_Z0 },
     b: { x: GRENZE_X, z: BW_Z0 },
@@ -360,26 +332,17 @@ const boxes: LevelBox[] = [
     dicke: BW_DICKE,
     vonY: FEUERTRITT_OBERKANTE,
     sandsack: PARAPET_OBERKANTE,
-    luecken: [
-      ...SAP_X.map((x) => ({ mitte: x, breite: 2 * SAP_HALB })),
-      {
-        mitte: BRESCHEN_FRONT[0]!.x,
-        breite: BRESCHE_BREITE,
-        tag: brescheTag("front", 0),
-      },
-      {
-        mitte: BRESCHEN_FRONT[1]!.x,
-        breite: BRESCHE_BREITE,
-        tag: brescheTag("front", 1),
-      },
-    ],
+    kroneAus: NISCHEN_X.map((x) => ({ mitte: x, breite: 2 * BRUESTUNG_HALB })),
   }),
-  // Feuertritt: vier flache Stufen je Abschnitt zwischen den Lücken. Eine
-  // Bresche ist ein **echtes Loch** durch die ganze Brustwehr — der Feuertritt
-  // ist dort unterbrochen (sonst blockiert die Bank den Feind, AP6-01).
-  ...feuertrittAbschnitte(),
+  // Feuertritt: vier flache Stufen, durchgehend über die ganze Breite.
+  ...feuertrittTief({
+    minX: -GRENZE_X,
+    maxX: GRENZE_X,
+    zToe: FT_TOE,
+    zWand: BW_Z0,
+  }),
   // Drei Erd-Traversen zwischen den vier Feuernischen: jede reicht von der
-  // Brustwehr (z 26,0) nach Süden bis an den Laufgang (z 19,4).
+  // Brustwehr (z 25,4) nach Süden bis an den Laufgang (z 19,4).
   ...TRAVERSEN_X.flatMap((x) =>
     traverseBlock({
       minX: x - TRAVERSE_HALB,
@@ -448,36 +411,6 @@ const boxes: LevelBox[] = [
   ),
 ];
 
-/**
- * Feuertritt der Frontlinie, in Abschnitten zwischen den Brustwehr-Lücken
- * (Sap-Schleusen + Breschen): an einer Lücke ist auch der Feuertritt weg.
- */
-function feuertrittAbschnitte(): LevelBox[] {
-  const luecken = [
-    ...SAP_X.map((x) => ({ von: x - SAP_HALB, bis: x + SAP_HALB })),
-    ...BRESCHEN_FRONT.map((b) => ({
-      von: b.x - BRESCHE_BREITE / 2,
-      bis: b.x + BRESCHE_BREITE / 2,
-    })),
-  ].sort((a, b) => a.von - b.von);
-  const out: LevelBox[] = [];
-  let cursor = -GRENZE_X;
-  for (const l of [...luecken, { von: GRENZE_X, bis: GRENZE_X }]) {
-    if (l.von - cursor > 0.05) {
-      out.push(
-        ...feuertrittTief({
-          minX: cursor,
-          maxX: l.von,
-          zToe: FT_TOE,
-          zWand: BW_Z0,
-        }),
-      );
-    }
-    cursor = Math.max(cursor, l.bis);
-  }
-  return out;
-}
-
 /** Laufrost in den vier Feuernischen (zwischen den Traversen). */
 function nischenLaufrost(): LevelBox[] {
   const kanten = [
@@ -523,7 +456,6 @@ function eng(k: NavKnoten): NavKnoten {
 
 const LAUFGANG_Z = (LG_Z0 + NISCHE_Z0) / 2; // 18,2
 const NISCHE_Z = (NISCHE_Z0 + FT_TOE) / 2; // 20,6
-const LUECKE_Z = BW_Z0 + BW_DICKE / 2; // 25,1
 
 const navKnoten: NavKnoten[] = [
   // --- Feindseite: die Spawnplätze hinter den Erdwällen und je zwei Austritts-
@@ -534,8 +466,8 @@ const navKnoten: NavKnoten[] = [
     nk(`aus-${s.id}2`, s.x + s.aus * AUSTRITT_DX, AUSTRITT_Z, "niemandsland"),
   ]),
 
-  // --- Niemandsland: drei Bahnen (x −16 / 0 / +16), die Alt-Frontlinie quer
-  //     (z ≈ 44, begehbare Rinne) und die zwei Sap-Schleusen.
+  // --- Niemandsland: drei Bahnen (x −16 / 0 / +16) und die Alt-Frontlinie
+  //     quer (z ≈ 44, begehbare Rinne).
   nk("nm-w1", -16, 54, "niemandsland"),
   nk("nm-m1", 0, 54, "niemandsland"),
   nk("nm-e1", 16, 54, "niemandsland"),
@@ -549,32 +481,24 @@ const navKnoten: NavKnoten[] = [
   nk("nm-w2", -16, 37, "niemandsland"),
   nk("nm-m2", 0, 37, "niemandsland"),
   nk("nm-e2", 16, 37, "niemandsland"),
-  // Verdeckter Verstärkungs-/Watchdog-Reloc-Knoten (nie im Sichtfeld) — nah an
-  // der „Pumpenstand"-Bresche: nach einem Linienfall infiltriert der Feind
-  // genau dort, wo die Krise sitzt (der Knoten liegt feindseitig hinter dem
-  // Mauerrest bei (−2 · 33,5) — von keiner Nische aus sichtbar).
+  // Verdeckter Watchdog-Reloc-Knoten (nie im Sichtfeld): liegt feindseitig
+  // hinter dem Mauerrest bei (−2 · 33,5) — von keiner Nische aus sichtbar.
   nk("reinforcement-front", -2, 35.75, "niemandsland"),
-  // Direkt vor der Frontlinie: die zwei Sap-Köpfe (Horchposten am Rampenkopf)
-  // und der Anmarschpunkt vor der Pumpenstand-Bresche.
-  nk("vorfront-w", SAP_X[0]!, 34.5, "niemandsland"),
-  nk("vorfront", BRESCHEN_FRONT[0]!.x, 29.5, "niemandsland"),
-  nk("vorfront-e", SAP_X[1]!, 34.5, "niemandsland"),
+  // Die drei Anmarschpunkte vor der Linie.
+  nk("vorfront-w", -7, 34.5, "niemandsland"),
+  nk("vorfront", 7, 29.5, "niemandsland"),
+  nk("vorfront-e", 21, 34.5, "niemandsland"),
+  // HL-06: je Nische ein Knoten auf dem Feld vor der Brüstung (am
+  // Kletterpunkt). Von hier gibt es keine Kante in den Graben — hinein geht
+  // es nur durchs Klettern über ein offenes Segment.
+  ...NISCHEN_X.map((x, i) => nk(`vor-${i + 1}`, x, KLETTER_Z, "niemandsland")),
 
-  // --- Frontlinie: Sap-Schleusen (eng), vier Feuernischen, Laufgang mit den
-  //     Traversen-Durchgängen (eng), Bresche.
-  eng(nk("sap-w", SAP_X[0]!, LUECKE_Z, "frontlinie", IN_GRABEN)),
-  eng(nk("sap-e", SAP_X[1]!, LUECKE_Z, "frontlinie", IN_GRABEN)),
+  // --- Frontlinie: vier Feuernischen, Laufgang mit den Traversen-
+  //     Durchgängen (eng).
   nk("front-fw", NISCHEN_X[0]!, NISCHE_Z, "frontlinie", IN_GRABEN),
   nk("front-w", NISCHEN_X[1]!, NISCHE_Z, "frontlinie", IN_GRABEN),
   nk("front-front", NISCHEN_X[2]!, NISCHE_Z, "frontlinie", IN_GRABEN),
   nk("front-e", NISCHEN_X[3]!, NISCHE_Z, "frontlinie", IN_GRABEN),
-  // Bresche-Kontaktknoten in der „Pumpenstand"-Lücke (x 7). Er liegt **im**
-  // getaggten Brustwehr-Segment (Kontaktpunkt: mit stehender Wand nicht
-  // begehbar, siehe Begehbarkeits-Gegenprobe) und dort auf Feldhöhe an der
-  // Außenkante — von dort strömt der Feind durch die Lücke in den Graben, und
-  // umgekehrt kommt eine Kapsel auch wieder aufs Feld hinaus. Die West-Bresche
-  // („Panzerwrack", x −21) hat keinen Knoten — reines Loch (Audit M7 → AP7).
-  eng(nk("bresche-front", BRESCHEN_FRONT[0]!.x, BW_Z0 + 1.2, "frontlinie")),
   nk("rl-1", NISCHEN_X[0]!, LAUFGANG_Z, "frontlinie", IN_GRABEN),
   nk("rl-2", NISCHEN_X[1]!, LAUFGANG_Z, "frontlinie", IN_GRABEN),
   nk("rl-3", NISCHEN_X[2]!, LAUFGANG_Z, "frontlinie", IN_GRABEN),
@@ -588,11 +512,6 @@ const auf = (von: string, nach: string): NavKante => ({
   von,
   nach,
   offen: true,
-});
-const zu = (von: string, nach: string): NavKante => ({
-  von,
-  nach,
-  offen: false,
 });
 
 const navKanten: NavKante[] = [
@@ -623,26 +542,28 @@ const navKanten: NavKante[] = [
   auf("alt-w", "nm-w2"),
   auf("alt-m", "nm-m2"),
   auf("alt-e", "nm-e2"),
-  auf("nm-w2", "nm-m2"),
+  // HL-06: keine Querkante nm-w2 ↔ nm-m2 mehr. Seit die Toten aus dem Westen
+  // auch vor die Ost-Nischen ziehen, liefen sie darüber — und mit ihrer
+  // seitlichen Marschspur (±2,4 m) in die Turmruine (−9 · 39) daneben. Der
+  // Weg nach Osten führt über die Alt-Frontlinie oder die Vorfeld-Knoten.
   auf("nm-e2", "nm-m2"),
   // Niemandsland → die drei Anmarschpunkte vor der Linie. Bewusst KEINE
   // Querkante zwischen ihnen: die drei Bahnen bleiben getrennt, und der Raum
   // dazwischen kann Deckung tragen.
-  // Verstärkungs-Knoten: Sackgasse hinter dem Mauerrest, nur über nm-m2
+  // Reloc-Knoten: Sackgasse hinter dem Mauerrest, nur über nm-m2
   // angebunden (eine Kante nach `vorfront` liefe durch den Mauerrest).
   auf("nm-m2", "reinforcement-front"),
   auf("nm-w2", "vorfront-w"),
   auf("nm-m2", "vorfront"),
   auf("nm-e2", "vorfront-e"),
-  // Niemandsland → Frontlinie (Sap-Schleusen; immer offen)
-  auf("vorfront-w", "sap-w"),
-  auf("vorfront-e", "sap-e"),
-  auf("sap-w", "front-w"),
-  auf("sap-e", "front-e"),
-  // Bresche-Kontakt („Pumpenstand", x 7): an die Nische gehängt; die Kante ins
-  // Niemandsland ist zu und öffnet erst, wenn AP4-03 das Parapet aufreißt.
-  auf("front-front", "bresche-front"),
-  zu("bresche-front", "vorfront"),
+  // Anmarschpunkte → die Knoten vor den vier Nischen (HL-06). Bewusst KEINE
+  // Kante von dort in den Graben.
+  auf("vorfront-w", "vor-1"),
+  auf("vorfront-w", "vor-2"),
+  auf("vorfront", "vor-2"),
+  auf("vorfront", "vor-3"),
+  auf("vorfront-e", "vor-3"),
+  auf("vorfront-e", "vor-4"),
   // Feuernischen ↔ Laufgang (Zickzack um die Traversen)
   auf("front-fw", "rl-1"),
   auf("front-w", "rl-2"),
@@ -657,6 +578,36 @@ const navKanten: NavKante[] = [
 ];
 
 const navGraph: NavGraph = { knoten: navKnoten, kanten: navKanten };
+
+// ---------------------------------------------------------------------------
+// Die vier Nischen mit ihrem Brüstungs-Segment (HL-06)
+// ---------------------------------------------------------------------------
+
+const NISCHEN: NischeDef[] = NISCHEN_X.map((x, i) => ({
+  id: `nische-${i + 1}`,
+  // Innenkante der Brustwehr in Kronenhöhe: daran misst die Sim, ob der
+  // Spieler am Segment steht.
+  bruestungsLinie: {
+    a: { x: x - BRUESTUNG_HALB, y: BRUSTWEHR_OBERKANTE, z: BW_Z0 },
+    b: { x: x + BRUESTUNG_HALB, y: BRUSTWEHR_OBERKANTE, z: BW_Z0 },
+  },
+  // Feldseitig 0,4 m vor der Außenkante, Fußhöhe: hier stehen die Toten.
+  angriffsLinie: {
+    a: { x: x - BRUESTUNG_HALB, y: OBERFLAECHE, z: ANGRIFF_Z },
+    b: { x: x + BRUESTUNG_HALB, y: OBERFLAECHE, z: ANGRIFF_Z },
+  },
+  // Außenkante der Brustwehr in Kronenhöhe (Kletterbahn über die Krone).
+  kroneAussen: {
+    a: { x: x - BRUESTUNG_HALB, y: BRUSTWEHR_OBERKANTE, z: BW_Z0 + BW_DICKE },
+    b: { x: x + BRUESTUNG_HALB, y: BRUSTWEHR_OBERKANTE, z: BW_Z0 + BW_DICKE },
+  },
+  // Feldseitig 1 m vor der Brustwehr-Außenkante, mittig vor der Nische.
+  kletterPunkt: { x, y: AUF_FELD, z: KLETTER_Z },
+  // Auf einer Stufe des Feuertritts der Nische, mittig (echter Boden).
+  landePunkt: { x, y: LANDE_Y, z: LANDE_Z },
+  vorKnoten: `vor-${i + 1}`,
+  grabenKnoten: NISCHEN_KNOTEN[i]!,
+}));
 
 // ---------------------------------------------------------------------------
 // Semantische Metadaten
@@ -693,7 +644,6 @@ const meta: SektorMeta = {
     // Feuergraben + Parados. Das Südende des Grabenstummels (z < 12) liegt
     // bewusst außerhalb: wer dort steht, hält die Linie nicht.
     bounds: aabb(-GRENZE_X, FRONT_MIN_Z, GRENZE_X, FRONT_MAX_Z),
-    parapetBreschen: BRESCHEN_FRONT,
     bauSlots: NISCHEN_X.slice(0, 3).map((x) => ({
       x,
       y: IN_GRABEN,
@@ -701,15 +651,11 @@ const meta: SektorMeta = {
     })),
     // Depot = die Munitionskiste im Laufgang (aus der Schusslinie).
     depot: MUNITIONSKISTE,
-    zielKnoten: "front-front",
-    // Nach dem Fall der Front: der Laufgang direkt hinter der „Pumpenstand"-
-    // Nische (x 7) — kein Engstellen-Knoten, damit der Gegner dort ankommt.
-    grabenZiel: "rl-3",
+    // Verdeckter Reloc-Knoten für den Watchdog.
     reinfKnoten: "reinforcement-front",
-    brescheZugang: { bresche: "bresche-front", davor: "vorfront" },
-    // HL-02: kein Hinterland mehr — es gibt keinen Rückweg, der öffnen könnte.
-    hintenKanten: [],
   },
+  // HL-06: dieselbe Liste wie `abschnitt.nischen`.
+  nischen: NISCHEN,
   feindAnmarsch: FEIND_SPAWNS,
   landmark: { x: -9, y: 0, z: 39 },
   // Statische Orientierungs-Lichter für die Nacht (Petroleum-Laternen auf der
@@ -717,7 +663,7 @@ const meta: SektorMeta = {
   // HL-02 Task 6 ab.
   lichter: [
     { x: -3, y: IN_GRABEN, z: LAUFGANG_Z }, // Laufgang an der Munitionskiste
-    { x: -21, y: IN_GRABEN, z: NISCHE_Z }, // West-Nische (deckt „Panzerwrack" mit ab)
+    { x: -21, y: IN_GRABEN, z: NISCHE_Z }, // West-Nische
     { x: 14, y: IN_GRABEN, z: LAUFGANG_Z }, // Feuergraben Ost
     { x: -9, y: 8.4, z: 39 }, // Landmark-Turm (Leuchtkugel oben auf der Ruine)
     { x: 0, y: ALT_RINNE_SOHLE + 0.3, z: 44 }, // Alt-Frontlinie im Niemandsland
@@ -744,25 +690,12 @@ export const sektorGreybox: SektorData = {
 // Der Abschnitt (HL-02): die spielrelevanten Plätze
 // ---------------------------------------------------------------------------
 
-/** Halbe Länge der Brüstungslinie je Nische (die Nischen sind 9 m breit). */
-const BRUESTUNG_HALB = 3.5;
-
-const NISCHEN: NischeDef[] = NISCHEN_X.map((x, i) => ({
-  id: `nische-${i + 1}`,
-  bruestungsLinie: {
-    a: { x: x - BRUESTUNG_HALB, y: BRUSTWEHR_OBERKANTE, z: BW_Z0 + BW_DICKE },
-    b: { x: x + BRUESTUNG_HALB, y: BRUSTWEHR_OBERKANTE, z: BW_Z0 + BW_DICKE },
-  },
-  // Feldseitig 1 m vor der Brustwehr-Außenkante, mittig vor der Nische.
-  kletterPunkt: { x, y: AUF_FELD, z: BW_Z0 + BW_DICKE + 1.0 },
-}));
-
 export const abschnitt: AbschnittDef = {
   nischen: NISCHEN,
   spawnPunkte: FEIND_SPAWNS,
   // Feste Plätze für die Fundstellen (Leiche, Kiste, Tornister): im Laufgang,
   // in den Nischen, am Ende des Grabenstummels und im Vorfeld — dort frei von
-  // Trichterrändern, Draht und Sap-Rampen.
+  // Trichterrändern und Draht.
   fundKandidaten: [
     { x: -27, y: IN_GRABEN, z: LAUFGANG_Z },
     { x: -10.5, y: IN_GRABEN, z: LAUFGANG_Z },

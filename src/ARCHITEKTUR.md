@@ -160,24 +160,30 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
 
 ### Kern-Bogen-Fixes (AP4-06, nach dem Audit `AUDIT-2026-09-04-ap4.md`)
 
-- **Bresche = echtes Loch.** `LevelBox.tag` + `CollisionWorld.aktiv[]`:
-  `setKolliderAktiv(world, tag, aktiv)` schaltet getaggte Boxen für Bewegung,
-  Hitscan und Sichtlinie ab. Das Parapet-Modul baut je Bresche ein eigenes,
-  getaggtes Segment (`ModulOpt.luecken`, `BRESCHE_BREITE` 2,6 m); Tag-Konvention
-  `brescheTag(linieId, index)` in `src/sim/sektor.ts` — Daten, Sim und
-  Renderer nutzen dieselbe. `createSim.syncBreschen()` hält nach jedem
-  `updateFront` (und nach `rueckerobern` / Reset) Kollision **und** die Nav-Kante
-  `frontLinie.brescheZugang` (`vorfront ↔ bresche-front`) synchron; die Kante
-  öffnet nur für die Bresche, auf der der Knoten liegt. Renderer blendet das
-  Segment über `brescheTag` aus, Trümmer/Rauch jetzt auch für die Home-Line.
+- **Schaltbare Kollider** (Mechanik aus AP4-06, bleibt): `LevelBox.tag` +
+  `CollisionWorld.aktiv[]`; `setKolliderAktiv(world, tag, aktiv)` schaltet
+  getaggte Boxen für Bewegung, Hitscan und Sichtlinie ab. Der Grabenabschnitt
+  nutzt das seit HL-06 nicht mehr: Breschen, Sap-Lücken und die Front-Zustände
+  sind ersetzt durch **die Brüstung** (design.md §5, `src/sim/bruestung.ts`).
+- **Brüstung (HL-06)** — die Brustwehr ist durchgehend Kollider, Gegner kommen
+  nur übers Klettern in den Graben. Je Feuernische ein Segment
+  (`SektorMeta.nischen`, West → Ost) mit Haltepunkten (`BRUESTUNG_SEGMENT_HP`
+  in `src/data/wirtschaft.ts`): Tote an der Angriffslinie schlagen darauf
+  (`an_bruestung`), bei 0 ist das Segment `offen` (Ereignis `segmentOffen`),
+  dann klettert je Segment einer nach dem anderen (`klettern`, verwundbar) auf
+  den Feuertritt (`im_graben`). Der Spieler flickt mit E halten an der
+  Innenkante (`player.flicken`, Lage für Lage, `segmentGeflickt`), nicht unter
+  Druck. `SimState.bruestung` = `{ id, hp, maxHp, offen }[]`. Über den
+  Segmenten fehlt die statische Sandsack-Krone (`grabenWand({ kroneAus })`);
+  dort zeichnet der Renderer je Lage einen Sandsack-Block (abgetragen von der
+  Mitte nach außen, offen mit Erdkegel davor), das HUD zeigt vier Balken.
 - **Begehbarkeits-Test** `src/sim/navgraph-begehbarkeit.test.ts`: jede Kante des
   Sektor-Graphen wird in beide Richtungen mit einer Gegner-Kapsel begangen —
-  Ist-Zustand (Breschen zu, Knoten in einem getaggten Segment gelten als
-  Kontaktpunkte) und „alles offen" (alle Kanten + alle Bresche-Kollider aus).
-  Knoten in einem festen Kollider sind ein Datenfehler. Pflicht-Sicherheitsnetz
-  für den Generator.
-- **Engstellen** sind ein Knoten-Flag (`NavKnoten.engstelle`, in den Daten:
-  Sap-Lücken, Breschen, Grabenmündung, Parados-Rampen): enger Wegpunkt-Radius
+  Ist-Zustand und „alles offen" (alle Kanten offen). Knoten in einem festen
+  Kollider sind ein Datenfehler. Die Brustwehr ist keine Kante (hinein geht es
+  nur durchs Klettern). Pflicht-Sicherheitsnetz für den Generator.
+- **Engstellen** sind ein Knoten-Flag (`NavKnoten.engstelle`, in den Daten
+  seit HL-06 die Laufgang-Knoten an den Traversen): enger Wegpunkt-Radius
   und erst „erreicht", wenn der Gegner die Engstelle in Richtung des nächsten
   Wegpunkts passiert hat (Ebenen-Test). Der seitliche Anti-Stau-Versatz ist im
   Graben (Fußpunkt < −0,5) auf ±1 m gekappt (3,6-m-Graben).

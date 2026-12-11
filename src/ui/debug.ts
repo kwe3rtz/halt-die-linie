@@ -1,6 +1,6 @@
 // Entwickler-Overlay: reines DOM + CSS über dem Canvas (kein Babylon-GUI).
 // Bekommt seine Werte pro Frame übergeben (`update`), pollt nichts selbst.
-// Umschalten mit F3.
+// Umschalten mit F3, standardmäßig ausgeblendet.
 import type { InputCommand, SimState } from "../sim";
 
 export interface DebugData {
@@ -73,7 +73,8 @@ export function createDebugOverlay(
   el.setAttribute("aria-hidden", "true"); // rein informativ, kein Screenreader-Ziel
   parent.appendChild(el);
 
-  let visible = true;
+  // Standardmäßig aus (HL-06): oben links liegt das Brüstungs-Panel des HUD.
+  let visible = false;
   const apply = () => {
     el.hidden = !visible;
   };

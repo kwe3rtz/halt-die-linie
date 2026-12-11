@@ -1,7 +1,8 @@
 // Wellen auf dem echten Sektor (AP5-04, seit HL-05 auf die Etappe umgebaut).
 // Zwei Sicherheitsnetze:
 //  1. Ein dichter Strom von 17 Gegnern (0,8-s-Takt, die frühere Welle 5)
-//     strömt komplett durchs Labyrinth an die Front — ohne einen einzigen
+//     strömt komplett durchs Niemandsland vor das eigene Brüstungs-Segment
+//     (HL-06) — ohne einen einzigen
 //     Watchdog-Eingriff — und die Tempo-/Spur-Streuung zieht die Kette hörbar
 //     auseinander (Gegenprobe ohne Streuung: enge Formation).
 //  2. Eine ganze Etappe 1 (Seed 1 wie `main.ts`, idealisierter Schütze)
@@ -10,11 +11,14 @@
 import { describe, expect, it } from "vitest";
 import { createCollisionWorld, sichtlinie } from "./collision";
 import {
+  AN_BRUESTUNG_ABSTAND_M,
   spawnEnemy,
   updateEnemies,
+  type BruestungsKontext,
   type EnemyEntity,
   type GegnerStreuung,
 } from "./enemies";
+import { abstandZurLinie, createBruestung } from "./bruestung";
 import { createSim, type InputCommand } from "./index";
 import { createRng } from "./rng";
 import type { NavGraph } from "./sektor";
@@ -28,9 +32,10 @@ const LOOK_SENSITIVITY = 0.0022; // wie in src/sim/index.ts
 function command(
   buttons: Partial<InputCommand["buttons"]> = {},
   look = { dx: 0, dy: 0 },
+  move = { x: 0, y: 0 },
 ): InputCommand {
   return {
-    move: { x: 0, y: 0 },
+    move,
     look,
     buttons: {
       fire: false,
@@ -62,21 +67,24 @@ describe("Wellen-Eskalation — Labyrinth-Durchsatz einer großen Welle", () => 
 
   /**
    * Lässt `anzahl` Gegner im dichten 0,8-s-Takt (±25 %) anmarschieren; liefert die
-   * Ankunftszeiten. „Angekommen" = im Laufgang hinter den Feuernischen
-   * (z ≤ 19; AP6-01d: Nischen z 19,4…21,8, Laufgang z 17…19,4 — vorher lag der
-   * Feuergraben bei z 12…30, daher 17).
+   * Ankunftszeiten. „Angekommen" = am eigenen Segment, also höchstens
+   * `AN_BRUESTUNG_ABSTAND_M` vor der Angriffslinie der zugeteilten Nische
+   * (HL-06; vorher: im Laufgang hinter den Feuernischen).
    */
-  function strom(anzahl: number, mitStreuung: boolean) {
+  function strom(anzahl: number, mitStreuung: boolean, nischeJePunkt = false) {
     const rng = createRng(4242);
     const punkte = sektorGreybox.meta.feindAnmarsch;
-    const abschnitte = ["front"];
+    const { nischen } = sektorGreybox.meta;
     const nav = {
       graph,
-      verloren: new Set<string>(),
-      frontZiel: sektorGreybox.meta.frontLinie.zielKnoten,
-      grabenZiel: sektorGreybox.meta.frontLinie.grabenZiel,
+      zielFuer: (e: EnemyEntity) => nischen[e.nische]?.vorKnoten ?? "",
       reinfKnoten: sektorGreybox.meta.frontLinie.reinfKnoten,
       onDespawn: (e: EnemyEntity) => despawned.push(e.id),
+    };
+    const bruestung: BruestungsKontext = {
+      nischen,
+      segmente: createBruestung(nischen, 1),
+      spielerAmSegment: nischen.map(() => false),
     };
     const despawned: number[] = [];
     const ankunft = new Map<number, number>();
@@ -88,7 +96,8 @@ describe("Wellen-Eskalation — Labyrinth-Durchsatz einer großen Welle", () => 
     for (let tick = 0; tick < 60 * 90; tick += 1) {
       const t = tick * DT;
       if (id <= anzahl && t >= naechsterSpawn) {
-        const p = punkte[rng.int(0, punkte.length - 1)] ?? punkte[0];
+        const pi = rng.int(0, punkte.length - 1);
+        const p = punkte[pi] ?? punkte[0];
         const streuung: GegnerStreuung | undefined = mitStreuung
           ? { tempo: rng.next(), spur: rng.next() }
           : { tempo: 0.5, spur: 0.5 };
@@ -99,7 +108,9 @@ describe("Wellen-Eskalation — Labyrinth-Durchsatz einer großen Welle", () => 
               id,
               p,
               1,
-              abschnitte[rng.int(0, abschnitte.length - 1)] ?? "front",
+              nischeJePunkt
+                ? ([0, 2, 3][pi] ?? 0)
+                : rng.int(0, nischen.length - 1),
               streuung,
             ),
           );
@@ -116,14 +127,19 @@ describe("Wellen-Eskalation — Labyrinth-Durchsatz einer großen Welle", () => 
         () => undefined,
         DT,
         nav,
+        bruestung,
       );
       for (const e of list) {
-        // Watchdog-Eingriffe zählen nur **auf dem Anmarschweg**. Wer schon an
-        // der Front steht, drückt danach gegen den Parados (der Weg nach hinten
-        // ist zu, solange die Linie hält) und sammelt zwangsläufig Stillstand —
-        // das ist das Klumpen-Thema für AP6-05, nicht der Durchsatz.
+        // Watchdog-Eingriffe zählen nur **auf dem Anmarschweg**.
         if (!ankunft.has(e.id)) maxFest = Math.max(maxFest, e.festVersuche);
-        if (!ankunft.has(e.id) && e.pos.z <= 19) ankunft.set(e.id, t);
+        const linie = nischen[e.nische]?.angriffsLinie;
+        if (
+          !ankunft.has(e.id) &&
+          linie &&
+          abstandZurLinie(e.pos, linie) <= AN_BRUESTUNG_ABSTAND_M
+        ) {
+          ankunft.set(e.id, t);
+        }
       }
       if (id > anzahl && ankunft.size + despawned.length >= anzahl) break;
     }
@@ -140,18 +156,20 @@ describe("Wellen-Eskalation — Labyrinth-Durchsatz einer großen Welle", () => 
     };
   }
 
-  it("17 Gegner (dichter Strom) kommen alle an der Front an, ohne dass einer despawnt", () => {
+  it("17 Gegner (dichter Strom) kommen alle am eigenen Segment an, ohne dass einer despawnt", () => {
     const r = strom(STROM_ANZAHL, true);
     expect(r.angekommen).toBe(17);
     expect(r.despawned).toEqual([]);
-    // AP6-01d: kein einziger Watchdog-Eingriff auf dem Anmarschweg — die Kette
-    // läuft durch Niemandsland, Sap-Rampen und Brustwehr-Lücken sauber durch.
+    // Kein einziger Watchdog-Eingriff auf dem Anmarschweg — die Kette läuft
+    // durchs Niemandsland sauber vor die Brüstung.
     expect(r.maxFest).toBe(0);
   });
 
   it("die Streuung zieht die Kette weiter auseinander als ohne", () => {
-    const mit = strom(STROM_ANZAHL, true);
-    const ohne = strom(STROM_ANZAHL, false);
+    // HL-06: je Spawnpunkt eine feste Nische, sonst streut das gewürfelte
+    // Ziel die Marschzeit stärker als Tempo und Spur.
+    const mit = strom(STROM_ANZAHL, true, true);
+    const ohne = strom(STROM_ANZAHL, false, true);
     expect(ohne.angekommen).toBe(17);
     expect(ohne.despawned).toEqual([]);
     // ±15 % Tempo + gestreute Spuren spreizen die Marschzeiten spürbar weiter
@@ -162,10 +180,13 @@ describe("Wellen-Eskalation — Labyrinth-Durchsatz einer großen Welle", () => 
 });
 
 describe("Etappe 1 headless mit idealisiertem Schützen (Seed 1, HL-05)", () => {
-  // Der Schütze steht am Spawn (Seed 1 wie `main.ts`), zielt auf den nächsten
-  // Gegner mit Sichtlinie und feuert alle 1,6 s (Kadenz 50/min plus Zielen),
-  // lädt bei leerem Magazin nach — ein kompetenter, aber unbeweglicher
-  // Spieler. Kein Respawn mehr: fällt er, endet der Lauf `gefallen`.
+  // Der Schütze startet am Spawn (Seed 1 wie `main.ts`, Laufgang x −7), steigt
+  // im Aufbau auf den Feuertritt der Nische davor (HL-06: die Toten kommen
+  // nicht mehr in den Graben, sie stehen vor der Brüstung) und bleibt dort.
+  // Er zielt auf den nächsten Gegner mit Sichtlinie und feuert alle 1,6 s
+  // (Kadenz 50/min plus Zielen), lädt bei leerem Magazin nach — ein
+  // kompetenter, aber unbeweglicher Spieler. Kein Respawn: fällt er, endet
+  // der Lauf `gefallen`.
   it("liefert die Wellen 3·4·7·10 (nur Schlurfer), kein Watchdog-Despawn, endet gehalten", () => {
     const world = createCollisionWorld(sektorGreybox);
     const sim = createSim(1, sektorGreybox, { waves: true });
@@ -200,6 +221,11 @@ describe("Etappe 1 headless mit idealisiertem Schützen (Seed 1, HL-05)", () => 
         }
       }
       if (s.einsatz.phase !== "laeuft") break;
+      if (tick === 120) {
+        // Auf der Feuertritt-Bank (−0,80) an der Brustwehr angekommen.
+        expect(s.player.pos.y).toBeCloseTo(-0.8, 1);
+        expect(s.player.pos.z).toBeGreaterThan(23.5);
+      }
 
       const eye = {
         x: s.player.pos.x,
@@ -240,7 +266,9 @@ describe("Etappe 1 headless mit idealisiertem Schützen (Seed 1, HL-05)", () => 
       }
       // Munition an der Kiste nachfüllen (E), falls in Reichweite.
       const interact = s.player.depotInReichweite !== null && w.reserve < 20;
-      sim.tick(command({ fire, reload, interact }, look), DT);
+      // Die ersten 1,5 s: geradeaus (Blick +z) auf den Feuertritt.
+      const move = tick < 90 ? { x: 0, y: 1 } : { x: 0, y: 0 };
+      sim.tick(command({ fire, reload, interact }, look, move), DT);
     }
 
     const s = sim.getState();

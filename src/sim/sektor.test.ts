@@ -82,27 +82,18 @@ describe("Nacht-Sektor — Wohlgeformtheit", () => {
     }
   });
 
-  it("hat GENAU eine Frontlinie mit Bresche, Depot, Bau-Slot, Rollen-Feldern", () => {
+  it("hat GENAU eine Frontlinie mit Depot, Bau-Slot und Reloc-Knoten", () => {
     const a = meta.frontLinie;
     expect(a.id).toBe("front");
     expect(a.bounds.maxX).toBeGreaterThan(a.bounds.minX);
-    expect(a.parapetBreschen.length).toBeGreaterThanOrEqual(1);
     expect(a.bauSlots.length).toBeGreaterThanOrEqual(1);
     expect(Number.isFinite(a.depot.x)).toBe(true);
-    // Ziel-Nav-Knoten existiert im Graphen (Rollen-Feld, Audit H2).
-    expect(meta.navGraph.knoten.some((k) => k.id === a.zielKnoten)).toBe(true);
-    // Das Ziel nach dem Fall liegt im Laufgang: in der Linie, hinter der Nische.
-    const ziel = meta.navGraph.knoten.find((k) => k.id === a.zielKnoten)!;
-    const graben = meta.navGraph.knoten.find((k) => k.id === a.grabenZiel);
-    expect(graben, a.grabenZiel).toBeDefined();
-    expect(inBoundsXZ(a.bounds, graben!.pos)).toBe(true);
-    expect(graben!.pos.z).toBeLessThan(ziel.pos.z);
-    expect(graben!.engstelle ?? false).toBe(false);
-    // Die Frontlinie trägt Bresche-Zugang und Reinf-Knoten; Rückwege nach
-    // hinten gibt es seit HL-02 keine mehr (kein Hinterland).
-    expect(a.brescheZugang?.bresche).toBe("bresche-front");
+    // HL-06: Breschen, Ziel-/Grabenknoten und Rückwege sind entfallen.
+    expect(Object.keys(a).sort()).toEqual(
+      ["bauSlots", "bounds", "depot", "id", "reinfKnoten"].sort(),
+    );
     expect(a.reinfKnoten).toBe("reinforcement-front");
-    expect(a.hintenKanten).toEqual([]);
+    expect(meta.navGraph.knoten.some((k) => k.id === a.reinfKnoten)).toBe(true);
   });
 
   it("hat Feind-Anmarsch, Landmark und Spieler-Spawns", () => {
@@ -133,31 +124,57 @@ describe("Nacht-Sektor — Wohlgeformtheit", () => {
       "spawn-e",
       "vorfront",
       "front-front",
-      "bresche-front",
       "reinforcement-front",
-      meta.frontLinie.grabenZiel,
+      ...meta.nischen.flatMap((n) => [n.vorKnoten, n.grabenKnoten]),
     ]) {
       expect(ids.has(id), id).toBe(true);
     }
-    // Der Verstärkungs-Knoten liegt verdeckt im Niemandsland (Infiltration).
+    // Die Sap-Schleusen und der Bresche-Knoten sind weg (HL-06).
+    for (const id of ["sap-w", "sap-e", "bresche-front"]) {
+      expect(ids.has(id), id).toBe(false);
+    }
+    // Der Reloc-Knoten liegt verdeckt im Niemandsland.
     for (const k of g.knoten) {
       if (k.id.startsWith("reinforcement-")) {
         expect(k.zone).toBe("niemandsland");
       }
     }
   });
+});
 
-  it("Nav: jeder Spawn erreicht die Frontlinie; die Bresche ist vor einem Durchbruch zu", () => {
+describe("Nacht-Sektor — Brüstung statt Breschen (HL-06)", () => {
+  const { meta } = sektorGreybox;
+
+  it("Nav: jeder Spawn erreicht jeden vorKnoten; kein offener Weg vom Feld in den Graben", () => {
     const g = meta.navGraph;
     for (const start of ["spawn-w", "spawn-m", "spawn-e"]) {
-      expect(kuerzesterPfad(g, start, "front-front").length).toBeGreaterThan(0);
+      for (const n of meta.nischen) {
+        expect(
+          kuerzesterPfad(g, start, n.vorKnoten).length,
+          `${start} → ${n.vorKnoten}`,
+        ).toBeGreaterThan(0);
+        // Hinein geht es nur durchs Klettern — auch nicht über eine
+        // geschlossene Kante.
+        const alleOffen = {
+          knoten: g.knoten,
+          kanten: g.kanten.map((k) => ({ ...k, offen: true })),
+        };
+        expect(
+          kuerzesterPfad(alleOffen, start, n.grabenKnoten),
+          `${start} → ${n.grabenKnoten}`,
+        ).toEqual([]);
+      }
     }
-    // Vor einem Durchbruch ist die Kante Bresche ↔ Vorfeld zu (HL-02: einen
-    // Weg nach hinten gibt es gar nicht mehr).
-    const bresche = g.kanten.find(
-      (k) => k.von === "bresche-front" && k.nach === "vorfront",
+  });
+
+  it("pruefeSektorMeta wirft bei fehlendem vorKnoten", () => {
+    const nischen = meta.nischen.map((n, i) =>
+      i === 2 ? { ...n, vorKnoten: "gibt-es-nicht" } : n,
     );
-    expect(bresche?.offen).toBe(false);
+    expect(() => pruefeSektorMeta({ ...meta, nischen })).toThrow(
+      /gibt-es-nicht/,
+    );
+    expect(() => pruefeSektorMeta({ ...meta, nischen: [] })).toThrow(/Nische/);
   });
 });
 
@@ -179,37 +196,19 @@ describe("Nacht-Sektor — N=1-Lade-Assert (Audit N2)", () => {
     ).toThrow(/Frontlinie fehlt/);
   });
 
-  it("wirft, wenn die Frontlinie unvollständig ist (kein zielKnoten)", () => {
-    expect(() =>
-      pruefeSektorMeta(
-        kaputt({
-          frontLinie: { ...sektorGreybox.meta.frontLinie, zielKnoten: "" },
-        }),
-      ),
-    ).toThrow(/ohne zielKnoten/);
-  });
-
-  it("wirft, wenn der Frontlinie das grabenZiel fehlt", () => {
-    expect(() =>
-      pruefeSektorMeta(
-        kaputt({
-          frontLinie: { ...sektorGreybox.meta.frontLinie, grabenZiel: "" },
-        }),
-      ),
-    ).toThrow(/ohne grabenZiel/);
-  });
-
-  it("wirft, wenn eine Linie ohne parapetBreschen/bounds kommt", () => {
-    expect(() =>
-      pruefeSektorMeta(
-        kaputt({
-          frontLinie: {
-            ...sektorGreybox.meta.frontLinie,
-            parapetBreschen: undefined as unknown as [],
-          },
-        }),
-      ),
-    ).toThrow(/unvollständig/);
+  it("wirft, wenn der Frontlinie Bounds oder Depot fehlen", () => {
+    for (const feld of ["bounds", "depot"] as const) {
+      expect(() =>
+        pruefeSektorMeta(
+          kaputt({
+            frontLinie: {
+              ...sektorGreybox.meta.frontLinie,
+              [feld]: undefined,
+            } as unknown as SektorMeta["frontLinie"],
+          }),
+        ),
+      ).toThrow(/unvollständig/);
+    }
   });
 
   it("createSim lehnt einen Sektor ohne genau eine Frontlinie ab", () => {
@@ -285,7 +284,7 @@ describe("Nacht-Sektor — in der Sim", () => {
     }
   });
 
-  it("der Wave-Director spawnt an den Feind-Anmarschpunkten; die Gegner folgen dem Graphen an die Front", () => {
+  it("der Wave-Director spawnt an den Feind-Anmarschpunkten; die Gegner folgen dem Graphen vor ihr Segment", () => {
     const sim = createSim(2, sektorGreybox, { waves: true });
     // HL-05: 5 s Aufbau bis zum ersten Spawn (vorher 3 s).
     for (let i = 0; i < 330; i += 1) sim.tick(command(), DT);
@@ -299,160 +298,54 @@ describe("Nacht-Sektor — in der Sim", () => {
     }
     for (let i = 0; i < 2400; i += 1) sim.tick(command(), DT);
     const es = sim.getState().enemies;
-    expect(Math.min(...es.map((e) => e.pos.z))).toBeLessThan(20); // an der Front
-    for (const e of es) {
-      expect(e.abschnitt).toBe("front");
-      expect(e.zielKnoten).toBe("front-front");
-      // nicht quer durch die Geometrie zum Spieler durchgebrochen
-      expect(zoneAt(sektorGreybox.meta, e.pos)).not.toBeNull();
-    }
-  });
-
-  it("_setLinieVerloren('front') lenkt alle Gegner auf das grabenZiel im Laufgang", () => {
-    // AP6-01d: Seed 1 → Spieler-Spawn (−7 · 18,2), also nicht auf der Route
-    // durch den Laufgang. Der Feuergraben hat genau EINEN Laufgang; steht der
-    // Spieler mittendrin, verkeilt sich die Welle an ihm im Nahkampf (das ist
-    // beabsichtigt — hier wollen wir aber die Wegfindung messen).
-    const sim = createSim(1, sektorGreybox, { waves: true });
-    for (let i = 0; i < 320; i += 1) sim.tick(command(), DT);
+    // HL-06: vor der Brüstung angekommen und am Segment. Wer ein offenes
+    // Segment überklettert hat (Task 3), zielt auf den Knoten in seiner
+    // Nische und steht im Graben; alle anderen sind noch draußen.
+    expect(Math.min(...es.map((e) => e.pos.z))).toBeLessThan(27.5);
     expect(
-      sim.getState().enemies.every((e) => e.zielKnoten === "front-front"),
+      es.some(
+        (e) =>
+          e.zustand === "an_bruestung" ||
+          e.zustand === "klettern" ||
+          e.zielKnoten.startsWith("front"),
+      ),
     ).toBe(true);
-
-    sim._setLinieVerloren("front", true);
-    for (let i = 0; i < 3000; i += 1) sim.tick(command(), DT);
-    const es = sim.getState().enemies;
-    expect(es.length).toBeGreaterThan(0);
-    const ziel = sektorGreybox.meta.frontLinie.grabenZiel;
-    expect(es.every((e) => e.zielKnoten === ziel)).toBe(true);
-    // Durch die Bresche in den Graben, aber nicht weiter nach hinten.
-    expect(Math.min(...es.map((e) => e.pos.z))).toBeLessThan(20);
     for (const e of es) {
+      expect(e.nische).toBeGreaterThanOrEqual(0);
+      const n = sektorGreybox.meta.nischen[e.nische]!;
+      if (e.zielKnoten === n.grabenKnoten) {
+        expect(e.pos.z).toBeLessThan(24.2); // Brustwehr-Innenkante
+      } else if (e.zustand !== "klettern") {
+        expect(e.zielKnoten).toBe(`vor-${e.nische + 1}`);
+        expect(e.pos.z).toBeGreaterThan(25.4); // Brustwehr-Außenkante
+      }
       expect(zoneAt(sektorGreybox.meta, e.pos)).not.toBeNull();
-      expect(e.pos.z).toBeGreaterThan(
-        sektorGreybox.meta.frontLinie.bounds.minZ,
-      );
     }
-  });
-
-  it("Infiltration: bei verlorener Linie spawnen Gegner am verdeckten Knoten", () => {
-    const sim = createSim(5, sektorGreybox, { waves: true });
-    sim._setLinieVerloren("front", true);
-    for (let i = 0; i < 400; i += 1) sim.tick(command(), DT);
-    const rein = sektorGreybox.meta.navGraph.knoten.find(
-      (k) => k.id === "reinforcement-front",
-    )!;
-    const es = sim.getState().enemies;
-    expect(es.length).toBeGreaterThan(0);
-    const nahRein = es.some(
-      (e) => Math.hypot(e.pos.x - rein.pos.x, e.pos.z - rein.pos.z) < 14,
-    );
-    expect(nahRein).toBe(true);
   });
 
   it("_setKanteOffen mutiert nicht die exportierte sektorGreybox", () => {
     const kanteVorher = sektorGreybox.meta.navGraph.kanten.find(
-      (k) => k.von === "bresche-front" && k.nach === "vorfront",
+      (k) => k.von === "vorfront" && k.nach === "vor-2",
     );
     expect(kanteVorher).toBeDefined();
     const sim = createSim(1, sektorGreybox);
-    sim._setKanteOffen("bresche-front", "vorfront", true);
-    expect(kanteVorher?.offen).toBe(false);
+    sim._setKanteOffen("vorfront", "vor-2", false);
+    expect(kanteVorher?.offen).toBe(true);
   });
 });
 
-describe("Nacht-Sektor — Frontlinie (AP4-03/04)", () => {
-  it("SimState.front führt genau eine Linie, anfangs stabil ohne offene Breschen", () => {
+describe("Nacht-Sektor — Brüstung und Einsatz (HL-05/06)", () => {
+  it("SimState.bruestung führt vier volle, geschlossene Segmente", () => {
     const sim = createSim(1, sektorGreybox, { waves: true });
     for (let i = 0; i < 60; i += 1) sim.tick(command(), DT);
     const s = sim.getState();
-    expect(s.front.map((f) => f.id)).toEqual(["front"]);
-    for (const f of s.front) {
-      expect(f.zustand).toBe("stabil");
-      expect(f.breschenOffen).toBe(0);
-      expect(f.breschen.every((b) => b === false)).toBe(true);
+    expect(s.bruestung.map((b) => b.id)).toEqual(
+      sektorGreybox.meta.nischen.map((n) => n.id),
+    );
+    for (const b of s.bruestung) {
+      expect(b).toEqual({ id: b.id, hp: 300, maxHp: 300, offen: false });
     }
     expect(s.einsatz.phase).toBe("laeuft");
-  });
-
-  it("eine ungehaltene Frontlinie läuft unter Dauerdruck die ganze Kette bis „verloren“ und lenkt die Gegner nach hinten", () => {
-    const strom: {
-      defId: string;
-      pos: { x: number; y: number; z: number };
-      abschnitt: string;
-    }[] = [];
-    // AP6-01d: die „Pumpenstand"-Nische liegt bei x 7 (bei x 0 steht jetzt eine
-    // Erd-Traverse); die Anmarschbahn davor läuft übers Niemandsland.
-    const cluster: [number, number][] = [
-      [7, 20],
-      [8, 21],
-      [6, 20],
-      [7, 22],
-      [9, 23],
-      [5, 22],
-      [7, 24],
-      [8, 25],
-      [4, 27],
-      [10, 28],
-      [7, 29],
-      [6, 30],
-      [8, 31],
-      [7, 33],
-      [9, 34],
-      [5, 35],
-      [7, 37],
-      [8, 38],
-      [6, 40],
-      [7, 43],
-    ];
-    for (const [x, z] of cluster) {
-      strom.push({
-        defId: "schlurfer",
-        pos: { x, y: 0.2, z },
-        abschnitt: "front",
-      });
-    }
-    const sim = createSim(7, sektorGreybox, {
-      enemies: strom,
-    });
-    // Der Spieler zieht sich in den Grabenstummel hinter dem Parados zurück
-    // (Südende z < 12 liegt außerhalb der Linien-Bounds) — die Frontlinie ist
-    // ungehalten (die N=1-Maschine gilt als „gehalten“, solange
-    // ein Spieler in den Linien-Bounds steht; die Vereinfachung baut AP6-02).
-    for (let i = 0; i < 400; i += 1) sim.tick(command({ y: -1 }), DT);
-    expect(sim.getState().player.pos.z).toBeLessThan(10);
-
-    let sahBedraengt = false;
-    let sahGebrochen = false;
-    let brescheGingAuf = false;
-    for (let i = 0; i < 4500; i += 1) {
-      sim.tick(command(), DT);
-      const f = sim.getState().front[0]!;
-      if (f.zustand === "bedraengt") sahBedraengt = true;
-      if (f.zustand === "gebrochen") sahGebrochen = true;
-      if (f.breschenOffen >= 1) brescheGingAuf = true;
-    }
-    const end = sim.getState();
-    expect(brescheGingAuf).toBe(true);
-    expect(sahBedraengt).toBe(true);
-    expect(sahGebrochen).toBe(true);
-    expect(end.front[0]!.zustand).toBe("verloren");
-    expect(
-      end.enemies.some(
-        (e) => e.zielKnoten === sektorGreybox.meta.frontLinie.grabenZiel,
-      ),
-    ).toBe(true);
-  });
-
-  it("_setLinieVerloren(false) setzt die Linie vollständig zurück", () => {
-    const sim = createSim(1, sektorGreybox, {});
-    sim._setLinieVerloren("front", true);
-    expect(sim.getState().front[0]!.zustand).toBe("verloren");
-    expect(sim.getState().front[0]!.breschenOffen).toBeGreaterThanOrEqual(1);
-    sim._setLinieVerloren("front", false);
-    const f = sim.getState().front[0]!;
-    expect(f.zustand).toBe("stabil");
-    expect(f.breschenOffen).toBe(0);
   });
 
   it("Tod → Etappe gefallen (HL-05, kein Respawn)", () => {
@@ -476,83 +369,6 @@ describe("Nacht-Sektor — Frontlinie (AP4-03/04)", () => {
     expect(s.einsatz.phase).toBe("gehalten");
     expect(s.wave.phase).toBe("gebrochen");
     expect(s.wave.welle).toBe(4);
-  });
-});
-
-describe("Grabenabschnitt ohne Home-Line (HL-02)", () => {
-  const { meta } = sektorGreybox;
-
-  it("ohne home-linie laufen gegner nach dem fall der front in den laufgang", () => {
-    // Seed 1 → Spieler-Spawn (−7 · 18,2) im Laufgang; der Gegner kommt nahe
-    // der „Pumpenstand"-Bresche (x 7) von Norden.
-    const sim = createSim(1, sektorGreybox, {});
-    sim._setLinieVerloren("front", true);
-    sim.spawnEnemy("schlurfer", { x: 7, y: 0.2, z: 29 }, "front");
-    for (let i = 0; i < 20 * 60; i += 1) sim.tick(command(), DT);
-    const e = sim.getState().enemies[0];
-    expect(e).toBeDefined();
-    // Sein Ziel ist der Laufgang-Knoten hinter der Nische …
-    expect(e!.zielKnoten).toBe(meta.frontLinie.grabenZiel);
-    // … und dort steht er: hinter der Feuernische (Nischen-Südkante z 19,4),
-    // vor dem Parados (Innenfläche z 17,0) — nicht im Grabenstummel dahinter.
-    const nischeZ = meta.navGraph.knoten.find(
-      (k) => k.id === meta.frontLinie.zielKnoten,
-    )!.pos.z;
-    expect(e!.pos.z).toBeLessThan(nischeZ);
-    expect(e!.pos.z).toBeLessThan(19.4);
-    expect(e!.pos.z).toBeGreaterThan(17.0);
-    expect(e!.pos.y).toBeLessThan(-2); // unten auf der Grabensohle
-  });
-});
-
-describe("Nacht-Sektor — Kern-Bogen-Fixes (AP4-06)", () => {
-  const { meta } = sektorGreybox;
-
-  it("H1: nach dem Fall strömen Gegner durch die offene Bresche in den Laufgang (zielen aufs grabenZiel)", () => {
-    // Seed 1 → Spieler-Spawn (−7 · 18,2), weit genug von der „Pumpenstand"-
-    // Bresche (x 7), damit der Gegner nicht schon im Laufgang in den Nahkampf
-    // geht statt weiterzumarschieren.
-    const sim = createSim(1, sektorGreybox, {});
-    sim._setLinieVerloren("front", true);
-    // Nördlich der Brustwehr, auf der Bahn vor der „Pumpenstand"-Bresche (x 7).
-    sim.spawnEnemy("schlurfer", { x: 7, y: 0.2, z: 29 }, "front");
-    const bk = meta.navGraph.knoten.find((k) => k.id === "bresche-front")!;
-    let minZ = Infinity;
-    let durchDieBresche = false;
-    for (let i = 0; i < 60 * 45; i += 1) {
-      sim.tick(command(), DT);
-      const e = sim.getState().enemies[0];
-      if (!e) break;
-      minZ = Math.min(minZ, e.pos.z);
-      if (Math.hypot(e.pos.x - bk.pos.x, e.pos.z - bk.pos.z) < 1.4) {
-        durchDieBresche = true;
-      }
-      if (minZ < 18.5) break;
-    }
-    const e = sim.getState().enemies[0];
-    expect(e?.zielKnoten).toBe(meta.frontLinie.grabenZiel);
-    expect(durchDieBresche).toBe(true);
-    // Wirklich hinter der Brustwehr, über die Nische hinaus im Laufgang
-    // (Nischen-Südkante z 19,4).
-    expect(minZ).toBeLessThan(19.4);
-  });
-
-  it("H1: eine geschlossene Bresche bleibt eine Wand (Gegenprobe)", () => {
-    const sim = createSim(1, sektorGreybox, {});
-    // Kante offen, aber Bresche zu (kein Kollider aus) → wie Audit H1 vor dem Fix.
-    sim._setKanteOffen("bresche-front", "vorfront", true);
-    sim.spawnEnemy("schlurfer", { x: 7, y: 0.2, z: 29 }, "front");
-    let durchDieBresche = false;
-    for (let i = 0; i < 60 * 8; i += 1) {
-      sim.tick(command(), DT);
-      const e = sim.getState().enemies[0];
-      if (!e) continue;
-      // Hinter die Brustwehr (z < 24,2) in der Lücke bei x 7 gekommen?
-      if (Math.abs(e.pos.x - 7) < 1.3 + 0.35 && e.pos.z < 23.5) {
-        durchDieBresche = true;
-      }
-    }
-    expect(durchDieBresche).toBe(false);
   });
 });
 
@@ -685,22 +501,6 @@ describe("Nacht-Sektor — Munitions-Nachschub (AP5-02)", () => {
     sim.tick(command({ interact: true }), DT);
     expect(reserve(sim)).toBe(RESERVE);
     expect(sim.getState().player.tot).toBe(false);
-  });
-
-  it("munitionskiste füllt auch nach dem fall der front auf", () => {
-    // HL-02: die Kiste ist die einzige Munitionsquelle und Rückeroberung ist
-    // geparkt — fällt die Front, bleibt die Kiste (Brüstung kommt in HL-06).
-    const sim = createSim(mittlererSeed(), sektorGreybox, {});
-    laufeZu(sim, depotFront);
-    sim._setLinieVerloren("front", true);
-    sim._setReserve(0);
-    sim.tick(command(), DT);
-    expect(sim.getState().front.find((f) => f.id === "front")?.zustand).toBe(
-      "verloren",
-    );
-    expect(depotNah(sim)).toBe("front");
-    sim.tick(command({ interact: true }), DT);
-    expect(reserve(sim)).toBe(RESERVE);
   });
 });
 

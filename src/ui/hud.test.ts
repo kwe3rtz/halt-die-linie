@@ -165,9 +165,10 @@ describe("hud", () => {
 
   it("stört das F3-Debug-Overlay nicht", () => {
     const debug = createDebugOverlay();
+    // Seit HL-06 standardmäßig aus; F3 blendet es ein.
     window.dispatchEvent(new KeyboardEvent("keydown", { code: "F3" }));
     expect(document.querySelector<HTMLElement>(".hdl-debug")?.hidden).toBe(
-      true,
+      false,
     );
     expect(root()?.hidden).toBe(false); // HUD reagiert nicht auf F3
     debug.dispose();
@@ -223,6 +224,108 @@ describe("hud", () => {
     // Frame-Liste mit mehreren Ticks: Treffer vorn, Schuss hinten.
     hud.update({ ...base, ereignisse: [treffer, schuss, schuss] });
     expect(marker?.classList.contains("hdl-hud__hit--on")).toBe(true);
+  });
+
+  const segment = (id: string, hp: number, offen = false) => ({
+    id,
+    hp,
+    maxHp: 300,
+    offen,
+  });
+
+  it("hud: vier Brüstungs-Balken mit Breite hp/maxHp (300 → 100 %, 150 → 50 %)", () => {
+    hud.update({
+      ...base,
+      bruestung: [
+        segment("nische-1", 300),
+        segment("nische-2", 150),
+        segment("nische-3", 75),
+        segment("nische-4", 0, true),
+      ],
+    });
+    const panel = q(".hdl-hud__bruestung");
+    expect(panel?.hidden).toBe(false);
+    expect(panel?.textContent).toContain("Brüstung");
+    const segmente = panel?.querySelectorAll<HTMLElement>(".hdl-hud__segment");
+    expect(segmente?.length).toBe(4);
+    const breite = (i: number) =>
+      segmente?.[i]?.querySelector<HTMLElement>(".hdl-hud__bar > span")?.style
+        .width;
+    expect(breite(0)).toBe("100%");
+    expect(breite(1)).toBe("50%");
+    expect(breite(2)).toBe("25%");
+    expect(breite(3)).toBe("0%");
+  });
+
+  it("hud: offenes Segment rot mit „offen“", () => {
+    hud.update({
+      ...base,
+      bruestung: [
+        segment("nische-1", 300),
+        segment("nische-2", 0, true),
+        segment("nische-3", 300),
+        segment("nische-4", 300),
+      ],
+    });
+    const segmente = root()?.querySelectorAll<HTMLElement>(".hdl-hud__segment");
+    expect(segmente?.[1]?.classList.contains("hdl-hud__segment--offen")).toBe(
+      true,
+    );
+    expect(segmente?.[1]?.textContent).toContain("offen");
+    expect(segmente?.[0]?.classList.contains("hdl-hud__segment--offen")).toBe(
+      false,
+    );
+    expect(segmente?.[0]?.textContent).not.toContain("offen");
+
+    // Wieder geflickt: rot und „offen“ verschwinden.
+    hud.update({
+      ...base,
+      bruestung: [
+        segment("nische-1", 300),
+        segment("nische-2", 60),
+        segment("nische-3", 300),
+        segment("nische-4", 300),
+      ],
+    });
+    expect(segmente?.[1]?.classList.contains("hdl-hud__segment--offen")).toBe(
+      false,
+    );
+    expect(segmente?.[1]?.textContent).not.toContain("offen");
+  });
+
+  it("hud: ohne Brüstung kein Brüstungs-Panel", () => {
+    hud.update(base);
+    expect(q(".hdl-hud__bruestung")?.hidden).toBe(true);
+  });
+
+  it("hud: Flicken-Hinweis mit Fortschritt; unter Druck der Druck-Text; null → versteckt", () => {
+    const hinweis = () => q(".hdl-hud__flicken");
+    hud.update(base); // kein Feld
+    expect(hinweis()?.hidden).toBe(true);
+
+    hud.update({
+      ...base,
+      flicken: { segment: "nische-2", anteil: 0.25, unterDruck: false },
+    });
+    expect(hinweis()?.hidden).toBe(false);
+    expect(hinweis()?.textContent).toContain("E halten · Brüstung flicken");
+    expect(
+      hinweis()?.querySelector<HTMLElement>(".hdl-hud__bar > span")?.style
+        .width,
+    ).toBe("25%");
+
+    hud.update({
+      ...base,
+      flicken: { segment: "nische-2", anteil: 0, unterDruck: true },
+    });
+    expect(hinweis()?.hidden).toBe(false);
+    expect(hinweis()?.textContent).toContain(
+      "Unter Druck – erst die Toten abwehren",
+    );
+    expect(hinweis()?.textContent).not.toContain("Brüstung flicken");
+
+    hud.update({ ...base, flicken: null });
+    expect(hinweis()?.hidden).toBe(true);
   });
 
   it("dispose entfernt den Knoten", () => {

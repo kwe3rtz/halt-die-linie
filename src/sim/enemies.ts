@@ -1,21 +1,34 @@
 // Gegner-Simulation: Liste von Entitäten, Anmarsch, Nahkampf.
 // AP2: gerader Weg auf den Spieler. AP4-02: Wegpunkt-Folgen entlang des
-// semantischen Nav-Graphen (src/sim/navgraph.ts) — durchs Niemandsland an die
-// Front, nach einem Durchbruch in den Laufgang (HL-02). In Nahkampf-Reichweite + Sicht
-// (oder am Zielknoten) greift wieder das direkte Anmarsch-/Nahkampf-Verhalten.
-// Die Ziel-Nav-Knoten (`frontZiel`/`grabenZiel`) und der verdeckte Reloc-Knoten
-// (`reinfKnoten`) kommen aus den Sektor-Metadaten (AP6-02, Audit H2) — keine
-// String-Ableitung aus einer Abschnitts-Id mehr.
+// semantischen Nav-Graphen (src/sim/navgraph.ts). HL-06: jeder Tote zieht vor
+// das Brüstungs-Segment seiner Nische und schlägt darauf (oder, steht der
+// Spieler dahinter, über die Brüstung auf ihn); ist es offen, klettert je
+// Segment einer zugleich herein und läuft im Graben weiter. In Nahkampf-
+// Reichweite + Sicht (oder am Zielknoten) greift wieder das direkte Anmarsch-/
+// Nahkampf-Verhalten. Den Zielknoten liefert der Aufrufer (`nav.zielFuer`),
+// den verdeckten Reloc-Knoten (`reinfKnoten`) die Sektor-Metadaten.
 // Deterministisch, kein Babylon/Math.random.
 import type { Vec3 } from "./math";
 import { moveCapsule, sichtlinie, type CollisionWorld } from "./collision";
 import { kuerzesterPfad, naechsterKnoten } from "./navgraph";
-import type { NavGraph } from "./sektor";
+import type { NavGraph, NischeDef } from "./sektor";
+import {
+  abstandZurLinie,
+  naechstePunktAufLinie,
+  schadeSegment,
+  type SegmentZustand,
+} from "./bruestung";
 import type { EnemyDef } from "../data/schema";
 import { LEICHE_LIEGEZEIT_S } from "../data/treffer";
 import { WUCHT_DAUER_S } from "../data/waffen";
+import {
+  ANGRIFF_UEBER_BRUESTUNG_M,
+  BRUESTUNG_SCHADEN_PRO_S,
+  KLETTERN_S,
+} from "../data/wirtschaft";
 
-export type EnemyZustand = "anmarsch" | "angriff" | "tot";
+export type EnemyZustand =
+  "anmarsch" | "angriff" | "an_bruestung" | "klettern" | "im_graben" | "tot";
 
 export interface EnemyEntity {
   id: number;
@@ -32,8 +45,14 @@ export interface EnemyEntity {
   totRest: number;
   /** Tick des letzten HP-Rückgangs (für den Render-Trefferblitz). */
   letzterTreffer: number;
-  /** Zugewiesene Linie ("front"); "" = keine (manueller Spawn ohne Sektor). */
-  abschnitt: string;
+  /** Index der zugeteilten Nische (HL-06); −1 = keine (ohne Sektor). */
+  nische: number;
+  /** Schon über die Brüstung in den Graben geklettert (HL-06, Task 3). */
+  drinnen: boolean;
+  /** Sekunden Klettern, die noch fehlen (HL-06); > 0 nur in `"klettern"`. */
+  kletterRest: number;
+  /** Startpunkt der Kletterbahn (Fußpunkt beim Beginn des Kletterns). */
+  kletterVon: Vec3;
   /** Aktuelle Ziel-Knoten-Id im Nav-Graphen ("" = noch keins). */
   ziel: string;
   /** Wegpunkt-Kette (Knoten-Ids) zum Ziel. */
@@ -89,11 +108,11 @@ export const TEMPO_STREUUNG = 0.15;
 
 // Nav (AP4-02).
 const WEGPUNKT_RADIUS = 3.0; // ab hier gilt ein Wegpunkt als erreicht (Ecken schneiden)
-const WEGPUNKT_RADIUS_ENG = 1.4; // Engstellen (Sap-Lücke, Bresche) genau treffen
+const WEGPUNKT_RADIUS_ENG = 1.4; // Engstellen (Laufgang an den Traversen) genau treffen
 /**
  * Max. seitlicher Versatz zur Wegpunkt-Linie im Transit (× `spur` −1..1) gegen
  * Stau — dieselbe Hüllkurve wie das alte `id % 7`-Raster (±3 × 0,8 m), nur
- * stufenlos belegt (AP5-04). Breiter zielt an den 2,6-m-Breschen vorbei.
+ * stufenlos belegt (AP5-04). Breiter zielt an den Engstellen vorbei.
  */
 export const SPREIZUNG_MAX = 2.4;
 // Im Graben (Fußpunkt unter der Geländeoberkante) ist der Versatz gekappt:
@@ -121,18 +140,25 @@ const FEST_MIN_FORTSCHRITT = 0.2;
  */
 const KNIE = 0.3;
 
+/**
+ * Geometrie-Toleranz (m, XZ) zur Angriffslinie: so nah dran steht ein Toter
+ * „an der Brüstung" und schlägt aufs Segment (kein Balancing-Wert).
+ */
+export const AN_BRUESTUNG_ABSTAND_M = 1.2;
+/**
+ * In diesem Abstand (m, XZ) zur eigenen Angriffslinie läuft kein Watchdog: wer
+ * im Gedränge vor dem Segment wartet, steckt nicht fest.
+ */
+export const WARTE_ABSTAND_M = 3;
+
 /** Nav-Kontext, den `updateEnemies` je Tick bekommt (fehlt → gerader Weg). */
 export interface NavKontext {
   graph: NavGraph;
-  /** Linien-Ids, die als „verloren" gelten → Gegner fluten in den Laufgang. */
-  verloren: ReadonlySet<string>;
   /**
-   * Nav-Knoten, den ein Gegner ansteuert, solange „seine" Linie hält
-   * (`SektorMeta.frontLinie.zielKnoten` — Audit H2, keine String-Ableitung).
+   * Zielknoten eines Gegners (HL-06: `vorKnoten` seiner Nische, nach dem
+   * Klettern ihr `grabenKnoten`). `""` = keins → direkt auf den Spieler.
    */
-  frontZiel: string;
-  /** Nav-Knoten bei verlorener Linie (`SektorMeta.frontLinie.grabenZiel`). */
-  grabenZiel: string;
+  zielFuer: (e: EnemyEntity) => string;
   /**
    * Verdeckter Verstärkungs-/Watchdog-Reloc-Knoten (`frontLinie.reinfKnoten`).
    * `""` = keiner → Watchdog-Relokation entfällt, Despawn folgt.
@@ -143,6 +169,21 @@ export interface NavKontext {
    * aus der Liste entfernt — er zählt als erledigt (HL-05: kein Nachspawn).
    */
   onDespawn?: (e: EnemyEntity) => void;
+}
+
+/**
+ * Brüstungs-Kontext (HL-06): die Nischen mit ihren Segmenten. Fehlt er
+ * (Testwelten ohne Sektor), laufen die Gegner wie bisher.
+ */
+export interface BruestungsKontext {
+  nischen: readonly NischeDef[];
+  /** Je Nische ein Segment; `updateEnemies` mutiert es (Schaden). */
+  segmente: SegmentZustand[];
+  /**
+   * Steht der (lebende) Spieler am Segment (`segmentAmSpieler`)? Dann
+   * schlagen die Toten davor ihn statt der Sandsäcke.
+   */
+  spielerAmSegment: readonly boolean[];
 }
 
 // Muss zu PLAYER_RADIUS in `src/sim/index.ts` passen (beides Platzhalter).
@@ -158,7 +199,7 @@ export function spawnEnemy(
   id: number,
   pos: Vec3,
   hpFaktor = 1,
-  abschnitt = "",
+  nische = -1,
   streuung?: GegnerStreuung,
 ): EnemyEntity {
   const hp = Math.round(def.hp * hpFaktor);
@@ -182,7 +223,10 @@ export function spawnEnemy(
     angriffCooldown: 0,
     totRest: 0,
     letzterTreffer: -1,
-    abschnitt,
+    nische,
+    drinnen: false,
+    kletterRest: 0,
+    kletterVon: { x: pos.x, y: pos.y, z: pos.z },
     ziel: "",
     pfad: [],
     pfadIndex: 0,
@@ -255,15 +299,6 @@ export function zaehleLebende(
 }
 
 /**
- * Ziel-Knoten-Id eines Gegners: `nav.frontZiel`, solange „seine" Linie steht,
- * sonst `nav.grabenZiel` (Linie verloren). Beide kommen aus den Sektor-Metadaten
- * (AP6-02, Audit H2) — kein `front-<abschnitt>` mehr.
- */
-function zielKnoten(e: EnemyEntity, nav: NavKontext): string {
-  return nav.verloren.has(e.abschnitt) ? nav.grabenZiel : nav.frontZiel;
-}
-
-/**
  * Nächster Graph-Knoten, den der Gegner in Kniehöhe frei sieht — also einer,
  * den er ohne Wand dazwischen tatsächlich erreichen kann (`undefined`: keiner).
  */
@@ -294,8 +329,8 @@ function erreichbarerKnoten(
  * Watchdog-Eingriff, gestaffelt nach `festVersuche` (AP4-06):
  *  1. Pfad neu — von einem tatsächlich erreichbaren Knoten zum Ziel (bzw. zum
  *     Knoten beim Spieler, wenn der Gegner schon am Zielknoten war).
- *  2. Relokation auf den verdeckten `nav.reinfKnoten` (wie die Infiltration;
- *     liegt im Niemandsland, nie im Sichtfeld). `""` → übersprungen.
+ *  2. Relokation auf den verdeckten `nav.reinfKnoten` (liegt im
+ *     Niemandsland, nie im Sichtfeld). `""` → übersprungen.
  *  3. Despawn (Aufrufer bekommt `onDespawn`; der Gegner zählt als erledigt).
  * Liefert `false`, wenn der Gegner entfernt wurde.
  */
@@ -344,6 +379,8 @@ function loeseFest(
     if (rk) {
       e.pos = { x: rk.pos.x, y: rk.pos.y, z: rk.pos.z };
       e.vel = { x: 0, y: 0, z: 0 };
+      // Der Reloc-Knoten liegt draußen: wieder vor die Brüstung (HL-06).
+      e.drinnen = false;
       e.ziel = ""; // Pfad im nächsten Tick frisch vom neuen Standort
       return true;
     }
@@ -365,19 +402,20 @@ function wegpunkt(e: EnemyEntity, graph: NavGraph): Vec3 | undefined {
     const dx = knoten.pos.x - e.pos.x;
     const dz = knoten.pos.z - e.pos.z;
     const dist = Math.hypot(dx, dz);
-    // Engstellen (Sap-Lücke, Bresche, Grabenmündung, Rampen-Lücke — Flag in
+    // Engstellen (seit HL-06 die Laufgang-Knoten an den Traversen — Flag in
     // den Sektor-Daten) müssen wirklich durchlaufen werden — sonst „erreicht"
     // ein Gegner den Knoten von der falschen Seite und steuert das nächste
-    // Ziel quer durchs Parapet an. AP4-06: zusätzlich gilt eine Engstelle erst
+    // Ziel quer durch die Wand an. AP4-06: zusätzlich gilt eine Engstelle erst
     // als passiert, wenn der Gegner sie in Richtung des nächsten Wegpunkts
     // hinter sich hat (Ebenen-Test) — sonst schneidet er beim Abbiegen die
-    // Ecke und rutscht an der Wand neben der Lücke fest.
+    // Ecke und rutscht an der Wand neben der Engstelle fest.
     if (knoten.engstelle === true) {
       // Ebene der Engstelle = senkrecht zur Anmarschrichtung (vorheriger
       // Wegpunkt → Engstelle). AP4-06 nahm die Richtung zum *nächsten*
-      // Wegpunkt; knickt der Pfad an der Engstelle schräg ab (Bresche-Knoten →
-      // Grabenknoten), galt ein Gegner schon 1,4 m schräg *vor* der Wand als
-      // „durch" und steuerte den nächsten Punkt quer durchs Parapet an (AP5-04,
+      // Wegpunkt; knickt der Pfad an der Engstelle schräg ab (damals der
+      // Bresche-Knoten → Grabenknoten), galt ein Gegner schon 1,4 m schräg
+      // *vor* der Wand als „durch" und steuerte den nächsten Punkt quer durch
+      // die Wand an (AP5-04,
       // sichtbar geworden durch die gestreuten Marschspuren). Ohne Vorgänger
       // (Pfadstart) bleibt die Richtung zum nächsten Wegpunkt.
       const vorherId = e.pfad[e.pfadIndex - 1];
@@ -416,6 +454,66 @@ function wegpunkt(e: EnemyEntity, graph: NavGraph): Vec3 | undefined {
   return undefined;
 }
 
+/** Abstand zweier Punkte (3D). */
+function abstand3(a: Vec3, b: Vec3): number {
+  return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+}
+
+/** Lineare Interpolation zweier Punkte. */
+function lerp3(a: Vec3, b: Vec3, t: number): Vec3 {
+  return {
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    z: a.z + (b.z - a.z) * t,
+  };
+}
+
+/**
+ * Klettern über die offene Brüstung (HL-06): geskriptete Bahn ohne Kollision
+ * `kletterVon` → A (nächster Punkt der `kroneAussen`, auf die Krone) → K
+ * (nächster Punkt der `bruestungsLinie`, über die Krone) → L (`landePunkt`
+ * mit dem x von K, hinab auf den Feuertritt). Die Zeit teilt sich nach den
+ * Längen der drei Stücke (gleichmäßiges Tempo), zusammen `KLETTERN_S`. Am
+ * Ende steht der Tote auf dem Feuertritt, ist `drinnen` und läuft frisch ab
+ * dem `grabenKnoten`.
+ */
+function klettere(
+  e: EnemyEntity,
+  n: NischeDef,
+  dt: number,
+  nav: NavKontext | undefined,
+): void {
+  e.vel = { x: 0, y: 0, z: 0 };
+  e.kletterRest = e.kletterRest - dt <= 1e-9 ? 0 : e.kletterRest - dt;
+  const a = naechstePunktAufLinie(e.kletterVon, n.kroneAussen);
+  const k = naechstePunktAufLinie(a, n.bruestungsLinie);
+  const l: Vec3 = { x: k.x, y: n.landePunkt.y, z: n.landePunkt.z };
+  if (e.kletterRest > 0) {
+    const bahn = [e.kletterVon, a, k, l];
+    const laengen = [0, 1, 2].map((i) => abstand3(bahn[i]!, bahn[i + 1]!));
+    const gesamt = laengen[0]! + laengen[1]! + laengen[2]!;
+    let rest = (1 - e.kletterRest / KLETTERN_S) * gesamt;
+    for (let i = 0; i < 3; i += 1) {
+      const len = laengen[i]!;
+      if (rest <= len || i === 2) {
+        e.pos = lerp3(bahn[i]!, bahn[i + 1]!, len > 0 ? rest / len : 1);
+        return;
+      }
+      rest -= len;
+    }
+    return;
+  }
+  e.pos = l;
+  e.drinnen = true;
+  e.zustand = "im_graben";
+  e.stillstand = 0;
+  // Frischer Pfad ab dem `grabenKnoten` (nicht vom geometrisch nächsten
+  // Knoten — der könnte noch der `vorKnoten` draußen sein).
+  e.ziel = nav ? nav.zielFuer(e) : "";
+  e.pfad = e.ziel !== "" ? [e.ziel] : [];
+  e.pfadIndex = 0;
+}
+
 /**
  * Schreibt alle Gegner um `dt` fort (Anmarsch/Angriff/Leiche) und liefert die
  * überlebenden zurück (verwehte Leichen fallen raus). Mutiert die Entitäten.
@@ -430,6 +528,7 @@ export function updateEnemies(
   onHitPlayer: (menge: number) => void,
   dt: number,
   nav?: NavKontext,
+  bruestung?: BruestungsKontext,
 ): EnemyEntity[] {
   const survivors: EnemyEntity[] = [];
 
@@ -438,6 +537,17 @@ export function updateEnemies(
   const startPos = enemies
     .filter((e) => e.zustand !== "tot")
     .map((e) => ({ id: e.id, x: e.pos.x, z: e.pos.z }));
+
+  // Höchstens ein Kletterer je Segment (HL-06): belegt, wer zu Tickbeginn
+  // klettert, und wer in diesem Tick damit anfängt.
+  const kletterBelegt: boolean[] = bruestung
+    ? bruestung.nischen.map(() => false)
+    : [];
+  for (const e of enemies) {
+    if (e.zustand === "klettern" && e.nische >= 0) {
+      kletterBelegt[e.nische] = true;
+    }
+  }
 
   for (const e of enemies) {
     if (e.zustand === "tot") {
@@ -458,6 +568,17 @@ export function updateEnemies(
         survivors.push(e);
       }
       continue;
+    }
+
+    // Klettern (HL-06): geskriptet, kein Antrieb, kein Angriff, kein Stoß.
+    if (e.zustand === "klettern") {
+      const n = bruestung?.nischen[e.nische];
+      if (n) {
+        klettere(e, n, dt, nav);
+        survivors.push(e);
+        continue;
+      }
+      e.zustand = "anmarsch"; // ohne Brüstung (kann nicht vorkommen)
     }
 
     // Gestoßen/betäubt (HL-04): kein eigener Antrieb, kein Angriff, keine
@@ -501,7 +622,7 @@ export function updateEnemies(
 
     // Ziel/Pfad pflegen — Neuberechnung nur bei Zielwechsel.
     if (nav) {
-      const ziel = zielKnoten(e, nav);
+      const ziel = nav.zielFuer(e);
       if (ziel !== e.ziel) {
         e.ziel = ziel;
         e.pfad = kuerzesterPfad(
@@ -523,7 +644,41 @@ export function updateEnemies(
         { x: playerPos.x, y: playerPos.y + KNIE, z: playerPos.z },
       );
     let amZiel = !nav || e.pfadIndex >= e.pfad.length;
-    if (nav && amZiel && !nah) {
+
+    // Brüstung (HL-06): ein Toter mit Nische, noch draußen und ohne Spieler in
+    // Reichweite, zieht vor sein Segment und schlägt darauf.
+    const nischeDef =
+      bruestung && e.nische >= 0 && !e.drinnen
+        ? bruestung.nischen[e.nische]
+        : undefined;
+    const segment =
+      nischeDef && bruestung ? bruestung.segmente[e.nische] : undefined;
+    const vorBruestung =
+      nischeDef !== undefined && segment !== undefined && !nah;
+    let anBruestung = false;
+    let stehplatz: Vec3 | undefined;
+    if (vorBruestung) {
+      const l = nischeDef.angriffsLinie;
+      const inSpanne =
+        e.pos.x >= Math.min(l.a.x, l.b.x) && e.pos.x <= Math.max(l.a.x, l.b.x);
+      if (inSpanne && abstandZurLinie(e.pos, l) <= AN_BRUESTUNG_ABSTAND_M) {
+        anBruestung = true;
+      } else if (amZiel) {
+        // Pfad am `vorKnoten` zu Ende: auf den eigenen Stehplatz an der
+        // Angriffslinie (die Spur verteilt die Toten über die Länge).
+        const anteil = (e.spur + 1) / 2;
+        stehplatz = naechstePunktAufLinie(
+          {
+            x: l.a.x + (l.b.x - l.a.x) * anteil,
+            y: l.a.y,
+            z: l.a.z + (l.b.z - l.a.z) * anteil,
+          },
+          l,
+        );
+      }
+    }
+
+    if (nav && amZiel && !nah && !vorBruestung) {
       // Am strategischen Ziel, Spieler außer Reichweite: weiter über den
       // Graphen zum Knoten beim Spieler statt Luftlinie durch die nächste Wand
       // (AP5-04). Genau das tat bisher erst der Watchdog nach 4 s Stillstand —
@@ -540,11 +695,42 @@ export function updateEnemies(
         }
       }
     }
-    const direkt = amZiel || nah;
+    // Vor der Brüstung gilt das Ziel nie als „direkt auf den Spieler".
+    const direkt = vorBruestung ? false : amZiel || nah;
 
-    const marschModus = nav !== undefined && !direkt;
+    const marschModus =
+      nav !== undefined && !direkt && !anBruestung && stehplatz === undefined;
 
-    if (dist <= NAHKAMPF_REICHWEITE && direkt) {
+    if (anBruestung && segment && bruestung) {
+      // Kein eigener Antrieb (die Separation unten bleibt).
+      e.zustand = "an_bruestung";
+      e.vel.x = 0;
+      e.vel.z = 0;
+      if (segment.offen && kletterBelegt[e.nische] !== true) {
+        // Offen und frei: hinüberklettern (ab dem nächsten Tick).
+        kletterBelegt[e.nische] = true;
+        e.zustand = "klettern";
+        e.kletterRest = KLETTERN_S;
+        e.kletterVon = { x: e.pos.x, y: e.pos.y, z: e.pos.z };
+        e.stillstand = 0;
+        survivors.push(e);
+        continue;
+      }
+      if (
+        bruestung.spielerAmSegment[e.nische] === true &&
+        dist <= ANGRIFF_UEBER_BRUESTUNG_M
+      ) {
+        // Der Spieler steht dahinter und in Reichweite: über die Brüstung auf
+        // ihn, die Sandsäcke bleiben heil.
+        if (e.angriffCooldown <= 0 && spielerLebt) {
+          onHitPlayer(e.def.schaden);
+          e.angriffCooldown = e.def.schlagIntervall;
+        }
+      } else {
+        // Schaden aufs Segment: n Tote → n × BRUESTUNG_SCHADEN_PRO_S.
+        schadeSegment(segment, BRUESTUNG_SCHADEN_PRO_S * dt);
+      }
+    } else if (dist <= NAHKAMPF_REICHWEITE && direkt) {
       e.zustand = "angriff";
       e.vel.x = 0;
       e.vel.z = 0;
@@ -553,9 +739,10 @@ export function updateEnemies(
         e.angriffCooldown = e.def.schlagIntervall;
       }
     } else {
-      e.zustand = "anmarsch";
-      let zielX = playerPos.x;
-      let zielZ = playerPos.z;
+      // Nach dem Klettern heißt die Bewegung „im_graben" (HL-06).
+      e.zustand = e.drinnen ? "im_graben" : "anmarsch";
+      let zielX = stehplatz ? stehplatz.x : playerPos.x;
+      let zielZ = stehplatz ? stehplatz.z : playerPos.z;
       if (marschModus) {
         const wp = wegpunkt(e, nav.graph);
         if (wp) {
@@ -565,7 +752,7 @@ export function updateEnemies(
           // Deterministischer seitlicher Versatz je Gegner (seine `spur`):
           // fächert die Kette während des Transits auf (gegen Stau), läuft zum
           // Wegpunkt hin aber wieder zusammen — sonst zielt der Versatz neben
-          // die enge Sap-Lücke.
+          // die Engstelle (Laufgang an der Traverse).
           const roh = e.spur * SPREIZUNG_MAX * Math.min(1, rl / 8);
           const seit =
             e.pos.y < GRABEN_Y
@@ -649,7 +836,13 @@ export function updateEnemies(
     );
 
     // Watchdog (AP4-06): will der Gegner laufen, kommt aber nicht vom Fleck?
-    if (nav && e.zustand === "anmarsch") {
+    // HL-06: wer nah vor seiner Angriffslinie wartet (Gedränge), steckt nicht
+    // fest.
+    const wartet =
+      vorBruestung &&
+      abstandZurLinie(moved.pos, nischeDef.angriffsLinie) <= WARTE_ABSTAND_M;
+    const laeuft = e.zustand === "anmarsch" || e.zustand === "im_graben";
+    if (nav && laeuft && !wartet) {
       const soll = BASIS_TEMPO * e.def.tempo * e.tempoFaktor * dt;
       const ist = Math.hypot(moved.pos.x - e.pos.x, moved.pos.z - e.pos.z);
       e.stillstand = ist < FEST_MIN_FORTSCHRITT * soll ? e.stillstand + dt : 0;

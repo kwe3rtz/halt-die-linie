@@ -1,19 +1,19 @@
 // Graph-Begehbarkeits-Test (AP4-06): jede Kante des Sektor-Nav-Graphen muss
 // für eine Gegner-Kapsel tatsächlich begehbar sein — in beide Richtungen, in
-// der Ist-Konfiguration (offene Kanten, Breschen zu) UND in der Konfiguration
-// „alles offen" (jede Kante offen, jede Bresche aufgerissen = Kollider aus).
-// Fängt die Bugklasse „Nav sagt begehbar, Kollision sagt Wand" (Audit H1) und
-// ist das Sicherheitsnetz für den späteren Labyrinth-Generator.
+// der Ist-Konfiguration (offene Kanten) UND in der Konfiguration „alles offen"
+// (jede Kante offen). Fängt die Bugklasse „Nav sagt begehbar, Kollision sagt
+// Wand" (Audit H1) und ist das Sicherheitsnetz für den späteren Labyrinth-
+// Generator. HL-06: Breschen gibt es nicht mehr; die Brustwehr trennt Feld und
+// Graben, hinein geht es nur durchs Klettern.
 import { describe, expect, it } from "vitest";
 import {
   createCollisionWorld,
   moveCapsule,
-  setKolliderAktiv,
   type CollisionWorld,
 } from "./collision";
 import type { Vec3 } from "./math";
 import { ENEMY_HEIGHT, ENEMY_RADIUS } from "./enemies";
-import { brescheTag, type NavGraph } from "./sektor";
+import type { NavGraph } from "./sektor";
 import { sektorGreybox } from "../data/sektor";
 
 const DT = 1 / 60;
@@ -145,54 +145,23 @@ describe("Nav-Graph — Begehbarkeit gegen die Kollisionswelt (AP4-06)", () => {
     kanten: meta.navGraph.kanten.map((k) => ({ ...k, offen: true })),
   };
 
-  it("alles offen (jede Bresche aufgerissen, jeder Abschnitt gefallen): jede Kante ist begehbar", () => {
+  it("alles offen: jede Kante ist begehbar", () => {
     const world = createCollisionWorld(sektorGreybox);
-    for (const ab of [meta.frontLinie]) {
-      ab.parapetBreschen.forEach((_, i) => {
-        // Eine Bresche schaltet Wand + Feuertritt-Stufe + Bank zusammen ab
-        // (AP6-01: das Loch geht durch die ganze Brustwehr).
-        expect(
-          setKolliderAktiv(world, brescheTag(ab.id, i), false),
-        ).toBeGreaterThanOrEqual(1);
-      });
-    }
     expect(pruefeKanten(world, alleOffen, false)).toEqual([]);
   });
 
-  it("Gegenprobe: mit stehendem Parapet ist die Bresche-Kante NICHT begehbar (das war Audit-Befund H1)", () => {
-    // Kein Kollider abgeschaltet, aber alle Kanten offen — genau der Zustand,
-    // den AP4-03 erzeugt hat (Nav offen, Wand steht). Muss rot sein.
+  it("Gegenprobe: vom Knoten vor der Nische kommt keine Kapsel geradeaus in die Nische (HL-06)", () => {
     const world = createCollisionWorld(sektorGreybox);
-    // Der Bresche-Knoten `bresche-front` steckt im (aktiven) Mittel-Parapet-
-    // Segment → im Ist-Zustand ein Kontaktpunkt; hier verlangen wir
-    // ausdrücklich, dass der Weg vom Niemandsland (`vorfront`) zu ihm ohne
-    // Abschalten des Segments NICHT begehbar ist.
-    for (const ab of [meta.frontLinie]) {
-      const tag = brescheTag(ab.id, 0);
-      const p = meta.navGraph.knoten.find((k) => k.id === `bresche-${ab.id}`);
-      const lv = meta.navGraph.knoten.find((k) => k.id === "vorfront");
-      expect(p).toBeDefined();
-      expect(lv).toBeDefined();
-      if (!p || !lv) continue;
-      expect(steckt(world, p.pos)).toBe(tag);
-      expect(laufe(world, lv.pos, p.pos).ok).toBe(false);
-    }
-  });
-
-  it("jede Bresche hat ein getaggtes Parapet-Segment, das sie umschließt", () => {
-    for (const ab of [meta.frontLinie]) {
-      ab.parapetBreschen.forEach((b, i) => {
-        const tag = brescheTag(ab.id, i);
-        const segment = sektorGreybox.boxes.find((box) => box.tag === tag);
-        expect(segment, `Segment ${tag} fehlt`).toBeDefined();
-        if (!segment) return;
-        expect(Math.abs(segment.center.x - b.x)).toBeLessThanOrEqual(
-          segment.size.x / 2,
-        );
-        expect(Math.abs(segment.center.z - b.z)).toBeLessThanOrEqual(
-          segment.size.z / 2,
-        );
-      });
+    const pos = new Map(meta.navGraph.knoten.map((k) => [k.id, k.pos]));
+    for (const n of meta.nischen) {
+      const vor = pos.get(n.vorKnoten);
+      const graben = pos.get(n.grabenKnoten);
+      expect(vor, n.vorKnoten).toBeDefined();
+      expect(graben, n.grabenKnoten).toBeDefined();
+      if (!vor || !graben) continue;
+      const r = laufe(world, vor, graben);
+      expect(r.ok, n.id).toBe(false);
+      expect(r.pos.z, n.id).toBeGreaterThan(25.4); // vor der Brustwehr gestoppt
     }
   });
 });

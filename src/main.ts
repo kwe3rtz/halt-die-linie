@@ -2,7 +2,7 @@
 // + Audio (AP4-05) + Pause-Menü mit Einstellungen (#38). Kompass und Lagekarte
 // sind geparkt (HL-01).
 // Die Sektor-Daten sind die eine Quelle für Sim-Collider und Render-Meshes.
-import { abschnitt, sektorGreybox } from "./data/sektor";
+import { sektorGreybox } from "./data/sektor";
 import { createInput } from "./input";
 import { createLoop } from "./loop";
 import { createRenderer } from "./render";
@@ -66,11 +66,6 @@ function starteSektor(el: HTMLCanvasElement): void {
     onWeiter: () => pause?.weiter(),
   });
 
-  // Peilziel fürs Audio-Panning: die Munitionskiste im Laufgang (HL-02).
-  const kistePos = abschnitt.munitionskiste;
-
-  let prevState: SimState | undefined;
-
   const zeigeHud = (
     state: Readonly<SimState>,
     ereignisse: readonly SimEreignis[],
@@ -86,6 +81,8 @@ function starteSektor(el: HTMLCanvasElement): void {
       einsatz: state.einsatz,
       ereignisse,
       depotInReichweite: state.player.depotInReichweite,
+      bruestung: state.bruestung,
+      flicken: state.player.flicken,
     });
   };
 
@@ -104,14 +101,6 @@ function starteSektor(el: HTMLCanvasElement): void {
       });
       zeigeHud(state, frame.ereignisse);
       audio.ereignisse(frame.ereignisse);
-      audio.beobachte(
-        prevState,
-        state,
-        { x: state.player.pos.x, z: state.player.pos.z },
-        state.player.yaw,
-        { x: kistePos.x, z: kistePos.z },
-      );
-      prevState = state;
     },
   });
 

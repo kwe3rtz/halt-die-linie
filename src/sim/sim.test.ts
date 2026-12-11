@@ -551,6 +551,19 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // `anmarsch`, Frontlinie stabil. Gegenprobe: der eigene
     // Determinismus-Doppellauf auf `sektorGreybox` in diesem describe-Block
     // („liefert bei zwei Läufen exakt denselben State“, Seed 40404) ist grün.
+    //
+    // HL-06 (Neubaseline, begründet): Brüstung statt Breschen.
+    // **Regelabhängig** und BEWUSST anders: Ziel ist der `vor-N`-Knoten der
+    // gewürfelten Nische statt `front-front` (Nischen 4 · 3 · 4 → `vor-4`,
+    // `vor-3`, `vor-4`, aus dem neuen eigenen Strom `nischenRng`), `nische`
+    // ersetzt `abschnitt` („front“), und `s.bruestung` (vier Segmente à 300,
+    // zu) ersetzt `s.front`. **Positionsabhängig**: die Sap-Wege sind weg und
+    // die Brustwehr ist 1,2 statt 1,8 m dick — im 10-s-Fenster erreicht das
+    // noch keinen Gegner, der erste steht weiter bei (19,507 | 56,254).
+    // Spieler- und Gegnerposition sind unverändert (auf 3 bzw. 2
+    // Nachkommastellen geprüft), Welle und Nachschub gleich; die übrigen
+    // Rng-Ströme sind unverschoben. Gegenprobe: der Determinismus-Doppellauf
+    // oben (Seed 40404) ist grün, Anker 1 (Testwelt ohne Sektor) unverändert.
     expect(s.tick).toBe(600);
     expect(s.player.pos.x).toBeCloseTo(0.6891, 3);
     expect(s.player.pos.z).toBeCloseTo(17.3631, 3);
@@ -560,12 +573,8 @@ describe("golden replay — Sektor-Nav-Graph", () => {
 
     expect(s.enemies.length).toBe(3);
     const nach = [...s.enemies].sort((a, b) => a.id - b.id);
-    expect(nach.map((e) => e.abschnitt)).toEqual(["front", "front", "front"]);
-    expect(nach.map((e) => e.zielKnoten)).toEqual([
-      "front-front",
-      "front-front",
-      "front-front",
-    ]);
+    expect(nach.map((e) => e.nische)).toEqual([3, 2, 3]);
+    expect(nach.map((e) => e.zielKnoten)).toEqual(["vor-4", "vor-3", "vor-4"]);
     expect(nach.every((e) => e.zustand === "anmarsch")).toBe(true);
     // Etappe 1: nur Schlurfer (HL-05).
     expect(nach.map((e) => e.defId)).toEqual([
@@ -576,9 +585,112 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     expect(nach[0]?.pos.x).toBeCloseTo(19.507, 2);
     expect(nach[0]?.pos.z).toBeCloseTo(56.254, 2);
 
-    expect(s.front.map((f) => f.id)).toEqual(["front"]);
-    expect(s.front.map((f) => f.zustand)).toEqual(["stabil"]);
-    expect(s.front.every((f) => f.breschenOffen === 0)).toBe(true);
+    expect(s.bruestung).toEqual([
+      { id: "nische-1", hp: 300, maxHp: 300, offen: false },
+      { id: "nische-2", hp: 300, maxHp: 300, offen: false },
+      { id: "nische-3", hp: 300, maxHp: 300, offen: false },
+      { id: "nische-4", hp: 300, maxHp: 300, offen: false },
+    ]);
     expect(s.einsatz.phase).toBe("laeuft");
+  });
+});
+
+describe("Brüstung in der Sim (HL-06)", () => {
+  it("segment hat 300 Haltepunkte; ein Toter nimmt 20 pro Sekunde", () => {
+    const sim = createSim(1, sektorGreybox);
+    const s0 = sim.getState();
+    expect(s0.bruestung.map((b) => b.id)).toEqual([
+      "nische-1",
+      "nische-2",
+      "nische-3",
+      "nische-4",
+    ]);
+    expect(s0.bruestung.every((b) => b.hp === 300 && b.maxHp === 300)).toBe(
+      true,
+    );
+    expect(s0.bruestung.every((b) => !b.offen)).toBe(true);
+    // Spieler steht im Laufgang (Seed 1 → x −7).
+    expect(s0.player.pos.z).toBeLessThan(19.4);
+    const nische = sektorGreybox.meta.nischen[2]!;
+    const l = nische.angriffsLinie;
+    sim.spawnEnemy(
+      "schlurfer",
+      { x: (l.a.x + l.b.x) / 2, y: 0.1, z: l.a.z + 0.2 },
+      2,
+    );
+    expect(sim.getState().enemies[0]?.nische).toBe(2);
+    let offenTick = -1;
+    const offenEreignisse: unknown[] = [];
+    for (let i = 1; i <= 17 * 60; i += 1) {
+      sim.tick(command(), DT);
+      const s = sim.getState();
+      for (const e of s.ereignisse) {
+        if (e.art === "segmentOffen") offenEreignisse.push(e);
+      }
+      if (offenTick < 0 && s.bruestung[2]!.offen) offenTick = i;
+      if (i === 60) {
+        expect(s.enemies[0]?.zustand).toBe("an_bruestung");
+        expect(s.bruestung[2]!.hp).toBeCloseTo(280, 6);
+      }
+    }
+    expect(Math.abs(offenTick - 15 * 60)).toBeLessThanOrEqual(1);
+    const mitte = {
+      x: (nische.bruestungsLinie.a.x + nische.bruestungsLinie.b.x) / 2,
+      y: nische.bruestungsLinie.a.y,
+      z: nische.bruestungsLinie.a.z,
+    };
+    expect(offenEreignisse).toEqual([
+      { art: "segmentOffen", segment: "nische-3", pos: mitte },
+    ]);
+    const s = sim.getState();
+    expect(s.bruestung[2]!.hp).toBe(0);
+    for (const i of [0, 1, 3]) expect(s.bruestung[i]!.hp).toBe(300);
+  });
+
+  it("nische aus eigenem Rng-Strom: gleicher Seed → gleiche Nischen, alle vier kommen vor (40 Spawns)", () => {
+    const nischen = (seed: number) => {
+      const sim = createSim(seed, sektorGreybox);
+      for (let i = 0; i < 40; i += 1) {
+        sim.spawnEnemy("schlurfer", { x: 0, y: 0.2, z: 61.5 });
+      }
+      return sim.getState().enemies.map((e) => e.nische);
+    };
+    const a = nischen(11);
+    expect(a).toHaveLength(40);
+    expect(nischen(11)).toEqual(a);
+    expect(new Set(a)).toEqual(new Set([0, 1, 2, 3]));
+  });
+
+  it("_setSegmentHp klemmt auf 0..maxHp und setzt offen", () => {
+    const sim = createSim(1, sektorGreybox);
+    sim._setSegmentHp(1, -5);
+    expect(sim.getState().bruestung[1]).toMatchObject({ hp: 0, offen: true });
+    sim._setSegmentHp(1, 999);
+    expect(sim.getState().bruestung[1]).toMatchObject({
+      hp: 300,
+      offen: false,
+    });
+  });
+
+  it("_setSegmentHp: NaN zählt als 0, ±Unendlich wird geklemmt", () => {
+    const sim = createSim(1, sektorGreybox);
+    sim._setSegmentHp(0, Number.NaN);
+    const s = sim.getState().bruestung[0];
+    expect(Number.isFinite(s?.hp)).toBe(true);
+    expect(s).toMatchObject({ hp: 0, offen: true });
+    sim._setSegmentHp(0, Number.POSITIVE_INFINITY);
+    expect(sim.getState().bruestung[0]).toMatchObject({
+      hp: 300,
+      offen: false,
+    });
+    sim._setSegmentHp(0, Number.NEGATIVE_INFINITY);
+    expect(sim.getState().bruestung[0]).toMatchObject({ hp: 0, offen: true });
+  });
+
+  it("ohne Sektor: keine Brüstung, Gegner ohne Nische", () => {
+    const sim = createSim(1, testWorld);
+    sim.spawnEnemy("schlurfer", { x: 0, y: 0, z: 10 });
+    expect(sim.getState().bruestung).toEqual([]);
+    expect(sim.getState().enemies[0]?.nische).toBe(-1);
   });
 });

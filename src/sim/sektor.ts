@@ -21,52 +21,23 @@ export interface ZonenEintrag {
 }
 
 /**
- * Die haltbare Linie. Im Grabenabschnitt genau eine: die Frontlinie
- * (`id: "front"`), die als Ganzes hält oder fällt (`SektorMeta.frontLinie`;
- * die Home-Line ist seit HL-02 geparkt, design.md §17). Die
- * Rollen-Felder (`zielKnoten`, `hintenKanten`, …) lösen die alte
- * String-Ableitung (`front-${id}`, `HINTEN_KANTE[A|B|C]`, `reinforcement-${id}`)
- * ab — Ziel-Nav-Knoten, Rückkanten und Spawn-Rollen kommen aus den Daten
- * (AP6-02, Audit H2).
+ * Die Frontlinie des Grabenabschnitts (genau eine, `SektorMeta.frontLinie`).
+ * HL-06: Breschen, Linien-Zustände und Rückwege sind entfallen — gehalten
+ * wird an der Brüstung je Nische (`SektorMeta.nischen`). Übrig bleiben die
+ * Bounds, die Bau-Plätze, das Munitionsdepot und der verdeckte Reloc-Knoten.
  */
 export interface FrontLinie {
   id: string;
   bounds: Aabb;
-  /** Stellen, an denen der Feind das Parapet aufreißen kann (AP4-03). */
-  parapetBreschen: Vec3[];
   /** Klassen-Platzierungen (späteres Paket): Sandsäcke, MG, Draht. */
   bauSlots: Vec3[];
-  /** Munitionskiste der Linie — bei Verlust nicht mehr verfügbar (AP5-02). */
+  /** Munitionskiste der Linie (AP5-02). */
   depot: Vec3;
   /**
-   * Nav-Knoten, den anrückende Gegner ansteuern, solange die Linie hält
-   * (der Zielknoten in der Feuernische).
-   */
-  zielKnoten: string;
-  /**
-   * Nav-Knoten im Laufgang, den die Gegner ansteuern, sobald die Linie
-   * gefallen ist (HL-02 — ersetzt das Ziel an der Home-Line). Von dort geht es
-   * über den Graphen weiter zum Spieler.
-   */
-  grabenZiel: string;
-  /**
-   * Verdeckter Verstärkungs-/Watchdog-Reloc-Knoten für die Infiltration bei
-   * Linienfall (KONZEPT.md §3 „materialisieren nie im Sichtfeld"). `""` = keiner.
+   * Verdeckter Watchdog-Reloc-Knoten (KONZEPT.md §3 „materialisieren nie im
+   * Sichtfeld"). `""` = keiner.
    */
   reinfKnoten: string;
-  /**
-   * Nav-Zugang der (Haupt-)Bresche: `bresche` = der Bresche-Knoten, `davor` =
-   * der Knoten davor, dessen Kante zum Bresche-Knoten aufgeht, sobald die
-   * Bresche offen ist (AP4-06). Weitere Breschen bleiben reines physisches Loch
-   * (Audit M7 — volle Modellierung erst im AP7-Politur-Ticket). `undefined` =
-   * kein Bresche-Nav-Zugang.
-   */
-  brescheZugang?: { bresche: string; davor: string };
-  /**
-   * Nav-Kanten (`[von, nach]`), die beim Fall der Linie aufgehen — die Rückwege
-   * nach hinten (AP4-03).
-   */
-  hintenKanten: (readonly [string, string])[];
 }
 
 /** Ein Knoten des semantischen Nav-Graphen (AP4-02). */
@@ -75,7 +46,7 @@ export interface NavKnoten {
   pos: Vec3;
   zone: ZonenId;
   /**
-   * Engstelle (Sap-Lücke, Bresche, Grabenmündung, Parados-Rampe): muss vom
+   * Engstelle (Traversen-Durchgang, Grabenmündung, Parados-Rampe): muss vom
    * Gegner exakt durchlaufen werden — enger Wegpunkt-Radius und erst
    * „erreicht", wenn er sie in Richtung des nächsten Wegpunkts passiert hat
    * (AP4-06). Ohne Flag darf ein Gegner die Ecke schneiden.
@@ -83,10 +54,7 @@ export interface NavKnoten {
   engstelle?: boolean;
 }
 
-/**
- * Eine Kante, ungerichtet genutzt. `offen: false` heißt „noch gesperrt" —
- * die Front→hinten-Kanten öffnet AP4-03, wenn die Frontlinie fällt.
- */
+/** Eine Kante, ungerichtet genutzt. `offen: false` heißt „gesperrt". */
 export interface NavKante {
   von: string;
   nach: string;
@@ -122,11 +90,12 @@ export interface SpineRoute {
 export interface SektorMeta {
   zonen: ZonenEintrag[];
   /**
-   * Die **eine** durchgehende Frontlinie (KONZEPT.md §3). Hält oder fällt als
-   * Ganzes. Genau ein Objekt — `createSim` weist ≠1 (fehlend/unvollständig) ab
-   * (Audit N2).
+   * Die **eine** durchgehende Frontlinie (KONZEPT.md §3). Genau ein Objekt —
+   * `createSim` weist ≠1 (fehlend/unvollständig) ab (Audit N2).
    */
   frontLinie: FrontLinie;
+  /** Die Feuernischen mit ihrem Brüstungs-Segment (= `abschnitt.nischen`). */
+  nischen: readonly NischeDef[];
   /** Feind-Spawn-/Anmarsch-Punkte auf der Feindseite (verdeckt, KONZEPT.md §3). */
   feindAnmarsch: Vec3[];
   /** Großes Orientierungs-Landmark im Niemandsland (Beobachtungsturm-Ruine). */
@@ -143,7 +112,8 @@ export interface SektorMeta {
   spielerSpawn: Vec3[];
   /**
    * Semantischer Nav-Graph (AP4-02): von den Feind-Spawns durchs Niemandsland
-   * an die Frontlinie, nach einem Durchbruch in den Laufgang (`grabenZiel`).
+   * vor die Nischen (`vorKnoten`) und, getrennt davon, im Graben. Zwischen
+   * Feld und Graben gibt es keine Kante (HL-06: hinein nur durchs Klettern).
    * Handgepflegt (der spätere Generator erzeugt ihn mit).
    */
   navGraph: NavGraph;
@@ -153,12 +123,30 @@ export interface SektorMeta {
  * Eine Feuernische des Grabenabschnitts (HL-02, design.md §5). Vor jeder Nische
  * liegt ein Segment der Brüstung (die Barrikade aus HL-06).
  */
+export interface Linie {
+  a: Vec3;
+  b: Vec3;
+}
+
 export interface NischeDef {
   id: string;
-  /** Brüstung vor der Nische: Strecke auf der Brustwehr-Krone, quer zum Graben. */
-  bruestungsLinie: { a: Vec3; b: Vec3 };
-  /** Feldseitig vor der Brüstung: hier stehen die Toten und klettern hinein. */
+  /** Innenkante der Brustwehr, y = Krone. */
+  bruestungsLinie: Linie;
+  /** Feldseitig, Fußhöhe: hier stehen die Toten. */
+  angriffsLinie: Linie;
+  /**
+   * Außenkante der Brustwehr in Kronenhöhe: über sie führt die Kletterbahn,
+   * damit sie nicht durch die Erde schneidet.
+   */
+  kroneAussen: Linie;
+  /** 1 m vor der Außenkante, mittig (= Lage des `vorKnoten`). */
   kletterPunkt: Vec3;
+  /** Auf dem Feuertritt der Nische, mittig. */
+  landePunkt: Vec3;
+  /** Nav-Knoten im Feld vor der Nische. */
+  vorKnoten: string;
+  /** Nav-Knoten in der Nische. */
+  grabenKnoten: string;
 }
 
 /**
@@ -188,15 +176,6 @@ export interface SektorData extends LevelData {
   meta: SektorMeta;
 }
 
-/**
- * Etikett des Parapet-Segments an der `index`-ten Bresche einer Linie (AP4-06).
- * Dieselbe Konvention nutzen Daten (`LevelBox.tag`), Sim (`setKolliderAktiv`)
- * und Renderer (Segment ausblenden).
- */
-export function brescheTag(linieId: string, index: number): string {
-  return `bresche:${linieId}:${index}`;
-}
-
 /** Punkt-in-AABB, nur X/Z — Zonen und Linien sind Säulen über die Höhe. */
 export function inBoundsXZ(b: Aabb, p: Vec3): boolean {
   return p.x >= b.minX && p.x <= b.maxX && p.z >= b.minZ && p.z <= b.maxZ;
@@ -222,24 +201,31 @@ export function frontLinieAt(meta: SektorMeta, pos: Vec3): string | null {
 }
 
 /**
- * Prüft beim Laden, dass der Sektor **genau eine** wohlgeformte Frontlinie
- * mitbringt (Audit N2 — kein stiller Fallback mehr bei fehlendem /
- * unvollständigem Eintrag). Wirft mit einer sprechenden Meldung, sonst No-op.
- * `createSim` ruft das auf, wenn ein `LevelData` eine `meta` trägt.
+ * Prüft beim Laden, dass der Sektor **genau eine** wohlgeformte Frontlinie und
+ * mindestens eine Nische mitbringt, deren Nav-Knoten im Graphen stehen (Audit
+ * N2 — kein stiller Fallback). Wirft mit einer sprechenden Meldung, sonst
+ * No-op. `createSim` ruft das auf, wenn ein `LevelData` eine `meta` trägt.
  */
 export function pruefeSektorMeta(meta: SektorMeta): void {
   const linie: FrontLinie | undefined = meta.frontLinie;
   if (!linie || typeof linie.id !== "string" || linie.id === "") {
     throw new Error("Sektor-Meta: Frontlinie fehlt (genau eine erwartet).");
   }
-  if (!linie.bounds || !Array.isArray(linie.parapetBreschen)) {
+  if (!linie.bounds || !linie.depot) {
     throw new Error(`Sektor-Meta: Frontlinie „${linie.id}" ist unvollständig.`);
   }
-  if (typeof linie.zielKnoten !== "string" || linie.zielKnoten === "") {
-    throw new Error(`Sektor-Meta: Frontlinie „${linie.id}" ohne zielKnoten.`);
+  if (!Array.isArray(meta.nischen) || meta.nischen.length < 1) {
+    throw new Error("Sektor-Meta: keine Nische (mindestens eine erwartet).");
   }
-  if (typeof linie.grabenZiel !== "string" || linie.grabenZiel === "") {
-    throw new Error(`Sektor-Meta: Frontlinie „${linie.id}" ohne grabenZiel.`);
+  const ids = new Set(meta.navGraph.knoten.map((k) => k.id));
+  for (const n of meta.nischen) {
+    for (const k of [n.vorKnoten, n.grabenKnoten]) {
+      if (!ids.has(k)) {
+        throw new Error(
+          `Sektor-Meta: Nische „${n.id}": Nav-Knoten „${k}" fehlt im Graphen.`,
+        );
+      }
+    }
   }
 }
 
@@ -254,8 +240,7 @@ export const DEPOT_REICHWEITE = 2.0;
 /**
  * Nächstes verfügbares Munitionsdepot in Reichweite (AP5-02): die Id der
  * Linie, deren `depot` höchstens `reichweite` (3D) entfernt liegt und für die
- * `verfuegbar(id)` gilt (Standard: immer — seit HL-02 bleibt die Kiste auch
- * nach dem Fall der Front).
+ * `verfuegbar(id)` gilt (Standard: immer).
  * `null`, wenn keins passt. Rein.
  */
 export function naechstesDepot(

@@ -11,8 +11,11 @@ import {
   spawnEnemy,
   TEMPO_STREUUNG,
   updateEnemies,
+  AN_BRUESTUNG_ABSTAND_M,
+  type BruestungsKontext,
   type EnemyEntity,
 } from "./enemies";
+import { abstandZurLinie, createBruestung } from "./bruestung";
 import { WALK_SPEED } from "./index";
 import type { NavGraph } from "./sektor";
 import { hpFaktor } from "./wave";
@@ -92,15 +95,21 @@ describe("Gegner-Klassen — gemischte Welle auf dem echten Sektor (AP5-06)", ()
       reihe.push(muster[i % muster.length] ?? schlurfer);
     }
     const punkte = sektorGreybox.meta.feindAnmarsch;
-    const abschnitte = ["front"];
+    // HL-06: je Spawnpunkt eine feste Nische (West → nische-1, Mitte →
+    // nische-3, Ost → nische-4), damit nur die Klasse die Marschzeit streut.
+    const { nischen } = sektorGreybox.meta;
+    const nischeJePunkt = [0, 2, 3];
     const despawned: number[] = [];
     const nav = {
       graph,
-      verloren: new Set<string>(),
-      frontZiel: sektorGreybox.meta.frontLinie.zielKnoten,
-      grabenZiel: sektorGreybox.meta.frontLinie.grabenZiel,
+      zielFuer: (e: EnemyEntity) => nischen[e.nische]?.vorKnoten ?? "",
       reinfKnoten: sektorGreybox.meta.frontLinie.reinfKnoten,
       onDespawn: (e: EnemyEntity) => despawned.push(e.id),
+    };
+    const bruestung: BruestungsKontext = {
+      nischen,
+      segmente: createBruestung(nischen, 1),
+      spielerAmSegment: nischen.map(() => false),
     };
     const spawnZeit = new Map<number, number>();
     const ankunft = new Map<number, number>();
@@ -115,7 +124,7 @@ describe("Gegner-Klassen — gemischte Welle auf dem echten Sektor (AP5-06)", ()
         const def = reihe[id - 1] ?? schlurfer;
         if (p) {
           list.push(
-            spawnEnemy(def, id, p, 1, abschnitte[0] ?? "front", {
+            spawnEnemy(def, id, p, 1, nischeJePunkt[(id - 1) % 3] ?? 0, {
               tempo: 0.5,
               spur: 0.5,
             }),
@@ -135,11 +144,19 @@ describe("Gegner-Klassen — gemischte Welle auf dem echten Sektor (AP5-06)", ()
         () => undefined,
         DT,
         nav,
+        bruestung,
       );
       for (const e of list) {
-        // Nur der Anmarschweg zählt.
+        // Nur der Anmarschweg zählt; angekommen = am eigenen Segment (HL-06).
         if (!ankunft.has(e.id)) maxFest = Math.max(maxFest, e.festVersuche);
-        if (!ankunft.has(e.id) && e.pos.z <= 19) ankunft.set(e.id, t);
+        const linie = nischen[e.nische]?.angriffsLinie;
+        if (
+          !ankunft.has(e.id) &&
+          linie &&
+          abstandZurLinie(e.pos, linie) <= AN_BRUESTUNG_ABSTAND_M
+        ) {
+          ankunft.set(e.id, t);
+        }
       }
       if (id > reihe.length && ankunft.size + despawned.length >= reihe.length)
         break;

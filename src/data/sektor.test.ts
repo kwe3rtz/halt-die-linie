@@ -24,6 +24,9 @@ import {
   PARAPET_OBERKANTE,
 } from "./module";
 import { abschnitt, sektorGreybox } from "./sektor";
+import { grabenspaten } from "./waffen";
+import { abstandZurLinie } from "../sim/bruestung";
+import { DEPOT_REICHWEITE } from "../sim/sektor";
 
 const DT = 1 / 60;
 const PLAYER_EYE = 1.6; // src/sim/index.ts (Platzhalter, nicht exportiert)
@@ -141,18 +144,15 @@ describe("Grabenabschnitt (HL-02)", () => {
     }
   });
 
-  it("jeder Spawnpunkt hat per Navgraph einen Weg zu jeder Nische", () => {
+  it("jeder Spawnpunkt hat per Navgraph einen Weg vor jede Nische", () => {
     const g = meta.navGraph;
     expect(abschnitt.spawnPunkte.length).toBeGreaterThanOrEqual(3);
     expect(abschnitt.spawnPunkte).toBe(sektorGreybox.enemySpawnPoints);
     for (const s of abschnitt.spawnPunkte) {
       const start = naechsterKnoten(g, s);
       for (const n of abschnitt.nischen) {
-        const ziel = naechsterKnoten(g, {
-          x: (n.bruestungsLinie.a.x + n.bruestungsLinie.b.x) / 2,
-          y: GRABEN_SOHLE,
-          z: 20.6, // Nischen-Mitte (Sohle)
-        });
+        // HL-06: bis vor die Brüstung; hinein geht es nur durchs Klettern.
+        const ziel = n.vorKnoten;
         expect(
           kuerzesterPfad(g, start, ziel).length,
           `${start} → ${ziel}`,
@@ -164,7 +164,7 @@ describe("Grabenabschnitt (HL-02)", () => {
   /**
    * Augen: auf jedem Laufgang-Knoten (y + 1,6) und auf dem Feuertritt jeder
    * Nische — dort liegt das Auge 10 cm über der Kronenhöhe und sieht über die Brust-
-   * wehr. Je Nische zwei Standplätze links/rechts der Lücke (Sap/Bresche).
+   * wehr. Je Nische zwei Standplätze links und rechts der Mitte.
    */
   const augen = (): { name: string; p: Vec3 }[] => [
     ...meta.navGraph.knoten
@@ -213,8 +213,8 @@ describe("Grabenabschnitt (HL-02)", () => {
   });
 
   it("verstärkungs-knoten ist von keiner nische aus sichtbar", () => {
-    // Nach dem Fall der Front tauchen Verstärkungen am verdeckten Knoten auf
-    // (src/sim/index.ts) — nie im Blickfeld vom Laufgang oder Feuertritt.
+    // Der Watchdog setzt festgefahrene Tote auf den verdeckten Knoten
+    // (src/sim/enemies.ts) — nie im Blickfeld vom Laufgang oder Feuertritt.
     const id = meta.frontLinie.reinfKnoten;
     const k = meta.navGraph.knoten.find((n) => n.id === id);
     expect(k, id).toBeDefined();
@@ -291,7 +291,6 @@ describe("Grabenabschnitt (HL-02)", () => {
       expect(k.pos.z, k.id).toBeGreaterThan(17.0);
       expect(k.id, k.id).not.toMatch(/^(home|vg|parados|hb|hrl)-/);
     }
-    expect(meta.frontLinie.hintenKanten).toEqual([]);
   });
 });
 
@@ -305,7 +304,7 @@ describe("Graben-Look — Tiefe & Feuertritt (AP6-01d)", () => {
 
   it("über den Feuertritt steigt die Kapsel ohne Sprung auf Kimmen-Höhe", () => {
     // Aus der zweiten Feuernische (z 20,6) nach Norden gegen die Brustwehr.
-    // x −4: klar zwischen Sap-Schleuse (x −7) und Traverse (x 0).
+    // x −4: klar neben der Traverse (x 0).
     const r = laufe(
       { x: -4, y: GRABEN_SOHLE + 0.3, z: 20.6 },
       { x: -4, z: 24 },
@@ -321,7 +320,7 @@ describe("Graben-Look — Tiefe & Feuertritt (AP6-01d)", () => {
 
   it("die Parapet-Krone ist keine Lauffläche — vom Niemandsland aus nicht begehbar", () => {
     const r = laufe({ x: -14, y: 0.1, z: 30 }, { x: -14, z: 18 });
-    expect(r.pos.z).toBeGreaterThan(26); // vor der Brustwehr gestoppt
+    expect(r.pos.z).toBeGreaterThan(25.4); // vor der Brustwehr gestoppt
     expect(r.maxY).toBeLessThan(0.3); // nie hinaufgestiegen
     expect(BRUSTWEHR_OBERKANTE - OBERFLAECHE).toBeGreaterThan(STEP_HEIGHT);
   });
@@ -431,6 +430,102 @@ describe("Nacht-Lichter (AP6-01d)", () => {
     // also auch ihre Lichter (nichts südlich des Laufgangs).
     for (const l of meta.lichter) {
       expect(l.z, `Licht (${l.x}, ${l.z})`).toBeGreaterThan(17.0);
+    }
+  });
+});
+
+describe("Brüstung je Nische (HL-06)", () => {
+  /** Innenkante der Brustwehr (Kollider-Ebene). */
+  const INNENKANTE = 24.2;
+
+  it("vier Nischen: bruestungsLinie auf der Innenkante in Kronenhöhe, angriffsLinie und landePunkt frei von Kollidern (Kapsel passt), vor-/grabenKnoten existieren", () => {
+    expect(abschnitt.nischen.length).toBe(4);
+    expect(meta.nischen).toBe(abschnitt.nischen);
+    const ids = new Set(meta.navGraph.knoten.map((k) => k.id));
+    for (const n of abschnitt.nischen) {
+      const { a, b } = n.bruestungsLinie;
+      expect(a.z, n.id).toBeCloseTo(INNENKANTE, 6);
+      expect(b.z, n.id).toBeCloseTo(INNENKANTE, 6);
+      expect(a.y, n.id).toBeCloseTo(BRUSTWEHR_OBERKANTE, 6);
+      expect(b.x - a.x, n.id).toBeCloseTo(7, 6);
+      // Auf der Innenkante steht wirklich die Brustwehr (Kollider dahinter).
+      expect(
+        punktImKollider({ x: (a.x + b.x) / 2, y: 0, z: INNENKANTE + 0.1 }),
+        n.id,
+      ).toBe(true);
+      // Angriffslinie: über die volle Länge passt eine Kapsel auf dem Feld.
+      const l = n.angriffsLinie;
+      expect(l.a.y, n.id).toBeCloseTo(OBERFLAECHE, 6);
+      for (let t = 0; t <= 1 + 1e-9; t += 0.1) {
+        const p: Vec3 = {
+          x: l.a.x + (l.b.x - l.a.x) * t,
+          y: l.a.y,
+          z: l.a.z + (l.b.z - l.a.z) * t,
+        };
+        expect(steckt(p), `${n.id} Angriffslinie t=${t.toFixed(1)}`).toBe(
+          false,
+        );
+      }
+      expect(steckt(n.landePunkt), `${n.id} Landepunkt`).toBe(false);
+      expect(n.landePunkt.z, n.id).toBeLessThan(INNENKANTE);
+      // HL-06 Task 3: Der Landepunkt liegt auf echtem Boden (einer Stufe des
+      // Feuertritts), nicht in der Luft — knapp darunter steckt ein Kollider.
+      expect(
+        punktImKollider({ ...n.landePunkt, y: n.landePunkt.y - 0.05 }),
+        `${n.id} Landepunkt auf Boden`,
+      ).toBe(true);
+      expect(n.landePunkt.y, n.id).toBeLessThan(0);
+      // Nav-Knoten: vor der Nische auf dem Feld, in der Nische im Graben.
+      expect(ids.has(n.vorKnoten), n.vorKnoten).toBe(true);
+      expect(ids.has(n.grabenKnoten), n.grabenKnoten).toBe(true);
+      const vor = meta.navGraph.knoten.find((k) => k.id === n.vorKnoten)!;
+      expect(vor.pos.x, n.id).toBeCloseTo(n.kletterPunkt.x, 6);
+      expect(vor.pos.z, n.id).toBeCloseTo(n.kletterPunkt.z, 6);
+      expect(vor.zone, n.id).toBe("niemandsland");
+    }
+  });
+
+  it("Spaten reicht über die Brüstung: Abstand (Innenkante − 0,35) zur angriffsLinie ≤ grabenspaten.reichweite − 0,2", () => {
+    for (const n of abschnitt.nischen) {
+      const x = (n.angriffsLinie.a.x + n.angriffsLinie.b.x) / 2;
+      const spieler: Vec3 = {
+        x,
+        y: FEUERTRITT_OBERKANTE,
+        z: n.bruestungsLinie.a.z - R,
+      };
+      expect(
+        abstandZurLinie(spieler, n.angriffsLinie),
+        n.id,
+      ).toBeLessThanOrEqual(grabenspaten.reichweite - 0.2);
+    }
+  });
+
+  it("Munitionskiste ist mehr als DEPOT_REICHWEITE + 1,6 m von jeder bruestungsLinie entfernt", () => {
+    for (const n of abschnitt.nischen) {
+      expect(
+        abstandZurLinie(abschnitt.munitionskiste, n.bruestungsLinie),
+        n.id,
+      ).toBeGreaterThan(DEPOT_REICHWEITE + 1.6);
+    }
+  });
+
+  it("keine getaggten Boxen mehr, Brustwehr ohne Lücke", () => {
+    expect(sektorGreybox.boxes.filter((b) => b.tag !== undefined)).toEqual([]);
+    // Brustwehr (Kronenhöhe knapp darunter) und Feuertritt-Bank laufen von
+    // Kartengrenze zu Kartengrenze durch.
+    for (let x = -31.5; x <= 31.5; x += 0.25) {
+      expect(
+        punktImKollider({ x, y: 0.3, z: INNENKANTE + 0.6 }),
+        `x ${x}`,
+      ).toBe(true);
+      expect(
+        punktImKollider({
+          x,
+          y: FEUERTRITT_OBERKANTE - 0.05,
+          z: INNENKANTE - 0.3,
+        }),
+        `Feuertritt x ${x}`,
+      ).toBe(true);
     }
   });
 });

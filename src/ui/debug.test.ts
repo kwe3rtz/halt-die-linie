@@ -16,6 +16,7 @@ const sampleData: DebugData = {
     tot: false,
     respawnRest: 0,
     depotInReichweite: null,
+    flicken: null,
     weapon: {
       defId: "langgewehr-m98",
       imLauf: 5,
@@ -57,16 +58,18 @@ describe("debug overlay", () => {
 
   const node = () => document.querySelector<HTMLElement>(".hdl-debug");
 
-  it("mounts a visible fixed overlay that lets clicks pass through", () => {
+  it("mounts a hidden fixed overlay that lets clicks pass through", () => {
+    // HL-06: standardmäßig aus — oben links liegt das Brüstungs-Panel.
     const el = node();
     expect(el).not.toBeNull();
-    expect(el?.hidden).toBe(false);
+    expect(el?.hidden).toBe(true);
     const style = getComputedStyle(el as HTMLElement);
     expect(style.position).toBe("fixed");
     expect(style.pointerEvents).toBe("none"); // Canvas-Klick (Pointer-Lock) bleibt möglich
   });
 
   it("renders the values it is handed", () => {
+    pressF3();
     overlay.update(sampleData);
     const text = node()?.textContent ?? "";
     expect(text).toContain("tick    123");
@@ -78,6 +81,11 @@ describe("debug overlay", () => {
   });
 
   it("toggles with F3 and stops updating while hidden", () => {
+    overlay.update(sampleData);
+    expect(node()?.textContent).not.toContain("123"); // aus: No-op
+
+    pressF3();
+    expect(node()?.hidden).toBe(false);
     overlay.update(sampleData);
     expect(node()?.textContent).toContain("tick    123");
 

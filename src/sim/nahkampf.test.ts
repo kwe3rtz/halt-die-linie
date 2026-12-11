@@ -331,9 +331,7 @@ describe("Rückstoß und Nav", () => {
     };
     const nav = {
       graph,
-      verloren: new Set<string>(),
-      frontZiel: "front-x",
-      grabenZiel: "front-x",
+      zielFuer: () => "front-x",
       reinfKnoten: "",
     };
     const spieler = { x: 0, y: 0, z: -20 }; // weit weg: Wegpunkt-Folgen
