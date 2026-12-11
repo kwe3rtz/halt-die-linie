@@ -17,7 +17,7 @@ const base: HudData = {
     phase: "welle",
     verbleibend: 3,
   },
-  nachschub: 0,
+  sold: 0,
   ereignisse: [],
 };
 
@@ -66,18 +66,19 @@ describe("hud", () => {
     expect(Number(cs.zIndex)).toBeLessThan(2147483647); // Debug-Overlay liegt drüber
   });
 
-  it("zeigt HP, Munition, Welle und Nachschub", () => {
+  it("zeigt HP, Munition, Welle und Sold", () => {
     hud.update({
       ...base,
       hp: 60,
-      nachschub: 15,
+      sold: 15,
       wave: { ...base.wave, welle: 2 },
     });
     expect(q(".hdl-hud__hp")?.textContent).toContain("60 / 100");
     expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 / 45");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Etappe 1");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Welle 2/4");
-    expect(q(".hdl-hud__wave")?.textContent).toContain("Nachschub 15");
+    expect(q(".hdl-hud__wave")?.textContent).toContain("Sold 15");
+    expect(q(".hdl-hud__wave")?.textContent).not.toContain("Nachschub");
   });
 
   it("blendet 'Nachladen…' nur während des Reloads ein", () => {
@@ -123,15 +124,32 @@ describe("hud", () => {
     expect(q(".hdl-hud__banner-titel")?.textContent).toBe("Die Welle bricht");
     expect(q(".hdl-hud__banner-sub")?.textContent).toBe("Etappe 1 gehalten");
 
-    // Folgeframe ohne Ereignis: Banner bleibt, solange der Einsatz gehalten ist.
+    // Folgeframe ohne Ereignis: Banner bleibt, solange der Einsatz im Stopp ist.
+    const einsatz = {
+      phase: "stopp" as const,
+      etappe: 1,
+      einsatzSold: 40,
+      etappenSold: 40,
+      gehalten: 1,
+      atempause: { vorher: 64, nachher: 94 },
+      uebergangRest: 0,
+    };
     hud.update({
       ...base,
       wave: { ...base.wave, welle: 4, phase: "gebrochen", verbleibend: 0 },
-      einsatz: { phase: "gehalten" },
+      einsatz,
       ereignisse: [],
     });
     expect(banner()?.hidden).toBe(false);
     expect(q(".hdl-hud__wave-rest")?.hidden).toBe(true);
+
+    // Nach dem Vorrücken (Übergang) ist das Banner weg.
+    hud.update({
+      ...base,
+      einsatz: { ...einsatz, phase: "uebergang", atempause: null },
+      ereignisse: [],
+    });
+    expect(banner()?.hidden).toBe(true);
   });
 
   it("zeigt den Depot-Hinweis nur, wenn ein Munitionsdepot in Reichweite ist (AP5-02)", () => {

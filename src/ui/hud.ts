@@ -11,8 +11,9 @@ export interface HudData {
   respawnRest: number;
   weapon: { imLauf: number; reserve: number; reloading: boolean };
   wave: SimState["wave"];
-  nachschub: number;
-  /** Einsatz der Etappe (HL-05); „gehalten“ hält das Banner sichtbar. Optional. */
+  /** Sold des Einsatzes (HL-08, design.md §14). */
+  sold: number;
+  /** Einsatz (HL-08); Phase `stopp` hält das Banner sichtbar. Optional. */
   einsatz?: SimState["einsatz"];
   /**
    * Sim-Ereignisse aller Ticks des aktuellen Frames (HL-03) — Signal für die
@@ -216,12 +217,12 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   ammoDepot.hidden = true;
   ammoPanel.append(ammoCount, ammoReload, ammoDepot);
 
-  // Welle + Nachschub
+  // Welle + Sold
   const wavePanel = el("div", "hdl-hud__panel hdl-hud__wave");
   const waveText = el("div", "hdl-hud__wave-titel");
   const restText = el("div", "hdl-hud__wave-rest");
-  const nachschubText = el("div");
-  wavePanel.append(waveText, restText, nachschubText);
+  const soldText = el("div");
+  wavePanel.append(waveText, restText, soldText);
 
   // Brüstung (HL-06): vier Balken West → Ost (Nische 1–4).
   const bruestungPanel = el("div", "hdl-hud__panel hdl-hud__bruestung");
@@ -244,7 +245,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   flickenBar.append(flickenFuellung);
   flickenPanel.append(flickenText, flickenBar);
 
-  // Banner „Die Welle bricht“: bleibt stehen, bis der Einsatz nicht mehr „gehalten“ ist.
+  // Banner „Die Welle bricht“: bleibt stehen, bis der Einsatz den Stopp verlässt.
   const banner = el("div", "hdl-hud__banner");
   banner.hidden = true;
   const bannerTitel = el("div", "hdl-hud__banner-titel");
@@ -363,11 +364,11 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       const gebrochen = w.phase === "gebrochen";
       restText.hidden = w.phase === "aufbau" || gebrochen;
       restText.textContent = `noch ${w.verbleibend}`;
-      nachschubText.textContent = `Nachschub ${data.nachschub}`;
+      soldText.textContent = `Sold ${data.sold}`;
 
       const bricht =
         data.ereignisse.some((e) => e.art === "welleBricht") ||
-        data.einsatz?.phase === "gehalten";
+        data.einsatz?.phase === "stopp";
       banner.hidden = !bricht;
       if (bricht) {
         bannerSub.textContent = `Etappe ${w.etappe} gehalten`;

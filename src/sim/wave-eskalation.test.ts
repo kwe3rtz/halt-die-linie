@@ -6,7 +6,7 @@
 //     Watchdog-Eingriff — und die Tempo-/Spur-Streuung zieht die Kette hörbar
 //     auseinander (Gegenprobe ohne Streuung: enge Formation).
 //  2. Eine ganze Etappe 1 (Seed 1 wie `main.ts`, idealisierter Schütze)
-//     liefert die Wellen 3 · 4 · 7 · 10, nur Schlurfer, und endet `gehalten`,
+//     liefert die Wellen 3 · 4 · 7 · 10, nur Schlurfer, und endet im `stopp`,
 //     ohne dass ein Gegner irgendwo hängen bleibt (0 Watchdog-Despawns).
 import { describe, expect, it } from "vitest";
 import { createCollisionWorld, sichtlinie } from "./collision";
@@ -187,7 +187,7 @@ describe("Etappe 1 headless mit idealisiertem Schützen (Seed 1, HL-05)", () => 
   // (Kadenz 50/min plus Zielen), lädt bei leerem Magazin nach — ein
   // kompetenter, aber unbeweglicher Spieler. Kein Respawn: fällt er, endet
   // der Lauf `gefallen`.
-  it("liefert die Wellen 3·4·7·10 (nur Schlurfer), kein Watchdog-Despawn, endet gehalten", () => {
+  it("liefert die Wellen 3·4·7·10 (nur Schlurfer), kein Watchdog-Despawn, endet im Stopp", () => {
     const world = createCollisionWorld(sektorGreybox);
     const sim = createSim(1, sektorGreybox, { waves: true });
     const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -220,7 +220,7 @@ describe("Etappe 1 headless mit idealisiertem Schützen (Seed 1, HL-05)", () => 
           g.tot = true;
         }
       }
-      if (s.einsatz.phase !== "laeuft") break;
+      if (s.einsatz.phase !== "etappe") break;
       if (tick === 120) {
         // Auf der Feuertritt-Bank (−0,80) an der Brustwehr angekommen.
         expect(s.player.pos.y).toBeCloseTo(-0.8, 1);
@@ -272,7 +272,7 @@ describe("Etappe 1 headless mit idealisiertem Schützen (Seed 1, HL-05)", () => 
     }
 
     const s = sim.getState();
-    expect(s.einsatz.phase).toBe("gehalten");
+    expect(s.einsatz.phase).toBe("stopp");
     expect(s.wave.phase).toBe("gebrochen");
     expect(s.wave.verbleibend).toBe(0);
     expect(t).toBeLessThan(6 * 60); // Etappenlänge in Sekunden

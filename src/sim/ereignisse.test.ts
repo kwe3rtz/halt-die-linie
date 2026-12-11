@@ -140,7 +140,7 @@ describe("Sim-Ereignisse", () => {
       kopf: true,
       nahkampf: false,
     });
-    expect(s.getState().nachschub).toBe(5);
+    expect(s.getState().einsatz.einsatzSold).toBe(2);
   });
 
   it("körpertreffer auf Schlurfer tötet nicht", () => {
@@ -190,12 +190,16 @@ describe("Sim-Ereignisse", () => {
     a.tick(zielen(a, 1, KOERPER), DT);
     const killA = a.getState().ereignisse.find((x) => x.art === "kill");
     expect(killA).toMatchObject({ art: "kill", gegnerId: 1, kopf: false });
+    // Kill-Sold (HL-08): Körper 1.
+    expect(a.getState().einsatz.einsatzSold).toBe(1);
 
     // Schlurfer per Kopftreffer: Kill mit Kopf.
     const b = sim([{ defId: "schlurfer", z: 12 }]);
     b.tick(zielen(b, 1, KOPF), DT);
     const killB = b.getState().ereignisse.find((x) => x.art === "kill");
     expect(killB).toMatchObject({ art: "kill", gegnerId: 1, kopf: true });
+    // Kill-Sold (HL-08): Kopf 2.
+    expect(b.getState().einsatz.einsatzSold).toBe(2);
   });
 
   it("brocken überlebt kopftreffer", () => {

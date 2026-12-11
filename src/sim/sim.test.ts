@@ -312,11 +312,11 @@ describe("first-person controller — enemies", () => {
     expect(s.enemies[0]?.zustand).toBe("angriff");
   });
 
-  it("Raycast-Feuer tötet den Gegner, er verschwindet, Nachschub steigt", () => {
+  it("Raycast-Feuer tötet den Gegner, er verschwindet, Sold steigt", () => {
     const sim = createSim(1, testWorld, {
       enemies: [{ defId: "schlurfer", pos: { x: 0, y: 0, z: 4 } }],
     });
-    expect(sim.getState().nachschub).toBe(0);
+    expect(sim.getState().einsatz.einsatzSold).toBe(0);
 
     // langgewehr basisSchaden 85 -> 2 Treffer töten (hp 100)
     for (let k = 0; k < 4; k += 1) {
@@ -328,7 +328,7 @@ describe("first-person controller — enemies", () => {
     for (let i = 0; i < 200; i += 1) sim.tick(command(), DT);
     const s = sim.getState();
     expect(s.enemies.length).toBe(0);
-    expect(s.nachschub).toBeGreaterThan(0);
+    expect(s.einsatz.einsatzSold).toBeGreaterThan(0);
   });
 
   it("mehrere Gegner werden verwaltet (kein Hardcode auf 1)", () => {
@@ -470,8 +470,10 @@ describe("golden replay", () => {
     expect(s.wave.verbleibend).toBe(24);
     expect(s.enemies.length).toBe(1);
     expect(s.enemies.map((e) => e.defId)).toEqual(["schlurfer"]);
-    expect(s.nachschub).toBe(0);
-    expect(s.einsatz.phase).toBe("laeuft");
+    // HL-08: nur umbenannt, Verhalten gleich (`nachschub` → Einsatz-Sold,
+    // Phase `laeuft` → `etappe`).
+    expect(s.einsatz.einsatzSold).toBe(0);
+    expect(s.einsatz.phase).toBe("etappe");
   });
 });
 
@@ -569,7 +571,9 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     expect(s.player.pos.z).toBeCloseTo(17.3631, 3);
     expect(s.wave.welle).toBe(1);
     expect(s.wave.verbleibend).toBe(24); // ganze Etappe: 3 lebend + 21 ausstehend
-    expect(s.nachschub).toBe(0);
+    // HL-08: nur umbenannt, Verhalten gleich (`nachschub` → Einsatz-Sold,
+    // Phase `laeuft` → `etappe`).
+    expect(s.einsatz.einsatzSold).toBe(0);
 
     expect(s.enemies.length).toBe(3);
     const nach = [...s.enemies].sort((a, b) => a.id - b.id);
@@ -591,7 +595,7 @@ describe("golden replay — Sektor-Nav-Graph", () => {
       { id: "nische-3", hp: 300, maxHp: 300, offen: false },
       { id: "nische-4", hp: 300, maxHp: 300, offen: false },
     ]);
-    expect(s.einsatz.phase).toBe("laeuft");
+    expect(s.einsatz.phase).toBe("etappe");
   });
 });
 
@@ -692,5 +696,98 @@ describe("Brüstung in der Sim (HL-06)", () => {
     sim.spawnEnemy("schlurfer", { x: 0, y: 0, z: 10 });
     expect(sim.getState().bruestung).toEqual([]);
     expect(sim.getState().enemies[0]?.nische).toBe(-1);
+  });
+});
+
+describe("Einsatz in der Sim (HL-08)", () => {
+  it("welle bricht → stopp mit Grundsold und Atempause", () => {
+    const sim = createSim(1, testWorld);
+    sim.applyDamage(36);
+    sim._brichWelle();
+    sim.tick(command(), DT);
+    const s = sim.getState();
+    expect(s.einsatz.phase).toBe("stopp");
+    expect(s.einsatz.einsatzSold).toBe(40);
+    expect(s.einsatz.etappenSold).toBe(40);
+    expect(s.einsatz.gehalten).toBe(1);
+    expect(s.player.hp).toBe(94);
+    expect(s.einsatz.atempause).toEqual({ vorher: 64, nachher: 94 });
+  });
+
+  it("_brichWelle tötet die Lebenden ohne Sold und ohne Ereignis", () => {
+    const sim = createSim(1, testWorld, {
+      waves: true,
+      enemies: [{ defId: "schlurfer", pos: { x: 0, y: 0, z: 3 } }],
+    });
+    sim._brichWelle();
+    const s = sim.getState();
+    expect(s.wave.phase).toBe("gebrochen");
+    expect(s.wave.welle).toBe(4);
+    expect(s.wave.verbleibend).toBe(0);
+    expect(s.enemies.every((e) => e.zustand === "tot")).toBe(true);
+    expect(s.ereignisse).toEqual([]);
+    sim.tick(command(), DT);
+    expect(sim.getState().einsatz.einsatzSold).toBe(40);
+  });
+
+  it("im stopp steht die Sim still", () => {
+    const sim = createSim(1, testWorld);
+    sim._brichWelle();
+    sim.tick(command(), DT);
+    const vorher = sim.getState();
+    expect(vorher.einsatz.phase).toBe("stopp");
+    for (let i = 0; i < 120; i += 1) {
+      sim.tick(
+        command({
+          move: { x: 1, y: 1 },
+          look: { dx: 10, dy: 3 },
+          fire: i % 2 === 0,
+          jump: true,
+        }),
+        DT,
+      );
+      expect(sim.getState().ereignisse).toEqual([]);
+    }
+    const s = sim.getState();
+    expect(s.tick).toBe(vorher.tick + 120);
+    expect(s.player.pos).toEqual(vorher.player.pos);
+    expect(s.player.yaw).toBe(vorher.player.yaw);
+    expect(s.player.weapon).toEqual(vorher.player.weapon);
+    expect(s.einsatz).toEqual(vorher.einsatz);
+  });
+
+  it("keine Selbstheilung während der Etappe", () => {
+    const sim = createSim(1, testWorld);
+    sim.applyDamage(36);
+    for (let i = 0; i < 60 * 60; i += 1) sim.tick(command(), DT);
+    const s = sim.getState();
+    expect(s.einsatz.phase).toBe("etappe");
+    expect(s.player.hp).toBe(64);
+  });
+
+  it("heimkehren: am Stopp der volle Sold, in der Etappe wirft es", () => {
+    const sim = createSim(1, testWorld);
+    expect(() => sim.heimkehren()).toThrow();
+    sim._brichWelle();
+    sim.tick(command(), DT);
+    expect(sim.heimkehren()).toEqual({
+      etappe: 1,
+      einsatzSold: 40,
+      gehalten: 1,
+    });
+  });
+
+  it("tod → gefallen, die Sim läuft weiter", () => {
+    const sim = createSim(1, testWorld);
+    sim.applyDamage(1000);
+    sim.tick(command(), DT);
+    expect(sim.getState().einsatz.phase).toBe("gefallen");
+    sim.tick(command(), DT);
+    expect(sim.getState().tick).toBe(2);
+    expect(sim.heimkehren()).toEqual({
+      etappe: 1,
+      einsatzSold: 0,
+      gehalten: 0,
+    });
   });
 });

@@ -99,7 +99,6 @@ export interface GegnerStreuung {
 export const ENEMY_RADIUS = 0.35;
 export const ENEMY_HEIGHT = 1.8;
 export const NAHKAMPF_REICHWEITE = 1.6;
-export const NACHSCHUB_PRO_KILL = 5;
 
 /** m/s bei `EnemyDef.tempo = 1` (Platzhalter); Klassen skalieren darauf. */
 export const BASIS_TEMPO = 2.6;

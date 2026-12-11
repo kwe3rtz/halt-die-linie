@@ -77,7 +77,7 @@ function starteSektor(el: HTMLCanvasElement): void {
       respawnRest: state.player.respawnRest,
       weapon: state.player.weapon,
       wave: state.wave,
-      nachschub: state.nachschub,
+      sold: state.einsatz.einsatzSold,
       einsatz: state.einsatz,
       ereignisse,
       depotInReichweite: state.player.depotInReichweite,

@@ -346,7 +346,15 @@ describe("Etappe in der Sim (HL-05)", () => {
       phase: "aufbau",
       verbleibend: 24,
     });
-    expect(s.einsatz).toEqual({ phase: "laeuft" });
+    expect(s.einsatz).toEqual({
+      phase: "etappe",
+      etappe: 1,
+      einsatzSold: 0,
+      etappenSold: 0,
+      gehalten: 0,
+      atempause: null,
+      uebergangRest: 0,
+    });
     for (let i = 0; i < (ETAPPE_AUFBAU_S + 0.5) * 60; i += 1)
       sim.tick(leer(), DT);
     s = sim.getState();
@@ -368,10 +376,10 @@ describe("Etappe in der Sim (HL-05)", () => {
       expect(s.wave.verbleibend).toBeLessThanOrEqual(vorher);
       vorher = s.wave.verbleibend;
       gesehen.add(vorher);
-      if (s.einsatz.phase !== "laeuft") break;
+      if (s.einsatz.phase !== "etappe") break;
       toeteAlle(sim);
     }
-    expect(sim.getState().einsatz.phase).toBe("gehalten");
+    expect(sim.getState().einsatz.phase).toBe("stopp");
     expect(sim.getState().wave.verbleibend).toBe(0);
     expect(gesehen.has(23)).toBe(true);
   });
@@ -416,7 +424,7 @@ describe("Etappe in der Sim (HL-05)", () => {
     expect(s.einsatz.phase).toBe("gefallen");
   });
 
-  it("Review Focus 5: Leichen nach welleBricht stören nicht; nach „gehalten“ spawnt nichts mehr", () => {
+  it("Review Focus 5: Leichen nach welleBricht stören nicht; nach dem Stopp spawnt nichts mehr", () => {
     const sim = createSim(2, flach, { waves: true });
     const brueche: SimEreignis[] = [];
     let leichenBeimBruch = 0;
@@ -424,13 +432,13 @@ describe("Etappe in der Sim (HL-05)", () => {
       sim.tick(leer(), DT);
       const s = sim.getState();
       brueche.push(...s.ereignisse.filter((e) => e.art === "welleBricht"));
-      if (s.einsatz.phase === "gehalten") {
+      if (s.einsatz.phase === "stopp") {
         leichenBeimBruch = s.enemies.filter((e) => e.zustand === "tot").length;
         break;
       }
       toeteAlle(sim);
     }
-    expect(sim.getState().einsatz.phase).toBe("gehalten");
+    expect(sim.getState().einsatz.phase).toBe("stopp");
     expect(sim.getState().wave.phase).toBe("gebrochen");
     expect(sim.getState().wave.verbleibend).toBe(0);
     expect(brueche).toEqual([{ art: "welleBricht", etappe: 1 }]);
@@ -445,6 +453,6 @@ describe("Etappe in der Sim (HL-05)", () => {
       ).toBe(false);
     }
     expect(sim.getState().enemies.every((e) => e.id <= id)).toBe(true);
-    expect(sim.getState().einsatz.phase).toBe("gehalten");
+    expect(sim.getState().einsatz.phase).toBe("stopp");
   });
 });
