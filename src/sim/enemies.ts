@@ -15,7 +15,8 @@ import type { EnemyDef } from "../data/schema";
 import { LEICHE_LIEGEZEIT_S } from "../data/treffer";
 import { WUCHT_DAUER_S } from "../data/waffen";
 
-export type EnemyZustand = "anmarsch" | "angriff" | "tot";
+export type EnemyZustand =
+  "anmarsch" | "angriff" | "an_bruestung" | "klettern" | "im_graben" | "tot";
 
 export interface EnemyEntity {
   id: number;

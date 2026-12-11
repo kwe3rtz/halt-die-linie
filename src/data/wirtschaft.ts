@@ -39,3 +39,20 @@ export const MISCHUNG: readonly {
 
 /** Debug-Schalter `?etappe=N`: höchste Start-Etappe (Etappe 99 = 612 Gegner). */
 export const MAX_START_ETAPPE = 99;
+
+// --- Brüstung (design.md §5) -------------------------------------------------
+
+/** Haltepunkte eines Brüstungs-Segments (vor Etappen-Faktor). */
+export const BRUESTUNG_SEGMENT_HP = 300;
+/** Schaden je Toter am Segment und Sekunde. */
+export const BRUESTUNG_SCHADEN_PRO_S = 20;
+/** Dauer des Hineinkletterns über eine offene Brüstung. */
+export const KLETTERN_S = 1.5;
+/** Höchstabstand des Spielers zur Brüstungslinie, um zu flicken. */
+export const BRUESTUNG_SPIELER_ABSTAND_M = 1.6;
+/** Sekunden je Flick-Lage (E halten). */
+export const FLICKEN_INTERVALL_S = 1.2;
+/** Haltepunkte je Flick-Lage. */
+export const FLICKEN_HP = 60;
+/** Setzung: ein Toter in diesem Radius (m) um den Spieler stoppt das Flicken. */
+export const FLICKEN_DRUCK_RADIUS_M = 4;

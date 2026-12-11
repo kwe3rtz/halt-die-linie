@@ -755,6 +755,14 @@ const NISCHEN: NischeDef[] = NISCHEN_X.map((x, i) => ({
   },
   // Feldseitig 1 m vor der Brustwehr-Außenkante, mittig vor der Nische.
   kletterPunkt: { x, y: AUF_FELD, z: BW_Z0 + BW_DICKE + 1.0 },
+  // Vorläufig (Task 2 setzt die echten Werte): Angriffslinie feldseitig am Fuß.
+  angriffsLinie: {
+    a: { x: x - BRUESTUNG_HALB, y: AUF_FELD, z: BW_Z0 + BW_DICKE },
+    b: { x: x + BRUESTUNG_HALB, y: AUF_FELD, z: BW_Z0 + BW_DICKE },
+  },
+  landePunkt: { x, y: FEUERTRITT_OBERKANTE, z: BW_Z0 - 0.5 },
+  vorKnoten: "",
+  grabenKnoten: "",
 }));
 
 export const abschnitt: AbschnittDef = {

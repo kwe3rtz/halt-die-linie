@@ -79,7 +79,10 @@ export function klangFuer(
       return e.welle === 1 ? { klang: "pfiff" } : null;
     case "welleBricht":
       return { klang: "signalhorn" };
+    // Brüstung (HL-06): Klänge kommen mit der Render-/Audio-Aufgabe.
     case "kill":
+    case "segmentOffen":
+    case "segmentGeflickt":
       return null;
     // Spaten (HL-04): jeder Schlag rauscht durch die Luft, ein überlebender
     // Gegner bekommt den dumpfen Wucht-Ton dazu.

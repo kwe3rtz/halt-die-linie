@@ -153,12 +153,25 @@ export interface SektorMeta {
  * Eine Feuernische des Grabenabschnitts (HL-02, design.md §5). Vor jeder Nische
  * liegt ein Segment der Brüstung (die Barrikade aus HL-06).
  */
+export interface Linie {
+  a: Vec3;
+  b: Vec3;
+}
+
 export interface NischeDef {
   id: string;
-  /** Brüstung vor der Nische: Strecke auf der Brustwehr-Krone, quer zum Graben. */
-  bruestungsLinie: { a: Vec3; b: Vec3 };
-  /** Feldseitig vor der Brüstung: hier stehen die Toten und klettern hinein. */
+  /** Innenkante der Brustwehr, y = Krone. */
+  bruestungsLinie: Linie;
+  /** Feldseitig, Fußhöhe: hier stehen die Toten. */
+  angriffsLinie: Linie;
+  /** 1 m vor der Außenkante, mittig (= Lage des `vorKnoten`). */
   kletterPunkt: Vec3;
+  /** Auf dem Feuertritt der Nische, mittig. */
+  landePunkt: Vec3;
+  /** Nav-Knoten im Feld vor der Nische. */
+  vorKnoten: string;
+  /** Nav-Knoten in der Nische. */
+  grabenKnoten: string;
 }
 
 /**
