@@ -49,6 +49,11 @@ export interface EnemyEntity {
   nische: number;
   /** Schon über die Brüstung in den Graben geklettert (HL-06, Task 3). */
   drinnen: boolean;
+  /**
+   * Nachzügler aus dem Übergang (HL-08): der Watchdog zählt keinen Stillstand
+   * und versetzt ihn nie (er bliebe sonst nicht im Graben).
+   */
+  nachzuegler: boolean;
   /** Sekunden Klettern, die noch fehlen (HL-06); > 0 nur in `"klettern"`. */
   kletterRest: number;
   /** Startpunkt der Kletterbahn (Fußpunkt beim Beginn des Kletterns). */
@@ -224,6 +229,7 @@ export function spawnEnemy(
     letzterTreffer: -1,
     nische,
     drinnen: false,
+    nachzuegler: false,
     kletterRest: 0,
     kletterVon: { x: pos.x, y: pos.y, z: pos.z },
     ziel: "",
@@ -841,7 +847,9 @@ export function updateEnemies(
       vorBruestung &&
       abstandZurLinie(moved.pos, nischeDef.angriffsLinie) <= WARTE_ABSTAND_M;
     const laeuft = e.zustand === "anmarsch" || e.zustand === "im_graben";
-    if (nav && laeuft && !wartet) {
+    // HL-08: Ein Nachzügler zählt keinen Stillstand — so greift `loeseFest`
+    // nie, und er wird nicht nach draußen versetzt.
+    if (nav && laeuft && !wartet && !e.nachzuegler) {
       const soll = BASIS_TEMPO * e.def.tempo * e.tempoFaktor * dt;
       const ist = Math.hypot(moved.pos.x - e.pos.x, moved.pos.z - e.pos.z);
       e.stillstand = ist < FEST_MIN_FORTSCHRITT * soll ? e.stillstand + dt : 0;

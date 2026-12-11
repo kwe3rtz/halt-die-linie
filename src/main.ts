@@ -2,7 +2,7 @@
 // + Audio (AP4-05) + Pause-Menü mit Einstellungen (#38). Kompass und Lagekarte
 // sind geparkt (HL-01).
 // Die Sektor-Daten sind die eine Quelle für Sim-Collider und Render-Meshes.
-import { sektorGreybox } from "./data/sektor";
+import { abschnitt, sektorGreybox } from "./data/sektor";
 import { createInput } from "./input";
 import { createLoop } from "./loop";
 import { createRenderer } from "./render";
@@ -41,6 +41,7 @@ function starteSektor(el: HTMLCanvasElement): void {
     waves: true,
     etappe: startEtappe(params),
     weapon: startwaffe(params),
+    abschnitt,
   });
   const renderer = createRenderer(el, sektorGreybox, sektorGreybox.meta);
   const input = createInput(el);

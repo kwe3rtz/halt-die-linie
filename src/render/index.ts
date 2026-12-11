@@ -27,7 +27,8 @@ import { PITCH_LIMIT, zoneAt } from "../sim";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
-import { NACHT, type Rgb } from "./nachtlicht";
+import { NACHT, nebelEndeFuer, type Rgb } from "./nachtlicht";
+import { LICHTSTIMMUNGEN } from "../data/sektor";
 import { erzeugeSpielerKamera, richteKamera } from "./kamera";
 import { sichtfeldRad } from "./sichtfeld";
 import {
@@ -763,6 +764,83 @@ export function createRenderer(
     });
   };
 
+  // Neu gewürfelter Abschnitt (HL-08): Requisiten als einfache Greybox-Meshes
+  // ohne Kollider, dazu die Lichtstimmung. Neu gebaut nur, wenn die Sim eine
+  // neue Wurf-Referenz liefert (beim Vorrücken).
+  const holzMat = oberflaecheMat.get("holz") ?? parapetMat;
+  const fassMat = oberflaecheMat.get("wellblech") ?? grenzeMat;
+  const drahtMat = flachMat("drahtrolle", 0.2, 0.2, 0.21);
+  let requisitMeshes: Mesh[] = [];
+  let letzterWurf: Readonly<SimState>["abschnitt"] | undefined = undefined;
+  const syncAbschnitt = (wurf: Readonly<SimState>["abschnitt"]): void => {
+    if (wurf === letzterWurf) {
+      return;
+    }
+    letzterWurf = wurf;
+    for (const m of requisitMeshes) {
+      m.dispose();
+    }
+    requisitMeshes = [];
+    if (wurf === null) {
+      return;
+    }
+    wurf.requisiten.forEach((r, i) => {
+      // Die Platz-Marker liegen 0,2 m über dem Boden (wie die Munitionskiste).
+      const boden = r.pos.y - 0.2;
+      let mesh: Mesh;
+      let hoehe: number;
+      switch (r.art) {
+        case "kiste":
+          hoehe = 0.8;
+          mesh = MeshBuilder.CreateBox(`requisit_${i}`, { size: 0.8 }, scene);
+          mesh.material = holzMat;
+          break;
+        case "fass":
+          hoehe = 0.9;
+          mesh = MeshBuilder.CreateCylinder(
+            `requisit_${i}`,
+            { diameter: 0.6, height: 0.9, tessellation: 12 },
+            scene,
+          );
+          mesh.material = fassMat;
+          break;
+        case "sandsaecke":
+          hoehe = 0.4;
+          mesh = MeshBuilder.CreateBox(
+            `requisit_${i}`,
+            { width: 1.2, height: 0.4, depth: 0.6 },
+            scene,
+          );
+          mesh.material = sackMat;
+          break;
+        case "drahtrolle":
+          hoehe = 0.9;
+          mesh = MeshBuilder.CreateTorus(
+            `requisit_${i}`,
+            { diameter: 0.9, thickness: 0.06, tessellation: 16 },
+            scene,
+          );
+          // Aufrecht stehende Rolle.
+          mesh.rotation.x = Math.PI / 2;
+          mesh.material = drahtMat;
+          break;
+      }
+      mesh.position.set(r.pos.x, boden + hoehe / 2, r.pos.z);
+      // Feste, nur optische Drehung je Platz — kein Zufall im Renderer.
+      mesh.rotation.y = i * 1.3;
+      mesh.isPickable = false;
+      mesh.renderingGroupId = GROUP_WORLD;
+      requisitMeshes.push(mesh);
+    });
+    const licht =
+      LICHTSTIMMUNGEN.find((l) => l.id === wurf.licht) ?? LICHTSTIMMUNGEN[0];
+    if (licht) {
+      sky.intensity = NACHT.himmelIntensitaet * licht.himmel;
+      sun.intensity = NACHT.mondIntensitaet * licht.mond;
+      scene.fogEnd = nebelEndeFuer(licht);
+    }
+  };
+
   // --- Lesbarkeit: Linien-Schilder, Zonen-Tore, Instand-Marker, Nacht-Lichter -
   const leitMeshes: Mesh[] = [];
   const leitMats: StandardMaterial[] = [];
@@ -974,6 +1052,7 @@ export function createRenderer(
 
       syncEnemies(state.enemies, now);
       syncBruestung(state.bruestung);
+      syncAbschnitt(state.abschnitt);
 
       // Schadens-Flash / Tod-Abdunkeln.
       const hp = state.player.hp;
@@ -1025,6 +1104,11 @@ export function createRenderer(
       }
       segmentVisuals.length = 0;
       kegelMat?.dispose();
+      for (const m of requisitMeshes) {
+        m.dispose();
+      }
+      requisitMeshes = [];
+      drahtMat.dispose();
       for (const m of leitMeshes) {
         m.dispose();
       }

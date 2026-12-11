@@ -452,6 +452,52 @@ describe("enemies — Stuck-Watchdog (AP4-06)", () => {
     expect(relokiert?.drinnen).toBe(false);
   });
 
+  it("nachzügler: Watchdog zählt keinen Stillstand und versetzt nie", () => {
+    // Dieselbe Sackgasse wie oben: ein normaler Gegner würde nach 4 s neu
+    // planen, nach weiteren 4 s versetzt und danach entfernt (HL-08).
+    const g: NavGraph = {
+      knoten: graph.knoten.filter((k) => k.id !== "seite"),
+      kanten: [
+        { von: "n1", nach: "front-x", offen: true },
+        { von: "reinforcement-x", nach: "front-x", offen: true },
+      ],
+    };
+    const e0 = spawnEnemy(schlurfer, 5, { x: 0, y: 0, z: 19 }, 1, -1);
+    e0.drinnen = true;
+    e0.nachzuegler = true;
+    let list = [e0];
+    const despawned: number[] = [];
+    const nav = {
+      graph: g,
+      zielFuer: () => "front-x",
+      reinfKnoten: ZIELE.reinfKnoten,
+      onDespawn: (e: EnemyEntity) => despawned.push(e.id),
+    };
+    let vorher = { ...e0.pos };
+    for (let i = 0; i < 60 * 30; i += 1) {
+      list = updateEnemies(
+        list,
+        wandWorld,
+        spielerWeit,
+        true,
+        () => undefined,
+        DT,
+        nav,
+      );
+      const e = list[0];
+      expect(e).toBeDefined();
+      if (!e) break;
+      expect(e.stillstand).toBe(0);
+      expect(e.festVersuche).toBe(0);
+      expect(e.drinnen).toBe(true);
+      expect(Math.hypot(e.pos.x - vorher.x, e.pos.z - vorher.z)).toBeLessThan(
+        1,
+      );
+      vorher = { ...e.pos };
+    }
+    expect(despawned).toEqual([]);
+  });
+
   it("ein normal marschierender Gegner löst den Watchdog nie aus", () => {
     let list = [spawnEnemy(schlurfer, 1, { x: 8, y: 0, z: 30 }, 1, 0)];
     const nav = { graph, ...ZIELE };

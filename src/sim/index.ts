@@ -46,11 +46,19 @@ import {
   type EnemyZustand,
   type NavKontext,
 } from "./enemies";
-import type { FrontLinie, NavGraph, NischeDef, SektorData } from "./sektor";
+import type {
+  AbschnittDef,
+  FrontLinie,
+  NavGraph,
+  NischeDef,
+  SektorData,
+} from "./sektor";
+import { wuerfleAbschnitt, type AbschnittWurf } from "./abschnitt-wurf";
 import { naechstesDepot, pruefeSektorMeta, DEPOT_REICHWEITE } from "./sektor";
 import {
   createBruestung,
   flicke,
+  fuelleBruestung,
   istUnterDruck,
   segmentAmSpieler,
   type DruckGegner,
@@ -62,6 +70,7 @@ import {
   heimkehren,
   schreibeKillGut,
   updateEinsatz,
+  vorruecken,
   type EinsatzPhase,
   type EinsatzStand,
   type EinsatzState,
@@ -70,6 +79,7 @@ import { gegnerDefs } from "../data/gegner";
 import {
   ausstehend,
   createEtappenWellen,
+  hpFaktor,
   updateWave,
   WELLEN_ANZAHL,
   type WavePhase,
@@ -98,7 +108,9 @@ export type {
   NavGraph,
   NischeDef,
   Linie,
+  AbschnittDef,
 } from "./sektor";
+export type { AbschnittWurf } from "./abschnitt-wurf";
 export { zoneAt, inBoundsXZ } from "./sektor";
 export { kuerzesterPfad, naechsterKnoten } from "./navgraph";
 export type { EinsatzPhase, EinsatzStand } from "./einsatz";
@@ -188,8 +200,17 @@ export interface SimState {
     uebergangRest: number;
   };
   /**
+   * Der gewürfelte Abschnitt (HL-08): Requisiten, Fundstellen, Lichtstimmung.
+   * Tief eingefroren und dieselbe Referenz, bis beim Vorrücken neu gewürfelt
+   * wird (der Renderer baut nur bei neuer Referenz um). `null` ohne
+   * `options.abschnitt`.
+   */
+  abschnitt: AbschnittWurf | null;
+  /**
    * Ereignisse des letzten Ticks (HL-03), eingefroren; leer, wenn in diesem
-   * Tick nichts passiert ist. Reihenfolge: `nachladen`/`leer`/`schuss`, dann
+   * Tick nichts passiert ist. Reihenfolge: zuerst ein vorgemerktes
+   * `uebergangStart` (HL-08, im Tick nach dem Vorrücken), dann
+   * `nachladen`/`leer`/`schuss`, dann
    * `treffer`, dann `kill`; danach der Spaten (HL-04): `schlag`, `treffer`,
    * `wucht` (Gegner überlebt) bzw. `kill`; dann `segmentOffen`, danach
    * `segmentGeflickt` (HL-06); zuletzt
@@ -213,6 +234,10 @@ export interface EnemyView {
   zielKnoten: string;
   /** Betäubt nach einem Spatenschlag (HL-04) — Render zeigt das Taumeln. */
   betaeubt: boolean;
+  /** Über die Brüstung in den Graben gekommen (HL-06) bzw. Nachzügler. */
+  drinnen: boolean;
+  /** Nachzügler aus dem Übergang (HL-08); zählt nicht in `wave.verbleibend`. */
+  nachzuegler: boolean;
 }
 
 /**
@@ -277,6 +302,12 @@ export interface Sim {
    * der Gutschrift nach der Verlustregel. In `etappe`/`uebergang` wirft es.
    */
   heimkehren: () => EinsatzStand;
+  /**
+   * Vorrücken (HL-08), nur im `stopp`, sonst ein No-op: Übergang durch den
+   * Verbindungsgraben. Leichen weg, Abschnitt neu gewürfelt, der Spieler
+   * steht am Südende des Stummels; im nächsten Tick kommt `uebergangStart`.
+   */
+  vorruecken: () => void;
   /** AP5-02-Testeingang: Reservemunition direkt setzen (≥ 0, ganzzahlig). */
   _setReserve: (menge: number) => void;
   /** HL-06-Testeingang: setzt den Spieler auf `pos` (Fußpunkt), vel 0. */
@@ -320,6 +351,20 @@ function deepFreezeEreignis(e: SimEreignis): SimEreignis {
   return Object.freeze(e);
 }
 
+/** Friert einen Abschnitts-Wurf tief ein (Snapshot-Disziplin, HL-08). */
+function friereWurfEin(w: AbschnittWurf): AbschnittWurf {
+  for (const r of w.requisiten) {
+    Object.freeze(r.pos);
+    Object.freeze(r);
+  }
+  for (const f of w.fundstellen) {
+    Object.freeze(f);
+  }
+  Object.freeze(w.requisiten);
+  Object.freeze(w.fundstellen);
+  return Object.freeze(w);
+}
+
 function pickSpawn(level: LevelData, seed: number): Vec3 {
   const points = level.spawnPoints;
   if (points.length === 0) {
@@ -342,6 +387,11 @@ export interface SimOptions {
   waves?: boolean;
   /** Etappe, mit der die Sim startet (HL-05). Standard 1. */
   etappe?: number;
+  /**
+   * Der Abschnitt (HL-08): ohne ihn kein Wurf, kein Teleport beim Vorrücken
+   * und keine Nachzügler-Plätze.
+   */
+  abschnitt?: AbschnittDef;
 }
 
 export function createSim(
@@ -375,6 +425,16 @@ export function createSim(
   // Nischen-Zuteilung (HL-06) aus einem eigenen Strom: die übrigen Ströme
   // bleiben unverschoben.
   const nischenRng = createRng((seed ^ 0x3c3c3c3c) >>> 0);
+  // HL-08: Übergang (Dauer, Nachzügler-Zahl und -Platz) und Abschnitts-Wurf
+  // aus eigenen Strömen — die übrigen bleiben unverschoben.
+  const einsatzRng = createRng((seed ^ 0x1d1d1d1d) >>> 0);
+  const abschnittRng = createRng((seed ^ 0x7e7e7e7e) >>> 0);
+  const abschnittDef: AbschnittDef | undefined = options.abschnitt;
+  let abschnittWurf: AbschnittWurf | null = abschnittDef
+    ? friereWurfEin(wuerfleAbschnitt(abschnittDef, 1, abschnittRng))
+    : null;
+  // Ereignisse, die erst im nächsten Tick gemeldet werden (`uebergangStart`).
+  let vorgemerkt: SimEreignis[] = [];
   const enemySpawnPunkte = level.enemySpawnPoints ?? level.spawnPoints;
 
   const player = {
@@ -425,6 +485,10 @@ export function createSim(
           // Draußen: der Knoten vor der eigenen Nische; drinnen (nach dem
           // Klettern, Task 3): der Knoten in der Nische.
           zielFuer: (e) => {
+            // Nachzügler (HL-08): zur Stummel-Mündung, von dort zum Spieler.
+            if (e.nachzuegler) {
+              return abschnittDef?.uebergangKnoten ?? "";
+            }
             const n = nischen[e.nische];
             if (!n) {
               return "";
@@ -481,6 +545,50 @@ export function createSim(
     spawnEnemyById(s.defId, s.pos, 1, s.nische);
   }
 
+  // Nachzügler im Übergang (HL-08): ein Schlurfer der kommenden Etappe an
+  // einem zufälligen Nachzügler-Platz, schon im Graben. Ohne Plätze No-op.
+  const spawneNachzuegler = (): void => {
+    const plaetze = abschnittDef?.nachzueglerPunkte ?? [];
+    if (plaetze.length === 0) {
+      return;
+    }
+    const pos = plaetze[einsatzRng.int(0, plaetze.length - 1)] ?? plaetze[0];
+    if (!pos) {
+      return;
+    }
+    const id = nextEnemyId;
+    spawnEnemyById("schlurfer", pos, hpFaktor(einsatzState.etappe + 1), -1);
+    const e = enemies.find((x) => x.id === id);
+    if (e) {
+      e.drinnen = true;
+      e.nachzuegler = true;
+    }
+  };
+
+  const rueckeVor = (): void => {
+    if (einsatzState.phase !== "stopp") {
+      return;
+    }
+    vorruecken(einsatzState, einsatzRng);
+    // Die Leichen der Etappe verschwinden mit dem Wechsel des Abschnitts.
+    enemies = [];
+    wellenGegner.clear();
+    if (abschnittWurf !== null && abschnittDef) {
+      abschnittWurf = friereWurfEin(
+        wuerfleAbschnitt(abschnittDef, abschnittWurf.nummer + 1, abschnittRng),
+      );
+    }
+    const ende = abschnittDef?.uebergangStrecke.at(-1);
+    if (ende) {
+      // Südende des Stummels, Blick nach Norden (y wie `spielerSpawn`).
+      player.pos = { x: ende.x, y: ende.y + 0.4, z: ende.z };
+      player.vel = { x: 0, y: 0, z: 0 };
+      player.yaw = 0;
+      player.pitch = 0;
+    }
+    vorgemerkt.push({ art: "uebergangStart", etappe: einsatzState.etappe + 1 });
+  };
+
   const step = (cmd: InputCommand, dt: number): void => {
     tickCount += 1;
     // Stopp (HL-08): die Sim steht still — nur der Tick zählt, keine
@@ -489,8 +597,10 @@ export function createSim(
       ereignisse = Object.freeze([]);
       return;
     }
-    // Frisch je Tick; Reihenfolge: nachladen/leer/schuss → treffer → kill.
-    const tickEreignisse: SimEreignis[] = [];
+    // Frisch je Tick; Reihenfolge: vorgemerkt (uebergangStart) →
+    // nachladen/leer/schuss → treffer → kill.
+    const tickEreignisse: SimEreignis[] = vorgemerkt;
+    vorgemerkt = [];
     const neu = (e: SimEreignis): void => {
       tickEreignisse.push(e);
     };
@@ -836,14 +946,21 @@ export function createSim(
       wavePhase: wave.phase,
       spielerTot: combat.tot,
       dt,
-      // Task 3 (HL-08) spawnt hier die Nachzügler im Verbindungsgraben.
-      spawneNachzuegler: () => {},
+      spawneNachzuegler,
     });
     // Cast: TS hält die Verengung vom Stopp-Return oben über den Aufruf hinweg.
     const phaseNachher = einsatzState.phase as EinsatzPhase;
     if (phaseVorher === "etappe" && phaseNachher === "stopp") {
       // Atempause beim Eintritt in den Stopp (design.md §16).
       einsatzState.atempause = atempause(combat);
+    }
+    if (phaseVorher === "uebergang" && phaseNachher === "etappe") {
+      // Etappe n+1 beginnt (HL-08): frische Wellen mit 5 s Aufbau, die
+      // Brüstung ist wieder ganz. Lebende Nachzügler bleiben und zählen nicht
+      // in `wave.verbleibend`.
+      Object.assign(wave, createEtappenWellen(einsatzState.etappe));
+      wellenGegner.clear();
+      fuelleBruestung(segmente);
     }
 
     ereignisse = Object.freeze(
@@ -886,6 +1003,8 @@ export function createSim(
             nische: e.nische,
             zielKnoten: e.ziel,
             betaeubt: e.betaeubtRest > 0,
+            drinnen: e.drinnen,
+            nachzuegler: e.nachzuegler,
           }),
         ),
       ),
@@ -920,6 +1039,7 @@ export function createSim(
             : Object.freeze({ ...einsatzState.atempause }),
         uebergangRest: einsatzState.uebergangRest,
       }),
+      abschnitt: abschnittWurf,
       ereignisse,
     });
 
@@ -954,6 +1074,7 @@ export function createSim(
       }
     },
     heimkehren: () => heimkehren(einsatzState),
+    vorruecken: rueckeVor,
     _setReserve: (menge) => {
       weapon.reserve = Math.max(0, Math.floor(menge));
     },
