@@ -1,3 +1,5 @@
+import { ANGRIFF_UEBER_BRUESTUNG_M } from "../data/wirtschaft";
+import { grabenspaten } from "../data/waffen";
 import { describe, expect, it } from "vitest";
 import {
   abstandZurLinie,
@@ -41,6 +43,8 @@ describe("Brüstung", () => {
       expect(x.flickZeit).toBe(0);
     }
     expect(createBruestung(NISCHEN, 1.3)[0]!.maxHp).toBeCloseTo(390, 9);
+    // Gerundet (Plan): 300 × 1,234 = 370,2 → 370.
+    expect(createBruestung(NISCHEN, 1.234)[0]!.maxHp).toBe(370);
   });
 
   it("segment hat 300 Haltepunkte; ein Toter nimmt 20 pro Sekunde", () => {
@@ -131,6 +135,8 @@ describe("Brüstung", () => {
     expect(segmentAmSpieler(NISCHEN, v(-7, 1, 23.85))).toBe(1);
     expect(segmentAmSpieler(NISCHEN, v(-7, 1, 22.15))).toBe(-1);
     expect(segmentAmSpieler(NISCHEN, v(-7, 2.5, 23.85))).toBe(-1);
+    // Abschlussprüfung: von außen (Feld, an der Außenkante) wird nicht geflickt.
+    expect(segmentAmSpieler(NISCHEN, v(-7, 0, 25.75))).toBe(-1);
   });
 
   it("istUnterDruck: Toter an diesem Segment → true; an anderem Segment 5 m weg → false; beliebiger Toter in 4 m → true; Leichen zählen nicht", () => {
@@ -146,5 +152,9 @@ describe("Brüstung", () => {
     expect(istUnterDruck(1, spieler, [g(1, 1, "tot"), g(2, 2, "tot")])).toBe(
       false,
     );
+  });
+
+  it("Angriff über die Brüstung reicht genau so weit wie der Spaten", () => {
+    expect(ANGRIFF_UEBER_BRUESTUNG_M).toBe(grabenspaten.reichweite);
   });
 });

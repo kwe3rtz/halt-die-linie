@@ -27,7 +27,7 @@ export function createBruestung(
   nischen: readonly NischeDef[],
   hpFaktor: number,
 ): SegmentZustand[] {
-  const maxHp = BRUESTUNG_SEGMENT_HP * hpFaktor;
+  const maxHp = Math.round(BRUESTUNG_SEGMENT_HP * hpFaktor);
   return nischen.map((n) => ({
     id: n.id,
     hp: maxHp,
@@ -104,7 +104,8 @@ export function abstandZurLinie(p: Vec3, l: Linie): number {
 
 /**
  * Index des Segments, das der Spieler flicken kann: höchstens
- * `BRUESTUNG_SPIELER_ABSTAND_M` von der Linie und unterhalb der Krone. Sonst −1.
+ * `BRUESTUNG_SPIELER_ABSTAND_M` von der Linie, unterhalb der Krone und auf der
+ * Grabenseite (näher an der Innenlinie als an der Angriffslinie). Sonst −1.
  */
 export function segmentAmSpieler(
   nischen: readonly NischeDef[],
@@ -118,6 +119,9 @@ export function segmentAmSpieler(
     if (
       d <= BRUESTUNG_SPIELER_ABSTAND_M &&
       spieler.y < Math.min(l.a.y, l.b.y) &&
+      // Nur aus dem Graben (Abschlussprüfung HL-06): wer näher an der
+      // feldseitigen Angriffslinie steht als an der Innenlinie, steht draußen.
+      d < abstandZurLinie(spieler, n.angriffsLinie) &&
       d < bestAbstand
     ) {
       best = i;

@@ -566,7 +566,7 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
     expect(Math.abs((a ?? 0) - (b ?? 0))).toBeLessThan(1.0);
   });
 
-  it("Nahkampf-Sicht auf Kniehöhe: ein Gegner hinter dem Parapet läuft nicht in die Wand, sondern durch die Sap-Lücke in den Graben", () => {
+  it("Nahkampf-Sicht auf Kniehöhe: ein Gegner hinter dem Parapet läuft nicht in die Wand, sondern durch eine Lücke in den Graben (künstliche Testwelt)", () => {
     // Oberfläche (y 0) nördlich, Graben (Sohle −1,8) südlich, dazwischen das
     // Parapet (Oberkante 0,55) mit einer Lücke bei x 8..10.
     const grabenWorld = createCollisionWorld({

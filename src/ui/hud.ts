@@ -66,6 +66,7 @@ const CSS = `
 .hdl-hud__wave-rest { font-size: 18px; font-variant-numeric: tabular-nums; }
 .hdl-hud__bruestung { left: 14px; top: 12px; width: 170px; }
 .hdl-hud__segment { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; }
+.hdl-hud__segment[hidden] { display: none; }
 .hdl-hud__segment > .hdl-hud__bar { flex: 1; margin-top: 0; }
 .hdl-hud__segment > .hdl-hud__bar > span { background: #b9ad7e; }
 .hdl-hud__segment-nr { width: 10px; opacity: 0.8; font-variant-numeric: tabular-nums; }
