@@ -801,6 +801,10 @@ describe("enemies — an der Brüstung (HL-06)", () => {
       b: { x: 3.5, y: 0.58, z: 3 },
     },
     angriffsLinie: { a: { x: -3.5, y: 0, z: 5 }, b: { x: 3.5, y: 0, z: 5 } },
+    kroneAussen: {
+      a: { x: -3.5, y: 0.58, z: 4.6 },
+      b: { x: 3.5, y: 0.58, z: 4.6 },
+    },
     kletterPunkt: { x: 0, y: 0, z: 5.6 },
     landePunkt: { x: 0, y: 0, z: 2 },
     vorKnoten: "vor-x",

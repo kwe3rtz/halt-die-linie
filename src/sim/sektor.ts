@@ -134,6 +134,11 @@ export interface NischeDef {
   bruestungsLinie: Linie;
   /** Feldseitig, Fußhöhe: hier stehen die Toten. */
   angriffsLinie: Linie;
+  /**
+   * Außenkante der Brustwehr in Kronenhöhe: über sie führt die Kletterbahn,
+   * damit sie nicht durch die Erde schneidet.
+   */
+  kroneAussen: Linie;
   /** 1 m vor der Außenkante, mittig (= Lage des `vorKnoten`). */
   kletterPunkt: Vec3;
   /** Auf dem Feuertritt der Nische, mittig. */

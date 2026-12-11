@@ -10,6 +10,7 @@ import {
 } from "./index";
 import { sektorGreybox } from "../data/sektor";
 import { grabenspaten } from "../data/waffen";
+import { ANGRIFF_UEBER_BRUESTUNG_M } from "../data/wirtschaft";
 
 const DT = 1 / 60;
 const N3 = sektorGreybox.meta.nischen[2]!;
@@ -82,6 +83,18 @@ function stecktKapsel(p: Vec3): boolean {
   });
 }
 
+/** Steckt ein Punkt (Fußpunkt) in einem echten Kollider? Ränder zählen nicht. */
+function punktImKollider(p: Vec3): boolean {
+  const eps = 1e-6;
+  return sektorGreybox.boxes.some(
+    (b) =>
+      b.nurRender !== true &&
+      Math.abs(p.x - b.center.x) < b.size.x / 2 - eps &&
+      Math.abs(p.z - b.center.z) < b.size.z / 2 - eps &&
+      Math.abs(p.y - b.center.y) < b.size.y / 2 - eps,
+  );
+}
+
 describe("Brüstung im Kampf (HL-06, Task 3)", () => {
   it("offenes Segment: Toter klettert 1,5 s und ist dabei treffbar", () => {
     const sim = sektorSim(AN_DER_WAND);
@@ -89,11 +102,18 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
     sim.spawnEnemy("schlurfer", anLinie(6), 2);
     let kletterTicks = 0;
     let danach: string | undefined;
+    let maxY = -Infinity;
     for (let i = 0; i < 200; i += 1) {
       sim.tick(cmd(), DT);
       const e = gegner(sim, 1)!;
       if (e.zustand === "klettern") {
         kletterTicks += 1;
+        maxY = Math.max(maxY, e.pos.y);
+        // Die Bahn geht über die Krone, nicht durch die Erde der Brustwehr.
+        expect(
+          punktImKollider(e.pos),
+          `Kletter-Tick ${kletterTicks}: (${e.pos.y.toFixed(2)}, ${e.pos.z.toFixed(2)})`,
+        ).toBe(false);
       } else if (kletterTicks > 0) {
         danach = e.zustand;
         expect(e.pos.z).toBeLessThan(24.2);
@@ -102,6 +122,8 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
     }
     expect(Math.abs(kletterTicks - 90)).toBeLessThanOrEqual(1);
     expect(["im_graben", "angriff"]).toContain(danach);
+    // Höchster Punkt: die Krone (Brustwehr-Oberkante über dem Segment).
+    expect(maxY).toBeCloseTo(N3.bruestungsLinie.a.y, 6);
 
     // Spatenschlag während des Kletterns: Treffer, aber kein Stoß. Erst im
     // letzten Teil der Bahn liegt der Fuß des Kletterers im Höhenfenster des
@@ -152,7 +174,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
 
   it("spieler höchstens 1,6 m am Segment: Tote schlagen den Spieler, Segment-HP bleiben", () => {
     const sim = sektorSim(AN_DER_WAND);
-    sim.spawnEnemy("schlurfer", anLinie(6), 2);
+    sim.spawnEnemy("schlurfer", anLinie(7), 2);
     for (let i = 0; i < 180; i += 1) sim.tick(cmd(), DT);
     expect(gegner(sim, 1)?.zustand).toBe("an_bruestung");
     expect(sim.getState().player.hp).toBeLessThan(100);
@@ -164,6 +186,26 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
     for (let i = 0; i < 180; i += 1) sim2.tick(cmd(), DT);
     expect(sim2.getState().bruestung[2]!.hp).toBeCloseTo(240, 6);
     expect(sim2.getState().player.hp).toBe(100);
+  });
+
+  it("über die Brüstung schlägt nur, wer den Spieler erreicht (≤ ANGRIFF_UEBER_BRUESTUNG_M); weiter weg trifft es die Sandsäcke", () => {
+    const spieler: Vec3 = { x: 7.5, y: -0.8, z: 23.85 };
+    const sim = sektorSim(spieler);
+    sim.spawnEnemy("schlurfer", anLinie(7.5), 2); // 1,95 m
+    sim.spawnEnemy("schlurfer", anLinie(3.5), 2); // 4 m entlang des Segments
+    for (let i = 0; i < 180; i += 1) sim.tick(cmd(), DT);
+    const s = sim.getState();
+    const nah = gegner(sim, 1)!;
+    const fern = gegner(sim, 2)!;
+    expect(nah.zustand).toBe("an_bruestung");
+    expect(fern.zustand).toBe("an_bruestung");
+    const abstand = (p: Vec3) =>
+      Math.hypot(p.x - s.player.pos.x, p.z - s.player.pos.z);
+    expect(abstand(nah.pos)).toBeLessThanOrEqual(ANGRIFF_UEBER_BRUESTUNG_M);
+    expect(abstand(fern.pos)).toBeGreaterThan(ANGRIFF_UEBER_BRUESTUNG_M);
+    // Der Nahe schlägt den Spieler, nur der Ferne die Sandsäcke (3 s × 20).
+    expect(s.player.hp).toBeLessThan(100);
+    expect(s.bruestung[2]!.hp).toBeCloseTo(240, 6);
   });
 
   it("nahkampf trifft über die intakte Brüstung mit normaler Reichweite", () => {

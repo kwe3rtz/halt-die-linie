@@ -21,7 +21,11 @@ import {
 import type { EnemyDef } from "../data/schema";
 import { LEICHE_LIEGEZEIT_S } from "../data/treffer";
 import { WUCHT_DAUER_S } from "../data/waffen";
-import { BRUESTUNG_SCHADEN_PRO_S, KLETTERN_S } from "../data/wirtschaft";
+import {
+  ANGRIFF_UEBER_BRUESTUNG_M,
+  BRUESTUNG_SCHADEN_PRO_S,
+  KLETTERN_S,
+} from "../data/wirtschaft";
 
 export type EnemyZustand =
   "anmarsch" | "angriff" | "an_bruestung" | "klettern" | "im_graben" | "tot";
@@ -450,6 +454,11 @@ function wegpunkt(e: EnemyEntity, graph: NavGraph): Vec3 | undefined {
   return undefined;
 }
 
+/** Abstand zweier Punkte (3D). */
+function abstand3(a: Vec3, b: Vec3): number {
+  return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+}
+
 /** Lineare Interpolation zweier Punkte. */
 function lerp3(a: Vec3, b: Vec3, t: number): Vec3 {
   return {
@@ -460,10 +469,13 @@ function lerp3(a: Vec3, b: Vec3, t: number): Vec3 {
 }
 
 /**
- * Klettern über die offene Brüstung (HL-06): geskriptete Bahn ohne Kollision,
- * erste Hälfte `kletterVon` → K (nächster Punkt der `bruestungsLinie`), zweite
- * K → L (`landePunkt` mit dem x von K). Am Ende steht der Tote auf dem
- * Feuertritt, ist `drinnen` und läuft frisch ab dem `grabenKnoten`.
+ * Klettern über die offene Brüstung (HL-06): geskriptete Bahn ohne Kollision
+ * `kletterVon` → A (nächster Punkt der `kroneAussen`, auf die Krone) → K
+ * (nächster Punkt der `bruestungsLinie`, über die Krone) → L (`landePunkt`
+ * mit dem x von K, hinab auf den Feuertritt). Die Zeit teilt sich nach den
+ * Längen der drei Stücke (gleichmäßiges Tempo), zusammen `KLETTERN_S`. Am
+ * Ende steht der Tote auf dem Feuertritt, ist `drinnen` und läuft frisch ab
+ * dem `grabenKnoten`.
  */
 function klettere(
   e: EnemyEntity,
@@ -473,11 +485,22 @@ function klettere(
 ): void {
   e.vel = { x: 0, y: 0, z: 0 };
   e.kletterRest = e.kletterRest - dt <= 1e-9 ? 0 : e.kletterRest - dt;
-  const k = naechstePunktAufLinie(e.kletterVon, n.bruestungsLinie);
+  const a = naechstePunktAufLinie(e.kletterVon, n.kroneAussen);
+  const k = naechstePunktAufLinie(a, n.bruestungsLinie);
   const l: Vec3 = { x: k.x, y: n.landePunkt.y, z: n.landePunkt.z };
   if (e.kletterRest > 0) {
-    const t = 1 - e.kletterRest / KLETTERN_S;
-    e.pos = t < 0.5 ? lerp3(e.kletterVon, k, t * 2) : lerp3(k, l, t * 2 - 1);
+    const bahn = [e.kletterVon, a, k, l];
+    const laengen = [0, 1, 2].map((i) => abstand3(bahn[i]!, bahn[i + 1]!));
+    const gesamt = laengen[0]! + laengen[1]! + laengen[2]!;
+    let rest = (1 - e.kletterRest / KLETTERN_S) * gesamt;
+    for (let i = 0; i < 3; i += 1) {
+      const len = laengen[i]!;
+      if (rest <= len || i === 2) {
+        e.pos = lerp3(bahn[i]!, bahn[i + 1]!, len > 0 ? rest / len : 1);
+        return;
+      }
+      rest -= len;
+    }
     return;
   }
   e.pos = l;
@@ -693,9 +716,12 @@ export function updateEnemies(
         survivors.push(e);
         continue;
       }
-      if (bruestung.spielerAmSegment[e.nische] === true) {
-        // Der Spieler steht dahinter: über die Brüstung auf ihn, die
-        // Sandsäcke bleiben heil.
+      if (
+        bruestung.spielerAmSegment[e.nische] === true &&
+        dist <= ANGRIFF_UEBER_BRUESTUNG_M
+      ) {
+        // Der Spieler steht dahinter und in Reichweite: über die Brüstung auf
+        // ihn, die Sandsäcke bleiben heil.
         if (e.angriffCooldown <= 0 && spielerLebt) {
           onHitPlayer(e.def.schaden);
           e.angriffCooldown = e.def.schlagIntervall;

@@ -56,3 +56,10 @@ export const FLICKEN_INTERVALL_S = 1.2;
 export const FLICKEN_HP = 60;
 /** Setzung: ein Toter in diesem Radius (m) um den Spieler stoppt das Flicken. */
 export const FLICKEN_DRUCK_RADIUS_M = 4;
+/**
+ * Höchstabstand (m, XZ) Toter ↔ Spieler, über den ein Toter an der Brüstung
+ * den Spieler dahinter schlägt; wer weiter weg steht, schlägt die Sandsäcke.
+ * Gleich der Spaten-Reichweite (`grabenspaten.reichweite`): fair in beide
+ * Richtungen.
+ */
+export const ANGRIFF_UEBER_BRUESTUNG_M = 2.2;

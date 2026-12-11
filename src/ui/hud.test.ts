@@ -165,9 +165,10 @@ describe("hud", () => {
 
   it("stört das F3-Debug-Overlay nicht", () => {
     const debug = createDebugOverlay();
+    // Seit HL-06 standardmäßig aus; F3 blendet es ein.
     window.dispatchEvent(new KeyboardEvent("keydown", { code: "F3" }));
     expect(document.querySelector<HTMLElement>(".hdl-debug")?.hidden).toBe(
-      true,
+      false,
     );
     expect(root()?.hidden).toBe(false); // HUD reagiert nicht auf F3
     debug.dispose();

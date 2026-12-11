@@ -20,6 +20,7 @@ function nische(id: string, x: number): NischeDef {
     id,
     bruestungsLinie: { a: v(x - 3.5, krone, 24.2), b: v(x + 3.5, krone, 24.2) },
     angriffsLinie: { a: v(x - 3.5, 0, 26), b: v(x + 3.5, 0, 26) },
+    kroneAussen: { a: v(x - 3.5, krone, 25.4), b: v(x + 3.5, krone, 25.4) },
     kletterPunkt: v(x, 0, 27),
     landePunkt: v(x, 1, 23.7),
     vorKnoten: "",

@@ -596,6 +596,11 @@ const NISCHEN: NischeDef[] = NISCHEN_X.map((x, i) => ({
     a: { x: x - BRUESTUNG_HALB, y: OBERFLAECHE, z: ANGRIFF_Z },
     b: { x: x + BRUESTUNG_HALB, y: OBERFLAECHE, z: ANGRIFF_Z },
   },
+  // Außenkante der Brustwehr in Kronenhöhe (Kletterbahn über die Krone).
+  kroneAussen: {
+    a: { x: x - BRUESTUNG_HALB, y: BRUSTWEHR_OBERKANTE, z: BW_Z0 + BW_DICKE },
+    b: { x: x + BRUESTUNG_HALB, y: BRUSTWEHR_OBERKANTE, z: BW_Z0 + BW_DICKE },
+  },
   // Feldseitig 1 m vor der Brustwehr-Außenkante, mittig vor der Nische.
   kletterPunkt: { x, y: AUF_FELD, z: KLETTER_Z },
   // Auf einer Stufe des Feuertritts der Nische, mittig (echter Boden).
