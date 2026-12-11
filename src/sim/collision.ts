@@ -29,10 +29,10 @@ export interface LevelBox {
    */
   oberflaeche?: Oberflaeche;
   /**
-   * Optionales Etikett (z. B. `brescheTag(id, i)` aus `./sektor`). Getaggte
-   * Boxen kann die Sim zur Laufzeit ab-/anschalten (`setKolliderAktiv`) — so
-   * wird eine aufgerissene Bresche ein echtes Loch (AP4-06). Der Renderer
-   * blendet das Segment über dasselbe Etikett aus.
+   * Optionales Etikett (frei wählbarer String). Getaggte Boxen kann die Sim
+   * zur Laufzeit ab-/anschalten (`setKolliderAktiv`, AP4-06). Der Renderer
+   * hält sie als Einzel-Meshes. Der Grabenabschnitt nutzt das seit HL-06
+   * nicht mehr (keine Breschen).
    */
   tag?: string;
   /**

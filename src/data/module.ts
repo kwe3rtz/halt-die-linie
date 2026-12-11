@@ -60,12 +60,6 @@ const WAND = 0.4; // Wandstärke der Restbausteine
 const GRENZE_HOEHE = 6; // Kartengrenze-Sperrwand (unsichtbar, AP5-03)
 const LIP = 0.3; // wie weit ein Erdblock über die Oberfläche ragt
 
-/**
- * Breite eines Bresche-Segments in der Brustwehr. Passt zu den Trümmern des
- * Renderers (AP4-03: 2,6 m) und lässt eine Gegner-Kapsel (Ø 0,7 m) durch.
- */
-export const BRESCHE_BREITE = 2.6;
-
 export type Drehung = 0 | 90 | 180 | 270;
 
 export type ModulTyp = "rampe" | "kartengrenze" | "geschuetzstellung";
@@ -519,9 +513,12 @@ export function feuertrittTief(opt: {
  * optionale Sandsack-Krone. `a`/`b` beschreiben diese Fläche in der XZ-Ebene,
  * `normale` zeigt in den Graben.
  *
- * `luecken` unterbricht die Wand (Bresche / Grabenmündung / Sap-Lücke): jedes
- * Stück in einer Lücke bekommt deren `tag` (dann schaltet `setKolliderAktiv`
- * es zur Laufzeit ab) oder entfällt ganz (`tag: undefined` = permanentes Loch).
+ * `luecken` unterbricht die Wand (im Abschnitt nur die Mündung des
+ * Grabenstummels im Parados): jedes Stück in einer Lücke bekommt deren `tag`
+ * (dann schaltet `setKolliderAktiv` es zur Laufzeit ab) oder entfällt ganz
+ * (`tag: undefined` = permanentes Loch). Die Brustwehr hat seit HL-06 keine
+ * Lücken mehr — dort fehlt über den Brüstungs-Segmenten nur die Krone
+ * (`kroneAus`).
  */
 export function grabenWand(opt: {
   a: { x: number; z: number };

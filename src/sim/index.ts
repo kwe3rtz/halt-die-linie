@@ -875,7 +875,8 @@ export function createSim(
     _setSegmentHp: (index, hp) => {
       const sg = segmente[index];
       if (sg) {
-        sg.hp = clamp(hp, 0, sg.maxHp);
+        // NaN zählt als 0 (Segment offen); ±Unendlich klemmt `clamp`.
+        sg.hp = Number.isNaN(hp) ? 0 : clamp(hp, 0, sg.maxHp);
         sg.offen = sg.hp <= 0;
       }
     },

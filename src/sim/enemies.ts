@@ -104,11 +104,11 @@ export const TEMPO_STREUUNG = 0.15;
 
 // Nav (AP4-02).
 const WEGPUNKT_RADIUS = 3.0; // ab hier gilt ein Wegpunkt als erreicht (Ecken schneiden)
-const WEGPUNKT_RADIUS_ENG = 1.4; // Engstellen (Sap-Lücke, Bresche) genau treffen
+const WEGPUNKT_RADIUS_ENG = 1.4; // Engstellen (Laufgang an den Traversen) genau treffen
 /**
  * Max. seitlicher Versatz zur Wegpunkt-Linie im Transit (× `spur` −1..1) gegen
  * Stau — dieselbe Hüllkurve wie das alte `id % 7`-Raster (±3 × 0,8 m), nur
- * stufenlos belegt (AP5-04). Breiter zielt an den 2,6-m-Breschen vorbei.
+ * stufenlos belegt (AP5-04). Breiter zielt an den Engstellen vorbei.
  */
 export const SPREIZUNG_MAX = 2.4;
 // Im Graben (Fußpunkt unter der Geländeoberkante) ist der Versatz gekappt:
@@ -398,19 +398,20 @@ function wegpunkt(e: EnemyEntity, graph: NavGraph): Vec3 | undefined {
     const dx = knoten.pos.x - e.pos.x;
     const dz = knoten.pos.z - e.pos.z;
     const dist = Math.hypot(dx, dz);
-    // Engstellen (Sap-Lücke, Bresche, Grabenmündung, Rampen-Lücke — Flag in
+    // Engstellen (seit HL-06 die Laufgang-Knoten an den Traversen — Flag in
     // den Sektor-Daten) müssen wirklich durchlaufen werden — sonst „erreicht"
     // ein Gegner den Knoten von der falschen Seite und steuert das nächste
-    // Ziel quer durchs Parapet an. AP4-06: zusätzlich gilt eine Engstelle erst
+    // Ziel quer durch die Wand an. AP4-06: zusätzlich gilt eine Engstelle erst
     // als passiert, wenn der Gegner sie in Richtung des nächsten Wegpunkts
     // hinter sich hat (Ebenen-Test) — sonst schneidet er beim Abbiegen die
-    // Ecke und rutscht an der Wand neben der Lücke fest.
+    // Ecke und rutscht an der Wand neben der Engstelle fest.
     if (knoten.engstelle === true) {
       // Ebene der Engstelle = senkrecht zur Anmarschrichtung (vorheriger
       // Wegpunkt → Engstelle). AP4-06 nahm die Richtung zum *nächsten*
-      // Wegpunkt; knickt der Pfad an der Engstelle schräg ab (Bresche-Knoten →
-      // Grabenknoten), galt ein Gegner schon 1,4 m schräg *vor* der Wand als
-      // „durch" und steuerte den nächsten Punkt quer durchs Parapet an (AP5-04,
+      // Wegpunkt; knickt der Pfad an der Engstelle schräg ab (damals der
+      // Bresche-Knoten → Grabenknoten), galt ein Gegner schon 1,4 m schräg
+      // *vor* der Wand als „durch" und steuerte den nächsten Punkt quer durch
+      // die Wand an (AP5-04,
       // sichtbar geworden durch die gestreuten Marschspuren). Ohne Vorgänger
       // (Pfadstart) bleibt die Richtung zum nächsten Wegpunkt.
       const vorherId = e.pfad[e.pfadIndex - 1];
@@ -725,7 +726,7 @@ export function updateEnemies(
           // Deterministischer seitlicher Versatz je Gegner (seine `spur`):
           // fächert die Kette während des Transits auf (gegen Stau), läuft zum
           // Wegpunkt hin aber wieder zusammen — sonst zielt der Versatz neben
-          // die enge Sap-Lücke.
+          // die Engstelle (Laufgang an der Traverse).
           const roh = e.spur * SPREIZUNG_MAX * Math.min(1, rl / 8);
           const seit =
             e.pos.y < GRABEN_Y

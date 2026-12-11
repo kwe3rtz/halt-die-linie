@@ -559,11 +559,11 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // ersetzt `abschnitt` („front“), und `s.bruestung` (vier Segmente à 300,
     // zu) ersetzt `s.front`. **Positionsabhängig**: die Sap-Wege sind weg und
     // die Brustwehr ist 1,2 statt 1,8 m dick — im 10-s-Fenster erreicht das
-    // noch keinen Gegner, der erste steht bitgleich bei (19,507 | 56,254).
-    // Die **Spielerwerte** (Position, Welle, Nachschub) sind bitgleich; die
-    // übrigen Rng-Ströme sind unverschoben. Gegenprobe: der Determinismus-
-    // Doppellauf oben (Seed 40404) ist grün, Anker 1 (Testwelt ohne Sektor)
-    // bitgleich.
+    // noch keinen Gegner, der erste steht weiter bei (19,507 | 56,254).
+    // Spieler- und Gegnerposition sind unverändert (auf 3 bzw. 2
+    // Nachkommastellen geprüft), Welle und Nachschub gleich; die übrigen
+    // Rng-Ströme sind unverschoben. Gegenprobe: der Determinismus-Doppellauf
+    // oben (Seed 40404) ist grün, Anker 1 (Testwelt ohne Sektor) unverändert.
     expect(s.tick).toBe(600);
     expect(s.player.pos.x).toBeCloseTo(0.6891, 3);
     expect(s.player.pos.z).toBeCloseTo(17.3631, 3);
@@ -670,6 +670,21 @@ describe("Brüstung in der Sim (HL-06)", () => {
       hp: 300,
       offen: false,
     });
+  });
+
+  it("_setSegmentHp: NaN zählt als 0, ±Unendlich wird geklemmt", () => {
+    const sim = createSim(1, sektorGreybox);
+    sim._setSegmentHp(0, Number.NaN);
+    const s = sim.getState().bruestung[0];
+    expect(Number.isFinite(s?.hp)).toBe(true);
+    expect(s).toMatchObject({ hp: 0, offen: true });
+    sim._setSegmentHp(0, Number.POSITIVE_INFINITY);
+    expect(sim.getState().bruestung[0]).toMatchObject({
+      hp: 300,
+      offen: false,
+    });
+    sim._setSegmentHp(0, Number.NEGATIVE_INFINITY);
+    expect(sim.getState().bruestung[0]).toMatchObject({ hp: 0, offen: true });
   });
 
   it("ohne Sektor: keine Brüstung, Gegner ohne Nische", () => {
