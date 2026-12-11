@@ -104,6 +104,42 @@ describe("Übergang durch den Verbindungsgraben (HL-08)", () => {
     }
   });
 
+  it("etappe n+1 beginnt mit frischen Wellen und kehrt nicht sofort in den stopp zurück", () => {
+    const sim = imStopp();
+    sim.vorruecken();
+    let s = sim.getState();
+    // Im Übergang zeigt `wave` noch die gebrochene Etappe 1.
+    let ticks = 0;
+    while (s.einsatz.phase === "uebergang" && ticks < 31 * 60) {
+      for (const e of s.enemies) {
+        if (e.zustand !== "tot") sim._schadeGegner(e.id, 1e6);
+      }
+      sim.tick(RUHE, DT);
+      ticks += 1;
+      s = sim.getState();
+    }
+    expect(s.einsatz.phase).toBe("etappe");
+    expect(s.wave).toEqual({
+      etappe: 2,
+      welle: 0,
+      wellenAnzahl: 4,
+      phase: "aufbau",
+      verbleibend: 30,
+    });
+    // Aufbau (5 s), dann Welle 1 von Etappe 2 mit Pfiff — kein Stopp dazwischen.
+    let welleStart = false;
+    for (let i = 0; i < 6 * 60 && !welleStart; i += 1) {
+      sim.tick(RUHE, DT);
+      s = sim.getState();
+      expect(s.einsatz.phase).toBe("etappe");
+      expect(s.wave.phase).not.toBe("gebrochen");
+      welleStart = s.ereignisse.some(
+        (e) => e.art === "welleStart" && e.etappe === 2 && e.welle === 1,
+      );
+    }
+    expect(welleStart).toBe(true);
+  });
+
   it("nachzügler kommen durch den Laufgang zum Spieler im Stummel", () => {
     const sim = imStopp();
     sim.vorruecken();

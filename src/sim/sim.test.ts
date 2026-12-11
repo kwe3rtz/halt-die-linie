@@ -734,8 +734,13 @@ describe("Einsatz in der Sim (HL-08)", () => {
     const sim = createSim(1, testWorld);
     sim._brichWelle();
     sim.tick(command(), DT);
+    // Ein Gegner direkt neben dem Spieler: im Stopp bewegt er sich nicht und
+    // schlägt nicht zu (Review Task 2).
+    const sp = sim.getState().player.pos;
+    sim.spawnEnemy("schlurfer", { x: sp.x + 0.8, y: sp.y, z: sp.z });
     const vorher = sim.getState();
     expect(vorher.einsatz.phase).toBe("stopp");
+    expect(vorher.enemies).toHaveLength(1);
     for (let i = 0; i < 120; i += 1) {
       sim.tick(
         command({
@@ -754,6 +759,29 @@ describe("Einsatz in der Sim (HL-08)", () => {
     expect(s.player.yaw).toBe(vorher.player.yaw);
     expect(s.player.weapon).toEqual(vorher.player.weapon);
     expect(s.einsatz).toEqual(vorher.einsatz);
+    expect(s.player.hp).toBe(vorher.player.hp);
+    expect(s.enemies).toHaveLength(1);
+    expect(s.enemies[0]?.pos).toEqual(vorher.enemies[0]?.pos);
+    expect(s.enemies[0]?.hp).toBe(vorher.enemies[0]?.hp);
+  });
+
+  it("feuer im stopp gehalten → nach dem vorrücken kein schuss, bis neu geklickt wird", () => {
+    const sim = createSim(1, testWorld);
+    sim._brichWelle();
+    sim.tick(command(), DT);
+    expect(sim.getState().einsatz.phase).toBe("stopp");
+    // Im Stopp wird der Feuerknopf gedrückt und gehalten.
+    for (let i = 0; i < 30; i += 1) sim.tick(command({ fire: true }), DT);
+    sim.vorruecken();
+    for (let i = 0; i < 30; i += 1) {
+      sim.tick(command({ fire: true }), DT);
+      expect(schussIm(sim)).toBeUndefined();
+    }
+    expect(sim.getState().einsatz.phase).toBe("uebergang");
+    // Loslassen und neu klicken: der Klick wird nicht verschluckt.
+    sim.tick(command(), DT);
+    sim.tick(command({ fire: true }), DT);
+    expect(schussIm(sim)).toBeDefined();
   });
 
   it("keine Selbstheilung während der Etappe", () => {

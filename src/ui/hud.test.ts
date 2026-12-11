@@ -150,6 +150,30 @@ describe("hud", () => {
       ereignisse: [],
     });
     expect(banner()?.hidden).toBe(true);
+
+    // Etappe 2 beginnt: kein Banner, die Wellen-Zeile nennt die neue Etappe.
+    hud.update({
+      ...base,
+      wave: {
+        ...base.wave,
+        etappe: 2,
+        welle: 0,
+        phase: "aufbau",
+        verbleibend: 30,
+      },
+      einsatz: {
+        ...einsatz,
+        phase: "etappe",
+        etappe: 2,
+        etappenSold: 0,
+        atempause: null,
+      },
+      ereignisse: [],
+    });
+    expect(banner()?.hidden).toBe(true);
+    expect(q(".hdl-hud__wave-titel")?.textContent).toBe(
+      "Etappe 2 · gleich geht's los",
+    );
   });
 
   it("zeigt den Depot-Hinweis nur, wenn ein Munitionsdepot in Reichweite ist (AP5-02)", () => {

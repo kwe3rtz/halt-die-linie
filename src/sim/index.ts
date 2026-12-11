@@ -594,6 +594,12 @@ export function createSim(
     // Stopp (HL-08): die Sim steht still — nur der Tick zählt, keine
     // Ereignisse, keine Bewegung, keine Gegner, keine Wellen.
     if (einsatzState.phase === "stopp") {
+      // Flanken-Merker mitführen: ein im Stopp gedrückter Knopf löst nach dem
+      // Vorrücken nichts aus, und ein im Stopp losgelassener wird beim
+      // nächsten Druck wieder als Klick erkannt. (Der Spaten hat keine
+      // Flanke — er schlägt, solange gehalten und bereit.)
+      firePrev = cmd.buttons.fire;
+      interactPrev = cmd.buttons.interact;
       ereignisse = Object.freeze([]);
       return;
     }
