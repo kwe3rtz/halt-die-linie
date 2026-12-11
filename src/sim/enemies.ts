@@ -49,6 +49,12 @@ export interface EnemyEntity {
   nische: number;
   /** Schon über die Brüstung in den Graben geklettert (HL-06, Task 3). */
   drinnen: boolean;
+  /**
+   * Nachzügler aus dem Übergang (HL-08): der Watchdog plant ihn neu, versetzt
+   * ihn aber nie nach draußen (er bliebe sonst nicht im Graben), sondern
+   * entfernt ihn beim nächsten Eingriff.
+   */
+  nachzuegler: boolean;
   /** Sekunden Klettern, die noch fehlen (HL-06); > 0 nur in `"klettern"`. */
   kletterRest: number;
   /** Startpunkt der Kletterbahn (Fußpunkt beim Beginn des Kletterns). */
@@ -99,7 +105,6 @@ export interface GegnerStreuung {
 export const ENEMY_RADIUS = 0.35;
 export const ENEMY_HEIGHT = 1.8;
 export const NAHKAMPF_REICHWEITE = 1.6;
-export const NACHSCHUB_PRO_KILL = 5;
 
 /** m/s bei `EnemyDef.tempo = 1` (Platzhalter); Klassen skalieren darauf. */
 export const BASIS_TEMPO = 2.6;
@@ -225,6 +230,7 @@ export function spawnEnemy(
     letzterTreffer: -1,
     nische,
     drinnen: false,
+    nachzuegler: false,
     kletterRest: 0,
     kletterVon: { x: pos.x, y: pos.y, z: pos.z },
     ziel: "",
@@ -330,7 +336,8 @@ function erreichbarerKnoten(
  *  1. Pfad neu — von einem tatsächlich erreichbaren Knoten zum Ziel (bzw. zum
  *     Knoten beim Spieler, wenn der Gegner schon am Zielknoten war).
  *  2. Relokation auf den verdeckten `nav.reinfKnoten` (liegt im
- *     Niemandsland, nie im Sichtfeld). `""` → übersprungen.
+ *     Niemandsland, nie im Sichtfeld). `""` oder Nachzügler (HL-08) →
+ *     übersprungen.
  *  3. Despawn (Aufrufer bekommt `onDespawn`; der Gegner zählt als erledigt).
  * Liefert `false`, wenn der Gegner entfernt wurde.
  */
@@ -374,7 +381,9 @@ function loeseFest(
     return true;
   }
 
-  if (e.festVersuche === 2 && nav.reinfKnoten !== "") {
+  // Ein Nachzügler (HL-08) wird nie nach draußen versetzt — er bliebe nicht
+  // im Graben. Er wird gleich entfernt (zählt als erledigt).
+  if (e.festVersuche === 2 && nav.reinfKnoten !== "" && !e.nachzuegler) {
     const rk = nav.graph.knoten.find((k) => k.id === nav.reinfKnoten);
     if (rk) {
       e.pos = { x: rk.pos.x, y: rk.pos.y, z: rk.pos.z };
@@ -842,6 +851,8 @@ export function updateEnemies(
       vorBruestung &&
       abstandZurLinie(moved.pos, nischeDef.angriffsLinie) <= WARTE_ABSTAND_M;
     const laeuft = e.zustand === "anmarsch" || e.zustand === "im_graben";
+    // HL-08: Auch ein Nachzügler zählt Stillstand; `loeseFest` versetzt ihn
+    // aber nie nach draußen, sondern entfernt ihn nach der Neuplanung.
     if (nav && laeuft && !wartet) {
       const soll = BASIS_TEMPO * e.def.tempo * e.tempoFaktor * dt;
       const ist = Math.hypot(moved.pos.x - e.pos.x, moved.pos.z - e.pos.z);

@@ -141,6 +141,23 @@ describe("game loop", () => {
     loop.stop();
   });
 
+  it("resume nach pause verwirft die Eingabe-Merker, resume im Lauf nicht (HL-08)", () => {
+    const verwerfeMerker = vi.fn();
+    const loop = createLoop({
+      sim: createSim(1),
+      renderer: { sync: () => undefined },
+      input: { poll: () => NEUTRAL, verwerfeMerker },
+    });
+    loop.start();
+    frame(100);
+    loop.resume();
+    expect(verwerfeMerker).not.toHaveBeenCalled();
+    loop.pause();
+    loop.resume();
+    expect(verwerfeMerker).toHaveBeenCalledTimes(1);
+    loop.stop();
+  });
+
   it("clamps a huge frame gap (no tick spiral after a tab switch)", () => {
     const sim = createSim(1);
     const loop = createLoop({

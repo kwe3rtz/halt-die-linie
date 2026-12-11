@@ -27,9 +27,11 @@ import { PITCH_LIMIT, zoneAt } from "../sim";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
-import { NACHT, type Rgb } from "./nachtlicht";
+import { NACHT, nebelEndeFuer, type Rgb } from "./nachtlicht";
+import { LICHTSTIMMUNGEN } from "../data/sektor";
 import { erzeugeSpielerKamera, richteKamera } from "./kamera";
 import { sichtfeldRad } from "./sichtfeld";
+import { createVerlauf } from "./verlauf";
 import {
   bildschirmRuck,
   kippRichtung,
@@ -88,6 +90,12 @@ export interface Renderer {
     alpha: number,
     ereignisse: readonly SimEreignis[],
   ): void;
+  /**
+   * Ohne Interpolation auf `state` springen und zeichnen (HL-08): nach einem
+   * neuen Einsatz oder dem Teleport beim Vorrücken — sonst zeigte der erste
+   * Frame noch den alten Blick.
+   */
+  springen(state: Readonly<SimState>): void;
   /** Vertikales Sichtfeld in Grad (#38). */
   setSichtfeld(grad: number): void;
   dispose(): void;
@@ -763,6 +771,83 @@ export function createRenderer(
     });
   };
 
+  // Neu gewürfelter Abschnitt (HL-08): Requisiten als einfache Greybox-Meshes
+  // ohne Kollider, dazu die Lichtstimmung. Neu gebaut nur, wenn die Sim eine
+  // neue Wurf-Referenz liefert (beim Vorrücken).
+  const holzMat = oberflaecheMat.get("holz") ?? parapetMat;
+  const fassMat = oberflaecheMat.get("wellblech") ?? grenzeMat;
+  const drahtMat = flachMat("drahtrolle", 0.2, 0.2, 0.21);
+  let requisitMeshes: Mesh[] = [];
+  let letzterWurf: Readonly<SimState>["abschnitt"] | undefined = undefined;
+  const syncAbschnitt = (wurf: Readonly<SimState>["abschnitt"]): void => {
+    if (wurf === letzterWurf) {
+      return;
+    }
+    letzterWurf = wurf;
+    for (const m of requisitMeshes) {
+      m.dispose();
+    }
+    requisitMeshes = [];
+    if (wurf === null) {
+      return;
+    }
+    wurf.requisiten.forEach((r, i) => {
+      // Die Platz-Marker liegen 0,2 m über dem Boden (wie die Munitionskiste).
+      const boden = r.pos.y - 0.2;
+      let mesh: Mesh;
+      let hoehe: number;
+      switch (r.art) {
+        case "kiste":
+          hoehe = 0.8;
+          mesh = MeshBuilder.CreateBox(`requisit_${i}`, { size: 0.8 }, scene);
+          mesh.material = holzMat;
+          break;
+        case "fass":
+          hoehe = 0.9;
+          mesh = MeshBuilder.CreateCylinder(
+            `requisit_${i}`,
+            { diameter: 0.6, height: 0.9, tessellation: 12 },
+            scene,
+          );
+          mesh.material = fassMat;
+          break;
+        case "sandsaecke":
+          hoehe = 0.4;
+          mesh = MeshBuilder.CreateBox(
+            `requisit_${i}`,
+            { width: 1.2, height: 0.4, depth: 0.6 },
+            scene,
+          );
+          mesh.material = sackMat;
+          break;
+        case "drahtrolle":
+          hoehe = 0.9;
+          mesh = MeshBuilder.CreateTorus(
+            `requisit_${i}`,
+            { diameter: 0.9, thickness: 0.06, tessellation: 16 },
+            scene,
+          );
+          // Aufrecht stehende Rolle.
+          mesh.rotation.x = Math.PI / 2;
+          mesh.material = drahtMat;
+          break;
+      }
+      mesh.position.set(r.pos.x, boden + hoehe / 2, r.pos.z);
+      // Feste, nur optische Drehung je Platz — kein Zufall im Renderer.
+      mesh.rotation.y = i * 1.3;
+      mesh.isPickable = false;
+      mesh.renderingGroupId = GROUP_WORLD;
+      requisitMeshes.push(mesh);
+    });
+    const licht =
+      LICHTSTIMMUNGEN.find((l) => l.id === wurf.licht) ?? LICHTSTIMMUNGEN[0];
+    if (licht) {
+      sky.intensity = NACHT.himmelIntensitaet * licht.himmel;
+      sun.intensity = NACHT.mondIntensitaet * licht.mond;
+      scene.fogEnd = nebelEndeFuer(licht);
+    }
+  };
+
   // --- Lesbarkeit: Linien-Schilder, Zonen-Tore, Instand-Marker, Nacht-Lichter -
   const leitMeshes: Mesh[] = [];
   const leitMats: StandardMaterial[] = [];
@@ -879,116 +964,114 @@ export function createRenderer(
   window.addEventListener("resize", resize);
   engine.runRenderLoop(() => scene.render());
 
-  let prev: PlayerSnapshot | null = null;
-  let curr: PlayerSnapshot | null = null;
-  let lastTick = -1;
+  const verlauf = createVerlauf<PlayerSnapshot>();
+
+  const sync: Renderer["sync"] = (state, alpha, ereignisse) => {
+    verlauf.aufnehmen(toSnapshot(state), state.tick);
+    const prev = verlauf.prev;
+    const curr = verlauf.curr;
+    if (prev === null || curr === null) {
+      return;
+    }
+
+    const t = Math.max(0, Math.min(1, alpha));
+    camera.position.set(
+      lerp(prev.x, curr.x, t),
+      lerp(prev.y, curr.y, t) + EYE_HEIGHT,
+      lerp(prev.z, curr.z, t),
+    );
+    // HL-03: alle Ereignisse der in diesem Frame gelaufenen Ticks, in
+    // Reihenfolge. Jeder `schuss` startet den Schuss-Effekt neu; ein
+    // `treffer`/`kill` übernimmt die Richtung des Schusses davor.
+    const now = performance.now();
+    let schussRichtung: Vec3 | null = null;
+    for (const e of ereignisse) {
+      if (e.art === "schuss") {
+        schussEffekt.ausloesen(e, now);
+        schussRichtung = e.richtung;
+        continue;
+      }
+      // HL-04: Spaten – jeder Schlag schwingt das Viewmodel, Wucht auf
+      // einen überlebenden Gegner gibt einen kurzen Bildschirmruck.
+      if (e.art === "schlag") {
+        schlagSeit = now;
+        continue;
+      }
+      if (e.art === "wucht") {
+        ruckSeit = now;
+        continue;
+      }
+      if (e.art !== "treffer" && e.art !== "kill") {
+        continue;
+      }
+      const v = enemyVisuals.get(e.gegnerId);
+      const richtung = kippRichtung(schussRichtung, camera.position, e.pos);
+      if (v && v.totSeit === null) {
+        v.richtung = richtung;
+        if (e.art === "kill") {
+          v.fall = wuerfleFall(richtung);
+        }
+      }
+      if (e.art === "treffer") {
+        if (v) {
+          v.zuckSeit = now;
+        }
+        if (e.kopf) {
+          kopfSplitter.ausloesen(e.pos, richtung, now);
+        }
+      }
+    }
+
+    // Babylon: rotation.x positiv blickt nach unten -> pitch invertieren.
+    // Der Kamerastoß kommt additiv nach oben dazu (Sim-Pitch bleibt unberührt),
+    // die Summe ist auf das Pitch-Limit der Sim geklemmt (kein Überschlag).
+    const stoss = schussEffekt.stoss(now);
+    richteKamera(
+      camera,
+      pitchMitStoss(lerp(prev.pitch, curr.pitch, t), stoss.pitch, PITCH_LIMIT),
+      lerpAngle(prev.yaw, curr.yaw, t) + stoss.yaw,
+      bildschirmRuck(now - ruckSeit),
+    );
+
+    // Spatenschwung: von unten links schräg nach vorn durchs Bild.
+    const schwung = spatenSchwung(now - schlagSeit);
+    spatenDreh.setEnabled(schwung > 0);
+    if (schwung > 0) {
+      spatenDreh.position.y = -0.5 + 0.3 * schwung;
+      spatenDreh.rotation.set(0.9 - 1.6 * schwung, 0, 0.7 - 1.3 * schwung);
+    }
+    viewmodel.position.y = VIEWMODEL_Y - 0.14 * schwung;
+    schussEffekt.aktualisieren(now);
+    kopfSplitter.aktualisieren(now);
+
+    syncEnemies(state.enemies, now);
+    syncBruestung(state.bruestung);
+    syncAbschnitt(state.abschnitt);
+
+    // Schadens-Flash / Tod-Abdunkeln.
+    const hp = state.player.hp;
+    if (prevHp >= 0 && hp < prevHp) {
+      damageFlashUntil = now + DAMAGE_FLASH_MS;
+    }
+    prevHp = hp;
+    if (state.player.tot) {
+      screenFxMat.emissiveColor.set(0.02, 0.02, 0.03);
+      screenFxMat.alpha = 0.62;
+    } else {
+      screenFxMat.emissiveColor.set(0.7, 0, 0);
+      screenFxMat.alpha =
+        Math.max(0, (damageFlashUntil - now) / DAMAGE_FLASH_MS) * 0.4;
+    }
+  };
 
   return {
     setSichtfeld: (grad) => {
       camera.fov = sichtfeldRad(grad);
     },
-    sync: (state, alpha, ereignisse) => {
-      const incoming = toSnapshot(state);
-      if (curr === null || state.tick !== lastTick) {
-        prev = curr ?? incoming;
-        curr = incoming;
-        lastTick = state.tick;
-      }
-      if (prev === null || curr === null) {
-        return;
-      }
-
-      const t = Math.max(0, Math.min(1, alpha));
-      camera.position.set(
-        lerp(prev.x, curr.x, t),
-        lerp(prev.y, curr.y, t) + EYE_HEIGHT,
-        lerp(prev.z, curr.z, t),
-      );
-      // HL-03: alle Ereignisse der in diesem Frame gelaufenen Ticks, in
-      // Reihenfolge. Jeder `schuss` startet den Schuss-Effekt neu; ein
-      // `treffer`/`kill` übernimmt die Richtung des Schusses davor.
-      const now = performance.now();
-      let schussRichtung: Vec3 | null = null;
-      for (const e of ereignisse) {
-        if (e.art === "schuss") {
-          schussEffekt.ausloesen(e, now);
-          schussRichtung = e.richtung;
-          continue;
-        }
-        // HL-04: Spaten – jeder Schlag schwingt das Viewmodel, Wucht auf
-        // einen überlebenden Gegner gibt einen kurzen Bildschirmruck.
-        if (e.art === "schlag") {
-          schlagSeit = now;
-          continue;
-        }
-        if (e.art === "wucht") {
-          ruckSeit = now;
-          continue;
-        }
-        if (e.art !== "treffer" && e.art !== "kill") {
-          continue;
-        }
-        const v = enemyVisuals.get(e.gegnerId);
-        const richtung = kippRichtung(schussRichtung, camera.position, e.pos);
-        if (v && v.totSeit === null) {
-          v.richtung = richtung;
-          if (e.art === "kill") {
-            v.fall = wuerfleFall(richtung);
-          }
-        }
-        if (e.art === "treffer") {
-          if (v) {
-            v.zuckSeit = now;
-          }
-          if (e.kopf) {
-            kopfSplitter.ausloesen(e.pos, richtung, now);
-          }
-        }
-      }
-
-      // Babylon: rotation.x positiv blickt nach unten -> pitch invertieren.
-      // Der Kamerastoß kommt additiv nach oben dazu (Sim-Pitch bleibt unberührt),
-      // die Summe ist auf das Pitch-Limit der Sim geklemmt (kein Überschlag).
-      const stoss = schussEffekt.stoss(now);
-      richteKamera(
-        camera,
-        pitchMitStoss(
-          lerp(prev.pitch, curr.pitch, t),
-          stoss.pitch,
-          PITCH_LIMIT,
-        ),
-        lerpAngle(prev.yaw, curr.yaw, t) + stoss.yaw,
-        bildschirmRuck(now - ruckSeit),
-      );
-
-      // Spatenschwung: von unten links schräg nach vorn durchs Bild.
-      const schwung = spatenSchwung(now - schlagSeit);
-      spatenDreh.setEnabled(schwung > 0);
-      if (schwung > 0) {
-        spatenDreh.position.y = -0.5 + 0.3 * schwung;
-        spatenDreh.rotation.set(0.9 - 1.6 * schwung, 0, 0.7 - 1.3 * schwung);
-      }
-      viewmodel.position.y = VIEWMODEL_Y - 0.14 * schwung;
-      schussEffekt.aktualisieren(now);
-      kopfSplitter.aktualisieren(now);
-
-      syncEnemies(state.enemies, now);
-      syncBruestung(state.bruestung);
-
-      // Schadens-Flash / Tod-Abdunkeln.
-      const hp = state.player.hp;
-      if (prevHp >= 0 && hp < prevHp) {
-        damageFlashUntil = now + DAMAGE_FLASH_MS;
-      }
-      prevHp = hp;
-      if (state.player.tot) {
-        screenFxMat.emissiveColor.set(0.02, 0.02, 0.03);
-        screenFxMat.alpha = 0.62;
-      } else {
-        screenFxMat.emissiveColor.set(0.7, 0, 0);
-        screenFxMat.alpha =
-          Math.max(0, (damageFlashUntil - now) / DAMAGE_FLASH_MS) * 0.4;
-      }
+    sync,
+    springen: (state) => {
+      verlauf.springen(toSnapshot(state), state.tick);
+      sync(state, 1, []);
     },
     dispose: () => {
       window.removeEventListener("resize", resize);
@@ -1025,6 +1108,11 @@ export function createRenderer(
       }
       segmentVisuals.length = 0;
       kegelMat?.dispose();
+      for (const m of requisitMeshes) {
+        m.dispose();
+      }
+      requisitMeshes = [];
+      drahtMat.dispose();
       for (const m of leitMeshes) {
         m.dispose();
       }

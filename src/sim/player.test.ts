@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createSim, type InputCommand, type LevelData } from "./index";
-import { applyDamage, createPlayerCombat, DEFAULT_MAX_HP } from "./player";
+import {
+  applyDamage,
+  atempause,
+  createPlayerCombat,
+  DEFAULT_MAX_HP,
+} from "./player";
 
 const DT = 1 / 60;
 
@@ -107,5 +112,27 @@ describe("player combat — über die Sim", () => {
     expect(r.player.respawnRest).toBe(0);
     expect(r.player.weapon.imLauf).toBe(ammoNachSchuss);
     expect(r.einsatz.phase).toBe("gefallen");
+  });
+});
+
+describe("atempause", () => {
+  it("atempause: +30 LP, höchstens 100", () => {
+    const c = createPlayerCombat();
+    c.hp = 64;
+    expect(atempause(c)).toEqual({ vorher: 64, nachher: 94 });
+    expect(c.hp).toBe(94);
+    c.hp = 85;
+    expect(atempause(c)).toEqual({ vorher: 85, nachher: 100 });
+    expect(c.hp).toBe(100);
+    expect(atempause(c)).toEqual({ vorher: 100, nachher: 100 });
+  });
+
+  it("atempause: tot bleibt unverändert", () => {
+    const c = createPlayerCombat();
+    c.hp = 0;
+    c.tot = true;
+    expect(atempause(c)).toEqual({ vorher: 0, nachher: 0 });
+    expect(c.hp).toBe(0);
+    expect(c.tot).toBe(true);
   });
 });

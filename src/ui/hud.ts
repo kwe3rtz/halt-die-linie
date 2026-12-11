@@ -11,8 +11,9 @@ export interface HudData {
   respawnRest: number;
   weapon: { imLauf: number; reserve: number; reloading: boolean };
   wave: SimState["wave"];
-  nachschub: number;
-  /** Einsatz der Etappe (HL-05); „gehalten“ hält das Banner sichtbar. Optional. */
+  /** Sold des Einsatzes (HL-08, design.md §14). */
+  sold: number;
+  /** Einsatz (HL-08); Phase `stopp` hält das Banner sichtbar. Optional. */
   einsatz?: SimState["einsatz"];
   /**
    * Sim-Ereignisse aller Ticks des aktuellen Frames (HL-03) — Signal für die
@@ -159,7 +160,6 @@ const CSS = `
   .hdl-hud__hit { transition: opacity 90ms linear; }
 }
 .hdl-hud__death-title { font-size: 30px; letter-spacing: 0.08em; }
-.hdl-hud__death-sub { font-size: 15px; opacity: 0.85; }
 @media (prefers-reduced-motion: no-preference) {
   .hdl-hud__bar > span { transition: width 120ms linear; }
 }
@@ -216,12 +216,12 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   ammoDepot.hidden = true;
   ammoPanel.append(ammoCount, ammoReload, ammoDepot);
 
-  // Welle + Nachschub
+  // Welle + Sold
   const wavePanel = el("div", "hdl-hud__panel hdl-hud__wave");
   const waveText = el("div", "hdl-hud__wave-titel");
   const restText = el("div", "hdl-hud__wave-rest");
-  const nachschubText = el("div");
-  wavePanel.append(waveText, restText, nachschubText);
+  const soldText = el("div");
+  wavePanel.append(waveText, restText, soldText);
 
   // Brüstung (HL-06): vier Balken West → Ost (Nische 1–4).
   const bruestungPanel = el("div", "hdl-hud__panel hdl-hud__bruestung");
@@ -244,7 +244,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   flickenBar.append(flickenFuellung);
   flickenPanel.append(flickenText, flickenBar);
 
-  // Banner „Die Welle bricht“: bleibt stehen, bis der Einsatz nicht mehr „gehalten“ ist.
+  // Banner „Die Welle bricht“: bleibt stehen, bis der Einsatz den Stopp verlässt.
   const banner = el("div", "hdl-hud__banner");
   banner.hidden = true;
   const bannerTitel = el("div", "hdl-hud__banner-titel");
@@ -261,10 +261,8 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const death = el("div", "hdl-hud__death");
   const deathTitle = el("div", "hdl-hud__death-title");
   deathTitle.textContent = "Gefallen";
-  const deathSub = el("div", "hdl-hud__death-sub");
-  // Kein Respawn (HL-05); Neustart per Seitenreload, bis HL-08 einen Stopp-Bildschirm bringt.
-  deathSub.textContent = "Seite neu laden für einen neuen Versuch";
-  death.append(deathTitle, deathSub);
+  // Kein Respawn (HL-05); wie es weitergeht, zeigt der Gefallen-Bildschirm (HL-08).
+  death.append(deathTitle);
 
   root.append(
     hpPanel,
@@ -356,18 +354,36 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       zeigeFlicken(data.flicken);
 
       const w = data.wave;
-      waveText.textContent =
-        w.phase === "aufbau"
-          ? `Etappe ${w.etappe} · gleich geht's los`
-          : `Etappe ${w.etappe} · Welle ${w.welle}/${w.wellenAnzahl}`;
-      const gebrochen = w.phase === "gebrochen";
-      restText.hidden = w.phase === "aufbau" || gebrochen;
-      restText.textContent = `noch ${w.verbleibend}`;
-      nachschubText.textContent = `Nachschub ${data.nachschub}`;
+      // Lebende Nachzügler (HL-08) zählen nicht in `verbleibend`, halten die
+      // Welle aber offen – also daneben nennen.
+      const nachzuegler =
+        w.nachzuegler > 0 ? `${w.nachzuegler} Nachzügler` : "";
+      const mitNachzueglern = (text: string): string =>
+        [text, nachzuegler].filter((t) => t !== "").join(" · ");
+      if (data.einsatz?.phase === "uebergang") {
+        // Im Übergang gilt der alte Wellen-Stand noch (er wird erst beim
+        // Wechsel neu angelegt) – also das Ziel und die Restzeit zeigen.
+        waveText.textContent = `Vorrücken · Etappe ${data.einsatz.etappe + 1}`;
+        restText.hidden = false;
+        restText.textContent = mitNachzueglern(
+          `noch ${Math.ceil(data.einsatz.uebergangRest)} s`,
+        );
+      } else {
+        waveText.textContent =
+          w.phase === "aufbau"
+            ? `Etappe ${w.etappe} · gleich geht's los`
+            : `Etappe ${w.etappe} · Welle ${w.welle}/${w.wellenAnzahl}`;
+        const ohneRest = w.phase === "aufbau" || w.phase === "gebrochen";
+        restText.hidden = ohneRest && nachzuegler === "";
+        restText.textContent = mitNachzueglern(
+          ohneRest ? "" : `noch ${w.verbleibend}`,
+        );
+      }
+      soldText.textContent = `Sold ${data.sold}`;
 
       const bricht =
         data.ereignisse.some((e) => e.art === "welleBricht") ||
-        data.einsatz?.phase === "gehalten";
+        data.einsatz?.phase === "stopp";
       banner.hidden = !bricht;
       if (bricht) {
         bannerSub.textContent = `Etappe ${w.etappe} gehalten`;
