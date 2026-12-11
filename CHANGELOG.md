@@ -6,6 +6,19 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **#38** · #40 · **Einstellungen-Menü.** Pause-Menü bei Start und Esc
+  (Spiel steht), Maus-Empfindlichkeit, Y-Achse umkehren, Lautstärke, Sichtfeld;
+  im Browser gespeichert. Der Klick zum Mausfang schießt nicht mehr.
+- **HL-04** · #39 · **Der Grabenspaten.** Rechte Maustaste oder V: 70 Schaden,
+  ein Schlag je 0,8 s, Reichweite 2,2 m, Wucht 1,5 m Rückstoß und 0,4 s
+  Betäubung; Schwung, Ruck, Ton. Kein Schlag beim Nachladen, Sprint bricht
+  Nachladen ab. Rückstoß je Waffe aus den Daten (MP 18 klettert im
+  Dauerfeuer). Kamera-Horizont kippt nach dem Ruck nicht mehr.
+- **HL-05** · #41 · **Die Etappe.** Vier Wellen (15/20/30/35 % von 24 + 6 je
+  Etappe), gestaffelter Spawn, höchstens 30 lebende Gegner, Signalhorn und „Die
+  Welle bricht“; Läufer ab Etappe 2, Brocken ab 4, +20 % LP je Etappe. Kein
+  Respawn mehr. Debug `?etappe=N`. Angriffskraft, Reservewellen und Finale
+  entfernt.
 - **HL-03** · #37 · **Treffer, die sich gut anfühlen.** Die Sim meldet
   Ereignisse je Tick (`SimState.ereignisse` statt `lastShot`), der Loop sammelt
   sie je Bild. Kopftreffer ×2 (obere 0,25 m), Leichen liegen 4 s und zählen
