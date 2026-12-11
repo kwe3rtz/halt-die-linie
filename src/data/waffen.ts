@@ -1,7 +1,7 @@
 // v1-Waffen — echte, spielbare Defs (im Gegensatz zu den Typ-Stubs in
 // `beispiele.ts`). Alle Zahlen sind PLATZHALTER für den ersten Kampf-Loop
 // (AP2), Balancing kommt später. Orientierung: WAFFEN.md „v1-Arsenal".
-import type { WeaponDef } from "./schema";
+import type { NahkampfDef, WeaponDef } from "./schema";
 
 /**
  * Feuer-Puffer (#34): Ein Klick, während der Repetierer noch repetiert oder
@@ -25,11 +25,22 @@ export const langgewehrM98: WeaponDef = {
     reichweiteOptimal: 60,
     reichweiteMax: 140,
     streuung: 0.03,
-    rueckstoss: 0.5,
+    rueckstoss: 0.5, // ALT/UNGENUTZT – maßgeblich ist gefuehl.rueckstoss
   },
   nation: "kaiserreich",
   wandwaffe: false,
   feelTags: ["hoher-schaden", "langsam", "praezise", "lange-reichweite"],
+  // Großes Kaliber stößt stärker (Setzung HL-04).
+  gefuehl: {
+    rueckstoss: {
+      rad: 0.05,
+      dauerMs: 220,
+      seit: 0.3,
+      streuung: 0.25,
+      klettern: 0.004,
+      kletternAbklingMs: 600,
+    },
+  },
 };
 
 /**
@@ -54,7 +65,7 @@ export const sturmMp18: WeaponDef = {
     reichweiteOptimal: 22,
     reichweiteMax: 55,
     streuung: 0.06,
-    rueckstoss: 0.9,
+    rueckstoss: 0.9, // ALT/UNGENUTZT – maßgeblich ist gefuehl.rueckstoss
   },
   nation: "kaiserreich",
   wandwaffe: true,
@@ -65,7 +76,53 @@ export const sturmMp18: WeaponDef = {
     "kurze-reichweite",
     "hoher-rueckstoss",
   ],
+  // Kleiner Stoß je Schuss, der länger dauert als der Schussabstand
+  // (60000 / 450 ≈ 133 ms) – die Stöße überlappen; dazu klettert ein
+  // Rest-Versatz je Schuss, der erst nach dem Loslassen abklingt.
+  gefuehl: {
+    rueckstoss: {
+      rad: 0.009,
+      dauerMs: 280,
+      seit: 0.5,
+      streuung: 0.35,
+      klettern: 0.006,
+      kletternAbklingMs: 450,
+    },
+  },
 };
+
+/**
+ * Alle Schusswaffen mit Id – die Darstellung sucht hier ihr `gefuehl` (HL-04).
+ * Neue Schusswaffen hier eintragen.
+ */
+export const schusswaffen: readonly WeaponDef[] = [langgewehrM98, sturmMp18];
 
 /** Standard-Startwaffe des Spielers in AP2. */
 export const standardWaffe: WeaponDef = langgewehrM98;
+
+/**
+ * Grabenspaten — die Nahkampfwaffe, immer dabei (design.md §6, HL-04). Ein
+ * Schlag pro 0,8 s, 1,8 m Reichweite; ein überlebender Gegner wird 1,5 m
+ * zurückgestoßen und 0,4 s betäubt.
+ */
+export const grabenspaten: NahkampfDef = {
+  id: "grabenspaten",
+  name: "Grabenspaten",
+  schaden: 70,
+  intervall: 0.8,
+  reichweite: 2.2, // Spieltest 10.12.: 1,8 war zu knapp
+  wucht: { rueckstoss: 1.5, betaeubung: 0.4 },
+};
+
+/** Halber Öffnungswinkel des Schlag-Kegels um die Blickrichtung, Grad (Setzung). */
+export const NAHKAMPF_KEGEL_GRAD = 40;
+
+/**
+ * Höhenfenster des Schlags: Gegner-Fuß zwischen Spieler-Fuß − dieser Wert und
+ * + dieser Wert, m (Setzung) — so trifft man über die Brüstungskrone nach unten
+ * oder oben (design.md §6).
+ */
+export const NAHKAMPF_HOEHE_M = 1.0;
+
+/** In dieser Zeit legt ein gestoßener Gegner den Rückstoß zurück, s (Setzung). */
+export const WUCHT_DAUER_S = 0.2;

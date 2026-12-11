@@ -47,6 +47,7 @@ function command(parts: CommandParts = {}): InputCommand {
       ability: false,
       jump: false,
       reload: parts.reload ?? false,
+      nahkampf: false,
     },
   };
 }

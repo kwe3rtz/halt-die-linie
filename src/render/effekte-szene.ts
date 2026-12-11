@@ -1,5 +1,5 @@
 // Treffer-Effekte in der Szene (HL-03): Schuss-Effekt (Mündungsblitz, Tracer,
-// Mündungslicht, Kamerastoß) und Kopftreffer-Splitter. Die Zeitverläufe kommen
+// Mündungslicht, Kamerastoß je Waffe) und Kopftreffer-Splitter. Die Zeitverläufe kommen
 // aus `effekte.ts` (rein, getestet); hier nur das Babylon-Gerüst.
 import {
   Color3,
@@ -14,9 +14,14 @@ import {
 import type { SimEreignis } from "../sim";
 import type { Vec3 } from "../sim/math";
 import {
-  kameraStoss,
-  stossMuster,
-  type StossMuster,
+  type AktiverStoss,
+  erzeugeStoss,
+  KLETTERN_RUHE,
+  type KletterZustand,
+  kletternNachSchuss,
+  kletterVersatz,
+  rueckstossFuer,
+  summiereStoesse,
   MUENDUNGSLICHT_FARBE,
   MUENDUNGSLICHT_INTENSITAET,
   MUENDUNGSLICHT_REICHWEITE,
@@ -35,6 +40,8 @@ const BLITZ_MS = 50;
  * genau der Bug „heller Strich quer über den Bildschirm".
  */
 const MUZZLE_ABSTAND = 0.6;
+/** Höchstens so viele Kamerastöße laufen gleichzeitig (HL-04). */
+const MAX_STOESSE = 12;
 
 export interface SchussEffekt {
   /** Startet den Effekt neu (jeder `schuss` der Frame-Liste). */
@@ -43,7 +50,8 @@ export interface SchussEffekt {
   aktualisieren(now: number): void;
   /**
    * Kamerastoß für den aktuellen Frame in rad: `pitch` nach oben, `yaw`
-   * seitlich. Höhe und Seite streuen je Schuss (`stossMuster`).
+   * seitlich. Summe aller laufenden Stöße plus Kletter-Rest; Werte je Waffe aus den Daten
+   * (`gefuehl.rueckstoss`), Höhe und Seite streuen je Schuss (HL-04).
    */
   stoss(now: number): { pitch: number; yaw: number };
   dispose(): void;
@@ -81,7 +89,8 @@ export function erzeugeSchussEffekt(
 
   let tracer: LinesMesh | null = null;
   let letzterSchuss = -Infinity;
-  let muster: StossMuster = { hoch: 1, seit: 0 };
+  let stoesse: AktiverStoss[] = [];
+  let klettern: KletterZustand = KLETTERN_RUHE;
 
   const tracerWeg = (): void => {
     tracer?.dispose();
@@ -91,8 +100,15 @@ export function erzeugeSchussEffekt(
   return {
     ausloesen(schuss, now) {
       letzterSchuss = now;
-      // Zufall nur im Client (Darstellung), die Sim bleibt deterministisch.
-      muster = stossMuster(Math.random(), Math.random());
+      // Je Schuss ein eigener Stoß aus den Werten der Waffe; Zufall nur im
+      // Client (Darstellung), die Sim bleibt deterministisch.
+      const gefuehl = rueckstossFuer(schuss.waffe);
+      stoesse.push(erzeugeStoss(gefuehl, now, Math.random(), Math.random()));
+      // Langsamer Rest-Versatz: Dauerfeuer klettert spürbar.
+      klettern = kletternNachSchuss(klettern, gefuehl, now, Math.random());
+      if (stoesse.length > MAX_STOESSE) {
+        stoesse.splice(0, stoesse.length - MAX_STOESSE);
+      }
       // Alles aus den Sim-Werten (`pos` = Augpunkt, `richtung` = Hitscan-
       // Richtung, `nach` = Trefferpunkt/Reichweitenende) — keine eigene Herkunft.
       const von = new Vector3(schuss.pos.x, schuss.pos.y, schuss.pos.z);
@@ -133,8 +149,11 @@ export function erzeugeSchussEffekt(
       }
     },
     stoss(now) {
-      const basis = kameraStoss(now - letzterSchuss);
-      return { pitch: basis * muster.hoch, yaw: basis * muster.seit };
+      // Abgelaufene Stöße fallen raus.
+      stoesse = stoesse.filter((s) => now - s.start < s.dauerMs);
+      const kick = summiereStoesse(stoesse, now);
+      const rest = kletterVersatz(klettern, now);
+      return { pitch: kick.pitch + rest.pitch, yaw: kick.yaw + rest.yaw };
     },
     dispose() {
       tracerWeg();

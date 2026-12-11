@@ -1,15 +1,29 @@
 import { describe, expect, it } from "vitest";
+import { langgewehrM98, schusswaffen, sturmMp18 } from "../data/waffen";
 import {
-  stossMuster,
+  bildschirmRuck,
+  erzeugeStoss,
+  rueckstossFuer,
+  RUCK_MS,
+  RUCK_RAD,
+  SPATEN_SCHWUNG_MS,
+  spatenSchwung,
+  stossVerlauf,
+  summiereStoesse,
+  kletterVersatz,
+  kletternNachSchuss,
+  KLETTERN_RUHE,
+  naechsteTaumelStaerke,
+  TAUMEL_BLENDE_MS,
+  TAUMEL_PERIODE_MS,
+  TAUMEL_RAD,
+  taumelWinkel,
   umfallRichtung,
   umfallTempo,
-  kameraStoss,
   kippRichtung,
   muendungslicht,
   pitchMitStoss,
   MUENDUNGSLICHT_MS,
-  STOSS_MS,
-  STOSS_RAD,
   umfallWinkel,
   UMFALL_MS,
   ZUCK_MAX_M,
@@ -53,46 +67,278 @@ describe("Mündungslicht (HL-03)", () => {
   });
 });
 
-describe("Kamerastoß (HL-03)", () => {
-  it("beginnt bei 0", () => {
-    expect(kameraStoss(0)).toBe(0);
+describe("Stoßverlauf (HL-04)", () => {
+  const DAUER = 200;
+
+  it("ist 0 bei 0, vor dem Auslöser und ab der Dauer", () => {
+    expect(stossVerlauf(0, DAUER)).toBe(0);
+    expect(stossVerlauf(-5, DAUER)).toBe(0);
+    expect(stossVerlauf(DAUER, DAUER)).toBe(0);
+    expect(stossVerlauf(DAUER + 300, DAUER)).toBe(0);
   });
 
-  it("hat seine Spitze bei rund 30 ms mit STOSS_RAD", () => {
-    expect(kameraStoss(30)).toBeCloseTo(STOSS_RAD);
-    let spitzeBei = 0;
+  it("hat seine Spitze 1 bei 20 % der Dauer", () => {
+    expect(stossVerlauf(0.2 * DAUER, DAUER)).toBeCloseTo(1);
     let spitze = -1;
-    for (let t = 0; t <= STOSS_MS; t += 1) {
-      if (kameraStoss(t) > spitze) {
-        spitze = kameraStoss(t);
+    let spitzeBei = 0;
+    for (let t = 0; t <= DAUER; t += 1) {
+      if (stossVerlauf(t, DAUER) > spitze) {
+        spitze = stossVerlauf(t, DAUER);
         spitzeBei = t;
       }
     }
-    expect(spitzeBei).toBeGreaterThanOrEqual(20);
-    expect(spitzeBei).toBeLessThanOrEqual(40);
+    expect(spitzeBei).toBe(0.2 * DAUER);
   });
 
-  it("klingt in der zweiten Hälfte ab", () => {
-    const mitte = kameraStoss(STOSS_MS / 2);
+  it("klingt danach ab und ist nie < 0 oder > 1", () => {
+    const mitte = stossVerlauf(0.6 * DAUER, DAUER);
     expect(mitte).toBeGreaterThan(0);
-    expect(mitte).toBeLessThan(STOSS_RAD);
-  });
-
-  it("ist bei STOSS_MS und danach 0", () => {
-    expect(kameraStoss(STOSS_MS)).toBe(0);
-    expect(kameraStoss(STOSS_MS + 300)).toBe(0);
-  });
-
-  it("ist vor dem Auslöser 0", () => {
-    expect(kameraStoss(-5)).toBe(0);
-  });
-
-  it("ist nie negativ und nie über STOSS_RAD", () => {
-    for (const t of abtasten(STOSS_MS)) {
-      const w = kameraStoss(t);
+    expect(mitte).toBeLessThan(1);
+    for (const t of abtasten(DAUER)) {
+      const w = stossVerlauf(t, DAUER);
       expect(w).toBeGreaterThanOrEqual(0);
-      expect(w).toBeLessThanOrEqual(STOSS_RAD + 1e-12);
+      expect(w).toBeLessThanOrEqual(1 + 1e-12);
     }
+  });
+});
+
+describe("Rückstoß je Waffe (HL-04)", () => {
+  it("großes Kaliber stößt stärker: M98-rad > MP-18-rad", () => {
+    expect(langgewehrM98.gefuehl.rueckstoss.rad).toBeGreaterThan(
+      sturmMp18.gefuehl.rueckstoss.rad,
+    );
+  });
+
+  it("MP-18-Stoß dauert länger als der Schussabstand (Stöße überlappen)", () => {
+    expect(sturmMp18.gefuehl.rueckstoss.dauerMs).toBeGreaterThan(
+      60000 / sturmMp18.kadenz,
+    );
+  });
+
+  it("MP 18 klettert im Dauerfeuer: nach dem 5. Schuss höher als nach dem 1.", () => {
+    const g = sturmMp18.gefuehl.rueckstoss;
+    const ABSTAND = 133;
+    const stoesse = [];
+    let nachErstem = 0;
+    for (let i = 0; i < 5; i++) {
+      stoesse.push(erzeugeStoss(g, i * ABSTAND, 0.5, 0.5));
+      // Kurz nach dem Schuss, an der Spitze des neuen Stoßes.
+      const spitze = i * ABSTAND + 0.2 * g.dauerMs;
+      const pitch = summiereStoesse(stoesse, spitze).pitch;
+      if (i === 0) nachErstem = pitch;
+      if (i === 4) expect(pitch).toBeGreaterThan(nachErstem);
+    }
+  });
+
+  it("jede Schusswaffe der Liste findet ihr eigenes Gefühl", () => {
+    expect(schusswaffen.length).toBeGreaterThanOrEqual(2);
+    for (const w of schusswaffen) {
+      expect(rueckstossFuer(w.id)).toBe(w.gefuehl.rueckstoss);
+    }
+  });
+
+  it("findet die Werte über die Waffen-Id, sonst die des M98", () => {
+    expect(rueckstossFuer("sturm-mp-18")).toBe(sturmMp18.gefuehl.rueckstoss);
+    expect(rueckstossFuer("langgewehr-m98")).toBe(
+      langgewehrM98.gefuehl.rueckstoss,
+    );
+    expect(rueckstossFuer("gibt-es-nicht")).toBe(
+      langgewehrM98.gefuehl.rueckstoss,
+    );
+  });
+
+  it("streut die Höhe um ± streuung und die Seite um ± seit", () => {
+    const g = {
+      rad: 0.1,
+      dauerMs: 100,
+      seit: 0.4,
+      streuung: 0.25,
+      klettern: 0,
+      kletternAbklingMs: 1,
+    };
+    const tief = erzeugeStoss(g, 0, 0, 0);
+    expect(tief.rad).toBeCloseTo(0.075);
+    expect(tief.seit).toBeCloseTo(-0.4);
+    const mitte = erzeugeStoss(g, 0, 0.5, 0.5);
+    expect(mitte.rad).toBeCloseTo(0.1);
+    expect(mitte.seit).toBeCloseTo(0);
+    const hoch = erzeugeStoss(g, 0, 0.999999, 0.999999);
+    expect(hoch.rad).toBeLessThanOrEqual(0.125);
+    expect(hoch.seit).toBeLessThanOrEqual(0.4);
+    expect(erzeugeStoss(g, 7, 0.5, 0.5).dauerMs).toBe(100);
+    expect(erzeugeStoss(g, 7, 0.5, 0.5).start).toBe(7);
+  });
+
+  it("summiert überlappende Stöße – zwei stoßen höher als einer", () => {
+    const g = {
+      rad: 0.05,
+      dauerMs: 200,
+      seit: 0.3,
+      streuung: 0.25,
+      klettern: 0,
+      kletternAbklingMs: 1,
+    };
+    const a = erzeugeStoss(g, 0, 0.5, 0.999);
+    const b = erzeugeStoss(g, 30, 0.5, 0.999);
+    const einer = summiereStoesse([a], 50);
+    const zwei = summiereStoesse([a, b], 50);
+    expect(zwei.pitch).toBeGreaterThan(einer.pitch);
+    expect(zwei.yaw).toBeGreaterThan(einer.yaw);
+    expect(einer.pitch).toBeCloseTo(0.05 * stossVerlauf(50, 200));
+  });
+
+  it("ohne Stöße oder nach Ablauf ist alles 0", () => {
+    expect(summiereStoesse([], 10)).toEqual({ pitch: 0, yaw: 0 });
+    const g = {
+      rad: 0.05,
+      dauerMs: 200,
+      seit: 0.3,
+      streuung: 0.25,
+      klettern: 0,
+      kletternAbklingMs: 1,
+    };
+    const s = erzeugeStoss(g, 0, 0.5, 0.5);
+    expect(summiereStoesse([s], 200)).toEqual({ pitch: 0, yaw: 0 });
+  });
+});
+
+describe("Klettern im Dauerfeuer (HL-04)", () => {
+  it("Werte: MP 18 klettert stärker und klingt schneller ab als das M98", () => {
+    const mp = sturmMp18.gefuehl.rueckstoss;
+    const m98 = langgewehrM98.gefuehl.rueckstoss;
+    expect(mp.klettern).toBe(0.006);
+    expect(mp.kletternAbklingMs).toBe(450);
+    expect(m98.klettern).toBe(0.004);
+    expect(m98.kletternAbklingMs).toBe(600);
+  });
+
+  it("MP 18: nach 10 Schüssen (133 ms Abstand) mindestens doppelt so hoch wie nach 2", () => {
+    const g = sturmMp18.gefuehl.rueckstoss;
+    let z = KLETTERN_RUHE;
+    let nachZweitem = 0;
+    let nachZehntem = 0;
+    for (let i = 0; i < 10; i++) {
+      const t = i * 133;
+      z = kletternNachSchuss(z, g, t, 0.5);
+      const p = kletterVersatz(z, t).pitch;
+      if (i === 1) nachZweitem = p;
+      if (i === 9) nachZehntem = p;
+    }
+    expect(nachZweitem).toBeGreaterThan(g.klettern);
+    expect(nachZehntem).toBeGreaterThanOrEqual(2 * nachZweitem);
+    // Etwa 1 s nach dem letzten Schuss wieder in Ruhe.
+    const ende = 9 * 133;
+    expect(kletterVersatz(z, ende + 1000).pitch).toBeCloseTo(0, 9);
+    expect(kletterVersatz(z, ende + 1000).yaw).toBeCloseTo(0, 9);
+    // Abklingen ist monoton fallend.
+    let vorher = kletterVersatz(z, ende).pitch;
+    for (let t = ende; t <= ende + 500; t += 10) {
+      const jetzt = kletterVersatz(z, t).pitch;
+      expect(jetzt).toBeLessThanOrEqual(vorher + 1e-12);
+      expect(jetzt).toBeGreaterThanOrEqual(0);
+      vorher = jetzt;
+    }
+  });
+
+  it("M98: ein Schuss klingt bis zum nächsten (≈1,2 s) ganz ab", () => {
+    const g = langgewehrM98.gefuehl.rueckstoss;
+    const z = kletternNachSchuss(KLETTERN_RUHE, g, 0, 0.5);
+    expect(kletterVersatz(z, 0).pitch).toBeCloseTo(0.004);
+    expect(kletterVersatz(z, g.kletternAbklingMs).pitch).toBe(0);
+    expect(kletterVersatz(z, 60000 / langgewehrM98.kadenz).pitch).toBe(0);
+  });
+
+  it("seitliche Drift je Schuss: ± seit × klettern, Mitte ohne Drift", () => {
+    const g = sturmMp18.gefuehl.rueckstoss;
+    expect(
+      kletterVersatz(kletternNachSchuss(KLETTERN_RUHE, g, 0, 0.5), 0).yaw,
+    ).toBeCloseTo(0);
+    expect(
+      kletterVersatz(kletternNachSchuss(KLETTERN_RUHE, g, 0, 0.999), 0).yaw,
+    ).toBeCloseTo(0.998 * g.seit * g.klettern);
+    expect(
+      kletterVersatz(kletternNachSchuss(KLETTERN_RUHE, g, 0, 0), 0).yaw,
+    ).toBeCloseTo(-g.seit * g.klettern);
+  });
+
+  it("in Ruhe kein Versatz", () => {
+    expect(kletterVersatz(KLETTERN_RUHE, 123)).toEqual({ pitch: 0, yaw: 0 });
+  });
+});
+
+describe("Spatenschwung (HL-04)", () => {
+  it("geht von 0 über 1 zurück auf 0", () => {
+    expect(spatenSchwung(0)).toBe(0);
+    expect(spatenSchwung(-10)).toBe(0);
+    expect(spatenSchwung(SPATEN_SCHWUNG_MS)).toBe(0);
+    expect(spatenSchwung(SPATEN_SCHWUNG_MS + 100)).toBe(0);
+    let spitze = 0;
+    for (let t = 0; t <= SPATEN_SCHWUNG_MS; t += 1) {
+      spitze = Math.max(spitze, spatenSchwung(t));
+    }
+    expect(spitze).toBeCloseTo(1, 2);
+  });
+
+  it("bleibt zwischen 0 und 1", () => {
+    for (const t of abtasten(SPATEN_SCHWUNG_MS)) {
+      const w = spatenSchwung(t);
+      expect(w).toBeGreaterThanOrEqual(0);
+      expect(w).toBeLessThanOrEqual(1 + 1e-12);
+    }
+  });
+});
+
+describe("Bildschirmruck (HL-04)", () => {
+  it("ist vor dem Auslöser und ab RUCK_MS 0", () => {
+    expect(bildschirmRuck(-1)).toBe(0);
+    expect(bildschirmRuck(RUCK_MS)).toBe(0);
+    expect(bildschirmRuck(RUCK_MS + 50)).toBe(0);
+  });
+
+  it("schlägt kurz aus und klingt ab, nie über RUCK_RAD", () => {
+    let spitze = 0;
+    for (const t of abtasten(RUCK_MS)) {
+      const w = Math.abs(bildschirmRuck(t));
+      expect(w).toBeLessThanOrEqual(RUCK_RAD + 1e-12);
+      spitze = Math.max(spitze, w);
+    }
+    expect(spitze).toBeGreaterThan(RUCK_RAD * 0.5);
+    // Abklingend: in der zweiten Hälfte kleiner als die Spitze.
+    let spaet = 0;
+    for (let t = RUCK_MS * 0.6; t < RUCK_MS; t += 1) {
+      spaet = Math.max(spaet, Math.abs(bildschirmRuck(t)));
+    }
+    expect(spaet).toBeLessThan(spitze);
+  });
+});
+
+describe("Taumeln (HL-04)", () => {
+  it("schwingt um ± TAUMEL_RAD", () => {
+    expect(taumelWinkel(0)).toBeCloseTo(0);
+    expect(taumelWinkel(TAUMEL_PERIODE_MS / 4)).toBeCloseTo(TAUMEL_RAD);
+    expect(taumelWinkel((3 * TAUMEL_PERIODE_MS) / 4)).toBeCloseTo(-TAUMEL_RAD);
+    for (let t = 0; t < 1000; t += 7) {
+      expect(Math.abs(taumelWinkel(t))).toBeLessThanOrEqual(TAUMEL_RAD + 1e-12);
+    }
+  });
+});
+
+describe("Taumel-Überblendung (HL-04)", () => {
+  it("blendet linear ein und aus, geklemmt auf 0..1", () => {
+    expect(naechsteTaumelStaerke(0, true, TAUMEL_BLENDE_MS / 2)).toBeCloseTo(
+      0.5,
+    );
+    expect(naechsteTaumelStaerke(0.5, true, TAUMEL_BLENDE_MS)).toBe(1);
+    expect(naechsteTaumelStaerke(1, false, TAUMEL_BLENDE_MS / 4)).toBeCloseTo(
+      0.75,
+    );
+    expect(naechsteTaumelStaerke(0.2, false, TAUMEL_BLENDE_MS)).toBe(0);
+  });
+
+  it("springt nicht: ein Frame ändert die Stärke höchstens um dt/Blende", () => {
+    expect(naechsteTaumelStaerke(0, true, 16)).toBeLessThanOrEqual(
+      16 / TAUMEL_BLENDE_MS + 1e-12,
+    );
   });
 });
 
@@ -203,29 +449,15 @@ describe("Kipprichtung (HL-03)", () => {
 
 describe("pitchMitStoss", () => {
   const MAX = (89 * Math.PI) / 180;
+  const STOSS = 0.05;
   it("addiert den Stoß, solange das Limit nicht erreicht ist", () => {
-    expect(pitchMitStoss(0.2, STOSS_RAD, MAX)).toBeCloseTo(0.2 + STOSS_RAD);
+    expect(pitchMitStoss(0.2, STOSS, MAX)).toBeCloseTo(0.2 + STOSS);
   });
   it("klemmt beim Blick senkrecht nach oben auf das Limit", () => {
-    expect(pitchMitStoss(MAX, STOSS_RAD, MAX)).toBe(MAX);
+    expect(pitchMitStoss(MAX, STOSS, MAX)).toBe(MAX);
   });
   it("klemmt auch nach unten", () => {
     expect(pitchMitStoss(-MAX, 0, MAX)).toBe(-MAX);
-  });
-});
-
-describe("Rückstoß-Muster (Spieltest 10.12.)", () => {
-  it("streut die Höhe zwischen 0,75 und 1,25 und die Seite um ±0,45", () => {
-    expect(stossMuster(0, 0.5)).toEqual({ hoch: 0.75, seit: 0 });
-    expect(stossMuster(0.5, 0).hoch).toBeCloseTo(1, 6);
-    expect(stossMuster(0.5, 0).seit).toBeCloseTo(-0.45, 6);
-    const oben = stossMuster(0.999999, 0.999999);
-    expect(oben.hoch).toBeLessThanOrEqual(1.25);
-    expect(oben.seit).toBeLessThanOrEqual(0.45);
-  });
-
-  it("zwei verschiedene Zufallswerte geben verschiedene Stöße", () => {
-    expect(stossMuster(0.1, 0.2)).not.toEqual(stossMuster(0.7, 0.9));
   });
 });
 

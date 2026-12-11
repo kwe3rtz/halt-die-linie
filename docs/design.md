@@ -149,12 +149,13 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 | -------------------------- | ---------- | ------- | --------------------------------- | ---------------------- | ------- | ------------------------------------------------------------------------------------- |
 | **Langgewehr M98** (Start) | Langwaffe  | 85      | 50 Schuss/min inkl. Kammerstängel | 5 / Ladestreifen 1,6 s | 45      | sehr präzise; bewusst langsam als Lernkurve **[M]**                                   |
 | **Pistole P08** (Kauf)     | Nebenwaffe | 34      | Halbauto, höchstens 3 Schuss/s    | 8 / Magazin 1,6 s      | 48      | schnell ziehen                                                                        |
-| **Grabenspaten** (Start)   | Nahkampf   | 70      | 1 Schlag / 0,8 s, 1,8 m           | –                      | –       | **Wucht:** stößt den Gegner 1,5 m zurück und betäubt ihn kurz (0,4 s) **[M]**/**[C]** |
+| **Grabenspaten** (Start)   | Nahkampf   | 70      | 1 Schlag / 0,8 s, 2,2 m           | –                      | –       | **Wucht:** stößt den Gegner 1,5 m zurück und betäubt ihn kurz (0,4 s) **[M]**/**[C]** |
 | **Grabendolch** (Kauf)     | Nahkampf   | 45      | 1 Stich / 0,4 s, 1,4 m            | –                      | –       | schnell, leicht                                                                       |
 
 - Werte des M98 wie in `data/waffen.ts`. Andere Zahlen sind Startwerte. **[C]**
 - Die Sturm-MP 18 bleibt als Testwaffe nur im Debug-Pfad. Als Wandwaffe kommt sie in Version 2. **[C]**
 - Nahkampf ist immer dabei. Ist kein Nahkampf-Platz belegt, gilt der Spaten. **[C]**
+- **Regeln** **[M]** (Spieltest 10.12.2026): Während des Nachladens kann man nicht schlagen. Sprinten (Sprinttaste und Bewegung) bricht das Nachladen ab, bereits geladene Patronen bleiben; im Sprint beginnt kein Nachladen. Spatenreichweite 1,8 → 2,2 m.
 
 **Waffengefühl** (erste Priorität der Lebendigkeit) **[M]**: Schuss-Sound pro Waffe, Mündungsfeuer mit Lichtblitz, Rückstoß als Kamerastoß, Treffer-Zucken am Gegner, Umfallen statt Verschwinden, eigener Kopftreffer-Effekt (Ton und Partikel), Spatenwucht (Rückstoß, kurzer Bildschirmruck, dumpfer Ton), Trefferanzeige am Fadenkreuz mit Ton. **[C]** (Liste im Einzelnen)
 

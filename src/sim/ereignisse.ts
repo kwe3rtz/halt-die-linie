@@ -28,12 +28,23 @@ export type SimEreignis =
       art: "kill";
       gegnerId: number;
       kopf: boolean;
-      /** Vorerst immer `false` (Spaten kommt in HL-04). */
+      /** `true`, wenn der Spaten getötet hat (HL-04). */
       nahkampf: boolean;
       /** Fußpunkt des Gegners. */
       pos: Vec3;
     }
   | { art: "nachladen" | "leer"; waffe: string }
+  /** Jeder Spatenschwung, auch ins Leere (HL-04). */
+  | { art: "schlag"; waffe: string }
+  | {
+      /** Rückstoß ausgelöst: der Gegner hat den Spatenschlag überlebt (HL-04). */
+      art: "wucht";
+      gegnerId: number;
+      /** Fußpunkt des Gegners beim Schlag. */
+      pos: Vec3;
+      /** Waagerechte, normierte Stoßrichtung (Spieler → Gegner). */
+      richtung: Vec3;
+    }
   /** Eine Welle der Etappe beginnt (HL-05); `welle` 1..4. */
   | { art: "welleStart"; etappe: number; welle: number }
   /** „Die Welle bricht“: die 4. Welle ist komplett tot (HL-05). */

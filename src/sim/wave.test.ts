@@ -320,6 +320,7 @@ function leer(): InputCommand {
       ability: false,
       jump: false,
       reload: false,
+      nahkampf: false,
     },
   };
 }

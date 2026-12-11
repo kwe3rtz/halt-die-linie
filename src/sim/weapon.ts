@@ -214,6 +214,15 @@ export function reload(state: WeaponState, def: WeaponDef): boolean {
   return true;
 }
 
+/**
+ * Bricht ein laufendes Nachladen ab (Sprint, Spieltest 10.12.). Schon fertig
+ * geladene Blöcke bleiben, der angefangene Block ist verloren. Mutiert `state`.
+ */
+export function brichNachladenAb(state: WeaponState): void {
+  state.reloading = false;
+  state.reloadRest = 0;
+}
+
 /** Zählt Cooldown/Vormerkung/Nachladen um `dt` herunter und schließt fertige Blöcke ab. */
 export function advanceWeapon(
   state: WeaponState,
