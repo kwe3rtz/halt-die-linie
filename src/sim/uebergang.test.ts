@@ -125,6 +125,7 @@ describe("Übergang durch den Verbindungsgraben (HL-08)", () => {
       wellenAnzahl: 4,
       phase: "aufbau",
       verbleibend: 30,
+      nachzuegler: nachzuegler(s).filter((e) => e.zustand !== "tot").length,
     });
     // Aufbau (5 s), dann Welle 1 von Etappe 2 mit Pfiff — kein Stopp dazwischen.
     let welleStart = false;
@@ -206,7 +207,7 @@ describe("Übergang durch den Verbindungsgraben (HL-08)", () => {
     expect(sim.getState().abschnitt).toBe(vorher.abschnitt);
   });
 
-  it("nachzügler überleben den Übergang", () => {
+  it("nachzügler überleben den Übergang; festgefahrene werden entfernt, dann bricht die Welle", () => {
     const sim = imStopp();
     sim.vorruecken();
     // Außer Reichweite im Niemandsland versteckt.
@@ -243,36 +244,33 @@ describe("Übergang durch den Verbindungsgraben (HL-08)", () => {
       expect(e.drinnen).toBe(true);
     }
     expect(s.wave.verbleibend).toBe(30);
+    // Die Nachzügler zählt das HUD-Feld getrennt (Fix nach der Prüfung).
+    expect(s.wave.nachzuegler).toBe(beimWechsel.length);
 
     // Etappe 2: jeden Wellen-Gegner sofort töten, die Nachzügler leben lassen.
-    for (let i = 0; i < 300 * 60; i += 1) {
+    // Der Spieler steht unerreichbar im Niemandsland: die Nachzügler kommen
+    // nicht weiter, der Watchdog plant sie neu und entfernt sie dann (nie nach
+    // draußen versetzt, Fix nach der Abschlussprüfung — vorher hing die Etappe
+    // hier für immer). Solange einer lebt, bricht die Welle nicht.
+    let wellenEnde = false;
+    for (let i = 0; i < 300 * 60 && s.einsatz.phase === "etappe"; i += 1) {
       for (const e of s.enemies) {
         if (!e.nachzuegler && e.zustand !== "tot") {
           sim._schadeGegner(e.id, 1e6);
         }
       }
-      if (s.wave.welle === 4 && s.wave.verbleibend === 0) {
-        break;
-      }
       sim.tick(RUHE, DT);
       s = sim.getState();
       pruefe(s);
-      expect(s.wave.phase).not.toBe("gebrochen");
+      const lebend = nachzuegler(s).filter((e) => e.zustand !== "tot");
+      if (s.wave.phase === "gebrochen") {
+        expect(lebend).toEqual([]);
+      }
+      if (s.wave.welle === 4 && s.wave.verbleibend === 0) wellenEnde = true;
     }
-    expect(s.wave.welle).toBe(4);
-    expect(s.wave.verbleibend).toBe(0);
+    expect(wellenEnde).toBe(true);
     expect(s.player.tot).toBe(false);
-    // Solange ein Nachzügler lebt, bricht die Welle nicht.
-    for (let i = 0; i < 5 * 60; i += 1) {
-      sim.tick(RUHE, DT);
-      s = sim.getState();
-      expect(s.wave.phase).not.toBe("gebrochen");
-      expect(s.einsatz.phase).toBe("etappe");
-    }
-    const lebend = nachzuegler(s).filter((e) => e.zustand !== "tot");
-    expect(lebend.length).toBe(beimWechsel.length);
-    for (const e of lebend) sim._schadeGegner(e.id, 1e6);
-    sim.tick(RUHE, DT);
-    expect(sim.getState().einsatz.phase).toBe("stopp");
+    expect(nachzuegler(s).filter((e) => e.zustand !== "tot")).toEqual([]);
+    expect(s.einsatz.phase).toBe("stopp");
   });
 });

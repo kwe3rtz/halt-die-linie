@@ -71,4 +71,13 @@ describe("createGefallenBildschirm", () => {
     b.verbergen();
     expect(b.offen()).toBe(false);
   });
+  it("zeigen fokussiert „Zurück in den Unterstand“, verbergen nimmt den Fokus (HL-08)", () => {
+    b = createGefallenBildschirm(document.body, { onWeiter: vi.fn() });
+    b.zeigen(gefallenTexte(einsatz(), 0));
+    expect(document.activeElement?.textContent).toBe(
+      "Zurück in den Unterstand",
+    );
+    b.verbergen();
+    expect(document.activeElement).toBe(document.body);
+  });
 });

@@ -149,6 +149,27 @@ describe("input layer", () => {
     expect(input.poll().buttons.fire).toBe(false);
   });
 
+  it("verwerfeMerker: V während der Pause gedrückt → nach dem Fortsetzen kein Nahkampf (HL-08)", () => {
+    sperre();
+    press("KeyV");
+    release("KeyV");
+    pointer(canvas, "pointerdown", 0, 1);
+    pointer(canvas, "pointerup", 0, 0);
+    mouseMove(canvas, 30, 0);
+    input.verwerfeMerker();
+    const cmd = input.poll();
+    expect(cmd.buttons.nahkampf).toBe(false);
+    expect(cmd.buttons.fire).toBe(false);
+    expect(cmd.look.dx).toBe(0);
+  });
+
+  it("verwerfeMerker lässt gehaltene Tasten gedrückt", () => {
+    press("KeyW");
+    input.verwerfeMerker();
+    expect(input.poll().move.y).toBe(1);
+    release("KeyW");
+  });
+
   it("kurzer rechtsklick zwischen zwei polls ergibt einmal nahkampf", () => {
     sperre();
     pointer(canvas, "pointerdown", 2, 2);

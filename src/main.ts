@@ -94,12 +94,16 @@ function starteSektor(el: HTMLCanvasElement): void {
     einsatzNr += 1;
     aktuell = neueSim();
     beobachtePhase(aktuell.getState().einsatz.phase);
-    renderer.sync(aktuell.getState(), 0, []);
+    // Neue Sim fängt bei Tick 0 an: ohne Sprung mischte der Renderer noch
+    // vom alten Standort aus (Startbild mit altem Blick).
+    renderer.springen(aktuell.getState());
     zeigeHud(aktuell.getState(), []);
   };
   const stopp = createStoppBildschirm(document.body, {
     onVorruecken: () => {
       aktuell.vorruecken();
+      // Teleport ans Stummel-Südende im selben Tick: kein Mischen vom Stopp-Ort.
+      renderer.springen(aktuell.getState());
       stopp.verbergen();
       pause?.weiter();
     },

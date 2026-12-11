@@ -93,6 +93,21 @@ describe("createStoppBildschirm", () => {
     expect(b.offen()).toBe(false);
   });
 
+  it("zeigen fokussiert den Hauptknopf „Vorrücken“ (Enter), verbergen nimmt den Fokus (HL-08)", () => {
+    b = createStoppBildschirm(document.body, {
+      onVorruecken: vi.fn(),
+      onHeimkehren: vi.fn(),
+    });
+    b.zeigen(stoppTexte(einsatz(), 0));
+    const aktiv = document.activeElement;
+    expect(aktiv?.textContent).toBe("Vorrücken");
+    expect(aktiv?.classList.contains("hdl-bildschirm__knopf--haupt")).toBe(
+      true,
+    );
+    b.verbergen();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("dispose nimmt den Bildschirm aus dem DOM", () => {
     b = createStoppBildschirm(document.body, {
       onVorruecken: vi.fn(),

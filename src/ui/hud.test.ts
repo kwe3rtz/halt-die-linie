@@ -16,6 +16,7 @@ const base: HudData = {
     wellenAnzahl: 4,
     phase: "welle",
     verbleibend: 3,
+    nachzuegler: 0,
   },
   sold: 0,
   ereignisse: [],
@@ -204,6 +205,44 @@ describe("hud", () => {
     expect(q(".hdl-hud__wave-rest")?.textContent).toBe("noch 23 s");
     expect(q(".hdl-hud__banner")?.hidden).toBe(true);
     expect(q(".hdl-hud__wave")?.textContent).toContain("Sold 291");
+  });
+
+  it("lebende Nachzügler stehen neben dem Rest: „noch 0 · 2 Nachzügler“ (HL-08)", () => {
+    const rest = () => q(".hdl-hud__wave-rest");
+    hud.update({
+      ...base,
+      wave: { ...base.wave, welle: 4, verbleibend: 0, nachzuegler: 2 },
+    });
+    expect(rest()?.hidden).toBe(false);
+    expect(rest()?.textContent).toBe("noch 0 · 2 Nachzügler");
+
+    // Im Aufbau ist der Rest verborgen – die Nachzügler bleiben sichtbar.
+    hud.update({
+      ...base,
+      wave: { ...base.wave, welle: 0, phase: "aufbau", nachzuegler: 1 },
+    });
+    expect(rest()?.hidden).toBe(false);
+    expect(rest()?.textContent).toBe("1 Nachzügler");
+
+    // Im Übergang hinter der Restzeit.
+    hud.update({
+      ...base,
+      wave: { ...base.wave, welle: 4, phase: "gebrochen", nachzuegler: 3 },
+      einsatz: {
+        phase: "uebergang",
+        etappe: 1,
+        einsatzSold: 40,
+        etappenSold: 0,
+        gehalten: 1,
+        atempause: null,
+        uebergangRest: 22.3,
+      },
+    });
+    expect(rest()?.textContent).toBe("noch 23 s · 3 Nachzügler");
+
+    // Ohne Nachzügler wie bisher.
+    hud.update({ ...base, wave: { ...base.wave, verbleibend: 12 } });
+    expect(rest()?.textContent).toBe("noch 12");
   });
 
   it("zeigt den Depot-Hinweis nur, wenn ein Munitionsdepot in Reichweite ist (AP5-02)", () => {

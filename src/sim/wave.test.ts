@@ -345,6 +345,7 @@ describe("Etappe in der Sim (HL-05)", () => {
       wellenAnzahl: 4,
       phase: "aufbau",
       verbleibend: 24,
+      nachzuegler: 0,
     });
     expect(s.einsatz).toEqual({
       phase: "etappe",

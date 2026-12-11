@@ -168,9 +168,15 @@ export interface SimState {
     /**
      * Rest der ganzen Etappe: Warteschlange + lebende Wellen-Gegner + Größen
      * der Wellen, die noch nicht begonnen haben (24 → 0 in Etappe 1).
-     * Manuell gespawnte Gegner (`spawnEnemy`, `options.enemies`) zählen nicht.
+     * Manuell gespawnte Gegner (`spawnEnemy`, `options.enemies`) zählen nicht,
+     * Nachzügler (HL-08) auch nicht.
      */
     verbleibend: number;
+    /**
+     * Lebende Nachzügler aus dem Übergang (HL-08), getrennt von
+     * `verbleibend`. Die Welle bricht erst, wenn auch sie tot sind.
+     */
+    nachzuegler: number;
   };
   /**
    * Die Brüstung (HL-06): je Nische ein Segment in Daten-Reihenfolge (West →
@@ -1025,6 +1031,7 @@ export function createSim(
         verbleibend:
           ausstehend(wave) +
           zaehleLebende(enemies.filter((e) => wellenGegner.has(e.id))),
+        nachzuegler: zaehleLebende(enemies.filter((e) => e.nachzuegler)),
       }),
       bruestung: Object.freeze(
         segmente.map((sg) =>

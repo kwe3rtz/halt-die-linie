@@ -56,6 +56,13 @@ export interface Input {
    * `dy · faktor`, bei `yUmkehren` mit umgedrehtem Vorzeichen.
    */
   setBlick(faktor: number, yUmkehren: boolean): void;
+  /**
+   * Verwirft die „seit dem letzten poll() gedrückt“-Merker (Tasten, Maus) und
+   * die aufgelaufenen Maus-Deltas (HL-08). Beim Fortsetzen nach Pause oder
+   * Bildschirm: Was dort gedrückt wurde, soll im Spiel nicht nachwirken.
+   * Gehaltene Tasten bleiben gedrückt.
+   */
+  verwerfeMerker(): void;
   /** Entfernt alle Event-Listener. */
   dispose(): void;
 }
@@ -223,6 +230,12 @@ export function createInput(target: HTMLElement): Input {
     },
     setBinding: (action, code) => {
       bindings[action] = code;
+    },
+    verwerfeMerker: () => {
+      lookDx = 0;
+      lookDy = 0;
+      seitPollGedrueckt.clear();
+      seitPollTasten.clear();
     },
     setBlick: (faktor, yUmkehren) => {
       blickFaktor = faktor;

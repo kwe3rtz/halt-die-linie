@@ -354,20 +354,30 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       zeigeFlicken(data.flicken);
 
       const w = data.wave;
+      // Lebende Nachzügler (HL-08) zählen nicht in `verbleibend`, halten die
+      // Welle aber offen – also daneben nennen.
+      const nachzuegler =
+        w.nachzuegler > 0 ? `${w.nachzuegler} Nachzügler` : "";
+      const mitNachzueglern = (text: string): string =>
+        [text, nachzuegler].filter((t) => t !== "").join(" · ");
       if (data.einsatz?.phase === "uebergang") {
         // Im Übergang gilt der alte Wellen-Stand noch (er wird erst beim
         // Wechsel neu angelegt) – also das Ziel und die Restzeit zeigen.
         waveText.textContent = `Vorrücken · Etappe ${data.einsatz.etappe + 1}`;
         restText.hidden = false;
-        restText.textContent = `noch ${Math.ceil(data.einsatz.uebergangRest)} s`;
+        restText.textContent = mitNachzueglern(
+          `noch ${Math.ceil(data.einsatz.uebergangRest)} s`,
+        );
       } else {
         waveText.textContent =
           w.phase === "aufbau"
             ? `Etappe ${w.etappe} · gleich geht's los`
             : `Etappe ${w.etappe} · Welle ${w.welle}/${w.wellenAnzahl}`;
-        const gebrochen = w.phase === "gebrochen";
-        restText.hidden = w.phase === "aufbau" || gebrochen;
-        restText.textContent = `noch ${w.verbleibend}`;
+        const ohneRest = w.phase === "aufbau" || w.phase === "gebrochen";
+        restText.hidden = ohneRest && nachzuegler === "";
+        restText.textContent = mitNachzueglern(
+          ohneRest ? "" : `noch ${w.verbleibend}`,
+        );
       }
       soldText.textContent = `Sold ${data.sold}`;
 

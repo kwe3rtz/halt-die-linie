@@ -171,6 +171,7 @@ export function baueBildschirm<T extends object>(
 
   const leiste = doc.createElement("div");
   leiste.className = "hdl-bildschirm__knoepfe";
+  let hauptKnopf: HTMLButtonElement | null = null;
   aufbau.knoepfe.forEach((k, i) => {
     const knopf = doc.createElement("button");
     knopf.type = "button";
@@ -183,6 +184,7 @@ export function baueBildschirm<T extends object>(
       k.onKlick();
     });
     leiste.append(knopf);
+    hauptKnopf = knopf; // der letzte gewinnt
   });
   panel.append(leiste);
   root.append(panel);
@@ -195,6 +197,8 @@ export function baueBildschirm<T extends object>(
         z.node.textContent = String(daten[z.feld]);
       }
       root.hidden = false;
+      // Hauptknopf fokussieren (HL-08): Enter löst ihn aus, ohne Maus.
+      hauptKnopf?.focus();
     },
     verbergen: () => {
       // Fokus raus, sonst trifft die Leertaste den verborgenen Knopf.
