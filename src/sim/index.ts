@@ -115,6 +115,9 @@ export { zoneAt, inBoundsXZ } from "./sektor";
 export { kuerzesterPfad, naechsterKnoten } from "./navgraph";
 export type { EinsatzPhase, EinsatzStand } from "./einsatz";
 export { rekordNach } from "./einsatz";
+// Für Stopp- und Gefallen-Bildschirm (HL-08): Vorschau und Verlustregel.
+export { gegnerMischung } from "./wave";
+export { etappenSoldModell, todesGutschrift, todesVerlust } from "./wirtschaft";
 
 export interface SimState {
   tick: number;

@@ -176,6 +176,36 @@ describe("hud", () => {
     );
   });
 
+  it("Übergang: „Vorrücken · Etappe 4“ und „noch 23 s“, kein Banner", () => {
+    hud.update({
+      ...base,
+      sold: 291,
+      // Der Wellen-Stand ist noch der alte (Etappe 3, gebrochen).
+      wave: {
+        ...base.wave,
+        etappe: 3,
+        welle: 4,
+        phase: "gebrochen",
+        verbleibend: 0,
+      },
+      einsatz: {
+        phase: "uebergang",
+        etappe: 3,
+        einsatzSold: 291,
+        etappenSold: 0,
+        gehalten: 3,
+        atempause: null,
+        uebergangRest: 22.3,
+      },
+      ereignisse: [],
+    });
+    expect(q(".hdl-hud__wave-titel")?.textContent).toBe("Vorrücken · Etappe 4");
+    expect(q(".hdl-hud__wave-rest")?.hidden).toBe(false);
+    expect(q(".hdl-hud__wave-rest")?.textContent).toBe("noch 23 s");
+    expect(q(".hdl-hud__banner")?.hidden).toBe(true);
+    expect(q(".hdl-hud__wave")?.textContent).toContain("Sold 291");
+  });
+
   it("zeigt den Depot-Hinweis nur, wenn ein Munitionsdepot in Reichweite ist (AP5-02)", () => {
     const line = () => q(".hdl-hud__depot");
     hud.update(base); // kein Feld übergeben
@@ -196,9 +226,8 @@ describe("hud", () => {
     const death = q(".hdl-hud__death");
     expect(death?.classList.contains("hdl-hud__death--on")).toBe(true);
     expect(q(".hdl-hud__death-title")?.textContent).toBe("Gefallen");
-    expect(q(".hdl-hud__death-sub")?.textContent).toBe(
-      "Seite neu laden für einen neuen Versuch",
-    );
+    // Tod: kein „Seite neu laden“-Text, der Gefallen-Bildschirm übernimmt (HL-08).
+    expect(death?.textContent).not.toContain("Seite neu laden");
     expect(death?.textContent).not.toMatch(/\d/); // kein Respawn-Countdown
 
     hud.update({ ...base, tot: false });

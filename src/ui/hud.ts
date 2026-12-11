@@ -160,7 +160,6 @@ const CSS = `
   .hdl-hud__hit { transition: opacity 90ms linear; }
 }
 .hdl-hud__death-title { font-size: 30px; letter-spacing: 0.08em; }
-.hdl-hud__death-sub { font-size: 15px; opacity: 0.85; }
 @media (prefers-reduced-motion: no-preference) {
   .hdl-hud__bar > span { transition: width 120ms linear; }
 }
@@ -262,10 +261,8 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const death = el("div", "hdl-hud__death");
   const deathTitle = el("div", "hdl-hud__death-title");
   deathTitle.textContent = "Gefallen";
-  const deathSub = el("div", "hdl-hud__death-sub");
-  // Kein Respawn (HL-05); Neustart per Seitenreload, bis HL-08 einen Stopp-Bildschirm bringt.
-  deathSub.textContent = "Seite neu laden für einen neuen Versuch";
-  death.append(deathTitle, deathSub);
+  // Kein Respawn (HL-05); wie es weitergeht, zeigt der Gefallen-Bildschirm (HL-08).
+  death.append(deathTitle);
 
   root.append(
     hpPanel,
@@ -357,13 +354,21 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       zeigeFlicken(data.flicken);
 
       const w = data.wave;
-      waveText.textContent =
-        w.phase === "aufbau"
-          ? `Etappe ${w.etappe} · gleich geht's los`
-          : `Etappe ${w.etappe} · Welle ${w.welle}/${w.wellenAnzahl}`;
-      const gebrochen = w.phase === "gebrochen";
-      restText.hidden = w.phase === "aufbau" || gebrochen;
-      restText.textContent = `noch ${w.verbleibend}`;
+      if (data.einsatz?.phase === "uebergang") {
+        // Im Übergang gilt der alte Wellen-Stand noch (er wird erst beim
+        // Wechsel neu angelegt) – also das Ziel und die Restzeit zeigen.
+        waveText.textContent = `Vorrücken · Etappe ${data.einsatz.etappe + 1}`;
+        restText.hidden = false;
+        restText.textContent = `noch ${Math.ceil(data.einsatz.uebergangRest)} s`;
+      } else {
+        waveText.textContent =
+          w.phase === "aufbau"
+            ? `Etappe ${w.etappe} · gleich geht's los`
+            : `Etappe ${w.etappe} · Welle ${w.welle}/${w.wellenAnzahl}`;
+        const gebrochen = w.phase === "gebrochen";
+        restText.hidden = w.phase === "aufbau" || gebrochen;
+        restText.textContent = `noch ${w.verbleibend}`;
+      }
       soldText.textContent = `Sold ${data.sold}`;
 
       const bricht =
