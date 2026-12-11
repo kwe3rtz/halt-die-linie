@@ -28,12 +28,23 @@ export type SimEreignis =
       art: "kill";
       gegnerId: number;
       kopf: boolean;
-      /** Vorerst immer `false` (Spaten kommt in HL-04). */
+      /** `true`, wenn der Spaten getötet hat (HL-04). */
       nahkampf: boolean;
       /** Fußpunkt des Gegners. */
       pos: Vec3;
     }
-  | { art: "nachladen" | "leer"; waffe: string };
+  | { art: "nachladen" | "leer"; waffe: string }
+  /** Jeder Spatenschwung, auch ins Leere (HL-04). */
+  | { art: "schlag"; waffe: string }
+  | {
+      /** Rückstoß ausgelöst: der Gegner hat den Spatenschlag überlebt (HL-04). */
+      art: "wucht";
+      gegnerId: number;
+      /** Fußpunkt des Gegners beim Schlag. */
+      pos: Vec3;
+      /** Waagerechte, normierte Stoßrichtung (Spieler → Gegner). */
+      richtung: Vec3;
+    };
 
 /** true, wenn der Trefferpunkt y in der Kopfzone liegt (fussY + hoehe − KOPF_ZONE_M ≤ y). */
 export function istKopftreffer(

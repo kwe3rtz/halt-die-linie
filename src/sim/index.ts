@@ -5,15 +5,24 @@ import {
   createCollisionWorld,
   moveCapsule,
   setKolliderAktiv,
+  sichtlinie,
   type CollisionWorld,
   type LevelData,
 } from "./collision";
-import { standardWaffe } from "../data/waffen";
+import { grabenspaten, standardWaffe } from "../data/waffen";
+import {
+  advanceNahkampf,
+  createNahkampfState,
+  schlage,
+  waehleZiel,
+  type NahkampfState,
+} from "./nahkampf";
 import { KOPFTREFFER_FAKTOR } from "../data/treffer";
 import { istKopftreffer, type SimEreignis } from "./ereignisse";
 import type { WeaponDef } from "../data/schema";
 import {
   advanceWeapon,
+  brichNachladenAb,
   createWeaponState,
   fire,
   reload,
@@ -32,6 +41,7 @@ import {
   ENEMY_RADIUS,
   NACHSCHUB_PRO_KILL,
   spawnEnemy,
+  stosseZurueck,
   updateEnemies,
   zaehleLebende,
   type EnemyEntity,
@@ -160,7 +170,9 @@ export interface SimState {
   /**
    * Ereignisse des letzten Ticks (HL-03), eingefroren; leer, wenn in diesem
    * Tick nichts passiert ist. Reihenfolge: `nachladen`/`leer`/`schuss`, dann
-   * `treffer`, dann `kill`. Dieselbe Referenz, bis der nächste Tick läuft.
+   * `treffer`, dann `kill`; danach der Spaten (HL-04): `schlag`, `treffer`,
+   * `wucht` (Gegner überlebt) bzw. `kill`. Dieselbe Referenz, bis der nächste
+   * Tick läuft.
    */
   ereignisse: readonly SimEreignis[];
 }
@@ -178,6 +190,8 @@ export interface EnemyView {
   abschnitt: string;
   /** Aktueller Nav-Ziel-Knoten ("" ohne Sektor-Graph) — AP4-02. */
   zielKnoten: string;
+  /** Betäubt nach einem Spatenschlag (HL-04) — Render zeigt das Taumeln. */
+  betaeubt: boolean;
 }
 
 /**
@@ -197,6 +211,8 @@ export interface InputCommand {
     ability: boolean;
     jump: boolean;
     reload: boolean;
+    /** Grabenspaten (HL-04): gehalten = Schlag, sobald der Spaten bereit ist. */
+    nahkampf: boolean;
   };
 }
 
@@ -327,6 +343,7 @@ export function createSim(
   let nextEnemyId = 1;
   let enemies: EnemyEntity[] = [];
   const weapon: WeaponState = createWeaponState(weaponDef);
+  const nahkampf: NahkampfState = createNahkampfState();
   const combat: PlayerCombat = createPlayerCombat();
   const wave: WaveState = createWaveState();
   if (options.startAngriffskraft !== undefined) {
@@ -565,6 +582,7 @@ export function createSim(
     player.yaw = 0;
     player.pitch = 0;
     resetWeapon();
+    nahkampf.cooldown = 0;
     respawnCombat(combat);
   };
 
@@ -628,8 +646,15 @@ export function createSim(
 
     // Waffen-Timer laufen immer; Nachladen/Feuern nur lebendig.
     advanceWeapon(weapon, weaponDef, dt);
+    // Sprinten = Sprinttaste und Bewegung (Spieltest 10.12.): bricht ein
+    // laufendes Nachladen ab und lässt keins beginnen.
+    const sprintet =
+      cmd.buttons.sprint && (cmd.move.x !== 0 || cmd.move.y !== 0);
     if (alive) {
-      if (cmd.buttons.reload && reload(weapon, weaponDef)) {
+      if (sprintet && weapon.reloading) {
+        brichNachladenAb(weapon);
+      }
+      if (!sprintet && cmd.buttons.reload && reload(weapon, weaponDef)) {
         neu({ art: "nachladen", waffe: weaponDef.id });
       }
       const flanke = cmd.buttons.fire && !firePrev;
@@ -715,6 +740,78 @@ export function createSim(
     }
     // Flanke nie über den Tod hinweg aufstauen.
     firePrev = cmd.buttons.fire;
+
+    // Grabenspaten (HL-04): unabhängig vom Schuss, aber nicht während des
+    // Nachladens (Spieltest 10.12.).
+    advanceNahkampf(nahkampf, dt);
+    if (
+      alive &&
+      schlage(nahkampf, grabenspaten, cmd.buttons.nahkampf && !weapon.reloading)
+    ) {
+      neu({ art: "schlag", waffe: grabenspaten.id });
+      const auge: Vec3 = {
+        x: player.pos.x,
+        y: player.pos.y + PLAYER_EYE,
+        z: player.pos.z,
+      };
+      const ziel = waehleZiel(
+        player.pos,
+        player.yaw,
+        enemies.filter((e) => e.zustand !== "tot"),
+        grabenspaten,
+        (z) =>
+          sichtlinie(world, auge, {
+            x: z.pos.x,
+            y: z.pos.y + ENEMY_HEIGHT / 2,
+            z: z.pos.z,
+          }),
+      );
+      const getroffen =
+        ziel !== null ? enemies.find((e) => e.id === ziel.id) : undefined;
+      if (getroffen) {
+        const schaden = grabenspaten.schaden;
+        const trefferPos: Vec3 = {
+          x: getroffen.pos.x,
+          y: getroffen.pos.y + ENEMY_HEIGHT / 2,
+          z: getroffen.pos.z,
+        };
+        const toedlich = damageEnemy(getroffen, schaden, tickCount);
+        neu({
+          art: "treffer",
+          gegnerId: getroffen.id,
+          kopf: false,
+          pos: trefferPos,
+          schaden,
+        });
+        if (toedlich) {
+          nachschub += NACHSCHUB_PRO_KILL;
+          neu({
+            art: "kill",
+            gegnerId: getroffen.id,
+            kopf: false,
+            nahkampf: true,
+            pos: { ...getroffen.pos },
+          });
+        } else if (grabenspaten.wucht) {
+          // Stoßrichtung waagerecht vom Spieler weg; steht der Gegner exakt
+          // auf dem Spieler, in Blickrichtung.
+          const rx = getroffen.pos.x - player.pos.x;
+          const rz = getroffen.pos.z - player.pos.z;
+          const rl = Math.hypot(rx, rz);
+          const richtung: Vec3 =
+            rl > 1e-6
+              ? { x: rx / rl, y: 0, z: rz / rl }
+              : { x: Math.sin(player.yaw), y: 0, z: Math.cos(player.yaw) };
+          stosseZurueck(getroffen, richtung, grabenspaten.wucht);
+          neu({
+            art: "wucht",
+            gegnerId: getroffen.id,
+            pos: { ...getroffen.pos },
+            richtung,
+          });
+        }
+      }
+    }
 
     // Gegner bewegen / angreifen; verwehte Leichen fallen raus.
     enemies = updateEnemies(
@@ -853,6 +950,7 @@ export function createSim(
             letzterTreffer: e.letzterTreffer,
             abschnitt: e.abschnitt,
             zielKnoten: e.ziel,
+            betaeubt: e.betaeubtRest > 0,
           }),
         ),
       ),

@@ -53,7 +53,13 @@ export function panFuerPeilung(rel: number): number {
 }
 
 export type KlangId =
-  "schuss" | "nachladen" | "leer" | "treffer" | "kopftreffer";
+  | "schuss"
+  | "nachladen"
+  | "leer"
+  | "treffer"
+  | "kopftreffer"
+  | "schwung"
+  | "wucht";
 
 /**
  * Ordnet ein Sim-Ereignis einem Klang zu (rein). `kill` → null: der Treffer-Ton
@@ -71,6 +77,12 @@ export function klangFuer(
       return { klang: e.kopf ? "kopftreffer" : "treffer" };
     case "kill":
       return null;
+    // Spaten (HL-04): jeder Schlag rauscht durch die Luft, ein überlebender
+    // Gegner bekommt den dumpfen Wucht-Ton dazu.
+    case "schlag":
+      return { klang: "schwung" };
+    case "wucht":
+      return { klang: "wucht" };
   }
 }
 
@@ -282,6 +294,39 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     osc.stop(now + dauer + 0.02);
   };
 
+  /**
+   * Luftzug: Bandpass-Rauschen, dessen Mittenfrequenz in `dauer` von `von`
+   * nach `nach` gleitet, mit weichem Ein- und Ausblenden.
+   */
+  const rauschSweep = (
+    ac: AudioContext,
+    von: number,
+    nach: number,
+    dauer: number,
+    peak: number,
+  ): void => {
+    const now = ac.currentTime;
+    const quelle = ac.createBufferSource();
+    quelle.buffer = holeRauschen(ac);
+    const f = ac.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = 1.2;
+    f.frequency.setValueAtTime(von, now);
+    f.frequency.exponentialRampToValueAtTime(nach, now + dauer);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(peak, now + dauer * 0.4);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dauer);
+    quelle.connect(f).connect(g).connect(holeBus(ac));
+    quelle.onended = () => {
+      quelle.disconnect();
+      f.disconnect();
+      g.disconnect();
+    };
+    quelle.start(now);
+    quelle.stop(now + dauer + 0.02);
+  };
+
   const spieleKlang = (
     ac: AudioContext,
     klang: KlangId,
@@ -311,6 +356,15 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
       case "kopftreffer":
         rauschen(ac, "highpass", 2500, 0.05, 0.2);
         schlag(ac, 190, 0.09, 0.22);
+        break;
+      case "schwung":
+        // Spaten zischt durch die Luft: Rauschen, hell → dunkel.
+        rauschSweep(ac, 2600, 700, 0.18, 0.14);
+        break;
+      case "wucht":
+        // Dumpfer, tiefer Aufprall: tiefer Sinus plus gedämpftes Rauschen.
+        schlag(ac, 85, 0.16, 0.3);
+        rauschen(ac, "lowpass", 320, 0.09, 0.16);
         break;
     }
   };

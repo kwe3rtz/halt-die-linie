@@ -38,6 +38,7 @@ function command(
       ability: parts.ability ?? false,
       jump: false,
       reload: false,
+      nahkampf: false,
     },
   };
 }

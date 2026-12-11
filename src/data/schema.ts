@@ -54,8 +54,40 @@ export interface WeaponHandling {
   reichweiteMax: number;
   /** Grobe Streuung 0..1 (0 = punktgenau). */
   streuung: number;
-  /** Grober Rückstoß 0..1. */
+  /**
+   * Grober Rückstoß 0..1. ALT/UNGENUTZT: wird nirgends gelesen; maßgeblich für
+   * den Kamerastoß ist `WeaponDef.gefuehl.rueckstoss` (HL-04). Bleibt vorerst
+   * stehen.
+   */
   rueckstoss: number;
+}
+
+/**
+ * Rückstoß-Gefühl einer Schusswaffe (HL-04, nur Darstellung): der Kamerastoß
+ * je Schuss. Überlappende Stöße summieren sich, so klettert Dauerfeuer von
+ * allein. Werte in rad bzw. ms (Setzung, Feinbau im Spieltest).
+ */
+export interface RueckstossGefuehl {
+  /** Grundstoß nach oben, rad. */
+  rad: number;
+  /** Bis der Stoß abgeklungen ist, ms. */
+  dauerMs: number;
+  /** Größter seitlicher Anteil (± × rad). */
+  seit: number;
+  /** Die Höhe streut um ± diesen Anteil. */
+  streuung: number;
+  /**
+   * Langsames Klettern: so viel rad kommt je Schuss auf einen Rest-Versatz
+   * nach oben (dazu eine kleine Seitendrift ± `seit` × `klettern`).
+   */
+  klettern: number;
+  /** In dieser Zeit klingt der Rest-Versatz nach dem letzten Schuss auf 0 ab, ms. */
+  kletternAbklingMs: number;
+}
+
+/** Wie sich eine Waffe anfühlt (nur Client, die Sim liest das nicht). */
+export interface WaffenGefuehl {
+  rueckstoss: RueckstossGefuehl;
 }
 
 export interface WeaponDef {
@@ -79,6 +111,8 @@ export interface WeaponDef {
   /** Nur im Einsatz zu finden/kaufen, nicht im Loadout. WAFFEN.md „Wandwaffen". */
   wandwaffe: boolean;
   feelTags: FeelTag[];
+  /** Darstellungswerte (HL-04): Kamerastoß je Schuss. */
+  gefuehl: WaffenGefuehl;
 }
 
 // ---------------------------------------------------------------------------
@@ -162,4 +196,21 @@ export interface EnemyDef {
   schaden: number;
   /** Sekunden zwischen zwei Schlägen. */
   schlagIntervall: number;
+}
+
+// ---------------------------------------------------------------------------
+// Nahkampf — design.md §6 (Grabenspaten, HL-04)
+// ---------------------------------------------------------------------------
+
+export interface NahkampfDef {
+  id: Id;
+  name: string;
+  /** Schaden pro Schlag (kein Kopftreffer-Faktor). */
+  schaden: number;
+  /** Sekunden zwischen zwei Schlägen. */
+  intervall: number;
+  /** Meter, waagerecht Mitte–Mitte (Spieler-Fuß ↔ Gegner-Fuß). */
+  reichweite: number;
+  /** Rückstoß in m und Betäubung in s für einen überlebenden Gegner. */
+  wucht?: { rueckstoss: number; betaeubung: number };
 }

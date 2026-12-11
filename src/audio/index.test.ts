@@ -163,7 +163,11 @@ class MockCtx {
   createBiquadFilter() {
     return {
       type: "",
-      frequency: { value: 0, setValueAtTime() {} },
+      frequency: {
+        value: 0,
+        setValueAtTime() {},
+        exponentialRampToValueAtTime() {},
+      },
       Q: { value: 0 },
       connect(n: unknown) {
         return n;
@@ -298,6 +302,15 @@ describe("audio — klangFuer", () => {
     expect(klangFuer(treffer(true))).toEqual({ klang: "kopftreffer" });
   });
 
+  it("Spaten (HL-04): schlag → schwung, wucht → wucht", () => {
+    expect(klangFuer({ art: "schlag", waffe: "grabenspaten" })).toEqual({
+      klang: "schwung",
+    });
+    expect(
+      klangFuer({ art: "wucht", gegnerId: 3, pos: V, richtung: V }),
+    ).toEqual({ klang: "wucht" });
+  });
+
   it("kill hat keinen eigenen Klang", () => {
     expect(
       klangFuer({
@@ -382,6 +395,15 @@ describe("audio — ereignisse (gemocktes WebAudio)", () => {
       0,
       { x: 0, z: 5 },
     );
+    expect(anDestination).toEqual(["kompressor"]);
+  });
+
+  it("Spaten: Schwung und Wucht spielen je Rauschen über den Bus (HL-04)", () => {
+    audio.ereignisse([
+      { art: "schlag", waffe: "grabenspaten" },
+      { art: "wucht", gegnerId: 1, pos: V, richtung: V },
+    ]);
+    expect(quellen.length).toBe(2);
     expect(anDestination).toEqual(["kompressor"]);
   });
 

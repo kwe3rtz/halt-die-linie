@@ -33,6 +33,7 @@ function command(
       ability: false,
       jump: false,
       reload: false,
+      nahkampf: false,
       ...buttons,
     },
   };
