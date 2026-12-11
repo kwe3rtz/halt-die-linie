@@ -93,17 +93,25 @@ describe("createStoppBildschirm", () => {
     expect(b.offen()).toBe(false);
   });
 
-  it("zeigen fokussiert den Hauptknopf „Vorrücken“ (Enter), verbergen nimmt den Fokus (HL-08)", () => {
-    b = createStoppBildschirm(document.body, {
-      onVorruecken: vi.fn(),
-      onHeimkehren: vi.fn(),
-    });
+  it("kein Autofokus: Leertaste/Enter lösen nichts aus, bis ein Knopf fokussiert wird (HL-08)", () => {
+    const onVorruecken = vi.fn();
+    const onHeimkehren = vi.fn();
+    b = createStoppBildschirm(document.body, { onVorruecken, onHeimkehren });
     b.zeigen(stoppTexte(einsatz(), 0));
-    const aktiv = document.activeElement;
-    expect(aktiv?.textContent).toBe("Vorrücken");
-    expect(aktiv?.classList.contains("hdl-bildschirm__knopf--haupt")).toBe(
-      true,
+    expect(document.activeElement).toBe(document.body);
+    for (const key of [" ", "Enter"]) {
+      const ziel = document.activeElement ?? document.body;
+      ziel.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      ziel.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true }));
+    }
+    expect(onVorruecken).not.toHaveBeenCalled();
+    expect(onHeimkehren).not.toHaveBeenCalled();
+    // Per Tab fokussiert und verborgen: der Fokus geht wieder raus.
+    const vor = [...document.querySelectorAll("button")].find(
+      (k) => k.textContent === "Vorrücken",
     );
+    vor?.focus();
+    expect(document.activeElement).toBe(vor);
     b.verbergen();
     expect(document.activeElement).toBe(document.body);
   });

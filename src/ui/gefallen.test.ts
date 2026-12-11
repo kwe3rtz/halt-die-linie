@@ -71,13 +71,16 @@ describe("createGefallenBildschirm", () => {
     b.verbergen();
     expect(b.offen()).toBe(false);
   });
-  it("zeigen fokussiert „Zurück in den Unterstand“, verbergen nimmt den Fokus (HL-08)", () => {
-    b = createGefallenBildschirm(document.body, { onWeiter: vi.fn() });
+  it("kein Autofokus beim Zeigen (HL-08)", () => {
+    const onWeiter = vi.fn();
+    b = createGefallenBildschirm(document.body, { onWeiter });
     b.zeigen(gefallenTexte(einsatz(), 0));
-    expect(document.activeElement?.textContent).toBe(
-      "Zurück in den Unterstand",
-    );
-    b.verbergen();
     expect(document.activeElement).toBe(document.body);
+    for (const key of [" ", "Enter"]) {
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true }),
+      );
+    }
+    expect(onWeiter).not.toHaveBeenCalled();
   });
 });
