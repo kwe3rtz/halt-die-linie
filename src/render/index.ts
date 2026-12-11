@@ -23,7 +23,7 @@ import type {
   SektorMeta,
   ZonenId,
 } from "../sim";
-import { brescheTag, PITCH_LIMIT, zoneAt } from "../sim";
+import { PITCH_LIMIT, zoneAt } from "../sim";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
@@ -526,11 +526,6 @@ export function createRenderer(
     return umlandMat; // außerhalb aller Zonen = Umland (AP5-03)
   };
 
-  // Getaggte Boxen (Bresche-Segmente, AP4-06) werden ausgeblendet, sobald die
-  // Sim den Kollider abschaltet — dieselbe Konvention `brescheTag`. Ein Tag
-  // deckt mehrere Boxen ab (Wandstück + Verkleidung + Sandsäcke), deshalb eine
-  // Liste je Etikett.
-  const tagMeshes = new Map<string, Mesh[]>();
   const meshes: Mesh[] = [];
   // AP6-01d: der Sektor im Graben-Look bringt ~1 700 Boxen mit (Formdetail).
   // Ein Mesh je Box wäre ein Draw-Call je Box — deshalb wird die **statische**
@@ -539,7 +534,7 @@ export function createRenderer(
   // Culling nie mehr verwerfen kann (im Graben sieht man ~20 m weit). Die
   // Bänder kommen aus `meta.zonen` (Feindseite … Frontlinie), ohne Meta bleibt
   // es ein Band. Zur Laufzeit schaltbare (`tag`) Boxen bleiben Einzel-Meshes —
-  // sonst ließe sich eine offene Bresche nicht mehr ausblenden.
+  // sonst ließen sie sich nicht mehr einzeln ausblenden.
   const bandVon = (box: LevelBox): number => {
     if (!meta) {
       return 0;
@@ -564,12 +559,8 @@ export function createRenderer(
     mesh.material = mat;
     mesh.renderingGroupId = GROUP_WORLD;
     if (box.tag !== undefined) {
-      const liste = tagMeshes.get(box.tag);
-      if (liste) {
-        liste.push(mesh);
-      } else {
-        tagMeshes.set(box.tag, [mesh]);
-      }
+      // Zur Laufzeit schaltbare Box: bleibt ein Einzel-Mesh (HL-06: der
+      // Abschnitt hat keine mehr).
       meshes.push(mesh);
       return;
     }
@@ -657,77 +648,6 @@ export function createRenderer(
       depotMeshes.push(kiste, streifen);
     }
   }
-
-  // Frontlinie (AP4-03/06): Trümmer je aufgerissener Bresche,
-  // Rauch über einer gebrochenen/verlorenen Linie. Grob — Feinschliff in AP4-05.
-  interface FrontVisual {
-    truemmer: Mesh[];
-    rauch: Mesh;
-    rauchMat: StandardMaterial;
-  }
-  const frontVisuals = new Map<string, FrontVisual>();
-  let truemmerMat: StandardMaterial | null = null;
-  if (meta) {
-    truemmerMat = flachMat("truemmer", 0.2, 0.18, 0.16);
-    for (const ab of [meta.frontLinie]) {
-      const truemmer = ab.parapetBreschen.map((pos, i) => {
-        // AP6-01b: flacher Schutthaufen in der Lücke (vorher ein 1,3 m hoher
-        // Quader, der im Greybox wie eine umgefallene Box las). Sitzt tief in
-        // der Bresche, liest sich als aufgeschütteter Erdkegel.
-        const m = MeshBuilder.CreateBox(
-          `bresche_${ab.id}_${i}`,
-          { width: 2.4, height: 0.55, depth: 1.3 },
-          scene,
-        );
-        m.position.set(pos.x, pos.y - 0.55, pos.z);
-        m.material = truemmerMat;
-        m.isPickable = false;
-        m.renderingGroupId = GROUP_WORLD;
-        m.setEnabled(false);
-        return m;
-      });
-      const mx = (ab.bounds.minX + ab.bounds.maxX) / 2;
-      const mz = (ab.bounds.minZ + ab.bounds.maxZ) / 2;
-      const abRauchMat = new StandardMaterial(`rauch_${ab.id}`, scene);
-      abRauchMat.disableLighting = true;
-      abRauchMat.emissiveColor = new Color3(0.12, 0.12, 0.13);
-      abRauchMat.alpha = 0.3;
-      const rauch = MeshBuilder.CreatePlane(
-        `rauch_${ab.id}`,
-        { width: 11, height: 7 },
-        scene,
-      );
-      rauch.position.set(mx, 4.5, mz);
-      rauch.billboardMode = BILLBOARD_ALL;
-      rauch.material = abRauchMat;
-      rauch.isPickable = false;
-      rauch.renderingGroupId = GROUP_WORLD;
-      rauch.setEnabled(false);
-      frontVisuals.set(ab.id, { truemmer, rauch, rauchMat: abRauchMat });
-    }
-  }
-
-  const syncFront = (front: Readonly<SimState>["front"]): void => {
-    for (const f of front) {
-      // Offene Bresche: Parapet-Segment weg (die Sim hat den Kollider
-      // abgeschaltet), Trümmer an.
-      f.breschen.forEach((offen, i) => {
-        for (const m of tagMeshes.get(brescheTag(f.id, i)) ?? []) {
-          m.setEnabled(!offen);
-        }
-      });
-      const v = frontVisuals.get(f.id);
-      if (!v) {
-        continue;
-      }
-      v.truemmer.forEach((m, i) => m.setEnabled(f.breschen[i] === true));
-      const rauchAn = f.zustand === "gebrochen" || f.zustand === "verloren";
-      v.rauch.setEnabled(rauchAn);
-      if (rauchAn) {
-        v.rauchMat.alpha = f.zustand === "verloren" ? 0.44 : 0.26;
-      }
-    }
-  };
 
   // --- Lesbarkeit: Linien-Schilder, Zonen-Tore, Instand-Marker, Nacht-Lichter -
   const leitMeshes: Mesh[] = [];
@@ -939,7 +859,6 @@ export function createRenderer(
       kopfSplitter.aktualisieren(now);
 
       syncEnemies(state.enemies, now);
-      syncFront(state.front);
 
       // Schadens-Flash / Tod-Abdunkeln.
       const hp = state.player.hp;
@@ -982,15 +901,6 @@ export function createRenderer(
       }
       depotMat?.dispose();
       depotDeckelMat?.dispose();
-      for (const v of frontVisuals.values()) {
-        for (const m of v.truemmer) {
-          m.dispose();
-        }
-        v.rauch.dispose();
-        v.rauchMat.dispose();
-      }
-      frontVisuals.clear();
-      truemmerMat?.dispose();
       for (const m of leitMeshes) {
         m.dispose();
       }

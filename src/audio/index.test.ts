@@ -1,29 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  beobachteEreignisse,
   createAudio,
   klangFuer,
   panFuerPeilung,
   relPeilung,
   type Audio,
 } from "./index";
-import type { SimEreignis, SimState } from "../sim";
-
-type Zust = "stabil" | "bedraengt" | "gebrochen" | "verloren";
-const st = (
-  front: [string, Zust][],
-  phase: SimState["einsatz"]["phase"] = "laeuft",
-): SimState =>
-  ({
-    front: front.map(([id, zustand]) => ({
-      id,
-      zustand,
-      breschenOffen: 0,
-      breschen: [],
-    })),
-    einsatz: { phase },
-  }) as unknown as SimState;
+import type { SimEreignis } from "../sim";
 
 describe("audio — reine Helfer", () => {
   it("relPeilung: 0 geradeaus, + rechts, - links, dreht mit yaw", () => {
@@ -43,30 +27,6 @@ describe("audio — reine Helfer", () => {
     expect(panFuerPeilung(Math.PI / 2)).toBeCloseTo(1, 5);
     expect(panFuerPeilung(-Math.PI / 2)).toBeCloseTo(-1, 5);
     expect(panFuerPeilung(Math.PI)).toBeGreaterThanOrEqual(-1);
-  });
-});
-
-describe("audio — beobachteEreignisse", () => {
-  it("erster Frame (prev undefined) meldet nichts", () => {
-    expect(beobachteEreignisse(undefined, st([["front", "stabil"]]))).toEqual(
-      [],
-    );
-  });
-
-  it("Frontlinie → verloren meldet ein Ereignis (einmalig)", () => {
-    const a = st([["front", "gebrochen"]]);
-    const b = st([["front", "verloren"]]);
-    expect(beobachteEreignisse(a, b)).toEqual([
-      { typ: "linie-verloren", id: "front" },
-    ]);
-    // schon verloren → kein erneutes Ereignis
-    expect(beobachteEreignisse(b, b)).toEqual([]);
-  });
-
-  it("'gehalten' kommt über das Ereignis welleBricht, nicht über den State-Vergleich", () => {
-    const a = st([], "laeuft");
-    const b = st([], "gehalten");
-    expect(beobachteEreignisse(a, b)).toEqual([]);
   });
 });
 
@@ -207,26 +167,7 @@ describe("audio — createAudio (gemocktes WebAudio)", () => {
     delete (window as unknown as { AudioContext?: unknown }).AudioContext;
   });
 
-  const spieler = { x: 0, z: 13 };
-  const kiste = { x: 0, z: -20 }; // genau hinter dem Spieler (yaw 0)
-
-  it("spielt bei Abschnittsverlust ein Signal, gepannt Richtung Munitionskiste", () => {
-    const prev = st([["front", "gebrochen"]]);
-    const next = st([["front", "verloren"]]);
-    // yaw = π/2: Spieler blickt nach +X (Ost), Kiste liegt südlich → rechts → pan +.
-    audio.beobachte(prev, next, spieler, Math.PI / 2, kiste);
-    expect(panners.length).toBeGreaterThan(0);
-    expect(panners[0]?.pan.value).toBeGreaterThan(0);
-
-    panners.length = 0;
-    // yaw = -π/2: Spieler blickt nach -X (West), Kiste südlich → links → pan −.
-    audio.beobachte(prev, next, spieler, -Math.PI / 2, kiste);
-    expect(panners[0]?.pan.value).toBeLessThan(0);
-  });
-
-  it("welleBricht: Signalhorn (2 Töne) genau einmal, auch bei Phasenwechsel", () => {
-    audio.beobachte(st([], "laeuft"), st([], "gehalten"), spieler, 0, kiste);
-    expect(panners.length).toBe(0); // State-Diff spielt nichts doppelt
+  it("welleBricht: Signalhorn (2 Töne) genau einmal", () => {
     audio.ereignisse([{ art: "welleBricht", etappe: 1 }]);
     expect(panners.length).toBe(2);
   });
@@ -245,13 +186,7 @@ describe("audio — createAudio (gemocktes WebAudio)", () => {
 
   it("stummgeschaltet erzeugt keinen AudioContext / kein Signal", () => {
     audio.setStumm(true);
-    audio.beobachte(
-      st([["front", "gebrochen"]]),
-      st([["front", "verloren"]]),
-      spieler,
-      0,
-      kiste,
-    );
+    audio.ereignisse([{ art: "welleBricht", etappe: 1 }]);
     expect(ctxCount).toBe(0);
     expect(panners.length).toBe(0);
   });
@@ -409,14 +344,8 @@ describe("audio — ereignisse (gemocktes WebAudio)", () => {
       { art: "leer", waffe: "langgewehr-m98" },
       treffer(false),
       treffer(true),
+      { art: "welleBricht", etappe: 1 },
     ]);
-    audio.beobachte(
-      st([["front", "gebrochen"]]),
-      st([["front", "verloren"]]),
-      { x: 0, z: 0 },
-      0,
-      { x: 0, z: 5 },
-    );
     expect(anDestination).toEqual(["kompressor"]);
   });
 

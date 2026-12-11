@@ -209,6 +209,43 @@ describe("Formdetail kollidiert nicht (AP6-01d, Spieltest-Korrektur 1)", () => {
     expect(imLoch).toEqual([]);
   });
 
+  it("grabenWand: kroneAus — die Wand läuft weiter, nur die Sandsack-Krone fehlt dort", () => {
+    const opt = {
+      a: { x: -6, z: 4 },
+      b: { x: 6, z: 4 },
+      normale: { x: 0, z: -1 },
+      krone: BRUSTWEHR_OBERKANTE,
+      dicke: 1.2,
+      vonY: FEUERTRITT_OBERKANTE,
+      sandsack: PARAPET_OBERKANTE,
+    };
+    const voll = grabenWand(opt);
+    const ohne = grabenWand({ ...opt, kroneAus: [{ mitte: 1, breite: 4 }] });
+    const kollider = (bs: typeof voll) =>
+      bs.filter((b) => b.nurRender !== true);
+    // Ein durchgehender Kollider wie ohne `kroneAus`.
+    expect(kollider(ohne)).toEqual(kollider(voll));
+    expect(kollider(ohne).length).toBe(1);
+    const saecke = ohne.filter((b) => b.oberflaeche === "sandsack");
+    expect(saecke.length).toBeGreaterThan(0);
+    expect(saecke.length).toBeLessThan(
+      voll.filter((b) => b.oberflaeche === "sandsack").length,
+    );
+    // Kein Sack ragt in den ausgesparten Bereich x −1 … 3.
+    for (const b of saecke) {
+      const lo = b.center.x - b.size.x / 2;
+      const hi = b.center.x + b.size.x / 2;
+      expect(
+        hi <= -1 + 1e-9 || lo >= 3 - 1e-9,
+        `Sack bei x ${b.center.x}`,
+      ).toBe(true);
+    }
+    // Die Verkleidung bleibt unverändert.
+    const verk = (bs: typeof voll) =>
+      bs.filter((b) => b.nurRender === true && b.oberflaeche !== "sandsack");
+    expect(verk(ohne)).toEqual(verk(voll));
+  });
+
   it("traverseBlock: ein massiver Kern, beide Flanken verkleidet (nurRender)", () => {
     const boxes = traverseBlock({
       minX: -2.5,

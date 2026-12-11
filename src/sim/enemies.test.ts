@@ -8,10 +8,14 @@ import {
   SPREIZUNG_MAX,
   TEMPO_STREUUNG,
   updateEnemies,
+  type BruestungsKontext,
   type EnemyEntity,
 } from "./enemies";
-import type { NavGraph } from "./sektor";
+import type { NavGraph, NischeDef } from "./sektor";
 import { schlurfer } from "../data/gegner";
+import { abstandZurLinie, createBruestung } from "./bruestung";
+import { BRUESTUNG_SCHADEN_PRO_S } from "../data/wirtschaft";
+import { sektorGreybox } from "../data/sektor";
 
 const DT = 1 / 60;
 
@@ -24,13 +28,13 @@ function enemyAt(x: number, z: number, id = 1): EnemyEntity {
   return spawnEnemy(schlurfer, id, { x, y: 0, z });
 }
 
-// Ziel-Nav-Knoten, die die Sim sonst aus den Sektor-Metadaten reicht (AP6-02).
-// Die Mini-Graphen dieser Tests benennen ihren Front-Knoten `front-x`.
+// Zielknoten, den die Sim sonst aus der Nische des Gegners ableitet (HL-06).
+// Die Mini-Graphen dieser Tests benennen ihren Front-Knoten `front-x`;
+// `graben-ziel` gilt nach dem Klettern (`drinnen`).
 const ZIELE = {
-  frontZiel: "front-x",
-  grabenZiel: "graben-ziel",
+  zielFuer: (e: EnemyEntity) => (e.drinnen ? "graben-ziel" : "front-x"),
   reinfKnoten: "reinforcement-x",
-} as const;
+};
 
 const player = { x: 0, y: 0, z: 0 };
 
@@ -187,9 +191,8 @@ describe("enemies — Nav-Graph folgen (AP4-02)", () => {
   });
   const spielerSued = { x: 0, y: 0, z: -10 }; // hinter der Front, außer Sicht
 
-  it("folgt den Wegpunkten Richtung front-<abschnitt> statt schnurstracks", () => {
-    let list = [spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 33 }, 1, "A")];
-    const verloren = new Set<string>();
+  it("folgt den Wegpunkten Richtung Zielknoten statt schnurstracks", () => {
+    let list = [spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 33 }, 1, 0)];
     const zVerlauf: number[] = [];
     for (let i = 0; i < 850; i += 1) {
       list = updateEnemies(
@@ -201,7 +204,6 @@ describe("enemies — Nav-Graph folgen (AP4-02)", () => {
         DT,
         {
           graph,
-          verloren,
           ...ZIELE,
         },
       );
@@ -218,10 +220,9 @@ describe("enemies — Nav-Graph folgen (AP4-02)", () => {
     expect(Math.abs(list[0]?.pos.x ?? 9)).toBeLessThan(2.5);
   });
 
-  it("wechselt bei „Abschnitt verloren“ auf graben-ziel und flutet nach hinten", () => {
+  it("wechselt mit dem Zielknoten (drinnen) auf graben-ziel und flutet nach hinten", () => {
     const g = kopie();
-    const verloren = new Set<string>();
-    let list = [spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 22 }, 1, "A")];
+    let list = [spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 22 }, 1, 0)];
     for (let i = 0; i < 150; i += 1) {
       list = updateEnemies(
         list,
@@ -232,7 +233,6 @@ describe("enemies — Nav-Graph folgen (AP4-02)", () => {
         DT,
         {
           graph: g,
-          verloren,
           ...ZIELE,
         },
       );
@@ -240,7 +240,7 @@ describe("enemies — Nav-Graph folgen (AP4-02)", () => {
     const zVorFall = list[0]?.pos.z ?? 0;
     expect(list[0]?.ziel).toBe("front-x");
 
-    verloren.add("A");
+    list[0]!.drinnen = true;
     for (const k of g.kanten) {
       if (k.von === "front-x" && k.nach === "graben-ziel") k.offen = true;
     }
@@ -254,7 +254,6 @@ describe("enemies — Nav-Graph folgen (AP4-02)", () => {
         DT,
         {
           graph: g,
-          verloren,
           ...ZIELE,
         },
       );
@@ -265,12 +264,10 @@ describe("enemies — Nav-Graph folgen (AP4-02)", () => {
 
   it("in Nahkampf-Reichweite + Sichtlinie greift wieder das direkte Verhalten", () => {
     const hit = vi.fn();
-    let list = [spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 3 }, 1, "A")];
-    const verloren = new Set<string>();
+    let list = [spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 3 }, 1, 0)];
     for (let i = 0; i < 200; i += 1) {
       list = updateEnemies(list, world, { x: 0, y: 0, z: 1.5 }, true, hit, DT, {
         graph,
-        verloren,
         ...ZIELE,
       });
     }
@@ -279,11 +276,11 @@ describe("enemies — Nav-Graph folgen (AP4-02)", () => {
   });
 
   it("ohne Nav-Kontext läuft der Gegner unverändert direkt auf den Spieler", () => {
-    let list = [spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 20 }, 1, "A")];
+    let list = [spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 20 }, 1, 0)];
     for (let i = 0; i < 520; i += 1) {
       list = updateEnemies(list, world, player, true, () => undefined, DT);
     }
-    expect(list[0]?.ziel).toBe(""); // Abschnitt gesetzt, aber ohne Graph ignoriert
+    expect(list[0]?.ziel).toBe(""); // Nische gesetzt, aber ohne Graph ignoriert
     expect(Math.hypot(list[0]?.pos.x ?? 9, list[0]?.pos.z ?? 9)).toBeLessThan(
       2,
     );
@@ -324,8 +321,8 @@ describe("enemies — Stuck-Watchdog (AP4-06)", () => {
   const spielerWeit = { x: 0, y: 0, z: -30 };
 
   it("1. Eingriff: nach FEST_ZEIT ohne Fortschritt wird der Pfad von einem erreichbaren Knoten neu geplant — der Gegner kommt herum", () => {
-    let list = [spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 19 }, 1, "A")];
-    const nav = { graph, verloren: new Set<string>(), ...ZIELE };
+    let list = [spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 19 }, 1, 0)];
+    const nav = { graph, ...ZIELE };
     let festNach = -1;
     for (let i = 0; i < 60 * 20; i += 1) {
       list = updateEnemies(
@@ -356,10 +353,9 @@ describe("enemies — Stuck-Watchdog (AP4-06)", () => {
       kanten: [{ von: "n1", nach: "front-x", offen: true }],
     };
     const despawned: number[] = [];
-    let list = [spawnEnemy(schlurfer, 7, { x: 0, y: 0, z: 19 }, 1, "A")];
+    let list = [spawnEnemy(schlurfer, 7, { x: 0, y: 0, z: 19 }, 1, 0)];
     const nav = {
       graph: sackgasse,
-      verloren: new Set<string>(),
       ...ZIELE,
       onDespawn: (e: EnemyEntity) => despawned.push(e.id),
     };
@@ -388,10 +384,9 @@ describe("enemies — Stuck-Watchdog (AP4-06)", () => {
       ],
     };
     const despawned: number[] = [];
-    let list = [spawnEnemy(schlurfer, 3, { x: 0, y: 0, z: 19 }, 1, "A")];
+    let list = [spawnEnemy(schlurfer, 3, { x: 0, y: 0, z: 19 }, 1, 0)];
     const nav = {
       graph: g,
-      verloren: new Set<string>(),
       ...ZIELE,
       onDespawn: (e: EnemyEntity) => despawned.push(e.id),
     };
@@ -423,8 +418,8 @@ describe("enemies — Stuck-Watchdog (AP4-06)", () => {
   });
 
   it("ein normal marschierender Gegner löst den Watchdog nie aus", () => {
-    let list = [spawnEnemy(schlurfer, 1, { x: 8, y: 0, z: 30 }, 1, "A")];
-    const nav = { graph, verloren: new Set<string>(), ...ZIELE };
+    let list = [spawnEnemy(schlurfer, 1, { x: 8, y: 0, z: 30 }, 1, 0)];
+    const nav = { graph, ...ZIELE };
     for (let i = 0; i < 60 * 15; i += 1) {
       list = updateEnemies(
         list,
@@ -455,15 +450,15 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
 
   it("Würfelwerte 0..1 werden auf 1 ± TEMPO_STREUUNG bzw. Spur −1..1 abgebildet", () => {
     const p = { x: 0, y: 0, z: 0 };
-    const langsamLinks = spawnEnemy(schlurfer, 1, p, 1, "", {
+    const langsamLinks = spawnEnemy(schlurfer, 1, p, 1, -1, {
       tempo: 0,
       spur: 0,
     });
-    const schnellRechts = spawnEnemy(schlurfer, 2, p, 1, "", {
+    const schnellRechts = spawnEnemy(schlurfer, 2, p, 1, -1, {
       tempo: 1,
       spur: 1,
     });
-    const mitte = spawnEnemy(schlurfer, 3, p, 1, "", {
+    const mitte = spawnEnemy(schlurfer, 3, p, 1, -1, {
       tempo: 0.5,
       spur: 0.5,
     });
@@ -478,11 +473,11 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
   it("das individuelle Tempo wirkt auf die Bewegung (schnell/langsam = 1,15/0,85)", () => {
     const fern = { x: 0, y: 0, z: 200 };
     let list = [
-      spawnEnemy(schlurfer, 1, { x: -6, y: 0, z: 0 }, 1, "", {
+      spawnEnemy(schlurfer, 1, { x: -6, y: 0, z: 0 }, 1, -1, {
         tempo: 0,
         spur: 0.5,
       }),
-      spawnEnemy(schlurfer, 2, { x: 6, y: 0, z: 0 }, 1, "", {
+      spawnEnemy(schlurfer, 2, { x: 6, y: 0, z: 0 }, 1, -1, {
         tempo: 1,
         spur: 0.5,
       }),
@@ -510,7 +505,7 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
     const spieler = { x: 0, y: 0, z: -40 }; // weit weg, außer Sicht
     const lauf = (spuren: number[]) => {
       let list = spuren.map((spur, i) =>
-        spawnEnemy(schlurfer, i + 1, { x: 0, y: 0, z: 30 }, 1, "A", {
+        spawnEnemy(schlurfer, i + 1, { x: 0, y: 0, z: 30 }, 1, 0, {
           tempo: 0.5,
           spur,
         }),
@@ -518,7 +513,6 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
       for (let i = 0; i < 60 * 6; i += 1) {
         list = updateEnemies(list, world, spieler, true, () => undefined, DT, {
           graph,
-          verloren: new Set(),
           ...ZIELE,
         });
       }
@@ -572,7 +566,7 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
     const spieler = { x: 0, y: -1.8, z: 2 };
     const hit = vi.fn();
     let list = [
-      spawnEnemy(schlurfer, 3, { x: 0, y: 0, z: 7.5 }, 1, "A", {
+      spawnEnemy(schlurfer, 3, { x: 0, y: 0, z: 7.5 }, 1, 0, {
         tempo: 0.5,
         spur: 0.5,
       }),
@@ -582,7 +576,6 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
     for (let i = 0; i < 60 * 15; i += 1) {
       list = updateEnemies(list, grabenWorld, spieler, true, hit, DT, {
         graph,
-        verloren: new Set(),
         ...ZIELE,
       });
       const e = list[0];
@@ -633,7 +626,7 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
     // schräg vor der Wand als „durch" und lief das Parapet entlang.
     for (const spur of [0, 0.25, 0.5, 0.75, 1]) {
       let list = [
-        spawnEnemy(schlurfer, 1, { x: 1, y: 0, z: 9 }, 1, "B", {
+        spawnEnemy(schlurfer, 1, { x: 1, y: 0, z: 9 }, 1, 1, {
           tempo: 0.5,
           spur,
         }),
@@ -648,7 +641,7 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
           true,
           () => undefined,
           DT,
-          { graph, verloren: new Set(), ...ZIELE },
+          { graph, ...ZIELE },
         );
         const e = list[0];
         if (!e) break;
@@ -697,7 +690,7 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
     const spieler = { x: 0, y: 0, z: -12 };
     const hit = vi.fn();
     let list = [
-      spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 9 }, 1, "A", {
+      spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 9 }, 1, 0, {
         tempo: 0.5,
         spur: 0.5,
       }),
@@ -707,7 +700,6 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
     for (let i = 0; i < 60 * 20; i += 1) {
       list = updateEnemies(list, wandWorld, spieler, true, hit, DT, {
         graph,
-        verloren: new Set(),
         ...ZIELE,
       });
       const e = list[0];
@@ -742,7 +734,7 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
       ],
     };
     const spieler = { x: 0, y: 0, z: -12 };
-    let list = [spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 9 }, 1, "A")];
+    let list = [spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 9 }, 1, 0)];
     for (let i = 0; i < 60 * 7; i += 1) {
       list = updateEnemies(
         list,
@@ -753,7 +745,6 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
         DT,
         {
           graph,
-          verloren: new Set(),
           ...ZIELE,
         },
       );
@@ -763,5 +754,134 @@ describe("enemies — Streuung & Feinschliff (AP5-04)", () => {
     expect(list[0]?.pos.z ?? 99).toBeLessThan(-4);
     expect(list[0]?.pos.z ?? -99).toBeGreaterThan(-4.8);
     expect(list[0]?.festVersuche).toBe(0);
+  });
+});
+
+describe("enemies — an der Brüstung (HL-06)", () => {
+  // Eine Nische auf der flachen Testwelt: Angriffslinie bei z 5, x −3,5…3,5.
+  const nische: NischeDef = {
+    id: "nische-x",
+    bruestungsLinie: {
+      a: { x: -3.5, y: 0.58, z: 3 },
+      b: { x: 3.5, y: 0.58, z: 3 },
+    },
+    angriffsLinie: { a: { x: -3.5, y: 0, z: 5 }, b: { x: 3.5, y: 0, z: 5 } },
+    kletterPunkt: { x: 0, y: 0, z: 5.6 },
+    landePunkt: { x: 0, y: 0, z: 2 },
+    vorKnoten: "vor-x",
+    grabenKnoten: "graben-x",
+  };
+  const fern = { x: 0, y: 0, z: -20 }; // Spieler außer Sicht-/Nahkampfweite
+
+  function kontext(): BruestungsKontext {
+    return {
+      nischen: [nische],
+      segmente: createBruestung([nische], 1),
+      spielerAmSegment: [false],
+    };
+  }
+
+  it("an der angriffsLinie: zustand an_bruestung, steht still, Segment verliert 20 pro Sekunde", () => {
+    const b = kontext();
+    const e = spawnEnemy(schlurfer, 1, { x: 0.5, y: 0, z: 5.4 }, 1, 0);
+    let list = [e];
+    for (let i = 0; i < 60; i += 1) {
+      list = updateEnemies(list, world, fern, true, () => {}, DT, undefined, b);
+    }
+    expect(e.zustand).toBe("an_bruestung");
+    expect(e.pos.x).toBeCloseTo(0.5, 6);
+    expect(e.pos.z).toBeCloseTo(5.4, 6);
+    expect(b.segmente[0]!.hp).toBeCloseTo(300 - BRUESTUNG_SCHADEN_PRO_S, 6);
+    expect(BRUESTUNG_SCHADEN_PRO_S).toBe(20);
+    expect(b.segmente[0]!.offen).toBe(false);
+  });
+
+  it("zwei Tote am selben Segment: 300 in 7,5 s, hp nie negativ", () => {
+    const b = kontext();
+    let list = [
+      spawnEnemy(schlurfer, 1, { x: -1, y: 0, z: 5.4 }, 1, 0),
+      spawnEnemy(schlurfer, 2, { x: 1, y: 0, z: 5.4 }, 1, 0),
+    ];
+    let offenNach = -1;
+    for (let i = 1; i <= 600; i += 1) {
+      list = updateEnemies(list, world, fern, true, () => {}, DT, undefined, b);
+      expect(b.segmente[0]!.hp).toBeGreaterThanOrEqual(0);
+      if (offenNach < 0 && b.segmente[0]!.offen) offenNach = i;
+    }
+    expect(Math.abs(offenNach - 450)).toBeLessThanOrEqual(1);
+    expect(b.segmente[0]!.hp).toBe(0);
+    expect(list.every((e) => e.zustand === "an_bruestung")).toBe(true);
+  });
+
+  it("ohne Brüstungs-Kontext läuft ein Toter mit Nische wie bisher auf den Spieler zu", () => {
+    const e = spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 5.4 }, 1, 0);
+    updateEnemies([e], world, fern, true, () => {}, DT);
+    expect(e.zustand).toBe("anmarsch");
+    expect(e.vel.z).toBeLessThan(0);
+  });
+
+  it("gedränge: zwölf Tote an einem Segment, 20 s – keiner relokiert oder despawnt, alle lebend in 3 m um die angriffsLinie", () => {
+    const sektorWelt = createCollisionWorld(sektorGreybox);
+    const meta = sektorGreybox.meta;
+    const n = 2; // nische-3 (x 7)
+    const def = meta.nischen[n]!;
+    const graph: NavGraph = {
+      knoten: meta.navGraph.knoten,
+      kanten: meta.navGraph.kanten.map((k) => ({ ...k })),
+    };
+    const despawned: number[] = [];
+    const nav = {
+      graph,
+      zielFuer: (x: EnemyEntity) =>
+        x.drinnen
+          ? (meta.nischen[x.nische]?.grabenKnoten ?? "")
+          : (meta.nischen[x.nische]?.vorKnoten ?? ""),
+      reinfKnoten: meta.frontLinie.reinfKnoten,
+      onDespawn: (x: EnemyEntity) => despawned.push(x.id),
+    };
+    const b: BruestungsKontext = {
+      nischen: meta.nischen,
+      segmente: createBruestung(meta.nischen, 1),
+      spielerAmSegment: meta.nischen.map(() => false),
+    };
+    let list: EnemyEntity[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      list.push(
+        spawnEnemy(
+          schlurfer,
+          i + 1,
+          { x: 3 + (i % 6) * 1.6, y: 0.2, z: 29 + Math.floor(i / 6) * 1.5 },
+          1,
+          n,
+          { tempo: ((i * 7) % 12) / 11, spur: ((i * 5) % 12) / 11 },
+        ),
+      );
+    }
+    const spieler = { x: -7, y: -2.6, z: 18.2 }; // im Laufgang
+    for (let t = 0; t < 20 * 60; t += 1) {
+      list = updateEnemies(
+        list,
+        sektorWelt,
+        spieler,
+        true,
+        () => {},
+        DT,
+        nav,
+        b,
+      );
+      for (const e of list) {
+        expect(e.festVersuche, `Toter ${e.id}`).toBe(0);
+      }
+    }
+    expect(despawned).toEqual([]);
+    expect(list.length).toBe(12);
+    for (const e of list) {
+      expect(e.zustand, `Toter ${e.id}`).not.toBe("tot");
+      expect(
+        abstandZurLinie(e.pos, def.angriffsLinie),
+        `Toter ${e.id} bei (${e.pos.x.toFixed(2)}, ${e.pos.z.toFixed(2)})`,
+      ).toBeLessThanOrEqual(3);
+    }
+    expect(list.some((e) => e.zustand === "an_bruestung")).toBe(true);
   });
 });

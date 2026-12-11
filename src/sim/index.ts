@@ -4,7 +4,6 @@ import { createRng } from "./rng";
 import {
   createCollisionWorld,
   moveCapsule,
-  setKolliderAktiv,
   sichtlinie,
   type CollisionWorld,
   type LevelData,
@@ -38,23 +37,14 @@ import {
   stosseZurueck,
   updateEnemies,
   zaehleLebende,
+  type BruestungsKontext,
   type EnemyEntity,
   type EnemyZustand,
   type NavKontext,
 } from "./enemies";
-import type { FrontLinie, NavGraph, SektorData } from "./sektor";
-import {
-  brescheTag,
-  naechstesDepot,
-  pruefeSektorMeta,
-  DEPOT_REICHWEITE,
-} from "./sektor";
-import {
-  createFrontState,
-  updateFront,
-  type LinienFront,
-  type LinienZustand,
-} from "./front";
+import type { FrontLinie, NavGraph, NischeDef, SektorData } from "./sektor";
+import { naechstesDepot, pruefeSektorMeta, DEPOT_REICHWEITE } from "./sektor";
+import { createBruestung, type SegmentZustand } from "./bruestung";
 import {
   createEinsatzState,
   updateEinsatz,
@@ -91,10 +81,11 @@ export type {
   NavKnoten,
   NavKante,
   NavGraph,
+  NischeDef,
+  Linie,
 } from "./sektor";
-export { zoneAt, inBoundsXZ, brescheTag } from "./sektor";
+export { zoneAt, inBoundsXZ } from "./sektor";
 export { kuerzesterPfad, naechsterKnoten } from "./navgraph";
-export type { LinienZustand, LinienFront, BreschenZustand } from "./front";
 export type { EinsatzPhase } from "./einsatz";
 
 export interface SimState {
@@ -146,16 +137,15 @@ export interface SimState {
     verbleibend: number;
   };
   /**
-   * Die Frontlinie: Besitz-/Bruchzustand (AP4-03) für HUD/Render. Als
-   * Ein-Element-Liste (genau eine Linie) — leer ohne Sektor-Meta.
+   * Die Brüstung (HL-06): je Nische ein Segment in Daten-Reihenfolge (West →
+   * Ost) — leer ohne Sektor-Meta.
    */
-  front: readonly {
+  bruestung: readonly {
     id: string;
-    zustand: LinienZustand;
-    /** Anzahl offener Breschen der Linie. */
-    breschenOffen: number;
-    /** Offen-Status je Bresche in Daten-Reihenfolge (Render). */
-    breschen: readonly boolean[];
+    hp: number;
+    maxHp: number;
+    /** hp = 0: Die Toten kommen durch. */
+    offen: boolean;
   }[];
   /**
    * Einsatz der Etappe (HL-05): `laeuft`, bis die Welle bricht (`gehalten`)
@@ -168,8 +158,8 @@ export interface SimState {
    * Ereignisse des letzten Ticks (HL-03), eingefroren; leer, wenn in diesem
    * Tick nichts passiert ist. Reihenfolge: `nachladen`/`leer`/`schuss`, dann
    * `treffer`, dann `kill`; danach der Spaten (HL-04): `schlag`, `treffer`,
-   * `wucht` (Gegner überlebt) bzw. `kill`; zuletzt `welleStart`/`welleBricht`
-   * (HL-05). Dieselbe Referenz, bis der nächste Tick läuft.
+   * `wucht` (Gegner überlebt) bzw. `kill`; dann `segmentOffen` (HL-06); zuletzt
+   * `welleStart`/`welleBricht` (HL-05). Dieselbe Referenz, bis der nächste Tick läuft.
    */
   ereignisse: readonly SimEreignis[];
 }
@@ -183,8 +173,8 @@ export interface EnemyView {
   defId: string;
   /** Tick des letzten HP-Rückgangs (Render-Trefferblitz). */
   letzterTreffer: number;
-  /** Zugewiesene Linie ("front", oder "" bei manuellem Spawn ohne Sektor) — AP4-02. */
-  abschnitt: string;
+  /** Index der zugeteilten Nische (HL-06); −1 = keine (ohne Sektor). */
+  nische: number;
   /** Aktueller Nav-Ziel-Knoten ("" ohne Sektor-Graph) — AP4-02. */
   zielKnoten: string;
   /** Betäubt nach einem Spatenschlag (HL-04) — Render zeigt das Taumeln. */
@@ -223,21 +213,20 @@ export interface Sim {
   applyDamage: (menge: number, quelle?: string) => void;
   /**
    * Spawnt einen Gegner. Externer/Test-Eingang; der Wave-Director (AP2-04)
-   * nutzt ihn. `defId` unbekannt → No-op. `linie` = zugewiesene Linie
-   * (Default: die Frontlinie; ohne Sektor-Meta `""`).
+   * nutzt ihn. `defId` unbekannt → No-op. `nische` = zugeteilte Nische
+   * (Default: aus dem Nischen-Rng gewürfelt; ohne Sektor-Meta −1).
    */
-  spawnEnemy: (defId: string, pos: Vec3, linie?: string) => void;
+  spawnEnemy: (defId: string, pos: Vec3, nische?: number) => void;
   /**
    * AP4-02-Testeingang: eine Nav-Kante direkt öffnen/schließen. Ungerichtet.
    * Kein Effekt ohne Sektor-Graph.
    */
   _setKanteOffen: (von: string, nach: string, offen: boolean) => void;
   /**
-   * Testeingang (dünn über der AP4-03-Zustandsmaschine): erzwingt für die
-   * Frontlinie (`"front"`) direkt den End-/Ausgangszustand. `true` =
-   * `verloren`, `false` = zurück auf `stabil`.
+   * HL-06-Testeingang: setzt die Haltepunkte des Segments `index` (geklemmt
+   * auf 0..maxHp); `offen` folgt (hp = 0). Kein Ereignis. Unbekannt → No-op.
    */
-  _setLinieVerloren: (linie: "front", verloren: boolean) => void;
+  _setSegmentHp: (index: number, hp: number) => void;
   /**
    * HL-05-Testeingang: fügt dem Gegner `id` direkt Schaden zu (`damageEnemy`),
    * ohne Schuss, Ereignis oder Nachschub. Unbekannte Id → No-op.
@@ -265,14 +254,13 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-/** Eingefrorene HUD/Render-Sicht auf eine Linie (AP4-03). */
-function linieView(f: LinienFront) {
-  return Object.freeze({
-    id: f.id,
-    zustand: f.zustand,
-    breschenOffen: f.breschen.filter((b) => b.offen).length,
-    breschen: Object.freeze(f.breschen.map((b) => b.offen)),
-  });
+/** Mitte einer Linie (Ereignis-Position). */
+function mitteDer(l: { a: Vec3; b: Vec3 }): Vec3 {
+  return {
+    x: (l.a.x + l.b.x) / 2,
+    y: (l.a.y + l.b.y) / 2,
+    z: (l.a.z + l.b.z) / 2,
+  };
 }
 
 /** Friert ein Ereignis samt seiner Vektoren ein (Snapshot-Disziplin). */
@@ -302,7 +290,7 @@ export interface SimOptions {
   /** Startwaffe des Spielers. Default: `standardWaffe` aus `src/data`. */
   weapon?: WeaponDef;
   /** Gegner, die beim Start schon stehen (für Tests / gezieltes Debugging). */
-  enemies?: ReadonlyArray<{ defId: string; pos: Vec3; abschnitt?: string }>;
+  enemies?: ReadonlyArray<{ defId: string; pos: Vec3; nische?: number }>;
   /** Wellen aktivieren (im echten Spiel an; Tests opten ein). */
   waves?: boolean;
   /** Etappe, mit der die Sim startet (HL-05). Standard 1. */
@@ -338,6 +326,9 @@ export function createSim(
   // Individuelle Tempo-/Spur-Streuung je Gegner (AP5-04) aus einem eigenen
   // Strom, damit die Spawnpunkt-Wahl (`waveRng`) nicht verschoben wird.
   const gegnerRng = createRng((seed ^ 0x2b2b2b2b) >>> 0);
+  // Nischen-Zuteilung (HL-06) aus einem eigenen Strom: die übrigen Ströme
+  // bleiben unverschoben.
+  const nischenRng = createRng((seed ^ 0x3c3c3c3c) >>> 0);
   const enemySpawnPunkte = level.enemySpawnPoints ?? level.spawnPoints;
 
   const player = {
@@ -348,11 +339,11 @@ export function createSim(
     onGround: false,
   };
 
-  // --- Nav + Linien (AP4-02/03, auf eine Frontlinie reduziert AP6-02) --------
+  // --- Nav + Brüstung (AP4-02, HL-06) ---------------------------------------
   // Eigene Graph-Kopie: die Kanten-Offen-Flags sind pro Sim veränderlich, die
   // exportierte `sektorGreybox` darf nicht mutiert werden.
   const sektorMeta = (level as Partial<SektorData>).meta;
-  // Audit N2: genau eine wohlgeformte Frontlinie beim Laden erzwingen.
+  // Audit N2: genau eine wohlgeformte Frontlinie und gültige Nischen.
   if (sektorMeta) {
     pruefeSektorMeta(sektorMeta);
   }
@@ -363,27 +354,34 @@ export function createSim(
         kanten: sektorMeta.navGraph.kanten.map((k) => ({ ...k })),
       }
     : undefined;
-  const verloreneLinien = new Set<string>();
-  // Frontlinie-Zustandsmaschine (AP4-03). `undefined` ohne Sektor-Meta.
-  const frontLinieState: LinienFront | undefined = frontMeta
-    ? createFrontState(frontMeta)
-    : undefined;
   const linien: readonly FrontLinie[] = frontMeta ? [frontMeta] : [];
-  const linieMeta = (id: string): FrontLinie | undefined =>
-    linien.find((l) => l.id === id);
+  // Die Brüstung: je Nische ein Segment, voll und zu (HL-06).
+  const nischen: readonly NischeDef[] = sektorMeta?.nischen ?? [];
+  const segmente: SegmentZustand[] = createBruestung(nischen, 1);
+  const bruestungKontext: BruestungsKontext | undefined =
+    nischen.length > 0
+      ? {
+          nischen,
+          segmente,
+          spielerAmSegment: nischen.map(() => false),
+        }
+      : undefined;
   // Einsatz der Etappe (HL-05): läuft → gehalten / gefallen.
   const einsatzState: EinsatzState = createEinsatzState();
   const navKontext: NavKontext | undefined =
     navGraph && frontMeta
       ? {
           graph: navGraph,
-          verloren: verloreneLinien,
-          // Ziel-Nav-Knoten aus den Linien-Metadaten (Audit H2): solange die
-          // Frontlinie hält, laufen die Gegner auf `frontZiel`; fällt sie,
-          // fluten sie in den Laufgang (`grabenZiel`, HL-02).
-          // `reinfKnoten` = verdeckter Reloc-Knoten.
-          frontZiel: frontMeta.zielKnoten,
-          grabenZiel: frontMeta.grabenZiel,
+          // Draußen: der Knoten vor der eigenen Nische; drinnen (nach dem
+          // Klettern, Task 3): der Knoten in der Nische.
+          zielFuer: (e) => {
+            const n = nischen[e.nische];
+            if (!n) {
+              return "";
+            }
+            return e.drinnen ? n.grabenKnoten : n.vorKnoten;
+          },
+          // Verdeckter Reloc-Knoten für den Watchdog.
           reinfKnoten: frontMeta.reinfKnoten,
           // Kein `onDespawn` (HL-05, Setzung): ein vom Watchdog entfernter
           // Gegner zählt als erledigt (kein Nachschub, kein Nachspawn) —
@@ -405,136 +403,23 @@ export function createSim(
     }
   };
 
-  const setLinieVerloren = (id: string, verloren: boolean): void => {
-    if (verloren) {
-      verloreneLinien.add(id);
-    } else {
-      verloreneLinien.delete(id);
-    }
-    const meta = linieMeta(id);
-    // Rückwege nach hinten öffnen/schließen (AP4-03) — aus `hintenKanten`.
-    for (const [von, nach] of meta?.hintenKanten ?? []) {
-      setKanteOffen(von, nach, verloren);
-    }
-    // Zurückgesetzt: auch den Bresche-Zugang aus dem Niemandsland wieder sperren.
-    if (!verloren && meta?.brescheZugang) {
-      setKanteOffen(
-        meta.brescheZugang.davor,
-        meta.brescheZugang.bresche,
-        false,
-      );
-    }
-  };
-
-  // AP4-03: Übergang nach `verloren` verdrahtet das AP4-02-Verhalten.
-  const onLinieVerloren = (id: string): void => {
-    setLinieVerloren(id, true);
-  };
-
-  const linieState = (id: string): LinienFront | undefined =>
-    frontLinieState?.id === id ? frontLinieState : undefined;
-
-  // Welche Bresche (Index) hängt am Nav-Zugang der Linie? Die Kante ins
-  // Niemandsland öffnet nur für genau diese Bresche (AP4-06, Audit M7) — die
-  // Position des `brescheZugang.bresche`-Knotens entscheidet.
-  const brescheAmZugang = new Map<string, number>();
-  if (navGraph) {
-    for (const l of linien) {
-      if (!l.brescheZugang || l.parapetBreschen.length === 0) {
-        continue;
-      }
-      const knoten = navGraph.knoten.find(
-        (k) => k.id === l.brescheZugang?.bresche,
-      );
-      if (!knoten) {
-        continue;
-      }
-      let best = 0;
-      let bestD = Infinity;
-      l.parapetBreschen.forEach((b, i) => {
-        const d = Math.hypot(b.x - knoten.pos.x, b.z - knoten.pos.z);
-        if (d < bestD) {
-          bestD = d;
-          best = i;
-        }
-      });
-      brescheAmZugang.set(l.id, best);
-    }
-  }
-
-  // AP4-06: eine offene Bresche ist ein echtes Loch — das getaggte Parapet-
-  // Segment (`brescheTag`) verschwindet aus der Kollisionswelt, eine wieder
-  // geschlossene (Reset-Testeingang) kommt zurück. Gleichzeitig öffnet die
-  // Bresche am `brescheZugang` den Zugang aus dem Niemandsland im Nav-Graph
-  // (KONZEPT.md §3: „durch eine Bresche strömt der Feind") — genau diese
-  // Bresche, sonst führt die Kante in eine stehende Wand (Audit H1). Nur
-  // öffnen; Schließen macht `setLinieVerloren(id, false)`. Idempotent, läuft
-  // nach jedem `updateFront` und nach den direkten Zustandsänderungen, damit
-  // Kollision und Nav nie auseinanderlaufen.
-  const syncBreschen = (): void => {
-    const f = frontLinieState;
-    if (f) {
-      f.breschen.forEach((b, i) =>
-        setKolliderAktiv(world, brescheTag(f.id, i), !b.offen),
-      );
-      const zugang = linieMeta(f.id)?.brescheZugang;
-      const i = brescheAmZugang.get(f.id);
-      if (zugang && i !== undefined && f.breschen[i]?.offen) {
-        setKanteOffen(zugang.davor, zugang.bresche, true);
-      }
-    }
-  };
-
-  const forceLinieVerloren = (id: string, verloren: boolean): void => {
-    const f = linieState(id);
-    if (f && verloren) {
-      f.zustand = "verloren";
-      for (const b of f.breschen) {
-        b.offen = true;
-      }
-    } else if (f) {
-      f.zustand = "stabil";
-      f.druck = 0;
-      f.angriffTimer = 0;
-      f.verlorenTimer = 0;
-      f.ruheTimer = 0;
-      for (const b of f.breschen) {
-        b.offen = false;
-        b.hp = b.maxHp;
-      }
-    }
-    setLinieVerloren(id, verloren);
-    syncBreschen();
-  };
-
   const spawnEnemyById = (
     defId: string,
     pos: Vec3,
     hpFaktor = 1,
-    linie?: string,
+    nische?: number,
   ): void => {
     const def = gegnerDefs.find((d) => d.id === defId);
     if (!def) {
       return;
     }
-    // Jeder Sektor-Gegner gehört zu „der Frontlinie" (kein Abschnitts-Würfeln
-    // mehr, AP6-02); ohne Sektor-Meta bleibt die Zuweisung leer.
-    const a = linie ?? frontMeta?.id ?? "";
-    let p = pos;
-    // Infiltration: verlorene Linie → verdeckter Verstärkungs-Knoten. Der
-    // Knoten liegt per Daten verdeckt im Niemandsland (feindseitig hinter
-    // dem Mauerrest, von keiner Nische aus sichtbar — `src/data/sektor.ts`);
-    // die alte Hinterland-Sichtkegel-Sperre ist mit dem Hinterland geparkt
-    // (HL-02) — sie griff für diesen Knoten nie.
-    const reinf = linieMeta(a)?.reinfKnoten;
-    if (a !== "" && verloreneLinien.has(a) && navGraph && reinf) {
-      const rk = navGraph.knoten.find((k) => k.id === reinf);
-      if (rk) {
-        p = rk.pos;
-      }
-    }
+    // Nische vorgegeben oder gleichverteilt gewürfelt (nur mit Nischen, damit
+    // der Strom ohne Sektor unberührt bleibt).
+    const n =
+      nische ??
+      (nischen.length > 0 ? nischenRng.int(0, nischen.length - 1) : -1);
     enemies.push(
-      spawnEnemy(def, nextEnemyId, p, hpFaktor, a, {
+      spawnEnemy(def, nextEnemyId, pos, hpFaktor, n, {
         tempo: gegnerRng.next(),
         spur: gegnerRng.next(),
       }),
@@ -543,7 +428,7 @@ export function createSim(
   };
 
   for (const s of options.enemies ?? []) {
-    spawnEnemyById(s.defId, s.pos, 1, s.abschnitt);
+    spawnEnemyById(s.defId, s.pos, 1, s.nische);
   }
 
   const step = (cmd: InputCommand, dt: number): void => {
@@ -771,7 +656,9 @@ export function createSim(
       }
     }
 
-    // Gegner bewegen / angreifen; verwehte Leichen fallen raus.
+    // Gegner bewegen / angreifen / auf die Brüstung schlagen; verwehte
+    // Leichen fallen raus.
+    const warOffen = segmente.map((sg) => sg.offen);
     enemies = updateEnemies(
       enemies,
       world,
@@ -780,24 +667,19 @@ export function createSim(
       (menge) => applyDamage(combat, menge, "nahkampf"),
       dt,
       navKontext,
+      bruestungKontext,
     );
-
-    // Frontlinie (AP4-03): Druck, Breschen, stabil→…→verloren.
-    if (frontMeta && frontLinieState) {
-      const spielerPositionen: Vec3[] = combat.tot ? [] : [player.pos];
-      updateFront(
-        frontLinieState,
-        {
-          enemies,
-          linie: frontMeta,
-          spielerPositionen,
-          onVerloren: onLinieVerloren,
-        },
-        dt,
-      );
-      // Aufgerissene Breschen: Parapet-Segment raus, Niemandsland-Zugang auf (AP4-06).
-      syncBreschen();
-    }
+    // Segment in diesem Tick durchbrochen (HL-06): einmal melden.
+    segmente.forEach((sg, i) => {
+      const n = nischen[i];
+      if (sg.offen && !warOffen[i] && n) {
+        neu({
+          art: "segmentOffen",
+          segment: sg.id,
+          pos: mitteDer(n.bruestungsLinie),
+        });
+      }
+    });
 
     // Wellen der Etappe: spawnen neue Gegner (erst ab nächstem Tick aktiv).
     // Nur solange der Einsatz läuft — nach dem Tod spawnt nichts mehr (HL-05).
@@ -823,8 +705,7 @@ export function createSim(
 
     // Munitionsdepot in Reichweite (AP5-02)? Nur lebendig — nach den Gegner-
     // Treffern dieses Ticks geprüft, damit HUD-Hinweis und Tod nie zusammen
-    // stehen. HL-02: Kiste bleibt, Brüstung kommt in HL-06 — auch nach dem
-    // Fall der Front füllt die Kiste auf (einzige Munitionsquelle).
+    // stehen. Die Kiste ist die einzige Munitionsquelle.
     depotInReichweite = combat.tot
       ? null
       : naechstesDepot(linien, player.pos, DEPOT_REICHWEITE);
@@ -884,7 +765,7 @@ export function createSim(
             zustand: e.zustand,
             defId: e.def.id,
             letzterTreffer: e.letzterTreffer,
-            abschnitt: e.abschnitt,
+            nische: e.nische,
             zielKnoten: e.ziel,
             betaeubt: e.betaeubtRest > 0,
           }),
@@ -900,8 +781,16 @@ export function createSim(
           ausstehend(wave) +
           zaehleLebende(enemies.filter((e) => wellenGegner.has(e.id))),
       }),
-      // Als Ein-Element-Liste (genau eine Linie) — leer ohne Sektor-Meta.
-      front: Object.freeze(frontLinieState ? [linieView(frontLinieState)] : []),
+      bruestung: Object.freeze(
+        segmente.map((sg) =>
+          Object.freeze({
+            id: sg.id,
+            hp: sg.hp,
+            maxHp: sg.maxHp,
+            offen: sg.offen,
+          }),
+        ),
+      ),
       einsatz: Object.freeze({ phase: einsatzState.phase }),
       ereignisse,
     });
@@ -910,9 +799,15 @@ export function createSim(
     tick: step,
     getState: snapshot,
     applyDamage: (menge, quelle) => applyDamage(combat, menge, quelle),
-    spawnEnemy: (defId, pos, linie) => spawnEnemyById(defId, pos, 1, linie),
+    spawnEnemy: (defId, pos, nische) => spawnEnemyById(defId, pos, 1, nische),
     _setKanteOffen: setKanteOffen,
-    _setLinieVerloren: forceLinieVerloren,
+    _setSegmentHp: (index, hp) => {
+      const sg = segmente[index];
+      if (sg) {
+        sg.hp = clamp(hp, 0, sg.maxHp);
+        sg.offen = sg.hp <= 0;
+      }
+    },
     _schadeGegner: (id, menge) => {
       const e = enemies.find((x) => x.id === id);
       if (e) {

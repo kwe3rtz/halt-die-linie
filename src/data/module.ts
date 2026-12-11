@@ -542,6 +542,12 @@ export function grabenWand(opt: {
   sandsack?: number;
   /** Unterbrechungen entlang der Wand (Mitte + Breite in Weltkoordinaten). */
   luecken?: readonly { mitte: number; breite: number; tag?: string }[];
+  /**
+   * Bereiche (Mitte + Breite entlang der Wand), in denen die Wand weiterläuft,
+   * aber die Sandsack-Krone fehlt (HL-06: dort setzt der Renderer die Lagen
+   * eines Brüstungs-Segments).
+   */
+  kroneAus?: readonly { mitte: number; breite: number }[];
 }): LevelBox[] {
   const sohle = opt.sohle ?? GRABEN_SOHLE;
   const seg: WandSegment = {
@@ -558,6 +564,26 @@ export function grabenWand(opt: {
   const q0 = face;
   const q1 = face - nq * dicke;
   const out: LevelBox[] = [];
+
+  /** Teilstrecken von `p0` bis `p1`, die nicht in `kroneAus` liegen. */
+  const ohneKroneAus = (p0: number, p1: number): [number, number][] => {
+    const out: [number, number][] = [];
+    let c = p0;
+    for (const k of [...(opt.kroneAus ?? [])].sort(
+      (a, b) => a.mitte - b.mitte,
+    )) {
+      const k0 = Math.max(c, Math.min(p1, k.mitte - k.breite / 2));
+      const k1 = Math.max(k0, Math.min(p1, k.mitte + k.breite / 2));
+      if (k0 - c > 1e-6) {
+        out.push([c, k0]);
+      }
+      c = Math.max(c, k1);
+    }
+    if (p1 - c > 1e-6) {
+      out.push([c, p1]);
+    }
+    return out;
+  };
 
   /** Ein Wandstück von `p0` bis `p1` entlang der Längsachse. */
   const stueck = (p0: number, p1: number, tag?: string): void => {
@@ -590,10 +616,15 @@ export function grabenWand(opt: {
       ...(opt.vonY === undefined ? {} : { vonY: opt.vonY }),
       material: beton ? "beton" : "holz",
     });
-    const krone =
-      opt.sandsack === undefined
-        ? []
-        : sandsackKrone(teilSeg, { oberkante: opt.sandsack });
+    const krone: LevelBox[] = [];
+    if (opt.sandsack !== undefined) {
+      for (const [k0, k1] of ohneKroneAus(p0, p1)) {
+        const kronenSeg: WandSegment = entlangX
+          ? { ...teilSeg, a: { x: k0, z: face }, b: { x: k1, z: face } }
+          : { ...teilSeg, a: { x: face, z: k0 }, b: { x: face, z: k1 } };
+        krone.push(...sandsackKrone(kronenSeg, { oberkante: opt.sandsack }));
+      }
+    }
     for (const d of [...verk, ...krone]) {
       out.push(tag === undefined ? d : { ...d, tag });
     }
