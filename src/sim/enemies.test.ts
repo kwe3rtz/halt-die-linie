@@ -417,6 +417,41 @@ describe("enemies — Stuck-Watchdog (AP4-06)", () => {
     expect(despawned).toEqual([]);
   });
 
+  it("Relokation holt einen Toten aus dem Graben wieder nach draußen (drinnen = false)", () => {
+    const g: NavGraph = {
+      knoten: graph.knoten.filter((k) => k.id !== "seite"),
+      kanten: [
+        { von: "n1", nach: "front-x", offen: true },
+        { von: "reinforcement-x", nach: "front-x", offen: true },
+      ],
+    };
+    const e0 = spawnEnemy(schlurfer, 3, { x: 0, y: 0, z: 19 }, 1, 0);
+    e0.drinnen = true;
+    let list = [e0];
+    // Drinnen wie draußen dasselbe Ziel: nur der Watchdog wird geprüft.
+    const nav = {
+      graph: g,
+      zielFuer: () => "front-x",
+      reinfKnoten: ZIELE.reinfKnoten,
+    };
+    let relokiert: EnemyEntity | undefined;
+    for (let i = 0; i < 60 * 30 && !relokiert; i += 1) {
+      list = updateEnemies(
+        list,
+        wandWorld,
+        spielerWeit,
+        true,
+        () => undefined,
+        DT,
+        nav,
+      );
+      const e = list[0];
+      if (e && e.festVersuche < 2) expect(e.zustand).toBe("im_graben");
+      if (e && e.festVersuche === 2) relokiert = e;
+    }
+    expect(relokiert?.drinnen).toBe(false);
+  });
+
   it("ein normal marschierender Gegner löst den Watchdog nie aus", () => {
     let list = [spawnEnemy(schlurfer, 1, { x: 8, y: 0, z: 30 }, 1, 0)];
     const nav = { graph, ...ZIELE };
@@ -807,10 +842,13 @@ describe("enemies — an der Brüstung (HL-06)", () => {
       list = updateEnemies(list, world, fern, true, () => {}, DT, undefined, b);
       expect(b.segmente[0]!.hp).toBeGreaterThanOrEqual(0);
       if (offenNach < 0 && b.segmente[0]!.offen) offenNach = i;
+      // Bis zum Durchbruch schlagen beide (danach klettert einer, Task 3).
+      if (i === 449) {
+        expect(list.every((e) => e.zustand === "an_bruestung")).toBe(true);
+      }
     }
     expect(Math.abs(offenNach - 450)).toBeLessThanOrEqual(1);
     expect(b.segmente[0]!.hp).toBe(0);
-    expect(list.every((e) => e.zustand === "an_bruestung")).toBe(true);
   });
 
   it("ohne Brüstungs-Kontext läuft ein Toter mit Nische wie bisher auf den Spieler zu", () => {
@@ -859,6 +897,9 @@ describe("enemies — an der Brüstung (HL-06)", () => {
     }
     const spieler = { x: -7, y: -2.6, z: 18.2 }; // im Laufgang
     for (let t = 0; t < 20 * 60; t += 1) {
+      // Das Segment bleibt zu (wie geflickt): geprüft wird das Gedränge vor
+      // der Brüstung, nicht das Hereinklettern (HL-06, Task 3).
+      b.segmente[n]!.hp = b.segmente[n]!.maxHp;
       list = updateEnemies(
         list,
         sektorWelt,

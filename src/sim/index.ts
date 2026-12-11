@@ -44,7 +44,15 @@ import {
 } from "./enemies";
 import type { FrontLinie, NavGraph, NischeDef, SektorData } from "./sektor";
 import { naechstesDepot, pruefeSektorMeta, DEPOT_REICHWEITE } from "./sektor";
-import { createBruestung, type SegmentZustand } from "./bruestung";
+import {
+  createBruestung,
+  flicke,
+  istUnterDruck,
+  segmentAmSpieler,
+  type DruckGegner,
+  type SegmentZustand,
+} from "./bruestung";
+import { FLICKEN_INTERVALL_S } from "../data/wirtschaft";
 import {
   createEinsatzState,
   updateEinsatz,
@@ -110,6 +118,13 @@ export interface SimState {
      * ohne Sektor-Meta.
      */
     depotInReichweite: string | null;
+    /**
+     * Flicken (HL-06): gesetzt, wenn der Spieler lebt, an einem Segment steht
+     * (`segmentAmSpieler`) und dessen hp < maxHp — sonst `null`. `anteil` =
+     * Fortschritt der laufenden Lage (0..1), `unterDruck`: E bringt gerade
+     * nichts.
+     */
+    flicken: { segment: string; anteil: number; unterDruck: boolean } | null;
     /** Waffenzustand für HUD/Render. */
     weapon: {
       defId: string;
@@ -158,7 +173,8 @@ export interface SimState {
    * Ereignisse des letzten Ticks (HL-03), eingefroren; leer, wenn in diesem
    * Tick nichts passiert ist. Reihenfolge: `nachladen`/`leer`/`schuss`, dann
    * `treffer`, dann `kill`; danach der Spaten (HL-04): `schlag`, `treffer`,
-   * `wucht` (Gegner überlebt) bzw. `kill`; dann `segmentOffen` (HL-06); zuletzt
+   * `wucht` (Gegner überlebt) bzw. `kill`; dann `segmentOffen`, danach
+   * `segmentGeflickt` (HL-06); zuletzt
    * `welleStart`/`welleBricht` (HL-05). Dieselbe Referenz, bis der nächste Tick läuft.
    */
   ereignisse: readonly SimEreignis[];
@@ -234,6 +250,8 @@ export interface Sim {
   _schadeGegner: (id: number, menge: number) => void;
   /** AP5-02-Testeingang: Reservemunition direkt setzen (≥ 0, ganzzahlig). */
   _setReserve: (menge: number) => void;
+  /** HL-06-Testeingang: setzt den Spieler auf `pos` (Fußpunkt), vel 0. */
+  _setSpielerPos: (pos: Vec3) => void;
 }
 
 // First-Person-Controller — Platzhalterwerte, Balancing kommt später.
@@ -358,12 +376,15 @@ export function createSim(
   // Die Brüstung: je Nische ein Segment, voll und zu (HL-06).
   const nischen: readonly NischeDef[] = sektorMeta?.nischen ?? [];
   const segmente: SegmentZustand[] = createBruestung(nischen, 1);
+  // Je Tick vor dem Gegner-Update gesetzt: steht der lebende Spieler dort?
+  const spielerAmSegment: boolean[] = nischen.map(() => false);
+  let flicken: SimState["player"]["flicken"] = null;
   const bruestungKontext: BruestungsKontext | undefined =
     nischen.length > 0
       ? {
           nischen,
           segmente,
-          spielerAmSegment: nischen.map(() => false),
+          spielerAmSegment,
         }
       : undefined;
   // Einsatz der Etappe (HL-05): läuft → gehalten / gefallen.
@@ -645,13 +666,16 @@ export function createSim(
             rl > 1e-6
               ? { x: rx / rl, y: 0, z: rz / rl }
               : { x: Math.sin(player.yaw), y: 0, z: Math.cos(player.yaw) };
-          stosseZurueck(getroffen, richtung, grabenspaten.wucht);
-          neu({
-            art: "wucht",
-            gegnerId: getroffen.id,
-            pos: { ...getroffen.pos },
-            richtung,
-          });
+          // Ein Kletterer (HL-06) nimmt Schaden, wird aber nicht gestoßen.
+          if (getroffen.zustand !== "klettern") {
+            stosseZurueck(getroffen, richtung, grabenspaten.wucht);
+            neu({
+              art: "wucht",
+              gegnerId: getroffen.id,
+              pos: { ...getroffen.pos },
+              richtung,
+            });
+          }
         }
       }
     }
@@ -659,6 +683,12 @@ export function createSim(
     // Gegner bewegen / angreifen / auf die Brüstung schlagen; verwehte
     // Leichen fallen raus.
     const warOffen = segmente.map((sg) => sg.offen);
+    const amSegmentVorher = combat.tot
+      ? -1
+      : segmentAmSpieler(nischen, player.pos);
+    spielerAmSegment.forEach((_, i) => {
+      spielerAmSegment[i] = i === amSegmentVorher;
+    });
     enemies = updateEnemies(
       enemies,
       world,
@@ -680,6 +710,46 @@ export function createSim(
         });
       }
     });
+
+    // Flicken (HL-06): E gehalten am Segment, lebend. Unter Druck steht ein
+    // Toter an diesem Segment (an der Brüstung oder kletternd) oder einer ist
+    // nah am Spieler. Jedes andere Segment verliert seine angefangene Lage.
+    const amSegment = combat.tot ? -1 : segmentAmSpieler(nischen, player.pos);
+    const druckGegner: DruckGegner[] = enemies.map((e) => ({
+      pos: e.pos,
+      zustand: e.zustand,
+      nische:
+        e.zustand === "an_bruestung" || e.zustand === "klettern"
+          ? e.nische
+          : -1,
+    }));
+    const unterDruck =
+      amSegment >= 0 && istUnterDruck(amSegment, player.pos, druckGegner);
+    segmente.forEach((sg, i) => {
+      const n = nischen[i];
+      if (i === amSegment && cmd.buttons.interact) {
+        const gelegt = flicke(sg, dt, unterDruck);
+        if (gelegt > 0 && n) {
+          neu({
+            art: "segmentGeflickt",
+            segment: sg.id,
+            hp: sg.hp,
+            pos: mitteDer(n.bruestungsLinie),
+          });
+        }
+      } else {
+        sg.flickZeit = 0;
+      }
+    });
+    const flickSegment = segmente[amSegment];
+    flicken =
+      flickSegment && flickSegment.hp < flickSegment.maxHp
+        ? {
+            segment: flickSegment.id,
+            anteil: flickSegment.flickZeit / FLICKEN_INTERVALL_S,
+            unterDruck,
+          }
+        : null;
 
     // Wellen der Etappe: spawnen neue Gegner (erst ab nächstem Tick aktiv).
     // Nur solange der Einsatz läuft — nach dem Tod spawnt nichts mehr (HL-05).
@@ -748,6 +818,7 @@ export function createSim(
         tot: combat.tot,
         respawnRest: combat.respawnRest,
         depotInReichweite,
+        flicken: flicken === null ? null : Object.freeze({ ...flicken }),
         weapon: Object.freeze({
           defId: weapon.defId,
           imLauf: weapon.imLauf,
@@ -816,6 +887,10 @@ export function createSim(
     },
     _setReserve: (menge) => {
       weapon.reserve = Math.max(0, Math.floor(menge));
+    },
+    _setSpielerPos: (pos) => {
+      player.pos = { x: pos.x, y: pos.y, z: pos.z };
+      player.vel = { x: 0, y: 0, z: 0 };
     },
   };
 }

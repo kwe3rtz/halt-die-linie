@@ -298,14 +298,27 @@ describe("Nacht-Sektor — in der Sim", () => {
     }
     for (let i = 0; i < 2400; i += 1) sim.tick(command(), DT);
     const es = sim.getState().enemies;
-    // HL-06: vor der Brüstung angekommen und am Segment, aber nicht drinnen
-    // (geklettert wird erst in Task 3).
+    // HL-06: vor der Brüstung angekommen und am Segment. Wer ein offenes
+    // Segment überklettert hat (Task 3), zielt auf den Knoten in seiner
+    // Nische und steht im Graben; alle anderen sind noch draußen.
     expect(Math.min(...es.map((e) => e.pos.z))).toBeLessThan(27.5);
-    expect(es.some((e) => e.zustand === "an_bruestung")).toBe(true);
+    expect(
+      es.some(
+        (e) =>
+          e.zustand === "an_bruestung" ||
+          e.zustand === "klettern" ||
+          e.zielKnoten.startsWith("front"),
+      ),
+    ).toBe(true);
     for (const e of es) {
       expect(e.nische).toBeGreaterThanOrEqual(0);
-      expect(e.zielKnoten).toBe(`vor-${e.nische + 1}`);
-      expect(e.pos.z).toBeGreaterThan(25.4); // Brustwehr-Außenkante
+      const n = sektorGreybox.meta.nischen[e.nische]!;
+      if (e.zielKnoten === n.grabenKnoten) {
+        expect(e.pos.z).toBeLessThan(24.2); // Brustwehr-Innenkante
+      } else if (e.zustand !== "klettern") {
+        expect(e.zielKnoten).toBe(`vor-${e.nische + 1}`);
+        expect(e.pos.z).toBeGreaterThan(25.4); // Brustwehr-Außenkante
+      }
       expect(zoneAt(sektorGreybox.meta, e.pos)).not.toBeNull();
     }
   });

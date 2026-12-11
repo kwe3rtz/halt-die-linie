@@ -468,6 +468,13 @@ describe("Brüstung je Nische (HL-06)", () => {
       }
       expect(steckt(n.landePunkt), `${n.id} Landepunkt`).toBe(false);
       expect(n.landePunkt.z, n.id).toBeLessThan(INNENKANTE);
+      // HL-06 Task 3: Der Landepunkt liegt auf echtem Boden (einer Stufe des
+      // Feuertritts), nicht in der Luft — knapp darunter steckt ein Kollider.
+      expect(
+        punktImKollider({ ...n.landePunkt, y: n.landePunkt.y - 0.05 }),
+        `${n.id} Landepunkt auf Boden`,
+      ).toBe(true);
+      expect(n.landePunkt.y, n.id).toBeLessThan(0);
       // Nav-Knoten: vor der Nische auf dem Feld, in der Nische im Graben.
       expect(ids.has(n.vorKnoten), n.vorKnoten).toBe(true);
       expect(ids.has(n.grabenKnoten), n.grabenKnoten).toBe(true);

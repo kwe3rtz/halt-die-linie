@@ -102,6 +102,18 @@ const BRUESTUNG_HALB = 3.5;
 const ANGRIFF_Z = BW_Z0 + BW_DICKE + 0.4;
 /** z des Kletterpunkts (= `vor-N`): 1 m vor der Außenkante. */
 const KLETTER_Z = BW_Z0 + BW_DICKE + 1.0;
+/**
+ * Landepunkt nach dem Klettern (HL-06, Task 3): auf der dritten der vier
+ * Feuertritt-Stufen (Oberkante −1,275, ab z 23,0), 0,2 m hinter ihrer
+ * Vorderkante. Die Kapsel (r 0,35) endet so 0,05 m vor der obersten Stufe
+ * (ab z 23,6) und steht frei; auf der obersten Stufe selbst (0,6 m tief)
+ * stünde sie halb in der Brustwehr oder im Spieler.
+ */
+const LANDE_STUFE = 2;
+const LANDE_Y =
+  GRABEN_SOHLE +
+  ((LANDE_STUFE + 1) / 4) * (FEUERTRITT_OBERKANTE - GRABEN_SOHLE);
+const LANDE_Z = FT_TOE + (LANDE_STUFE / 4) * (BW_Z0 - FT_TOE) + 0.2;
 /** x-Mitten der drei Erd-Traversen, halbe Breite 2,5. */
 const TRAVERSEN_X = [-14, 0, 14];
 const TRAVERSE_HALB = 2.5;
@@ -586,8 +598,8 @@ const NISCHEN: NischeDef[] = NISCHEN_X.map((x, i) => ({
   },
   // Feldseitig 1 m vor der Brustwehr-Außenkante, mittig vor der Nische.
   kletterPunkt: { x, y: AUF_FELD, z: KLETTER_Z },
-  // Auf dem Feuertritt der Nische, mittig.
-  landePunkt: { x, y: FEUERTRITT_OBERKANTE, z: (FT_TOE + BW_Z0) / 2 },
+  // Auf einer Stufe des Feuertritts der Nische, mittig (echter Boden).
+  landePunkt: { x, y: LANDE_Y, z: LANDE_Z },
   vorKnoten: `vor-${i + 1}`,
   grabenKnoten: NISCHEN_KNOTEN[i]!,
 }));
