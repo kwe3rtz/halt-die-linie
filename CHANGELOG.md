@@ -6,6 +6,12 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-06** · #42 · **Die Brüstung.** Vor jeder Nische ein Sandsack-Segment
+  (300 Haltepunkte, ein Toter nimmt 20/s); bei 0 klettern die Toten in 1,5 s
+  herein und sind dabei verwundbar. Am Segment schlagen sie den Spieler (bis
+  Spaten-Reichweite), der Spaten trifft über die Brüstung. E halten flickt
+  (alle 1,2 s +60, nicht unter Druck). Breschen und Sap-Schleusen entfallen,
+  `front.ts` durch `bruestung.ts` ersetzt; HUD mit vier Balken, Sandsack-Lagen.
 - **#38** · #40 · **Einstellungen-Menü.** Pause-Menü bei Start und Esc
   (Spiel steht), Maus-Empfindlichkeit, Y-Achse umkehren, Lautstärke, Sichtfeld;
   im Browser gespeichert. Der Klick zum Mausfang schießt nicht mehr.
