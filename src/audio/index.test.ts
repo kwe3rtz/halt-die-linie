@@ -268,6 +268,20 @@ describe("audio — klangFuer", () => {
     ).toEqual({ klang: "wucht" });
   });
 
+  it("klangFuer: segmentOffen → einbruch, segmentGeflickt → sandsack", () => {
+    expect(
+      klangFuer({ art: "segmentOffen", segment: "nische-1", pos: V }),
+    ).toEqual({ klang: "einbruch" });
+    expect(
+      klangFuer({
+        art: "segmentGeflickt",
+        segment: "nische-1",
+        hp: 60,
+        pos: V,
+      }),
+    ).toEqual({ klang: "sandsack" });
+  });
+
   it("kill hat keinen eigenen Klang", () => {
     expect(
       klangFuer({
@@ -355,6 +369,15 @@ describe("audio — ereignisse (gemocktes WebAudio)", () => {
       { art: "wucht", gegnerId: 1, pos: V, richtung: V },
     ]);
     expect(quellen.length).toBe(2);
+    expect(anDestination).toEqual(["kompressor"]);
+  });
+
+  it("Brüstung (HL-06): Einbruch und Sandsack spielen über den Bus", () => {
+    audio.ereignisse([
+      { art: "segmentOffen", segment: "nische-1", pos: V },
+      { art: "segmentGeflickt", segment: "nische-1", hp: 60, pos: V },
+    ]);
+    expect(quellen.length).toBeGreaterThanOrEqual(2);
     expect(anDestination).toEqual(["kompressor"]);
   });
 

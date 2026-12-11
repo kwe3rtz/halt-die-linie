@@ -3,6 +3,8 @@
 // liest den State. Reagiert auf strategische Sim-Ereignisse:
 //   - Welle 1 beginnt  → Pfiff (HL-05, über das Ereignis `welleStart`)
 //   - Welle bricht     → Signalhorn (HL-05, über das Ereignis `welleBricht`)
+//   - Segment offen    → Einbruch (HL-06, `segmentOffen`)
+//   - Lage gelegt      → Sandsack (HL-06, `segmentGeflickt`)
 // Platzhalter-Töne (Oszillatoren), stummschaltbar (Taste `T`), Default leise.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
@@ -34,7 +36,9 @@ export type KlangId =
   | "pfiff"
   | "signalhorn"
   | "schwung"
-  | "wucht";
+  | "wucht"
+  | "einbruch"
+  | "sandsack";
 
 /**
  * Ordnet ein Sim-Ereignis einem Klang zu (rein). `kill` → null: der Treffer-Ton
@@ -55,11 +59,13 @@ export function klangFuer(
       return e.welle === 1 ? { klang: "pfiff" } : null;
     case "welleBricht":
       return { klang: "signalhorn" };
-    // Brüstung (HL-06): Klänge kommen mit der Render-/Audio-Aufgabe.
     case "kill":
-    case "segmentOffen":
-    case "segmentGeflickt":
       return null;
+    // Brüstung (HL-06): ein Segment bricht ein, eine Lage Sandsäcke liegt.
+    case "segmentOffen":
+      return { klang: "einbruch" };
+    case "segmentGeflickt":
+      return { klang: "sandsack" };
     // Spaten (HL-04): jeder Schlag rauscht durch die Luft, ein überlebender
     // Gegner bekommt den dumpfen Wucht-Ton dazu.
     case "schlag":
@@ -370,6 +376,17 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         // Dumpfer, tiefer Aufprall: tiefer Sinus plus gedämpftes Rauschen.
         schlag(ac, 85, 0.16, 0.3);
         rauschen(ac, "lowpass", 320, 0.09, 0.16);
+        break;
+      case "einbruch":
+        // Brüstung bricht: tiefes Poltern, rutschende Erde hinterher.
+        schlag(ac, 60, 0.45, 0.34);
+        rauschen(ac, "lowpass", 260, 0.5, 0.22);
+        rauschen(ac, "lowpass", 480, 0.3, 0.12, 0.12);
+        break;
+      case "sandsack":
+        // Ein Sack plumpst auf die Lage: kurzer dumpfer Klopfer mit Sandrieseln.
+        schlag(ac, 110, 0.1, 0.22);
+        rauschen(ac, "bandpass", 900, 0.12, 0.1);
         break;
     }
   };

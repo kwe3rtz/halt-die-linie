@@ -21,6 +21,10 @@ export interface HudData {
   ereignisse: readonly SimEreignis[];
   /** Munitionsdepot in Reichweite (AP5-02): Linien-Id oder null. Optional. */
   depotInReichweite?: string | null;
+  /** Brüstungs-Segmente West → Ost (HL-06). Fehlt/leer: kein Panel. */
+  bruestung?: SimState["bruestung"];
+  /** Flicken am Segment (HL-06). Fehlt/null: kein Hinweis. */
+  flicken?: SimState["player"]["flicken"];
 }
 
 // Sichtbare Dauer der Trefferbestätigung.
@@ -60,6 +64,17 @@ const CSS = `
 .hdl-hud__reload { color: #e6c66a; font-size: 12px; }
 .hdl-hud__depot { color: #b8dc8c; font-size: 12px; font-weight: 600; }
 .hdl-hud__wave-rest { font-size: 18px; font-variant-numeric: tabular-nums; }
+.hdl-hud__bruestung { left: 14px; top: 12px; width: 170px; }
+.hdl-hud__segment { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; }
+.hdl-hud__segment > .hdl-hud__bar { flex: 1; margin-top: 0; }
+.hdl-hud__segment > .hdl-hud__bar > span { background: #b9ad7e; }
+.hdl-hud__segment-nr { width: 10px; opacity: 0.8; font-variant-numeric: tabular-nums; }
+.hdl-hud__segment-status { width: 34px; text-align: right; color: #ff6a4d; font-weight: 600; }
+.hdl-hud__segment--offen > .hdl-hud__bar { background: rgba(160, 40, 30, 0.55); }
+.hdl-hud__flicken { left: 50%; bottom: 64px; transform: translateX(-50%); min-width: 200px; text-align: center; }
+/* Kein Rückwärts-Gleiten, wenn eine Lage liegt und der Fortschritt auf 0 springt. */
+.hdl-hud__flicken > .hdl-hud__bar > span { background: #b9ad7e; transition: none; }
+.hdl-hud__flicken--druck { color: #ff8a6a; }
 .hdl-hud__banner {
   position: absolute;
   left: 50%;
@@ -207,6 +222,27 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const nachschubText = el("div");
   wavePanel.append(waveText, restText, nachschubText);
 
+  // Brüstung (HL-06): vier Balken West → Ost (Nische 1–4).
+  const bruestungPanel = el("div", "hdl-hud__panel hdl-hud__bruestung");
+  bruestungPanel.hidden = true;
+  const bruestungTitel = el("div");
+  bruestungTitel.textContent = "Brüstung";
+  bruestungPanel.append(bruestungTitel);
+  const segmentZeilen: {
+    zeile: HTMLElement;
+    fuellung: HTMLElement;
+    status: HTMLElement;
+  }[] = [];
+
+  // Flicken-Hinweis unten mittig: Text + Fortschritt der angefangenen Lage.
+  const flickenPanel = el("div", "hdl-hud__panel hdl-hud__flicken");
+  flickenPanel.hidden = true;
+  const flickenText = el("div");
+  const flickenBar = el("div", "hdl-hud__bar");
+  const flickenFuellung = el("span");
+  flickenBar.append(flickenFuellung);
+  flickenPanel.append(flickenText, flickenBar);
+
   // Banner „Die Welle bricht“: bleibt stehen, bis der Einsatz nicht mehr „gehalten“ ist.
   const banner = el("div", "hdl-hud__banner");
   banner.hidden = true;
@@ -229,7 +265,17 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   deathSub.textContent = "Seite neu laden für einen neuen Versuch";
   death.append(deathTitle, deathSub);
 
-  root.append(hpPanel, ammoPanel, wavePanel, banner, crosshair, hit, death);
+  root.append(
+    hpPanel,
+    ammoPanel,
+    wavePanel,
+    bruestungPanel,
+    flickenPanel,
+    banner,
+    crosshair,
+    hit,
+    death,
+  );
   parent.appendChild(root);
 
   let hitTimer: ReturnType<typeof setTimeout> | undefined;
@@ -246,6 +292,50 @@ export function createHud(parent: HTMLElement = document.body): Hud {
     }, HITMARKER_MS);
   };
 
+  const zeigeBruestung = (
+    segmente: NonNullable<HudData["bruestung"]>,
+  ): void => {
+    bruestungPanel.hidden = segmente.length === 0;
+    // Zeilen einmalig anlegen (bzw. nachziehen, falls sich die Zahl ändert).
+    while (segmentZeilen.length < segmente.length) {
+      const zeile = el("div", "hdl-hud__segment");
+      const nr = el("span", "hdl-hud__segment-nr");
+      nr.textContent = String(segmentZeilen.length + 1);
+      const bar = el("div", "hdl-hud__bar");
+      const fuellung = el("span");
+      bar.append(fuellung);
+      const status = el("span", "hdl-hud__segment-status");
+      zeile.append(nr, bar, status);
+      bruestungPanel.append(zeile);
+      segmentZeilen.push({ zeile, fuellung, status });
+    }
+    segmentZeilen.forEach((z, i) => {
+      const sg = segmente[i];
+      z.zeile.hidden = sg === undefined;
+      if (!sg) {
+        return;
+      }
+      const anteil = sg.maxHp > 0 ? clamp01(sg.hp / sg.maxHp) : 0;
+      z.fuellung.style.width = `${anteil * 100}%`;
+      z.zeile.classList.toggle("hdl-hud__segment--offen", sg.offen);
+      z.status.textContent = sg.offen ? "offen" : "";
+    });
+  };
+
+  const zeigeFlicken = (flicken: HudData["flicken"]): void => {
+    const f = flicken ?? null;
+    flickenPanel.hidden = f === null;
+    if (f === null) {
+      return;
+    }
+    flickenPanel.classList.toggle("hdl-hud__flicken--druck", f.unterDruck);
+    flickenText.textContent = f.unterDruck
+      ? "Unter Druck – erst die Toten abwehren"
+      : "E halten · Brüstung flicken";
+    flickenBar.hidden = f.unterDruck;
+    flickenFuellung.style.width = `${clamp01(f.anteil) * 100}%`;
+  };
+
   return {
     update: (data) => {
       const hpRatio = data.maxHp > 0 ? clamp01(data.hp / data.maxHp) : 0;
@@ -260,6 +350,9 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       if (depot !== null) {
         ammoDepot.textContent = `E · Munition auffüllen (Depot ${depot})`;
       }
+
+      zeigeBruestung(data.bruestung ?? []);
+      zeigeFlicken(data.flicken);
 
       const w = data.wave;
       waveText.textContent =

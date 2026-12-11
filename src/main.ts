@@ -81,6 +81,8 @@ function starteSektor(el: HTMLCanvasElement): void {
       einsatz: state.einsatz,
       ereignisse,
       depotInReichweite: state.player.depotInReichweite,
+      bruestung: state.bruestung,
+      flicken: state.player.flicken,
     });
   };
 

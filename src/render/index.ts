@@ -43,6 +43,8 @@ import {
   zucken,
 } from "./effekte";
 import { erzeugeKopfSplitter, erzeugeSchussEffekt } from "./effekte-szene";
+import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
+import { PARAPET_OBERKANTE } from "../data/module";
 
 const ENEMY_HIT_FLASH_MS = 90;
 const BILLBOARD_ALL = 7;
@@ -649,6 +651,118 @@ export function createRenderer(
     }
   }
 
+  // Brüstung (HL-06): je Nische eine Reihe Sandsack-Blöcke auf der Krone, wo
+  // die statische Krone ausgespart ist (`kroneAus`). Maße wie die statische
+  // Krone (`sandsackKrone`): Oberkante `PARAPET_OBERKANTE`, 0,35 hoch, 0,45
+  // tief, 0,1 m wandwärts versetzt — über der Erd-Brustwehr (0,58) liegen also
+  // 0,12 m, die Sichtlinie bleibt frei. Ein Block = eine Lage Flicken.
+  // Offen: zusätzlich der flache, dunkle Erdkegel an der Außenkante (das alte
+  // Bresche-Trümmer-Mesh).
+  interface SegmentVisual {
+    id: string;
+    /** West-Ende, Breite und Tiefe (z) der Block-Reihe. */
+    x0: number;
+    breite: number;
+    z: number;
+    bloecke: Mesh[];
+    kegel: Mesh;
+    /** Zuletzt gezeigter Stand — nur bei Änderung umschalten. */
+    hp: number;
+    offen: boolean;
+  }
+  const SACK_HOEHE = 0.35;
+  const SACK_TIEFE = 0.45;
+  const SACK_FUGE = 0.12;
+  const segmentVisuals: SegmentVisual[] = [];
+  let kegelMat: StandardMaterial | null = null;
+  const sackMat = oberflaecheMat.get("sandsack") ?? parapetMat;
+  if (meta) {
+    kegelMat = flachMat("erdkegel", 0.2, 0.18, 0.16);
+    meta.nischen.forEach((n, ni) => {
+      const innen = n.bruestungsLinie;
+      const aussen = n.angriffsLinie;
+      // Wandwärts = von der Innenkante Richtung Feld (die Brustwehr läuft
+      // entlang x, die Nischen liegen nebeneinander).
+      const wandwaerts = Math.sign(aussen.a.z - innen.a.z) || 1;
+      // Erdkegel: flacher Schutthaufen, halb eingesunken, an der Außenkante.
+      const kegel = MeshBuilder.CreateBox(
+        `erdkegel_${n.id}`,
+        { width: 2.4, height: 0.55, depth: 1.3 },
+        scene,
+      );
+      kegel.position.set(
+        (aussen.a.x + aussen.b.x) / 2,
+        aussen.a.y,
+        aussen.a.z - wandwaerts * 0.4,
+      );
+      kegel.material = kegelMat;
+      kegel.isPickable = false;
+      kegel.renderingGroupId = GROUP_WORLD;
+      kegel.setEnabled(false);
+      segmentVisuals[ni] = {
+        id: n.id,
+        x0: Math.min(innen.a.x, innen.b.x),
+        breite: Math.abs(innen.b.x - innen.a.x),
+        z: innen.a.z + wandwaerts * 0.1,
+        bloecke: [],
+        kegel,
+        hp: NaN,
+        offen: false,
+      };
+    });
+  }
+
+  /** Legt die Block-Reihe eines Segments (neu) an: `anzahl` gleich breite Blöcke. */
+  const baueBloecke = (v: SegmentVisual, anzahl: number): void => {
+    for (const m of v.bloecke) {
+      m.dispose();
+    }
+    v.bloecke = [];
+    const teilung = anzahl > 0 ? v.breite / anzahl : v.breite;
+    for (let i = 0; i < anzahl; i += 1) {
+      const m = MeshBuilder.CreateBox(
+        `sandsack_${v.id}_${i}`,
+        {
+          width: Math.max(0.1, teilung - SACK_FUGE),
+          height: SACK_HOEHE,
+          depth: SACK_TIEFE,
+        },
+        scene,
+      );
+      m.position.set(
+        v.x0 + teilung * (i + 0.5),
+        PARAPET_OBERKANTE - SACK_HOEHE / 2,
+        v.z,
+      );
+      m.material = sackMat;
+      m.isPickable = false;
+      m.renderingGroupId = GROUP_WORLD;
+      v.bloecke.push(m);
+    }
+    v.hp = NaN; // Sichtbarkeit neu setzen
+  };
+
+  const syncBruestung = (bruestung: Readonly<SimState>["bruestung"]): void => {
+    bruestung.forEach((sg, i) => {
+      const v = segmentVisuals[i];
+      if (!v) {
+        return;
+      }
+      const anzahl = lagenAnzahl(sg.maxHp);
+      if (v.bloecke.length !== anzahl) {
+        baueBloecke(v, anzahl);
+      }
+      if (v.hp === sg.hp && v.offen === sg.offen) {
+        return;
+      }
+      v.hp = sg.hp;
+      v.offen = sg.offen;
+      const sichtbar = sichtbareLagen(anzahl, sg.hp);
+      v.bloecke.forEach((m, j) => m.setEnabled(sichtbar[j] === true));
+      v.kegel.setEnabled(sg.offen);
+    });
+  };
+
   // --- Lesbarkeit: Linien-Schilder, Zonen-Tore, Instand-Marker, Nacht-Lichter -
   const leitMeshes: Mesh[] = [];
   const leitMats: StandardMaterial[] = [];
@@ -859,6 +973,7 @@ export function createRenderer(
       kopfSplitter.aktualisieren(now);
 
       syncEnemies(state.enemies, now);
+      syncBruestung(state.bruestung);
 
       // Schadens-Flash / Tod-Abdunkeln.
       const hp = state.player.hp;
@@ -901,6 +1016,15 @@ export function createRenderer(
       }
       depotMat?.dispose();
       depotDeckelMat?.dispose();
+      // Sandsack-Material gehört der Palette (`oberflaecheMat`, unten).
+      for (const v of segmentVisuals) {
+        for (const m of v.bloecke) {
+          m.dispose();
+        }
+        v.kegel.dispose();
+      }
+      segmentVisuals.length = 0;
+      kegelMat?.dispose();
       for (const m of leitMeshes) {
         m.dispose();
       }
