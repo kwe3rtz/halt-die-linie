@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 11. Dezember 2026 · HL-04 (#39) und HL-05 (#41) auf `main`, als Nächstes HL-06.
+**Stand:** 11. Dezember 2026 · HL-04 (#39) und HL-05 (#41) auf `main`, HL-06 wartet auf Test (#42).
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,11 +10,12 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Läuft:** HL-05 Die Etappe – [PR #41](https://github.com/kwe3rtz/halt-die-linie/pull/41) (Entwurf, Detailplan steht; gebaut in der Chat-Sitzung vom 10.12.)
-- **Wartet auf Test durch Maximilian:** –
+- **Läuft:** –
+- **Wartet auf Test durch Maximilian:**
+  - HL-06 Die Brüstung – [PR #42](https://github.com/kwe3rtz/halt-die-linie/pull/42), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-42/
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue` und `hl-05-etappe` auf GitHub löschen (Seite „Branches“).
-- **Offene Fragen an Maximilian:** –
-- **Als Nächstes:** HL-06 Die Brüstung (Sandsäcke halten, brechen, werden geflickt).
+- **Offene Fragen an Maximilian:** In #42: 15 s bis offen passend? Schlag über die Brüstung nur in Spaten-Reichweite (2,2 m) ok?
+- **Als Nächstes:** HL-07 Die Toten bekommen Körper (Modelle/Animationen; ggf. Mixamo-Konto, Claude sagt vorher Bescheid) oder HL-08 Stopp-Bildschirm und Vorrücken.
 
 ## Version 1 – Pakete
 
@@ -24,8 +25,8 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 | HL-02 | Der Grabenabschnitt bei Nacht | auf `main` (#36) |
 | HL-03 | Treffer, die sich gut anfühlen | auf `main` (#37) |
 | HL-04 | Der Grabenspaten | auf `main` (#39) |
-| HL-05 | Die Etappe: vier Wellen, dann bricht sie | in Arbeit (#41) |
-| HL-06 | Die Brüstung | offen |
+| HL-05 | Die Etappe: vier Wellen, dann bricht sie | auf `main` (#41) |
+| HL-06 | Die Brüstung | zum Testen (#42) |
 | HL-07 | Die Toten bekommen Körper | offen |
 | HL-08 | Stopp-Bildschirm und Vorrücken | offen |
 | HL-09 | Der Unterstand und der Spielstand | offen |
@@ -45,6 +46,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-11 | Chat: HL-06 Brüstung abschließend geprüft und nachgebessert (Kletterbahn über die Krone, Schlag über die Brüstung nur in Spatenreichweite, Flicken nur von der Grabenseite), PR #42 zum Testen |
 | 2026-12-11 | Chat: Freigabe → #39 (HL-04) und #41 (HL-05) gemergt, Konflikte beim zweiten Merge aufgelöst |
 | 2026-12-11 | Chat: schiefes Bild in #39 war der Up-Vektor der Kamera nach dem Spatenruck (behoben in 7bd4f34); HL-05 (#41) abschließend geprüft, `?etappe` geklemmt, zum Testen |
 | 2026-12-10 | Bau-Lauf (geplant): nichts gebaut – HL-05 wird gerade in der Chat-Sitzung gebaut (#41, nicht doppelt anfassen), #39 wartet auf Test, kein Issue mit `bereit`, keine offenen Fehler |
