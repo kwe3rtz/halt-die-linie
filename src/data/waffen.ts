@@ -1,7 +1,7 @@
 // v1-Waffen — echte, spielbare Defs (im Gegensatz zu den Typ-Stubs in
 // `beispiele.ts`). Alle Zahlen sind PLATZHALTER für den ersten Kampf-Loop
 // (AP2), Balancing kommt später. Orientierung: WAFFEN.md „v1-Arsenal".
-import type { NahkampfDef, WeaponDef } from "./schema";
+import type { NachladeArt, NahkampfDef, WeaponDef } from "./schema";
 
 /**
  * Feuer-Puffer (#34): Ein Klick, während der Repetierer noch repetiert oder
@@ -9,6 +9,20 @@ import type { NahkampfDef, WeaponDef } from "./schema";
  * bereit ist.
  */
 export const FEUER_PUFFER_S = 0.2;
+
+/**
+ * Dauer eines Nachlade-Blocks je Nachlade-Art in s (WAFFEN.md „Nachlade-Arten“,
+ * PLATZHALTER). Ladestreifen: je Streifen à 5, Einzeln: je Schuss, sonst ein
+ * voller Wechsel. `WeaponDef.nachladeS` überschreibt den Wert je Waffe.
+ */
+export const NACHLADE_BLOCK_S: Readonly<Record<NachladeArt, number>> = {
+  ladestreifen: 1.6,
+  magazin: 2.2,
+  trommel: 4.0,
+  gurt: 6.0,
+  revolver: 3.0,
+  einzeln: 0.6,
+};
 
 /** Langgewehr M98 — Repetierer, Ladestreifen, die Referenzwaffe (WAFFEN.md). */
 export const langgewehrM98: WeaponDef = {
@@ -97,6 +111,44 @@ export const sturmMp18: WeaponDef = {
  */
 export const schusswaffen: readonly WeaponDef[] = [langgewehrM98, sturmMp18];
 
+/**
+ * Pistole P08 (design.md §8): Nebenwaffe, Kauf ab Pistole I (HL-10). Halbauto,
+ * höchstens 3 Schuss/s, 8 Schuss, Magazin in 1,6 s. Steht bewusst NICHT in
+ * `schusswaffen` (sonst wäre sie als Langwaffe wählbar); das macht HL-12.
+ * Handling und Gefühl sind Platzhalter.
+ */
+export const pistoleP08: WeaponDef = {
+  id: "pistole-p08",
+  name: "Pistole P08",
+  category: "pistole",
+  feuerModus: "halbauto",
+  basisSchaden: 34,
+  kadenz: 180,
+  magazin: 8,
+  reserve: 48,
+  nachladeArt: "magazin",
+  nachladeS: 1.6,
+  handling: {
+    reichweiteOptimal: 20,
+    reichweiteMax: 50,
+    streuung: 0.05,
+    rueckstoss: 0.4, // ALT/UNGENUTZT – maßgeblich ist gefuehl.rueckstoss
+  },
+  nation: "kaiserreich",
+  wandwaffe: false,
+  feelTags: ["handlich", "niedriger-schaden", "kurze-reichweite"],
+  gefuehl: {
+    rueckstoss: {
+      rad: 0.02,
+      dauerMs: 160,
+      seit: 0.4,
+      streuung: 0.3,
+      klettern: 0.003,
+      kletternAbklingMs: 400,
+    },
+  },
+};
+
 /** Standard-Startwaffe des Spielers in AP2. */
 export const standardWaffe: WeaponDef = langgewehrM98;
 
@@ -112,6 +164,18 @@ export const grabenspaten: NahkampfDef = {
   intervall: 0.8,
   reichweite: 2.2, // Spieltest 10.12.: 1,8 war zu knapp
   wucht: { rueckstoss: 1.5, betaeubung: 0.4 },
+};
+
+/**
+ * Grabendolch (design.md §8): Nahkampf, Kauf ab Grabendolch I (HL-10). Ein
+ * Stich pro 0,4 s, 1,4 m Reichweite, ohne Wucht. Im Spiel ab HL-12.
+ */
+export const grabendolch: NahkampfDef = {
+  id: "grabendolch",
+  name: "Grabendolch",
+  schaden: 45,
+  intervall: 0.4,
+  reichweite: 1.4,
 };
 
 /** Halber Öffnungswinkel des Schlag-Kegels um die Blickrichtung, Grad (Setzung). */

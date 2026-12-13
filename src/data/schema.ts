@@ -105,6 +105,11 @@ export interface WeaponDef {
   /** Mitgeführte Reservemunition. WAFFEN.md „Munition & Auffüllen". */
   reserve: number;
   nachladeArt: NachladeArt;
+  /**
+   * Dauer eines Nachlade-Blocks in s (HL-10); überschreibt die Art-Dauer aus
+   * `NACHLADE_BLOCK_S` (P08: 1,6 s nach design.md §8).
+   */
+  nachladeS?: number;
   handling: WeaponHandling;
   /** WAFFEN.md „Vertrautheit je Nation". */
   nation: WeaponNation;

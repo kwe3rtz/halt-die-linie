@@ -426,6 +426,10 @@ export interface SimOptions {
    * und keine Nachzügler-Plätze.
    */
   abschnitt?: AbschnittDef;
+  /** HL-10 (Ladedrill): Faktor auf die Nachladezeit der Waffe. Standard 1. */
+  nachladeFaktor?: number;
+  /** HL-10 (Brüstung verstärken): Faktor auf die Segment-HP. Standard 1. */
+  bruestungHpFaktor?: number;
 }
 
 export function createSim(
@@ -446,7 +450,10 @@ export function createSim(
   let depotInReichweite: string | null = null;
   let nextEnemyId = 1;
   let enemies: EnemyEntity[] = [];
-  const weapon: WeaponState = createWeaponState(weaponDef);
+  const weapon: WeaponState = createWeaponState(
+    weaponDef,
+    options.nachladeFaktor ?? 1,
+  );
   const nahkampf: NahkampfState = createNahkampfState();
   const combat: PlayerCombat = createPlayerCombat();
   const wave: WaveState = createEtappenWellen(options.etappe ?? 1);
@@ -497,7 +504,10 @@ export function createSim(
   const linien: readonly FrontLinie[] = frontMeta ? [frontMeta] : [];
   // Die Brüstung: je Nische ein Segment, voll und zu (HL-06).
   const nischen: readonly NischeDef[] = sektorMeta?.nischen ?? [];
-  const segmente: SegmentZustand[] = createBruestung(nischen, 1);
+  const segmente: SegmentZustand[] = createBruestung(
+    nischen,
+    options.bruestungHpFaktor ?? 1,
+  );
   // Je Tick vor dem Gegner-Update gesetzt: steht der lebende Spieler dort?
   const spielerAmSegment: boolean[] = nischen.map(() => false);
   let flicken: SimState["player"]["flicken"] = null;

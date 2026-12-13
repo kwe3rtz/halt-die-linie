@@ -1,8 +1,41 @@
 // Upgrades kaufen (HL-10): reine Buchung auf dem Fortschritt. Die Sperre für
 // „kommt bald“ (`imSpiel`) sitzt im Spielablauf, nicht hier; das Rechenmodell
 // kauft alles.
-import { UPGRADES, type UpgradeDef, type UpgradeId } from "../data/upgrades";
-import type { Fortschritt } from "./fortschritt";
+//
+// `kampfwerte` rechnet ALLE Upgrade-Wirkungen an einer Stelle aus (Design §11);
+// Sim (`simOptionen`), Rechenmodell und Stopp-Hinweis lesen nur diese Werte.
+import type { NahkampfDef, WeaponDef } from "../data/schema";
+import {
+  AUSDAUER_ERHOLUNG,
+  AUSDAUER_SPRINT,
+  BRUESTUNG_HP_JE_STUFE,
+  DRAHT_SCHADEN_PRO_S,
+  DRAHT_TEMPO,
+  LADEDRILL_NACHLADEN,
+  LADEDRILL_TAKT_PROZENT,
+  LEUCHTRAKETEN_JE_ETAPPE,
+  NAHKAMPFDRILL_P08_NACHLADEN,
+  NAHKAMPFDRILL_SCHADEN,
+  NAHKAMPFDRILL_TEMPO,
+  SPITZGESCHOSS_PROZENT,
+  STAHLHELM_SCHUTZ,
+  UPGRADES,
+  type UpgradeDef,
+  type UpgradeId,
+} from "../data/upgrades";
+import {
+  grabendolch,
+  grabenspaten,
+  langgewehrM98,
+  pistoleP08,
+} from "../data/waffen";
+import {
+  langwaffeDef,
+  type Ausruestung,
+  type Fortschritt,
+} from "./fortschritt";
+import type { SimOptions } from "./index";
+import { nachladeVollS } from "./weapon";
 
 export type UpgradeStufen = Readonly<Record<UpgradeId, number>>;
 
@@ -64,5 +97,158 @@ export function kaufe(
       sold: f.sold - preis,
       upgrades: { ...f.upgrades, [id]: (f.upgrades[id] ?? 0) + 1 },
     },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Kampfwerte (HL-10)
+// ---------------------------------------------------------------------------
+
+/** Eine Schusswaffe mit allen Upgrades. */
+export interface SchussWerte {
+  /** Wirksame Def (Schaden, Kadenz); ohne Upgrade dieselbe Referenz wie die Daten. */
+  def: WeaponDef;
+  /** Faktor auf jede Nachlade-Block-Dauer (1 = unverändert). */
+  nachladeFaktor: number;
+  /** Leeres Magazin voll laden in s, inklusive Faktor. */
+  nachladeS: number;
+}
+
+/** Die Nahkampfwaffe mit allen Upgrades. */
+export interface NahkampfWerte {
+  /** Wirksame Def (Schaden, Intervall). */
+  def: NahkampfDef;
+  risikoArt: "spaten" | "dolch";
+}
+
+export interface Kampfwerte {
+  stufen: UpgradeStufen;
+  ausruestung: Ausruestung;
+  /** `null`, wenn keine Langwaffe ausgerüstet ist. */
+  langwaffe: SchussWerte | null;
+  /** P08 ab Pistole I, sonst `null`. */
+  nebenwaffe: SchussWerte | null;
+  /** Dolch ab Grabendolch I, sonst Spaten. */
+  nahkampf: NahkampfWerte;
+  /** Brüstung verstärken: 1 + 0,30 · Stufe. */
+  bruestungHpFaktor: number;
+  /** Stacheldraht: Tempo-Faktor der Gegner im Draht. */
+  drahtTempoFaktor: number;
+  /** Stacheldraht: Schaden je Sekunde im Draht (0 ohne Draht). */
+  drahtSchadenProS: number;
+  /** Leuchtraketen je Etappe. */
+  leuchtraketen: number;
+  /** Stahlhelm: Faktor auf erlittenen Schaden. */
+  erlittenFaktor: number;
+  /** Ausdauer: Faktor auf die Sprintdauer. */
+  sprintFaktor: number;
+  /** Ausdauer: Faktor auf die Erholungszeit. */
+  erholungFaktor: number;
+}
+
+/** `wert × (100 + prozent) / 100`, halbe Werte abgerundet (110,5 → 110). */
+function mitProzent(wert: number, prozent: number): number {
+  return Math.ceil((wert * (100 + prozent)) / 100 - 0.5);
+}
+
+function schussWerte(
+  def: WeaponDef,
+  schadenProzent: number,
+  taktProzent: number,
+  nachladeFaktor: number,
+): SchussWerte {
+  const wirksam =
+    schadenProzent === 0 && taktProzent === 0
+      ? def
+      : {
+          ...def,
+          basisSchaden: mitProzent(def.basisSchaden, schadenProzent),
+          kadenz: Math.round((def.kadenz * (100 + taktProzent)) / 100),
+        };
+  return {
+    def: wirksam,
+    nachladeFaktor,
+    nachladeS: nachladeVollS(def) * nachladeFaktor,
+  };
+}
+
+/** Alle Upgrade-Wirkungen für einen Stand und eine Ausrüstung (§11). */
+export function kampfwerte(
+  f: Pick<Fortschritt, "upgrades">,
+  a: Ausruestung,
+): Kampfwerte {
+  const s = stufen(f.upgrades);
+
+  // Spitzgeschoss und Ladedrill gelten nur für den Waffentyp M98 (§11).
+  let langwaffe: SchussWerte | null = null;
+  if (a.langwaffe !== null) {
+    const def = langwaffeDef(a);
+    langwaffe =
+      def.id === langgewehrM98.id
+        ? schussWerte(
+            def,
+            SPITZGESCHOSS_PROZENT * s.spitzgeschoss,
+            LADEDRILL_TAKT_PROZENT * s.ladedrill,
+            1 - LADEDRILL_NACHLADEN * s.ladedrill,
+          )
+        : schussWerte(def, 0, 0, 1);
+  }
+
+  // Nahkampfdrill: P08 und jede Nahkampfwaffe.
+  const nebenwaffe =
+    s.pistole > 0
+      ? schussWerte(
+          pistoleP08,
+          0,
+          0,
+          1 - NAHKAMPFDRILL_P08_NACHLADEN * s.nahkampfdrill,
+        )
+      : null;
+  const nahDef = s.grabendolch > 0 ? grabendolch : grabenspaten;
+  const nahDrill: NahkampfDef =
+    s.nahkampfdrill === 0
+      ? nahDef
+      : {
+          ...nahDef,
+          schaden: Math.round(
+            nahDef.schaden * (1 + NAHKAMPFDRILL_SCHADEN * s.nahkampfdrill),
+          ),
+          intervall:
+            nahDef.intervall / (1 + NAHKAMPFDRILL_TEMPO * s.nahkampfdrill),
+        };
+
+  return {
+    stufen: s,
+    ausruestung: a,
+    langwaffe,
+    nebenwaffe,
+    nahkampf: {
+      def: nahDrill,
+      risikoArt: s.grabendolch > 0 ? "dolch" : "spaten",
+    },
+    bruestungHpFaktor: 1 + BRUESTUNG_HP_JE_STUFE * s.bruestung,
+    drahtTempoFaktor: DRAHT_TEMPO[s.stacheldraht] ?? 1,
+    drahtSchadenProS: s.stacheldraht > 0 ? DRAHT_SCHADEN_PRO_S : 0,
+    leuchtraketen: LEUCHTRAKETEN_JE_ETAPPE * s.leuchtraketen,
+    erlittenFaktor: 1 - STAHLHELM_SCHUTZ * s.stahlhelm,
+    sprintFaktor: 1 + AUSDAUER_SPRINT * s.ausdauer,
+    erholungFaktor: 1 - AUSDAUER_ERHOLUNG * s.ausdauer,
+  };
+}
+
+/**
+ * Die Sim-Optionen aus den Kampfwerten (HL-10: Langwaffe, Ladedrill, Brüstung).
+ * Ohne Langwaffe bleibt es vorerst bei der Standardwaffe (`langwaffeDef`), bis
+ * HL-12 Spielen ohne Langwaffe bringt.
+ */
+export function simOptionen(
+  k: Kampfwerte,
+): Required<
+  Pick<SimOptions, "weapon" | "nachladeFaktor" | "bruestungHpFaktor">
+> {
+  return {
+    weapon: k.langwaffe?.def ?? langwaffeDef(k.ausruestung),
+    nachladeFaktor: k.langwaffe?.nachladeFaktor ?? 1,
+    bruestungHpFaktor: k.bruestungHpFaktor,
   };
 }
