@@ -128,7 +128,7 @@ function spatenKill(a: Spielablauf<Sim>): void {
   expect(sim.getState().einsatz.phase).toBe("uebergang");
 }
 
-/** Wer nahe am Mann ist, fällt per Schuss-Ersatz (Kill-Sold zählt mit). */
+/** Wer nahe am Mann ist, fällt per Schuss-Ersatz (`_schadeGegner`, ohne Kill-Sold). */
 function toeteNahe(sim: Sim): void {
   const s = sim.getState();
   for (const e of s.enemies) {

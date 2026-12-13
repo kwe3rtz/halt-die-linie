@@ -98,6 +98,10 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // Nutzergeste, mit der `pause.weiter()` die Maus wieder fangen darf.
   const zurueckInDenUnterstand = (): void => {
     ablauf.zurueckInDenUnterstand();
+    // Nur weiter, wenn der Ablauf wirklich im Unterstand angekommen ist.
+    if (ablauf.ort() !== "unterstand") {
+      return;
+    }
     stopp.verbergen();
     gefallen.verbergen();
     zeigeUnterstand();

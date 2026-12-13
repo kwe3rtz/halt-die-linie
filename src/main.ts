@@ -8,4 +8,7 @@ if (!(canvas instanceof HTMLCanvasElement)) {
   throw new Error("Canvas element not found.");
 }
 
-void starteApp(canvas);
+starteApp(canvas).catch((fehler: unknown) => {
+  // Sonst bliebe nur ein schwarzer Bildschirm ohne Hinweis in der Konsole.
+  console.error("Halt die Linie konnte nicht starten:", fehler);
+});
