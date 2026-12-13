@@ -259,6 +259,29 @@ describe("createUnterstand", () => {
     expect(onKaufen).toHaveBeenCalledTimes(2);
   });
 
+  it("gehaltene Taste: Wiederholungen werden abgefangen", () => {
+    b = createUnterstand(document.body, {
+      onInDenGraben: vi.fn(),
+      onEinstellungen: vi.fn(),
+      onKaufen: vi.fn(),
+    });
+    b.zeigen(unterstandTexte(fortschritt({ sold: 500 }), []));
+    const k = kaufKnopf("spitzgeschoss");
+    const erst = new KeyboardEvent("keydown", {
+      key: "Enter",
+      cancelable: true,
+    });
+    k.dispatchEvent(erst);
+    expect(erst.defaultPrevented).toBe(false);
+    const wiederholt = new KeyboardEvent("keydown", {
+      key: "Enter",
+      repeat: true,
+      cancelable: true,
+    });
+    k.dispatchEvent(wiederholt);
+    expect(wiederholt.defaultPrevented).toBe(true);
+  });
+
   it("nicht kaufbare Knöpfe sind gesperrt", () => {
     const onKaufen = vi.fn();
     b = createUnterstand(document.body, {

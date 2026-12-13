@@ -12,7 +12,8 @@ import {
 import { kampfwerte, vollausbau } from "../src/sim/upgrades";
 
 const arg = process.argv[2];
-const koennen = arg === undefined ? REFERENZ_KOENNEN : Number(arg);
+const koennen =
+  arg === undefined ? REFERENZ_KOENNEN : Number(arg.replace(",", "."));
 if (!Number.isFinite(koennen) || koennen <= 0) {
   console.error(`Können muss eine Zahl > 0 sein, nicht „${arg}“.`);
   process.exit(1);
@@ -20,10 +21,13 @@ if (!Number.isFinite(koennen) || koennen <= 0) {
 
 const zahl = (x: number, stellen = 2): string =>
   x.toFixed(stellen).replace(".", ",");
-const minSek = (s: number | null): string =>
-  s === null
-    ? "–"
-    : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const minSek = (s: number | null): string => {
+  if (s === null) {
+    return "–";
+  }
+  const r = Math.round(s); // erst runden, sonst „2:60“
+  return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`;
+};
 const spielweiseText = (s: string): string =>
   s === "schuetze" ? "Schütze" : "Grabenkämpfer";
 

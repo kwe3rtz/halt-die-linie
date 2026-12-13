@@ -283,6 +283,13 @@ export function createUnterstand(
         kauf.disabled = true;
         aktionen.onKaufen(id);
       });
+      // Gehaltene Eingabe-/Leertaste löst je Wiederholung einen Klick aus –
+      // das würde den Sold ungewollt leeren. Nur der erste Druck kauft.
+      kauf.addEventListener("keydown", (ev) => {
+        if (ev.repeat) {
+          ev.preventDefault();
+        }
+      });
       zeile.append(name, stufe, kauf);
       kinder.push(zeile);
       zeilen.set(z.id, { stufe, knopf: kauf });
