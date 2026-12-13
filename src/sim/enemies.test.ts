@@ -452,6 +452,56 @@ describe("enemies — Stuck-Watchdog (AP4-06)", () => {
     expect(relokiert?.drinnen).toBe(false);
   });
 
+  it("nachzügler: Watchdog plant neu, versetzt nie nach draußen, entfernt ihn dann", () => {
+    // Dieselbe Sackgasse wie oben: ein normaler Gegner würde nach 4 s neu
+    // planen, nach weiteren 4 s versetzt und danach entfernt. Ein Nachzügler
+    // (HL-08) wird neu geplant, aber statt versetzt entfernt — er bliebe
+    // sonst ewig stecken und die Welle bräche nie (Softlock).
+    const g: NavGraph = {
+      knoten: graph.knoten.filter((k) => k.id !== "seite"),
+      kanten: [
+        { von: "n1", nach: "front-x", offen: true },
+        { von: "reinforcement-x", nach: "front-x", offen: true },
+      ],
+    };
+    const e0 = spawnEnemy(schlurfer, 5, { x: 0, y: 0, z: 19 }, 1, -1);
+    e0.drinnen = true;
+    e0.nachzuegler = true;
+    let list = [e0];
+    const despawned: number[] = [];
+    const nav = {
+      graph: g,
+      zielFuer: () => "front-x",
+      reinfKnoten: ZIELE.reinfKnoten,
+      onDespawn: (e: EnemyEntity) => despawned.push(e.id),
+    };
+    let vorher = { ...e0.pos };
+    let neuGeplant = false;
+    for (let i = 0; i < 60 * 30 && list.length > 0; i += 1) {
+      list = updateEnemies(
+        list,
+        wandWorld,
+        spielerWeit,
+        true,
+        () => undefined,
+        DT,
+        nav,
+      );
+      const e = list[0];
+      if (!e) break;
+      if (e.festVersuche === 1) neuGeplant = true;
+      expect(e.festVersuche).toBeLessThan(2);
+      expect(e.drinnen).toBe(true);
+      expect(Math.hypot(e.pos.x - vorher.x, e.pos.z - vorher.z)).toBeLessThan(
+        1,
+      );
+      vorher = { ...e.pos };
+    }
+    expect(neuGeplant).toBe(true);
+    expect(list).toEqual([]);
+    expect(despawned).toEqual([5]);
+  });
+
   it("ein normal marschierender Gegner löst den Watchdog nie aus", () => {
     let list = [spawnEnemy(schlurfer, 1, { x: 8, y: 0, z: 30 }, 1, 0)];
     const nav = { graph, ...ZIELE };

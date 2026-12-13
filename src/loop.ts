@@ -18,6 +18,8 @@ export interface RendererLike {
 
 export interface InputLike {
   poll: () => InputCommand;
+  /** Beim Fortsetzen nach einer Pause: Flanken-Merker verwerfen (HL-08). */
+  verwerfeMerker?: () => void;
 }
 
 /** Pro gerendertem Frame — u. a. für das Debug-Overlay (Ticket 1.8). */
@@ -146,6 +148,11 @@ export function createLoop({
     resume: () => {
       if (!running) {
         running = true;
+      }
+      // Was während Pause oder Bildschirm gedrückt wurde (z. B. V, Klick),
+      // darf nach dem Fortsetzen keine Flanke mehr auslösen (HL-08).
+      if (paused) {
+        input.verwerfeMerker?.();
       }
       paused = false;
       lastFrameTime = performance.now();

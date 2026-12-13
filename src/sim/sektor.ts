@@ -166,6 +166,13 @@ export interface AbschnittDef {
   munitionskiste: Vec3;
   /** Verbindungsgraben-Stück für den Übergang (HL-08), als Polyline. */
   uebergangStrecke: readonly Vec3[];
+  /**
+   * Hier erscheinen die Nachzügler im Übergang (HL-08): Laufgang- und
+   * Nischen-Enden, ≥ 8 m vom Stummel-Südende.
+   */
+  nachzueglerPunkte: readonly Vec3[];
+  /** Nav-Knoten an der Stummel-Mündung — erstes Ziel der Nachzügler ("rl-b"). */
+  uebergangKnoten: string;
 }
 
 /**

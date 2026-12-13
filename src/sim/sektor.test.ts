@@ -345,7 +345,7 @@ describe("Nacht-Sektor — Brüstung und Einsatz (HL-05/06)", () => {
     for (const b of s.bruestung) {
       expect(b).toEqual({ id: b.id, hp: 300, maxHp: 300, offen: false });
     }
-    expect(s.einsatz.phase).toBe("laeuft");
+    expect(s.einsatz.phase).toBe("etappe");
   });
 
   it("Tod → Etappe gefallen (HL-05, kein Respawn)", () => {
@@ -360,13 +360,13 @@ describe("Nacht-Sektor — Brüstung und Einsatz (HL-05/06)", () => {
     const sim = createSim(2, sektorGreybox, { waves: true });
     for (let i = 0; i < 400 * 60; i += 1) {
       sim.tick(command(), DT);
-      if (sim.getState().einsatz.phase !== "laeuft") break;
+      if (sim.getState().einsatz.phase !== "etappe") break;
       for (const e of sim.getState().enemies) {
         if (e.zustand !== "tot") sim._schadeGegner(e.id, 9999);
       }
     }
     const s = sim.getState();
-    expect(s.einsatz.phase).toBe("gehalten");
+    expect(s.einsatz.phase).toBe("stopp");
     expect(s.wave.phase).toBe("gebrochen");
     expect(s.wave.welle).toBe(4);
   });

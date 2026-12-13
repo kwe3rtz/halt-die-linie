@@ -23,7 +23,12 @@ import {
   OBERFLAECHE,
   PARAPET_OBERKANTE,
 } from "./module";
-import { abschnitt, sektorGreybox } from "./sektor";
+import {
+  abschnitt,
+  LICHTSTIMMUNGEN,
+  REQUISIT_ARTEN,
+  sektorGreybox,
+} from "./sektor";
 import { grabenspaten } from "./waffen";
 import { abstandZurLinie } from "../sim/bruestung";
 import { DEPOT_REICHWEITE } from "../sim/sektor";
@@ -284,6 +289,74 @@ describe("Grabenabschnitt (HL-02)", () => {
     const weiter = laufe(pos, { x: ende.x, z: ende.z - 6 }, 4);
     expect(weiter.pos.z).toBeGreaterThan(ende.z - 1.0);
     expect(weiter.maxY).toBeLessThan(GRABEN_SOHLE + 0.5);
+  });
+
+  it("nachzüglerpunkte liegen frei, im Graben, ≥ 8 m vom Stummel-Südende", () => {
+    const ende = abschnitt.uebergangStrecke.at(-1)!;
+    expect(abschnitt.nachzueglerPunkte.length).toBeGreaterThanOrEqual(1);
+    for (const p of abschnitt.nachzueglerPunkte) {
+      const wo = `Nachzügler (${p.x}, ${p.y}, ${p.z})`;
+      // Im Graben: knapp über der Sohle, zwischen Parados und Feuertritt.
+      expect(p.y, wo).toBeCloseTo(GRABEN_SOHLE + 0.2, 6);
+      expect(p.z, wo).toBeGreaterThan(17.0);
+      expect(p.z, wo).toBeLessThan(21.8);
+      expect(punktImKollider({ ...p, y: p.y + 0.05 }), wo).toBe(false);
+      const gelandet = falle(p.x, p.y + 1, p.z);
+      expect(Math.hypot(gelandet.x - p.x, gelandet.z - p.z), wo).toBeLessThan(
+        0.05,
+      );
+      expect(steckt(gelandet), wo).toBe(false);
+      expect(Math.hypot(p.x - ende.x, p.z - ende.z), wo).toBeGreaterThanOrEqual(
+        8,
+      );
+    }
+  });
+
+  it("von jedem Nachzüglerpunkt führt ein Nav-Weg zum uebergangKnoten, und vom uebergangKnoten ist das Stummel-Südende zu Fuß erreichbar", () => {
+    const ziel = meta.navGraph.knoten.find(
+      (k) => k.id === abschnitt.uebergangKnoten,
+    );
+    expect(ziel).toBeDefined();
+    for (const p of abschnitt.nachzueglerPunkte) {
+      const start = naechsterKnoten(meta.navGraph, p);
+      const pfad = kuerzesterPfad(
+        meta.navGraph,
+        start,
+        abschnitt.uebergangKnoten,
+      );
+      expect(pfad.length, `von (${p.x}, ${p.z})`).toBeGreaterThan(0);
+      expect(pfad.at(-1)).toBe(abschnitt.uebergangKnoten);
+      // Auch zu Fuß: Kapsel läuft die Wegpunkte ab.
+      let pos: Vec3 = { ...p, y: GRABEN_SOHLE + 0.3 };
+      for (const id of pfad) {
+        const k = meta.navGraph.knoten.find((n) => n.id === id)!;
+        const r = laufe(pos, k.pos);
+        expect(
+          Math.hypot(r.pos.x - k.pos.x, r.pos.z - k.pos.z),
+          `${id} von (${p.x}, ${p.z})`,
+        ).toBeLessThan(1.0);
+        pos = r.pos;
+      }
+    }
+    const ende = abschnitt.uebergangStrecke.at(-1)!;
+    const r = laufe({ ...ziel!.pos, y: GRABEN_SOHLE + 0.3 }, ende);
+    expect(Math.hypot(r.pos.x - ende.x, r.pos.z - ende.z)).toBeLessThan(1.0);
+    expect(r.maxDy).toBeLessThanOrEqual(STEP_HEIGHT + 1e-6);
+  });
+
+  it("LICHTSTIMMUNGEN: Faktoren in [0,9; 1,1]", () => {
+    expect(LICHTSTIMMUNGEN.map((l) => l.id).sort()).toEqual([
+      "dunst",
+      "klar",
+      "wolkig",
+    ]);
+    for (const l of LICHTSTIMMUNGEN) {
+      for (const f of [l.himmel, l.mond, l.nebelEnde]) {
+        expect(f, l.id).toBeGreaterThanOrEqual(0.9);
+        expect(f, l.id).toBeLessThanOrEqual(1.1);
+      }
+    }
+    expect(REQUISIT_ARTEN.length).toBe(4);
   });
 
   it("kein Hinterland mehr: kein Nav-Knoten hinter dem Parados, keine Rückwege", () => {

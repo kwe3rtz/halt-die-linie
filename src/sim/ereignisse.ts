@@ -45,6 +45,11 @@ export type SimEreignis =
       /** Waagerechte, normierte Stoßrichtung (Spieler → Gegner). */
       richtung: Vec3;
     }
+  /**
+   * Vorrücken (HL-08): der Übergang durch den Verbindungsgraben beginnt (Pfiff);
+   * `etappe` = die kommende Etappe.
+   */
+  | { art: "uebergangStart"; etappe: number }
   /** Eine Welle der Etappe beginnt (HL-05); `welle` 1..4. */
   | { art: "welleStart"; etappe: number; welle: number }
   /** „Die Welle bricht“: die 4. Welle ist komplett tot (HL-05). */

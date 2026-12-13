@@ -8,6 +8,8 @@
 // wirft Schatten (design.md §13 erlaubt höchstens eines; das bleibt für die
 // Leuchtrakete frei) — auch das Mündungslicht (HL-03) nicht.
 
+import type { Lichtstimmung } from "../data/sektor";
+
 export type Rgb = readonly [number, number, number];
 
 export const NACHT = {
@@ -52,11 +54,23 @@ export const NACHT = {
 } as const;
 
 /**
- * Anteil der Eigenfarbe, der nach dem linearen Nebel übrig bleibt:
- * 1 vor `nebelStart`, 0 ab `nebelEnde`, linear dazwischen.
+ * Nebelende einer Lichtstimmung (HL-08): `NACHT.nebelEnde` × Faktor. Der
+ * Nebelbeginn bleibt in jeder Stimmung `NACHT.nebelStart`.
  */
-export function sichtAnteil(distanz: number): number {
-  const { nebelStart, nebelEnde } = NACHT;
+export function nebelEndeFuer(l: Lichtstimmung): number {
+  return NACHT.nebelEnde * l.nebelEnde;
+}
+
+/**
+ * Anteil der Eigenfarbe, der nach dem linearen Nebel übrig bleibt:
+ * 1 vor `nebelStart`, 0 ab `nebelEnde`, linear dazwischen. `nebelEnde`
+ * vorgebbar für die Lichtstimmung (HL-08, `nebelEndeFuer`).
+ */
+export function sichtAnteil(
+  distanz: number,
+  nebelEnde: number = NACHT.nebelEnde,
+): number {
+  const { nebelStart } = NACHT;
   if (distanz <= nebelStart) {
     return 1;
   }

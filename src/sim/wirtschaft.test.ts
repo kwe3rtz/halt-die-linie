@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import {
+  etappenGrundsold,
+  etappenSoldModell,
+  killSold,
+  todesGutschrift,
+  todesVerlust,
+} from "./wirtschaft";
+
+describe("Sold-Rechnung (design.md §16.1)", () => {
+  it("grundsold: Etappe 1 → 40, Etappe 4 → 78, Etappe 6 → 122", () => {
+    expect(etappenGrundsold(1)).toBe(40);
+    expect(etappenGrundsold(4)).toBe(78);
+    expect(etappenGrundsold(6)).toBe(122);
+  });
+
+  it("grundsold: Etappe unter 1 zählt als Etappe 1", () => {
+    expect(etappenGrundsold(0)).toBe(40);
+    expect(etappenGrundsold(-3)).toBe(40);
+  });
+
+  it("killSold: Körper 1, Kopf oder Nahkampf 2", () => {
+    expect(killSold(false)).toBe(1);
+    expect(killSold(true)).toBe(2);
+  });
+
+  it("etappen-Sold Etappe 1 = 77 ±1 mit Modellannahmen", () => {
+    const s = etappenSoldModell(1);
+    expect(s).toBeGreaterThanOrEqual(76);
+    expect(s).toBeLessThanOrEqual(78);
+  });
+
+  it("etappen-Sold: Tabelle §16.3 (3 → 118, 4 → 143, 6 → 209)", () => {
+    expect(etappenSoldModell(3)).toBe(118);
+    expect(etappenSoldModell(4)).toBe(143);
+    expect(etappenSoldModell(6)).toBe(209);
+  });
+
+  it("todesVerlust: 291 → 146, Gutschrift 145", () => {
+    expect(todesVerlust(291)).toBe(146);
+    expect(todesGutschrift(291)).toBe(145);
+  });
+
+  it("todesVerlust + Gutschrift = Einsatz-Sold (0…500)", () => {
+    for (let s = 0; s <= 500; s++) {
+      expect(todesVerlust(s) + todesGutschrift(s)).toBe(s);
+    }
+  });
+
+  it("tod in Etappe 1 mit 0 Sold ergibt 0, nie negativ", () => {
+    expect(todesVerlust(0)).toBe(0);
+    expect(todesGutschrift(0)).toBe(0);
+    expect(todesVerlust(-5)).toBe(0);
+    expect(todesGutschrift(-5)).toBe(0);
+  });
+});

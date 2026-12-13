@@ -249,6 +249,12 @@ describe("audio — klangFuer", () => {
     expect(klangFuer(treffer(true))).toEqual({ klang: "kopftreffer" });
   });
 
+  it("klangFuer: uebergangStart → pfiff", () => {
+    expect(klangFuer({ art: "uebergangStart", etappe: 2 })).toEqual({
+      klang: "pfiff",
+    });
+  });
+
   it("welleStart nur für Welle 1 → Pfiff, welleBricht → Signalhorn", () => {
     expect(klangFuer({ art: "welleStart", etappe: 1, welle: 1 })).toEqual({
       klang: "pfiff",

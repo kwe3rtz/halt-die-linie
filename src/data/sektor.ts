@@ -729,4 +729,45 @@ export const abschnitt: AbschnittDef = {
     { x: STUMMEL_X, y: IN_GRABEN, z: (LG_Z0 + PARADOS_Z_AUSSEN) / 2 },
     { x: STUMMEL_X, y: IN_GRABEN, z: STUMMEL_ENDE_Z + 0.6 },
   ],
+  // HL-08: Die Nachzügler kommen von den Enden des Laufgangs und aus den
+  // äußeren Nischen, laufen zur Stummel-Mündung und von dort zum Spieler.
+  nachzueglerPunkte: [
+    { x: -27, y: IN_GRABEN, z: LAUFGANG_Z },
+    { x: 27, y: IN_GRABEN, z: LAUFGANG_Z },
+    { x: -25, y: IN_GRABEN, z: NISCHE_Z },
+    { x: 25, y: IN_GRABEN, z: NISCHE_Z },
+  ],
+  uebergangKnoten: "rl-b",
 };
+
+// ---------------------------------------------------------------------------
+// Neu gewürfelter Abschnitt (HL-08): Requisiten-Arten und Lichtstimmungen
+// ---------------------------------------------------------------------------
+
+/** Art eines Requisits — nur Optik, ohne Kollider. */
+export type RequisitArt = "kiste" | "fass" | "sandsaecke" | "drahtrolle";
+
+export const REQUISIT_ARTEN: readonly RequisitArt[] = [
+  "kiste",
+  "fass",
+  "sandsaecke",
+  "drahtrolle",
+];
+
+/**
+ * Lichtstimmung eines Abschnitts: Faktoren auf Himmel- und Mond-Intensität
+ * und auf das Nebelende der Nacht (`NACHT` in `src/render/nachtlicht.ts`).
+ * Der Nebelbeginn (40 m) bleibt, damit Ziele auf 40 m erkennbar sind.
+ */
+export interface Lichtstimmung {
+  id: "klar" | "dunst" | "wolkig";
+  himmel: number;
+  mond: number;
+  nebelEnde: number;
+}
+
+export const LICHTSTIMMUNGEN: readonly Lichtstimmung[] = [
+  { id: "klar", himmel: 1, mond: 1, nebelEnde: 1 },
+  { id: "dunst", himmel: 0.95, mond: 0.9, nebelEnde: 0.9 },
+  { id: "wolkig", himmel: 0.9, mond: 0.9, nebelEnde: 1.1 },
+];

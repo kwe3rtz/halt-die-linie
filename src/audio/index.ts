@@ -5,6 +5,7 @@
 //   - Welle bricht     → Signalhorn (HL-05, über das Ereignis `welleBricht`)
 //   - Segment offen    → Einbruch (HL-06, `segmentOffen`)
 //   - Lage gelegt      → Sandsack (HL-06, `segmentGeflickt`)
+//   - Vorrücken        → Pfiff (HL-08, `uebergangStart`)
 // Platzhalter-Töne (Oszillatoren), stummschaltbar (Taste `T`), Default leise.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
@@ -59,6 +60,9 @@ export function klangFuer(
       return e.welle === 1 ? { klang: "pfiff" } : null;
     case "welleBricht":
       return { klang: "signalhorn" };
+    // Vorrücken (HL-08): der Pfiff schickt den Mann in den Verbindungsgraben.
+    case "uebergangStart":
+      return { klang: "pfiff" };
     case "kill":
       return null;
     // Brüstung (HL-06): ein Segment bricht ein, eine Lage Sandsäcke liegt.

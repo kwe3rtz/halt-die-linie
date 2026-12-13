@@ -16,8 +16,9 @@ const base: HudData = {
     wellenAnzahl: 4,
     phase: "welle",
     verbleibend: 3,
+    nachzuegler: 0,
   },
-  nachschub: 0,
+  sold: 0,
   ereignisse: [],
 };
 
@@ -66,18 +67,19 @@ describe("hud", () => {
     expect(Number(cs.zIndex)).toBeLessThan(2147483647); // Debug-Overlay liegt drüber
   });
 
-  it("zeigt HP, Munition, Welle und Nachschub", () => {
+  it("zeigt HP, Munition, Welle und Sold", () => {
     hud.update({
       ...base,
       hp: 60,
-      nachschub: 15,
+      sold: 15,
       wave: { ...base.wave, welle: 2 },
     });
     expect(q(".hdl-hud__hp")?.textContent).toContain("60 / 100");
     expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 / 45");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Etappe 1");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Welle 2/4");
-    expect(q(".hdl-hud__wave")?.textContent).toContain("Nachschub 15");
+    expect(q(".hdl-hud__wave")?.textContent).toContain("Sold 15");
+    expect(q(".hdl-hud__wave")?.textContent).not.toContain("Nachschub");
   });
 
   it("blendet 'Nachladen…' nur während des Reloads ein", () => {
@@ -123,15 +125,124 @@ describe("hud", () => {
     expect(q(".hdl-hud__banner-titel")?.textContent).toBe("Die Welle bricht");
     expect(q(".hdl-hud__banner-sub")?.textContent).toBe("Etappe 1 gehalten");
 
-    // Folgeframe ohne Ereignis: Banner bleibt, solange der Einsatz gehalten ist.
+    // Folgeframe ohne Ereignis: Banner bleibt, solange der Einsatz im Stopp ist.
+    const einsatz = {
+      phase: "stopp" as const,
+      etappe: 1,
+      einsatzSold: 40,
+      etappenSold: 40,
+      gehalten: 1,
+      atempause: { vorher: 64, nachher: 94 },
+      uebergangRest: 0,
+    };
     hud.update({
       ...base,
       wave: { ...base.wave, welle: 4, phase: "gebrochen", verbleibend: 0 },
-      einsatz: { phase: "gehalten" },
+      einsatz,
       ereignisse: [],
     });
     expect(banner()?.hidden).toBe(false);
     expect(q(".hdl-hud__wave-rest")?.hidden).toBe(true);
+
+    // Nach dem Vorrücken (Übergang) ist das Banner weg.
+    hud.update({
+      ...base,
+      einsatz: { ...einsatz, phase: "uebergang", atempause: null },
+      ereignisse: [],
+    });
+    expect(banner()?.hidden).toBe(true);
+
+    // Etappe 2 beginnt: kein Banner, die Wellen-Zeile nennt die neue Etappe.
+    hud.update({
+      ...base,
+      wave: {
+        ...base.wave,
+        etappe: 2,
+        welle: 0,
+        phase: "aufbau",
+        verbleibend: 30,
+      },
+      einsatz: {
+        ...einsatz,
+        phase: "etappe",
+        etappe: 2,
+        etappenSold: 0,
+        atempause: null,
+      },
+      ereignisse: [],
+    });
+    expect(banner()?.hidden).toBe(true);
+    expect(q(".hdl-hud__wave-titel")?.textContent).toBe(
+      "Etappe 2 · gleich geht's los",
+    );
+  });
+
+  it("Übergang: „Vorrücken · Etappe 4“ und „noch 23 s“, kein Banner", () => {
+    hud.update({
+      ...base,
+      sold: 291,
+      // Der Wellen-Stand ist noch der alte (Etappe 3, gebrochen).
+      wave: {
+        ...base.wave,
+        etappe: 3,
+        welle: 4,
+        phase: "gebrochen",
+        verbleibend: 0,
+      },
+      einsatz: {
+        phase: "uebergang",
+        etappe: 3,
+        einsatzSold: 291,
+        etappenSold: 0,
+        gehalten: 3,
+        atempause: null,
+        uebergangRest: 22.3,
+      },
+      ereignisse: [],
+    });
+    expect(q(".hdl-hud__wave-titel")?.textContent).toBe("Vorrücken · Etappe 4");
+    expect(q(".hdl-hud__wave-rest")?.hidden).toBe(false);
+    expect(q(".hdl-hud__wave-rest")?.textContent).toBe("noch 23 s");
+    expect(q(".hdl-hud__banner")?.hidden).toBe(true);
+    expect(q(".hdl-hud__wave")?.textContent).toContain("Sold 291");
+  });
+
+  it("lebende Nachzügler stehen neben dem Rest: „noch 0 · 2 Nachzügler“ (HL-08)", () => {
+    const rest = () => q(".hdl-hud__wave-rest");
+    hud.update({
+      ...base,
+      wave: { ...base.wave, welle: 4, verbleibend: 0, nachzuegler: 2 },
+    });
+    expect(rest()?.hidden).toBe(false);
+    expect(rest()?.textContent).toBe("noch 0 · 2 Nachzügler");
+
+    // Im Aufbau ist der Rest verborgen – die Nachzügler bleiben sichtbar.
+    hud.update({
+      ...base,
+      wave: { ...base.wave, welle: 0, phase: "aufbau", nachzuegler: 1 },
+    });
+    expect(rest()?.hidden).toBe(false);
+    expect(rest()?.textContent).toBe("1 Nachzügler");
+
+    // Im Übergang hinter der Restzeit.
+    hud.update({
+      ...base,
+      wave: { ...base.wave, welle: 4, phase: "gebrochen", nachzuegler: 3 },
+      einsatz: {
+        phase: "uebergang",
+        etappe: 1,
+        einsatzSold: 40,
+        etappenSold: 0,
+        gehalten: 1,
+        atempause: null,
+        uebergangRest: 22.3,
+      },
+    });
+    expect(rest()?.textContent).toBe("noch 23 s · 3 Nachzügler");
+
+    // Ohne Nachzügler wie bisher.
+    hud.update({ ...base, wave: { ...base.wave, verbleibend: 12 } });
+    expect(rest()?.textContent).toBe("noch 12");
   });
 
   it("zeigt den Depot-Hinweis nur, wenn ein Munitionsdepot in Reichweite ist (AP5-02)", () => {
@@ -154,9 +265,8 @@ describe("hud", () => {
     const death = q(".hdl-hud__death");
     expect(death?.classList.contains("hdl-hud__death--on")).toBe(true);
     expect(q(".hdl-hud__death-title")?.textContent).toBe("Gefallen");
-    expect(q(".hdl-hud__death-sub")?.textContent).toBe(
-      "Seite neu laden für einen neuen Versuch",
-    );
+    // Tod: kein „Seite neu laden“-Text, der Gefallen-Bildschirm übernimmt (HL-08).
+    expect(death?.textContent).not.toContain("Seite neu laden");
     expect(death?.textContent).not.toMatch(/\d/); // kein Respawn-Countdown
 
     hud.update({ ...base, tot: false });

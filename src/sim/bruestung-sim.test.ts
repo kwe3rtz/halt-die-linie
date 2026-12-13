@@ -266,7 +266,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
     expect(sim.getState().bruestung[2]!.hp).toBe(300);
     // Voll: nichts mehr zu flicken.
     expect(sim.getState().player.flicken).toBeNull();
-    expect(sim.getState().nachschub).toBe(0);
+    expect(sim.getState().einsatz.einsatzSold).toBe(0);
 
     // Unter Druck: ein Toter an Nische 3.
     const sim2 = sektorSim(AN_DER_WAND);

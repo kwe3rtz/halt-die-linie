@@ -7,6 +7,11 @@ import type { Menue } from "./einstellungen";
 export interface PauseSteuerung {
   /** „Spielen“/„Weiter“: Pointer-Lock anfordern. Wirft nie. */
   weiter(): void;
+  /**
+   * Loop und Menü nach dem Lock-Zustand ausrichten. Nach dem Öffnen oder
+   * Schließen eines Bildschirms (Stopp/Gefallen, HL-08) aufrufen.
+   */
+  abgleichen(): void;
   dispose(): void;
 }
 
@@ -25,12 +30,23 @@ export function verbindePause(t: {
    */
   aufSperrfehler?(cb: () => void): () => void;
   loop: { pause(): void; resume(): void };
+  /**
+   * Ein Bildschirm (Stopp/Gefallen, HL-08) ist offen (optional): Ohne Lock
+   * steht der Loop, das Pause-Menü bleibt aber verborgen – Esc öffnet kein
+   * zweites Menü darüber.
+   */
+  bildschirmOffen?(): boolean;
   menue: Pick<Menue, "zeigen" | "verbergen"> & Partial<Pick<Menue, "hinweis">>;
 }): PauseSteuerung {
+  const bildschirm = (): boolean => t.bildschirmOffen?.() ?? false;
+
   const abgleichen = (): void => {
     if (t.istGesperrt()) {
       t.menue.verbergen();
       t.loop.resume();
+    } else if (bildschirm()) {
+      t.loop.pause();
+      t.menue.verbergen();
     } else {
       t.loop.pause();
       t.menue.zeigen();
@@ -38,7 +54,13 @@ export function verbindePause(t: {
   };
 
   const abgelehnt = (): void => {
-    // Kein Lock → kein pointerlockchange: Menü bleibt offen, Loop pausiert.
+    // Über einem Bildschirm kein Menü: der Spieler klickt dort erneut.
+    if (bildschirm() || t.istGesperrt()) {
+      return;
+    }
+    // Kein Lock → kein pointerlockchange: Menü offen (auch wenn eben ein
+    // Bildschirm zuging), Loop pausiert, dazu der Hinweis.
+    t.menue.zeigen();
     t.menue.hinweis?.(HINWEIS_ABGELEHNT);
   };
 
@@ -47,6 +69,7 @@ export function verbindePause(t: {
   abgleichen();
 
   return {
+    abgleichen,
     weiter: () => {
       let ergebnis: Promise<void> | void;
       try {

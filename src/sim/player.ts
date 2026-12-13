@@ -5,6 +5,8 @@
 // HL-05: Der Tod beendet die Etappe (design.md §4) — kein Respawn mehr. Das
 // Feld `respawnRest` bleibt für die Anzeige-Schnittstelle und steht immer auf 0.
 
+import { ATEMPAUSE_LP } from "../data/wirtschaft";
+
 export interface PlayerCombat {
   hp: number;
   maxHp: number;
@@ -15,8 +17,8 @@ export interface PlayerCombat {
 
 export const DEFAULT_MAX_HP = 100;
 
-// Keine Selbstheilung im Kampf (design.md §7); die Atempause am
-// Stopp-Bildschirm kommt mit einem späteren Paket.
+// Keine Selbstheilung im Kampf (design.md §7); Heilung gibt es nur über die
+// Atempause am Stopp-Bildschirm (`atempause`).
 
 export function createPlayerCombat(maxHp = DEFAULT_MAX_HP): PlayerCombat {
   return { hp: maxHp, maxHp, tot: false, respawnRest: 0 };
@@ -40,4 +42,19 @@ export function applyDamage(
   if (combat.hp <= 0) {
     combat.tot = true;
   }
+}
+
+/**
+ * Atempause am Stopp-Bildschirm: +`ATEMPAUSE_LP` Lebenspunkte, höchstens
+ * `maxHp`. Mutiert `combat`; im Tod-Zustand ein No-op.
+ */
+export function atempause(combat: PlayerCombat): {
+  vorher: number;
+  nachher: number;
+} {
+  const vorher = combat.hp;
+  if (!combat.tot) {
+    combat.hp = Math.min(combat.maxHp, combat.hp + ATEMPAUSE_LP);
+  }
+  return { vorher, nachher: combat.hp };
 }

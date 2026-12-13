@@ -1,14 +1,49 @@
-// Einsatz einer Etappe (HL-05, design.md §4/§6): läuft, bis die Welle bricht
-// (`gehalten`) oder der Mann fällt (`gefallen`). Beides ist endgültig — kein
-// Respawn, kein Finale, keine Entscheidung mehr in der Sim.
+// Einsatz über Etappen (HL-08, design.md §4/§5/§16): Etappe → Stopp (die
+// Welle bricht, Grundsold) → Vorrücken → Übergang (Nachzügler) → nächste
+// Etappe … bis der Mann heimkehrt oder fällt. Hier stehen der Automat und die
+// Sold-Buchführung; Atempause und Nachzügler-Spawn setzt die Sim.
 //
-// Rein/in-place, kein Babylon, Zeit nur als `dt` (goldene Regel).
+// Rein/in-place, kein Babylon, Zeit nur als `dt`, Zufall nur aus dem
+// übergebenen `Rng` (goldene Regel).
+import {
+  NACHZUEGLER_ABSTAND_S,
+  NACHZUEGLER_ANZAHL,
+  UEBERGANG_DAUER_S,
+} from "../data/wirtschaft";
+import type { Rng } from "./rng";
 import type { WavePhase } from "./wave";
+import { etappenGrundsold, killSold, todesGutschrift } from "./wirtschaft";
 
-export type EinsatzPhase = "laeuft" | "gehalten" | "gefallen";
+export type EinsatzPhase = "etappe" | "stopp" | "uebergang" | "gefallen";
+
+/**
+ * Was der Mann nach Hause bringt (`heimkehren`).
+ * HL-15 ergänzt `brotbeutel: Fund[]`, HL-16 `getrageneFunde: LagerEintrag[]`.
+ */
+export interface EinsatzStand {
+  etappe: number;
+  einsatzSold: number;
+  gehalten: number;
+}
 
 export interface EinsatzState {
   phase: EinsatzPhase;
+  /** Laufende bzw. zuletzt erreichte Etappe. */
+  etappe: number;
+  /** Sold des ganzen Einsatzes. */
+  einsatzSold: number;
+  /** Sold der laufenden bzw. eben gehaltenen Etappe. */
+  etappenSold: number;
+  /** Tiefste gehaltene Etappe dieses Einsatzes, 0 = keine. */
+  gehalten: number;
+  /** Atempause am Stopp (`{ vorher, nachher }`), nur in `stopp`; sonst null. */
+  atempause: { vorher: number; nachher: number } | null;
+  /** Sekunden bis zur nächsten Etappe, > 0 nur in `uebergang`. */
+  uebergangRest: number;
+  /** Nachzügler, die im Übergang noch kommen. */
+  nachzueglerOffen: number;
+  /** Sekunden bis zum nächsten Nachzügler. */
+  nachzueglerTimer: number;
 }
 
 /** Kontext, den `updateEinsatz` je Tick bekommt. */
@@ -16,23 +51,127 @@ export interface EinsatzKontext {
   wavePhase: WavePhase;
   /** Der Spieler ist tot. */
   spielerTot: boolean;
+  dt: number;
+  /** Spawnt einen Nachzügler; nur in `uebergang` aufgerufen. */
+  spawneNachzuegler: () => void;
 }
 
-export function createEinsatzState(): EinsatzState {
-  return { phase: "laeuft" };
+export function createEinsatzState(etappe = 1): EinsatzState {
+  return {
+    phase: "etappe",
+    etappe,
+    einsatzSold: 0,
+    etappenSold: 0,
+    gehalten: 0,
+    atempause: null,
+    uebergangRest: 0,
+    nachzueglerOffen: 0,
+    nachzueglerTimer: 0,
+  };
 }
 
 /**
- * Schreibt den Einsatz fort. Mutiert `state`. Der Tod geht vor: fallen beide
- * in denselben Tick, gilt `gefallen`.
+ * Schreibt den Einsatz fort. Mutiert `e`. Der Tod geht vor: fallen Tod und
+ * Bruch in denselben Tick, gilt `gefallen` (ohne Grundsold). `stopp` und
+ * `gefallen` ändern sich hier nicht.
  */
-export function updateEinsatz(state: EinsatzState, ctx: EinsatzKontext): void {
-  if (state.phase !== "laeuft") {
+export function updateEinsatz(e: EinsatzState, ctx: EinsatzKontext): void {
+  switch (e.phase) {
+    case "etappe": {
+      if (ctx.spielerTot) {
+        e.phase = "gefallen";
+      } else if (ctx.wavePhase === "gebrochen") {
+        e.phase = "stopp";
+        e.gehalten = Math.max(e.gehalten, e.etappe);
+        const grundsold = etappenGrundsold(e.etappe);
+        e.einsatzSold += grundsold;
+        e.etappenSold += grundsold;
+      }
+      return;
+    }
+    case "uebergang": {
+      if (ctx.spielerTot) {
+        e.phase = "gefallen";
+        return;
+      }
+      e.nachzueglerTimer -= ctx.dt;
+      while (e.nachzueglerOffen > 0 && e.nachzueglerTimer <= 0) {
+        ctx.spawneNachzuegler();
+        e.nachzueglerOffen -= 1;
+        e.nachzueglerTimer += NACHZUEGLER_ABSTAND_S;
+      }
+      e.uebergangRest -= ctx.dt;
+      if (e.uebergangRest <= 0) {
+        e.etappe += 1;
+        e.phase = "etappe";
+        e.uebergangRest = 0;
+        e.nachzueglerOffen = 0;
+      }
+      return;
+    }
+    case "stopp":
+    case "gefallen":
+      return;
+  }
+}
+
+/**
+ * Kill-Sold gutschreiben: 1, bei Kopftreffer oder Nahkampf 2. Zählt nur in
+ * `etappe` und `uebergang` (Kills im Übergang gehören zur folgenden Etappe).
+ */
+export function schreibeKillGut(
+  e: EinsatzState,
+  kopfOderNahkampf: boolean,
+): void {
+  if (e.phase !== "etappe" && e.phase !== "uebergang") {
     return;
   }
-  if (ctx.spielerTot) {
-    state.phase = "gefallen";
-  } else if (ctx.wavePhase === "gebrochen") {
-    state.phase = "gehalten";
+  const sold = killSold(kopfOderNahkampf);
+  e.einsatzSold += sold;
+  e.etappenSold += sold;
+}
+
+/**
+ * Vorrücken aus dem Stopp in den Übergang: Dauer und Zahl der Nachzügler
+ * werden aus `rng` gewürfelt. Außerhalb von `stopp` ein No-op ohne Rng-Zug
+ * (ein Doppelklick rückt nur einmal vor).
+ */
+export function vorruecken(e: EinsatzState, rng: Rng): void {
+  if (e.phase !== "stopp") {
+    return;
   }
+  e.phase = "uebergang";
+  e.etappenSold = 0;
+  e.atempause = null;
+  e.uebergangRest = rng.range(UEBERGANG_DAUER_S.min, UEBERGANG_DAUER_S.max);
+  e.nachzueglerOffen = rng.int(NACHZUEGLER_ANZAHL.min, NACHZUEGLER_ANZAHL.max);
+  e.nachzueglerTimer = 0;
+}
+
+/**
+ * Heimkehren: am Stopp mit dem vollen Einsatz-Sold, nach dem Tod mit der
+ * Gutschrift nach der Verlustregel. In `etappe`/`uebergang` ein Fehler (den
+ * Abbruch regelt HL-09).
+ */
+export function heimkehren(e: EinsatzState): EinsatzStand {
+  if (e.phase === "stopp") {
+    return {
+      etappe: e.etappe,
+      einsatzSold: e.einsatzSold,
+      gehalten: e.gehalten,
+    };
+  }
+  if (e.phase === "gefallen") {
+    return {
+      etappe: e.etappe,
+      einsatzSold: todesGutschrift(e.einsatzSold),
+      gehalten: e.gehalten,
+    };
+  }
+  throw new Error(`heimkehren ist in Phase „${e.phase}“ nicht möglich`);
+}
+
+/** Rekord nach einem Einsatz: die tiefste je gehaltene Etappe. */
+export function rekordNach(bisher: number, stand: EinsatzStand): number {
+  return Math.max(bisher, stand.gehalten);
 }

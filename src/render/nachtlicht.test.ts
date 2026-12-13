@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { sektorGreybox } from "../data/sektor";
-import { NACHT, sichtAnteil } from "./nachtlicht";
+import { LICHTSTIMMUNGEN, sektorGreybox } from "../data/sektor";
+import { NACHT, nebelEndeFuer, sichtAnteil } from "./nachtlicht";
+
+describe("Lichtstimmungen (HL-08)", () => {
+  it("jede Lichtstimmung: sichtAnteil bleibt bis 40 m voll und nebelEndeFuer > 40", () => {
+    for (const l of LICHTSTIMMUNGEN) {
+      const ende = nebelEndeFuer(l);
+      expect(ende, l.id).toBeGreaterThan(40);
+      expect(sichtAnteil(40, ende), l.id).toBe(1);
+      expect(sichtAnteil(0, ende), l.id).toBe(1);
+      expect(sichtAnteil(ende, ende), l.id).toBe(0);
+    }
+  });
+});
 
 describe("Nachtlicht: Ziele auf 40 m erkennbar (design.md §5, HL-02)", () => {
   it("bei 40 m sind mindestens 75 % sichtbar", () => {

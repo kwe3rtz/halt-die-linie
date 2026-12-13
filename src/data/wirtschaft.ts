@@ -63,3 +63,37 @@ export const FLICKEN_DRUCK_RADIUS_M = 4;
  * Richtungen.
  */
 export const ANGRIFF_UEBER_BRUESTUNG_M = 2.2;
+
+// --- Sold (design.md §16.1) --------------------------------------------------
+
+/** Grundsold der Etappe 1: `S(n) = 40 × 1,25^(n−1)`. */
+export const GRUNDSOLD_BASIS = 40;
+/** Wachstum des Grundsolds je weiterer Etappe. */
+export const GRUNDSOLD_WACHSTUM = 1.25;
+/** Sold je Kill. */
+export const KILL_SOLD = 1;
+/** Zusatz-Sold bei Kopftreffer- oder Nahkampf-Kill. */
+export const KILL_SOLD_BONUS = 1;
+/** Anteil des Einsatz-Solds, der beim Tod ins Lager gutgeschrieben wird. */
+export const TOD_GUTSCHRIFT_ANTEIL = 0.5;
+/** Lebenspunkte, die die Atempause am Stopp-Bildschirm zurückgibt. */
+export const ATEMPAUSE_LP = 30;
+/** Modellannahme: Anteil der Kills mit Kopftreffer oder Nahkampf. */
+export const MODELL_KOPF_NAHKAMPF_ANTEIL = 0.3;
+
+// --- Übergang (design.md §5) -------------------------------------------------
+
+/** Fundstellen (Wertsachen) je Etappe. */
+export const FUNDSTELLEN_JE_ETAPPE = 3;
+/** Modellannahme: Anteil der Fundstellen, den der Spieler leert. */
+export const MODELL_WERTSACHEN_ANTEIL = 0.6;
+/** Wert je Wertsache als Anteil von `S(n)`. */
+export const MODELL_WERTSACHEN_WERT = 0.075;
+/** Dauer des Übergangs in Sekunden. */
+export const UEBERGANG_DAUER_S = { min: 20, max: 30 } as const;
+/** Anzahl Nachzügler im Übergang. */
+export const NACHZUEGLER_ANZAHL = { min: 3, max: 5 } as const;
+/** Setzung: Sekunden zwischen zwei Nachzüglern. */
+export const NACHZUEGLER_ABSTAND_S = 2.5;
+/** Requisiten je Abschnitt des Übergangs. */
+export const REQUISITEN_JE_ABSCHNITT = 5;
