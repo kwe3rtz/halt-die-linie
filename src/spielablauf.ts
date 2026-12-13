@@ -1,0 +1,156 @@
+// Spielablauf (HL-09): Unterstand ↔ Einsatz, Speicherpunkte und die
+// Abbruch-Regel beim Neuladen (design.md §4, §15). Ohne DOM und Babylon:
+// Die App ruft `beobachte()` je Frame und die Knöpfe rufen `inDenGraben` bzw.
+// `zurueckInDenUnterstand`.
+//
+// Gespeichert wird beim Betreten des Unterstands, beim Start eines Einsatzes,
+// an jedem Stopp, beim Tod (sofort gebucht) und bei geänderten Einstellungen;
+// während einer Etappe und im Übergang nie. `speichern` läuft ohne `await`.
+import type { Einstellungen } from "./data/einstellungen";
+import type { SpielstandSpeicher } from "./platform/spielstand";
+import type { EinsatzPhase } from "./sim/einsatz";
+import {
+  mitEinstellungen,
+  mitLaufendemEinsatz,
+  neuerFortschritt,
+  verbucheAbbruch,
+  verbucheHeimkehr,
+  type Fortschritt,
+} from "./sim/fortschritt";
+import type { Sim } from "./sim/index";
+import { todesGutschrift } from "./sim/wirtschaft";
+
+export type StartHinweis =
+  | { art: "abbruch"; etappe: number; gutschrift: number }
+  | { art: "defekt" }
+  | { art: "fluechtig" };
+
+export type EinsatzSim = Pick<Sim, "getState" | "heimkehren">;
+
+export interface Spielablauf<S extends EinsatzSim> {
+  fortschritt(): Readonly<Fortschritt>;
+  ort(): "unterstand" | "einsatz";
+  /** Im Unterstand: der vorbereitete nächste Einsatz. */
+  sim(): S;
+  /** `abbruch`/`defekt` bis zum ersten „In den Graben“, `fluechtig` solange der Speicher nicht dauerhaft ist. */
+  hinweise(): readonly StartHinweis[];
+  /** Nur im Unterstand, sonst No-op (liefert die laufende Sim). */
+  inDenGraben(): S;
+  /** Je Frame: speichert am Wechsel nach `stopp`, bucht am Wechsel nach `gefallen`. */
+  beobachte(): void;
+  /** Nur in `stopp` oder `gefallen`, sonst No-op. */
+  zurueckInDenUnterstand(): void;
+  einstellungenAendern(e: Einstellungen): void;
+}
+
+export async function starteSpielablauf<S extends EinsatzSim>(t: {
+  speicher: SpielstandSpeicher;
+  neueSim(einsatzNr: number, f: Readonly<Fortschritt>): S;
+}): Promise<Spielablauf<S>> {
+  let startHinweise: StartHinweis[] = [];
+  let f: Fortschritt;
+  try {
+    f = (await t.speicher.laden()) ?? neuerFortschritt();
+  } catch {
+    // Jede Ablehnung (SpielstandDefekt oder Unerwartetes) → frischer Gast.
+    f = neuerFortschritt();
+    startHinweise.push({ art: "defekt" });
+  }
+
+  // Tab im Einsatz geschlossen oder neu geladen → gefallen (§4), genau einmal:
+  // Gespeichert wird gleich danach ohne laufenden Einsatz.
+  const lauf = f.laufenderEinsatz;
+  if (lauf !== null) {
+    startHinweise.push({
+      art: "abbruch",
+      etappe: lauf.etappe,
+      gutschrift: todesGutschrift(lauf.einsatzSold),
+    });
+    f = verbucheAbbruch(f);
+  }
+
+  let einsatzNr = 0;
+  let sim = t.neueSim(einsatzNr, f);
+  let letztePhase: EinsatzPhase = sim.getState().einsatz.phase;
+  let ort: "unterstand" | "einsatz" = "unterstand";
+
+  const speichern = (): void => {
+    void t.speicher.speichern(f);
+  };
+
+  speichern();
+
+  return {
+    fortschritt: () => f,
+    ort: () => ort,
+    sim: () => sim,
+
+    hinweise(): readonly StartHinweis[] {
+      return t.speicher.dauerhaft()
+        ? startHinweise
+        : [...startHinweise, { art: "fluechtig" }];
+    },
+
+    inDenGraben(): S {
+      if (ort !== "unterstand") {
+        return sim;
+      }
+      ort = "einsatz";
+      startHinweise = [];
+      f = mitLaufendemEinsatz(f, {
+        etappe: sim.getState().einsatz.etappe,
+        einsatzSold: 0,
+        gehalten: 0,
+      });
+      speichern();
+      return sim;
+    },
+
+    beobachte(): void {
+      if (ort !== "einsatz") {
+        return;
+      }
+      const phase = sim.getState().einsatz.phase;
+      if (phase === letztePhase) {
+        return;
+      }
+      letztePhase = phase;
+      if (phase === "stopp") {
+        f = mitLaufendemEinsatz(f, sim.heimkehren());
+        speichern();
+      } else if (phase === "gefallen") {
+        // Tod sofort buchen: halber Sold des ganzen Einsatzes (inkl. Kills
+        // seit dem letzten Stopp), kein laufender Einsatz mehr.
+        f = verbucheHeimkehr(f, sim.heimkehren());
+        speichern();
+      }
+    },
+
+    zurueckInDenUnterstand(): void {
+      if (ort !== "einsatz") {
+        return;
+      }
+      const phase = sim.getState().einsatz.phase;
+      if (phase === "stopp") {
+        f = verbucheHeimkehr(f, sim.heimkehren());
+      } else if (phase === "gefallen") {
+        // Gebucht hat schon `beobachte`; fehlte der Frame dazwischen, jetzt.
+        if (letztePhase !== "gefallen") {
+          f = verbucheHeimkehr(f, sim.heimkehren());
+        }
+      } else {
+        return;
+      }
+      einsatzNr += 1;
+      sim = t.neueSim(einsatzNr, f);
+      letztePhase = sim.getState().einsatz.phase;
+      ort = "unterstand";
+      speichern();
+    },
+
+    einstellungenAendern(e: Einstellungen): void {
+      f = mitEinstellungen(f, e);
+      speichern();
+    },
+  };
+}
