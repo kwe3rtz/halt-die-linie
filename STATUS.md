@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 13. Dezember 2026 · HL-08 (#43) auf `main`, HL-09 in Arbeit.
+**Stand:** 13. Dezember 2026 · HL-08 (#43) auf `main`, HL-09 wartet auf Test (#44).
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,11 +10,12 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Läuft:** HL-09 Der Unterstand und der Spielstand
-- **Wartet auf Test durch Maximilian:** –
+- **Läuft:** –
+- **Wartet auf Test durch Maximilian:**
+  - HL-09 Der Unterstand und der Spielstand – [PR #44](https://github.com/kwe3rtz/halt-die-linie/pull/44), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-44/
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue` und `hl-05-etappe` auf GitHub löschen (Seite „Branches“).
-- **Offene Fragen an Maximilian:** –
-- **Als Nächstes:** HL-09 Der Unterstand und der Spielstand (hängt an HL-08) bzw. HL-07 Körper (Asset-Frage offen).
+- **Offene Fragen an Maximilian:** In #44: Unterstand als Startbildschirm ausreichend? Hinweis nach dem Neuladen verständlich?
+- **Als Nächstes:** HL-10 Erste Upgrades kaufen (hängt an HL-09).
 
 ## Version 1 – Pakete
 
@@ -28,7 +29,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 | HL-06 | Die Brüstung | auf `main` (#42) |
 | HL-07 | Die Toten bekommen Körper | offen |
 | HL-08 | Stopp-Bildschirm und Vorrücken | auf `main` (#43) |
-| HL-09 | Der Unterstand und der Spielstand | in Arbeit |
+| HL-09 | Der Unterstand und der Spielstand | zum Testen (#44) |
 | HL-10 | Erste Upgrades kaufen | offen |
 | HL-11 | Gewicht, Ausdauer, Stahlhelm | offen |
 | HL-12 | Der Grabenkämpfer | offen |
@@ -45,6 +46,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-13 | Chat: HL-09 gebaut (Unterstand als Start, Spielstand im Browser mit Sicherung, Abbruch-Regel beim Neuladen), geprüft und nachgebessert, PR #44 zum Testen |
 | 2026-12-13 | Chat: Freigabe → #43 (HL-08) gemergt; HL-09 begonnen |
 | 2026-12-11 | Chat: HL-08 gebaut (Sold, Stopp-Bildschirm, Atempause, Vorrücken mit Nachzüglern, neu gewürfelter Abschnitt, Gefallen-Bildschirm, neuer Einsatz ohne Neuladen), geprüft und nachgebessert, PR #43 zum Testen |
 | 2026-12-11 | Chat: Freigabe → #42 (HL-06) gemergt; HL-08 begonnen |
