@@ -161,4 +161,36 @@ describe("lokaler Spielstand", () => {
     expect(f?.einstellungen).toEqual(STANDARD_EINSTELLUNGEN);
     expect(f).toEqual(neuerFortschritt());
   });
+
+  it("werfendes removeItem macht den Speicher nicht flüchtig", async () => {
+    const { storage, daten } = attrappe({ remove: true });
+    const s = createLokalerSpeicher(storage);
+    const stand = beispielStand();
+    await s.speichern(stand);
+    expect(s.dauerhaft()).toBe(true);
+    expect(JSON.parse(daten.get(SPIELSTAND_SCHLUESSEL) ?? "null")).toEqual(
+      stand,
+    );
+  });
+
+  it("getItem wirft nach dem Speichern: vorhandene Kopie statt null", async () => {
+    const { storage, werfen } = attrappe();
+    const s = createLokalerSpeicher(storage);
+    const stand = beispielStand();
+    await s.speichern(stand);
+    werfen.get = true;
+    expect(await s.laden()).toEqual(stand);
+    expect(s.dauerhaft()).toBe(false);
+  });
+
+  it("Sicherung schlägt fehl: SpielstandDefekt, Speicher flüchtig", async () => {
+    const { storage, daten, werfen } = attrappe();
+    daten.set(SPIELSTAND_SCHLUESSEL, "{kaputt");
+    werfen.set = true;
+    const s = createLokalerSpeicher(storage);
+    await expect(s.laden()).rejects.toBeInstanceOf(SpielstandDefekt);
+    expect(s.dauerhaft()).toBe(false);
+    await s.speichern(neuerFortschritt());
+    expect(daten.get(SPIELSTAND_SCHLUESSEL)).toBe("{kaputt");
+  });
 });

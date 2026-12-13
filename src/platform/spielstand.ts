@@ -55,7 +55,7 @@ export function createLokalerSpeicher(
         text = storage.getItem(SPIELSTAND_SCHLUESSEL);
       } catch {
         fluechtig = true;
-        return Promise.resolve(null);
+        return Promise.resolve(kopie === null ? null : structuredClone(kopie));
       }
       if (text !== null) {
         let stand: Fortschritt | null = null;
@@ -68,6 +68,8 @@ export function createLokalerSpeicher(
           try {
             storage.setItem(SICHERUNG_SCHLUESSEL, text);
           } catch {
+            // Ohne Sicherung darf das unlesbare Original nicht überschrieben
+            // werden: flüchtig weiterspielen, `speichern` schreibt nichts.
             fluechtig = true;
           }
           return Promise.reject(
@@ -92,9 +94,15 @@ export function createLokalerSpeicher(
       if (!fluechtig && storage !== null) {
         try {
           storage.setItem(SPIELSTAND_SCHLUESSEL, JSON.stringify(f));
-          storage.removeItem(ALTER_EINSTELLUNGEN_SCHLUESSEL);
         } catch {
           fluechtig = true;
+        }
+        if (!fluechtig) {
+          try {
+            storage.removeItem(ALTER_EINSTELLUNGEN_SCHLUESSEL);
+          } catch {
+            // Aufräumen ist nebensächlich, der Stand ist geschrieben.
+          }
         }
       }
       return Promise.resolve();
