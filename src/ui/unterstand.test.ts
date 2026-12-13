@@ -21,6 +21,59 @@ describe("unterstandTexte", () => {
       kopf: "Sold 340 · Rekord: Etappe 6",
       langwaffe: "Langwaffe: Langgewehr M98",
       hinweise: [],
+      upgrades: expect.any(Array) as unknown,
+    });
+  });
+
+  it("unterstandTexte zeigt 10 Upgrades in drei Strängen", () => {
+    const t = unterstandTexte(fortschritt({ sold: 60 }), []);
+    expect(t.upgrades).toHaveLength(10);
+    expect(new Set(t.upgrades.map((z) => z.strang))).toEqual(
+      new Set(["Waffe", "Stellung", "Mann"]),
+    );
+    const zeile = (id: string) => t.upgrades.find((z) => z.id === id);
+    expect(zeile("spitzgeschoss")).toEqual({
+      id: "spitzgeschoss",
+      strang: "Waffe",
+      ast: "Schütze",
+      name: "Spitzgeschoss",
+      stufe: "Stufe 0/3",
+      knopf: "50 Sold",
+      kaufbar: true,
+    });
+    expect(zeile("ladedrill")).toMatchObject({
+      stufe: "Stufe 0/2",
+      knopf: "90 Sold",
+      kaufbar: false,
+    });
+    expect(zeile("pistole")).toMatchObject({ ast: "Grabenkämpfer" });
+    expect(zeile("bruestung")).toMatchObject({
+      strang: "Stellung",
+      ast: null,
+      name: "Brüstung verstärken",
+      knopf: "40 Sold",
+      kaufbar: true,
+    });
+    expect(zeile("stahlhelm")).toMatchObject({
+      strang: "Mann",
+      stufe: "Stufe 0/1",
+      knopf: "kommt bald",
+      kaufbar: false,
+    });
+
+    const voll = unterstandTexte(
+      fortschritt({ sold: 999, upgrades: { spitzgeschoss: 3, bruestung: 1 } }),
+      [],
+    );
+    expect(voll.upgrades.find((z) => z.id === "spitzgeschoss")).toMatchObject({
+      stufe: "Stufe 3/3",
+      knopf: "voll",
+      kaufbar: false,
+    });
+    expect(voll.upgrades.find((z) => z.id === "bruestung")).toMatchObject({
+      stufe: "Stufe 1/3",
+      knopf: "110 Sold",
+      kaufbar: true,
     });
   });
 
@@ -73,7 +126,11 @@ describe("createUnterstand", () => {
   it("Knöpfe rufen onInDenGraben/onEinstellungen genau einmal je Klick", () => {
     const onInDenGraben = vi.fn();
     const onEinstellungen = vi.fn();
-    b = createUnterstand(document.body, { onInDenGraben, onEinstellungen });
+    b = createUnterstand(document.body, {
+      onInDenGraben,
+      onEinstellungen,
+      onKaufen: vi.fn(),
+    });
     b.zeigen(unterstandTexte(fortschritt(), []));
     knopf("In den Graben").click();
     expect(onInDenGraben).toHaveBeenCalledTimes(1);
@@ -91,6 +148,7 @@ describe("createUnterstand", () => {
     b = createUnterstand(document.body, {
       onInDenGraben: vi.fn(),
       onEinstellungen: vi.fn(),
+      onKaufen: vi.fn(),
     });
     expect(b.offen()).toBe(false);
     b.zeigen(
@@ -123,10 +181,123 @@ describe("createUnterstand", () => {
     b = createUnterstand(document.body, {
       onInDenGraben: vi.fn(),
       onEinstellungen: vi.fn(),
+      onKaufen: vi.fn(),
     });
     const css = [...document.querySelectorAll("style")]
       .map((s) => s.textContent)
       .join("\n");
     expect(css).toContain("2147483645");
+  });
+
+  const kaufKnopf = (id: string): HTMLButtonElement => {
+    const k = document.querySelector<HTMLButtonElement>(
+      `button[data-upgrade="${id}"]`,
+    );
+    if (!k) {
+      throw new Error(`Kaufknopf ${id} fehlt`);
+    }
+    return k;
+  };
+
+  it("doppelklick auf Kaufen kauft einmal", () => {
+    const onKaufen = vi.fn();
+    b = createUnterstand(document.body, {
+      onInDenGraben: vi.fn(),
+      onEinstellungen: vi.fn(),
+      onKaufen,
+    });
+    b.zeigen(unterstandTexte(fortschritt({ sold: 500 }), []));
+    const k = kaufKnopf("spitzgeschoss");
+    expect(k.textContent).toBe("50 Sold");
+    expect(k.disabled).toBe(false);
+    k.click();
+    k.click();
+    // Auch ein von Hand ausgelöstes Ereignis am gesperrten Knopf kauft nicht.
+    k.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(onKaufen).toHaveBeenCalledTimes(1);
+    expect(onKaufen).toHaveBeenCalledWith("spitzgeschoss");
+    expect(k.disabled).toBe(true);
+
+    b.zeigen(
+      unterstandTexte(
+        fortschritt({ sold: 450, upgrades: { spitzgeschoss: 1 } }),
+        [],
+      ),
+    );
+    expect(kaufKnopf("spitzgeschoss").disabled).toBe(false);
+    expect(kaufKnopf("spitzgeschoss").textContent).toBe("120 Sold");
+    expect(document.body.textContent).toContain("Stufe 1/3");
+  });
+
+  it("doppelklick mit sofortigem Neuzeigen kauft einmal (wie in der App)", () => {
+    let sold = 500;
+    let stufe = 0;
+    const onKaufen = vi.fn(() => {
+      sold -= 50;
+      stufe += 1;
+      b?.zeigen(
+        unterstandTexte(
+          fortschritt({ sold, upgrades: { spitzgeschoss: stufe } }),
+          [],
+        ),
+      );
+    });
+    b = createUnterstand(document.body, {
+      onInDenGraben: vi.fn(),
+      onEinstellungen: vi.fn(),
+      onKaufen,
+    });
+    b.zeigen(unterstandTexte(fortschritt({ sold }), []));
+    const k = kaufKnopf("spitzgeschoss");
+    // Browser-Doppelklick: zwei click-Ereignisse mit detail 1 und 2.
+    k.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    expect(k.disabled).toBe(false);
+    k.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+    expect(onKaufen).toHaveBeenCalledTimes(1);
+    // Ein neuer, einzelner Klick kauft die nächste Stufe.
+    k.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    expect(onKaufen).toHaveBeenCalledTimes(2);
+  });
+
+  it("nicht kaufbare Knöpfe sind gesperrt", () => {
+    const onKaufen = vi.fn();
+    b = createUnterstand(document.body, {
+      onInDenGraben: vi.fn(),
+      onEinstellungen: vi.fn(),
+      onKaufen,
+    });
+    b.zeigen(
+      unterstandTexte(
+        fortschritt({ sold: 60, upgrades: { bruestung: 3 } }),
+        [],
+      ),
+    );
+    for (const id of ["ladedrill", "stahlhelm", "bruestung"]) {
+      const k = kaufKnopf(id);
+      expect(k.disabled).toBe(true);
+      k.click();
+      k.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    }
+    expect(kaufKnopf("stahlhelm").textContent).toBe("kommt bald");
+    expect(kaufKnopf("bruestung").textContent).toBe("voll");
+    expect(onKaufen).not.toHaveBeenCalled();
+  });
+
+  it("gliedert nach Strang (Überschrift) und Ast (Unterzeile)", () => {
+    b = createUnterstand(document.body, {
+      onInDenGraben: vi.fn(),
+      onEinstellungen: vi.fn(),
+      onKaufen: vi.fn(),
+    });
+    b.zeigen(unterstandTexte(fortschritt(), []));
+    const straenge = [
+      ...document.querySelectorAll(".hdl-unterstand__strang"),
+    ].map((n) => n.textContent);
+    expect(straenge).toEqual(["Waffe", "Stellung", "Mann"]);
+    const aeste = [...document.querySelectorAll(".hdl-unterstand__ast")].map(
+      (n) => n.textContent,
+    );
+    expect(aeste).toEqual(["Schütze", "Grabenkämpfer"]);
+    expect(document.querySelectorAll("button[data-upgrade]")).toHaveLength(10);
   });
 });

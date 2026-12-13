@@ -6,11 +6,13 @@ import { abschnitt, sektorGreybox } from "./data/sektor";
 import type { Einstellungen } from "./data/einstellungen";
 import {
   createLokalerSpeicher,
+  SPIELSTAND_SCHLUESSEL,
   SpielstandDefekt,
   type SpielstandSpeicher,
 } from "./platform/spielstand";
 import { neuerFortschritt, type Fortschritt } from "./sim/fortschritt";
 import { createSim, type InputCommand, type Sim } from "./sim/index";
+import { kampfwerte, simOptionen } from "./sim/upgrades";
 import { starteSpielablauf, type Spielablauf } from "./spielablauf";
 
 const DT = 1 / 60;
@@ -36,8 +38,13 @@ const SCHLAG: InputCommand = {
   buttons: { ...RUHE.buttons, nahkampf: true },
 };
 
-const neueSim = (nr: number): Sim =>
-  createSim(SEED + nr, sektorGreybox, { waves: true, abschnitt });
+// Wie die App (HL-10): Upgrades wirken über `simOptionen(kampfwerte(…))`.
+const neueSim = (nr: number, f: Readonly<Fortschritt>): Sim =>
+  createSim(SEED + nr, sektorGreybox, {
+    waves: true,
+    abschnitt,
+    ...simOptionen(kampfwerte(f, f.ausruestung)),
+  });
 
 /** Speicher-Attrappe: zählt `speichern`, merkt den letzten Stand. */
 function zaehlSpeicher(
@@ -319,5 +326,92 @@ describe("Spielablauf (HL-09)", () => {
     expect(a.sim()).toBe(sim);
     expect(a.fortschritt()).toBe(stand);
     expect(z.anzahl).toBe(2);
+  });
+});
+
+describe("Spielablauf: Kaufen (HL-10)", () => {
+  const mitSold = (sold: number) => () =>
+    Promise.resolve<Fortschritt>({ ...neuerFortschritt(), sold });
+
+  it("kauf zieht Sold ab und speichert", async () => {
+    const { z, speicher } = zaehlSpeicher(mitSold(100));
+    const a = await starteSpielablauf({ speicher, neueSim });
+    const vorher = z.anzahl;
+    expect(a.kaufe("bruestung")).toBe(true);
+    expect(a.fortschritt().sold).toBe(60);
+    expect(a.fortschritt().upgrades.bruestung).toBe(1);
+    expect(z.anzahl).toBe(vorher + 1);
+    expect(z.letzter?.sold).toBe(60);
+    expect(z.letzter?.upgrades.bruestung).toBe(1);
+  });
+
+  it("kauf wird gespeichert und übersteht Neuladen", async () => {
+    const storage = storageAttrappe();
+    storage.setItem(
+      SPIELSTAND_SCHLUESSEL,
+      JSON.stringify({ ...neuerFortschritt(), sold: 100 }),
+    );
+
+    const a = await lokal(storage);
+    expect(a.fortschritt().sold).toBe(100);
+    expect(a.kaufe("bruestung")).toBe(true);
+
+    const b = await lokal(storage);
+    expect(b.fortschritt().sold).toBe(60);
+    expect(b.fortschritt().upgrades.bruestung).toBe(1);
+    expect(b.hinweise()).toEqual([]);
+  });
+
+  it("kauf baut den vorbereiteten Einsatz mit den neuen Werten", async () => {
+    const { speicher } = zaehlSpeicher(mitSold(200));
+    const a = await starteSpielablauf({ speicher, neueSim });
+    const alt = a.sim();
+    expect(alt.getState().bruestung.every((b) => b.maxHp === 300)).toBe(true);
+    expect(a.kaufe("bruestung")).toBe(true);
+    expect(a.kaufe("bruestung")).toBe(true);
+    expect(a.fortschritt().sold).toBe(50);
+    const neu = a.sim();
+    expect(neu).not.toBe(alt);
+    const seg = neu.getState().bruestung;
+    expect(seg.length).toBeGreaterThan(0);
+    expect(seg.every((b) => b.maxHp === 480 && b.hp === 480)).toBe(true);
+    expect(a.inDenGraben()).toBe(neu);
+    expect(a.sim()).toBe(neu);
+  });
+
+  it("kaufe ist im Einsatz und für „kommt bald“ ein No-op", async () => {
+    const { z, speicher } = zaehlSpeicher(mitSold(500));
+    const a = await starteSpielablauf({ speicher, neueSim });
+
+    const vorher = z.anzahl;
+    const sim = a.sim();
+    expect(a.kaufe("stahlhelm")).toBe(false);
+    expect(a.fortschritt().sold).toBe(500);
+    expect(a.fortschritt().upgrades.stahlhelm).toBeUndefined();
+    expect(a.sim()).toBe(sim);
+    expect(z.anzahl).toBe(vorher);
+
+    a.inDenGraben();
+    const imEinsatz = z.anzahl;
+    expect(a.kaufe("bruestung")).toBe(false);
+    expect(a.fortschritt().sold).toBe(500);
+    expect(a.sim()).toBe(sim);
+    expect(z.anzahl).toBe(imEinsatz);
+  });
+
+  it("kaufe mit zu wenig Sold oder auf Maximalstufe: false, nichts gespeichert", async () => {
+    const { z, speicher } = zaehlSpeicher(() =>
+      Promise.resolve<Fortschritt>({
+        ...neuerFortschritt(),
+        sold: 30,
+        upgrades: { bruestung: 3 },
+      }),
+    );
+    const a = await starteSpielablauf({ speicher, neueSim });
+    const vorher = z.anzahl;
+    expect(a.kaufe("bruestung")).toBe(false);
+    expect(a.kaufe("spitzgeschoss")).toBe(false);
+    expect(a.fortschritt().sold).toBe(30);
+    expect(z.anzahl).toBe(vorher);
   });
 });

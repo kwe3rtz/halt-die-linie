@@ -135,13 +135,17 @@ export type {
 // Für Stopp- und Gefallen-Bildschirm (HL-08): Vorschau und Verlustregel.
 export { gegnerMischung } from "./wave";
 export {
+  kampfwerte,
   kaufe,
   naechsterPreis,
+  simOptionen,
   stufen,
   upgradeDef,
   vollausbau,
 } from "./upgrades";
-export type { UpgradeStufen } from "./upgrades";
+export type { Kampfwerte, UpgradeStufen } from "./upgrades";
+// Stopp-Hinweis „⚠ empfohlen: …“ (HL-10).
+export { bewerteEtappe } from "./rechenmodell";
 export { etappenSoldModell, todesGutschrift, todesVerlust } from "./wirtschaft";
 
 export interface SimState {

@@ -4,9 +4,11 @@
 // `zurueckInDenUnterstand`.
 //
 // Gespeichert wird beim Betreten des Unterstands, beim Start eines Einsatzes,
-// an jedem Stopp, beim Tod (sofort gebucht) und bei geänderten Einstellungen;
-// während einer Etappe und im Übergang nie. `speichern` läuft ohne `await`.
+// an jedem Stopp, beim Tod (sofort gebucht), bei jedem Kauf (HL-10) und bei
+// geänderten Einstellungen; während einer Etappe und im Übergang nie.
+// `speichern` läuft ohne `await`.
 import type { Einstellungen } from "./data/einstellungen";
+import type { UpgradeId } from "./data/upgrades";
 import type { SpielstandSpeicher } from "./platform/spielstand";
 import type { EinsatzPhase } from "./sim/einsatz";
 import {
@@ -18,6 +20,7 @@ import {
   type Fortschritt,
 } from "./sim/fortschritt";
 import type { Sim } from "./sim/index";
+import { kaufe, upgradeDef } from "./sim/upgrades";
 import { todesGutschrift } from "./sim/wirtschaft";
 
 export type StartHinweis =
@@ -41,6 +44,13 @@ export interface Spielablauf<S extends EinsatzSim> {
   /** Nur in `stopp` oder `gefallen`, sonst No-op. */
   zurueckInDenUnterstand(): void;
   einstellungenAendern(e: Einstellungen): void;
+  /**
+   * Nur im Unterstand und nur für Upgrades im Spiel (nicht „kommt bald“):
+   * bucht den Kauf, baut den vorbereiteten Einsatz mit den neuen Werten neu
+   * (gleiche Einsatz-Nummer, also gleicher Seed) und speichert. Sonst `false`
+   * ohne Speichern.
+   */
+  kaufe(id: UpgradeId): boolean;
 }
 
 export async function starteSpielablauf<S extends EinsatzSim>(t: {
@@ -151,6 +161,23 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
     einstellungenAendern(e: Einstellungen): void {
       f = mitEinstellungen(f, e);
       speichern();
+    },
+
+    kaufe(id: UpgradeId): boolean {
+      if (ort !== "unterstand" || !upgradeDef(id).imSpiel) {
+        return false;
+      }
+      const r = kaufe(f, id);
+      if (!r.ok) {
+        return false;
+      }
+      f = r.f;
+      // Die Sim wurde beim Betreten des Unterstands schon gebaut (HL-09):
+      // neu bauen, sonst wirkte der Kauf erst im übernächsten Einsatz.
+      sim = t.neueSim(einsatzNr, f);
+      letztePhase = sim.getState().einsatz.phase;
+      speichern();
+      return true;
     },
   };
 }
