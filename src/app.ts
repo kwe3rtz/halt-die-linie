@@ -1,0 +1,273 @@
+// App: verdrahtet Input -> Loop -> Sim -> Renderer + HUD + Debug-Overlay
+// + Audio (AP4-05) + Pause-Menü mit Einstellungen (#38) + Stopp- und
+// Gefallen-Bildschirm (HL-08) + Unterstand und Spielstand (HL-09). Kompass
+// und Lagekarte sind geparkt (HL-01). Die Sektor-Daten sind die eine Quelle
+// für Sim-Collider und Render-Meshes. Speicherpunkte und Buchungen stehen in
+// `spielablauf.ts`; hier werden nur die Bildschirme gewechselt.
+import { abschnitt, sektorGreybox } from "./data/sektor";
+import type { Einstellungen } from "./data/einstellungen";
+import { createInput } from "./input";
+import { createLoop } from "./loop";
+import { createRenderer } from "./render";
+import { startEtappe } from "./etappe-start";
+import {
+  createSim,
+  langwaffeDef,
+  type SimEreignis,
+  type SimState,
+} from "./sim";
+import { createLokalerSpeicher } from "./platform/spielstand";
+import { starteSpielablauf } from "./spielablauf";
+import { createDebugOverlay } from "./ui/debug";
+import { createHud } from "./ui/hud";
+import { createMenue } from "./ui/einstellungen";
+import { verbindePause, type PauseSteuerung } from "./ui/pause";
+import {
+  GEFALLEN_VERZOEGERUNG_MS,
+  STOPP_VERZOEGERUNG_MS,
+  createStoppBildschirm,
+  stoppTexte,
+} from "./ui/stopp";
+import { createGefallenBildschirm, gefallenTexte } from "./ui/gefallen";
+import { createUnterstand, unterstandTexte } from "./ui/unterstand";
+import { createAudio } from "./audio";
+import { startwaffe } from "./startwaffe";
+
+const SEED = 1;
+
+/** `localStorage` kann schon beim Zugriff werfen (gesperrte Cookies). */
+function holeSpeicher(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export async function starteApp(el: HTMLCanvasElement): Promise<void> {
+  // Der Wave-Director spawnt die Gegner (Spawnpunkte aus dem Sektor).
+  // Startwaffe: die Langwaffe aus der Ausrüstung; die automatische Sturm-MP 18
+  // über `?mp18` (Testwaffe, AP6-06) geht vor. `standardWaffe` bleibt
+  // Sim-Default → Golden-Anker unberührt.
+  const params = new URLSearchParams(window.location.search);
+  // Jeder Einsatz ist eine frische Sim (HL-08) mit eigenem Seed; der Ablauf
+  // baut sie beim Betreten des Unterstands (vorbereiteter nächster Einsatz).
+  const ablauf = await starteSpielablauf({
+    speicher: createLokalerSpeicher(holeSpeicher()),
+    neueSim: (nr, f) =>
+      createSim(SEED + nr, sektorGreybox, {
+        waves: true,
+        etappe: startEtappe(params),
+        weapon: startwaffe(params, langwaffeDef(f.ausruestung)),
+        abschnitt,
+      }),
+  });
+  const renderer = createRenderer(el, sektorGreybox, sektorGreybox.meta);
+  const input = createInput(el);
+  const overlay = createDebugOverlay();
+  const hud = createHud();
+  const audio = createAudio();
+
+  // Einstellungen (#38): aus dem Spielstand, bei jeder Änderung anwenden und
+  // speichern (eigener Speicheranlass, HL-09).
+  const anwenden = (e: Einstellungen): void => {
+    input.setBlick(e.empfindlichkeit, e.yUmkehren);
+    audio.setLautstaerke(e.lautstaerke);
+    renderer.setSichtfeld(e.sichtfeldGrad);
+  };
+  const einstellungen = ablauf.fortschritt().einstellungen;
+  anwenden(einstellungen);
+  let pause: PauseSteuerung | null = null;
+  const menue = createMenue(document.body, einstellungen, {
+    onAendern: (e) => {
+      anwenden(e);
+      ablauf.einstellungenAendern(e);
+    },
+    // Aus dem Unterstand geöffnet („Zurück“): nur schließen, die Maus bleibt
+    // frei. Im Einsatz ist es das Pause-Menü: weiterspielen.
+    onWeiter: () => {
+      if (ablauf.ort() === "unterstand") {
+        menue.verbergen();
+      } else {
+        pause?.weiter();
+      }
+    },
+  });
+
+  // Stopp- und Gefallen-Bildschirm (HL-08). Der Klick auf einen Knopf ist die
+  // Nutzergeste, mit der `pause.weiter()` die Maus wieder fangen darf.
+  const zurueckInDenUnterstand = (): void => {
+    ablauf.zurueckInDenUnterstand();
+    // Nur weiter, wenn der Ablauf wirklich im Unterstand angekommen ist.
+    if (ablauf.ort() !== "unterstand") {
+      return;
+    }
+    stopp.verbergen();
+    gefallen.verbergen();
+    zeigeUnterstand();
+    // Kein `pause.weiter()`: Im Unterstand bleibt die Maus frei.
+    pause?.abgleichen();
+  };
+  const stopp = createStoppBildschirm(document.body, {
+    onVorruecken: () => {
+      ablauf.sim().vorruecken();
+      // Teleport ans Stummel-Südende im selben Tick: kein Mischen vom Stopp-Ort.
+      renderer.springen(ablauf.sim().getState());
+      stopp.verbergen();
+      pause?.weiter();
+    },
+    onHeimkehren: zurueckInDenUnterstand,
+  });
+  const gefallen = createGefallenBildschirm(document.body, {
+    onWeiter: zurueckInDenUnterstand,
+  });
+  const unterstand = createUnterstand(document.body, {
+    onInDenGraben: () => {
+      ablauf.inDenGraben();
+      unterstand.verbergen();
+      pause?.weiter();
+    },
+    onEinstellungen: () => {
+      menue.zeigen("Zurück");
+    },
+  });
+
+  // Phasenwechsel nach `stopp`/`gefallen` → Bildschirm nach kurzer
+  // Verzögerung (Banner bzw. Tod-Overlay bleiben so lange sichtbar).
+  let letztePhase: SimState["einsatz"]["phase"] = "etappe";
+  let bildschirmTimer: ReturnType<typeof setTimeout> | undefined;
+  const brichBildschirmTimerAb = (): void => {
+    if (bildschirmTimer !== undefined) {
+      clearTimeout(bildschirmTimer);
+      bildschirmTimer = undefined;
+    }
+  };
+  const oeffneBildschirm = (): void => {
+    bildschirmTimer = undefined;
+    const e = ablauf.sim().getState().einsatz;
+    const rekord = ablauf.fortschritt().rekord;
+    if (e.phase === "stopp") {
+      stopp.zeigen(stoppTexte(e, rekord));
+    } else if (e.phase === "gefallen") {
+      gefallen.zeigen(gefallenTexte(e, rekord));
+    } else {
+      return;
+    }
+    // Maus frei für die Knöpfe; das Pause-Menü bleibt verborgen.
+    document.exitPointerLock();
+    pause?.abgleichen();
+  };
+  function beobachtePhase(phase: SimState["einsatz"]["phase"]): void {
+    if (phase === letztePhase) {
+      return;
+    }
+    letztePhase = phase;
+    brichBildschirmTimerAb();
+    if (phase === "stopp" || phase === "gefallen") {
+      bildschirmTimer = setTimeout(
+        oeffneBildschirm,
+        phase === "stopp" ? STOPP_VERZOEGERUNG_MS : GEFALLEN_VERZOEGERUNG_MS,
+      );
+    }
+  }
+
+  const zeigeHud = (
+    state: Readonly<SimState>,
+    ereignisse: readonly SimEreignis[],
+  ): void => {
+    hud.update({
+      hp: state.player.hp,
+      maxHp: state.player.maxHp,
+      tot: state.player.tot,
+      respawnRest: state.player.respawnRest,
+      weapon: state.player.weapon,
+      wave: state.wave,
+      sold: state.einsatz.einsatzSold,
+      einsatz: state.einsatz,
+      ereignisse,
+      depotInReichweite: state.player.depotInReichweite,
+      bruestung: state.bruestung,
+      flicken: state.player.flicken,
+    });
+  };
+
+  // Unterstand: Tafel mit Sold, Rekord, Hinweisen; dahinter der vorbereitete
+  // nächste Einsatz. Die neue Sim fängt bei Tick 0 an: ohne Sprung mischte der
+  // Renderer noch vom alten Standort aus (Startbild mit altem Blick).
+  function zeigeUnterstand(): void {
+    unterstand.zeigen(unterstandTexte(ablauf.fortschritt(), ablauf.hinweise()));
+    const state = ablauf.sim().getState();
+    renderer.springen(state);
+    beobachtePhase(state.einsatz.phase);
+    zeigeHud(state, []);
+  }
+
+  // Der Loop sieht immer den Einsatz des Ablaufs (Sim-Halter).
+  const loop = createLoop({
+    sim: {
+      tick: (cmd, dt) => ablauf.sim().tick(cmd, dt),
+      getState: () => ablauf.sim().getState(),
+    },
+    renderer,
+    input,
+    onFrame: (frame) => {
+      // Zuerst der Ablauf: speichert am Stopp, bucht den Tod.
+      ablauf.beobachte();
+      const state = ablauf.sim().getState();
+      beobachtePhase(state.einsatz.phase);
+      overlay.update({
+        simTick: frame.simTick,
+        fps: frame.fps,
+        player: state.player,
+        command: frame.command,
+        lebendeGegner: state.enemies.filter((e) => e.zustand !== "tot").length,
+      });
+      zeigeHud(state, frame.ereignisse);
+      audio.ereignisse(frame.ereignisse);
+    },
+  });
+
+  // Startbild: Der Unterstand ist offen, der Loop steht; einmal von Hand vom
+  // Anfangszustand zeichnen – Kamera am Spawn, HUD mit echten Werten.
+  zeigeUnterstand();
+
+  loop.start();
+
+  // Pause = kein Pointer-Lock (Esc). Ein Klick auf den Canvas fängt die Maus
+  // weiterhin direkt (Input-Layer), das Menü folgt dem Lock-Wechsel. Über
+  // einem Bildschirm (Stopp, Gefallen, Unterstand) öffnet Esc kein Menü.
+  pause = verbindePause({
+    istGesperrt: () => document.pointerLockElement === el,
+    sperren: () => el.requestPointerLock(),
+    aufSperrwechsel: (cb) => {
+      document.addEventListener("pointerlockchange", cb);
+      return () => document.removeEventListener("pointerlockchange", cb);
+    },
+    // Auch der abgelehnte Mausfang per Canvas-Klick meldet sich hier.
+    aufSperrfehler: (cb) => {
+      document.addEventListener("pointerlockerror", cb);
+      return () => document.removeEventListener("pointerlockerror", cb);
+    },
+    loop,
+    menue,
+    bildschirmOffen: () =>
+      stopp.offen() || gefallen.offen() || unterstand.offen(),
+  });
+
+  // Nur aufräumen: Gespeichert ist an den Speicherpunkten, der zuletzt
+  // gesicherte laufende Einsatz ist die Abbruch-Grundlage (§4).
+  window.addEventListener("beforeunload", () => {
+    brichBildschirmTimerAb();
+    pause?.dispose();
+    stopp.dispose();
+    gefallen.dispose();
+    unterstand.dispose();
+    menue.dispose();
+    loop.stop();
+    input.dispose();
+    renderer.dispose();
+    overlay.dispose();
+    hud.dispose();
+    audio.dispose();
+  });
+}

@@ -1,69 +1,13 @@
-// Einstellungen (#38): Laden/Speichern (localStorage, wirft nie) und das
-// Pause-Menü als DOM-Overlay im Stil des HUD. Das Menü kennt weder Loop noch
-// Pointer-Lock – es meldet nur Änderungen und „Weiter“ (siehe `pause.ts`).
-import {
-  GRENZEN,
-  SPEICHER_SCHLUESSEL,
-  STANDARD_EINSTELLUNGEN,
-  type Einstellungen,
-} from "../data/einstellungen";
+// Einstellungen (#38): das Pause-Menü als DOM-Overlay im Stil des HUD. Das
+// Menü kennt weder Loop noch Pointer-Lock – es meldet nur Änderungen und „Weiter“ (siehe `pause.ts`).
+import { normalisiereEinstellungen } from "../sim";
+import { GRENZEN, type Einstellungen } from "../data/einstellungen";
 
 type ZahlFeld = keyof typeof GRENZEN;
 
-function zahl(roh: unknown, feld: ZahlFeld): number {
-  if (typeof roh !== "number" || !Number.isFinite(roh)) {
-    return STANDARD_EINSTELLUNGEN[feld];
-  }
-  const g = GRENZEN[feld];
-  return Math.max(g.min, Math.min(g.max, roh));
-}
-
-/** Fehlend → Standard, Zahl außerhalb → geklemmt, falscher Typ → Standard. */
-export function normalisiere(roh: unknown): Einstellungen {
-  const o: Record<string, unknown> =
-    typeof roh === "object" && roh !== null
-      ? (roh as Record<string, unknown>)
-      : {};
-  return {
-    empfindlichkeit: zahl(o.empfindlichkeit, "empfindlichkeit"),
-    yUmkehren:
-      typeof o.yUmkehren === "boolean"
-        ? o.yUmkehren
-        : STANDARD_EINSTELLUNGEN.yUmkehren,
-    lautstaerke: zahl(o.lautstaerke, "lautstaerke"),
-    sichtfeldGrad: zahl(o.sichtfeldGrad, "sichtfeldGrad"),
-  };
-}
-
-/** Wirft nie (kaputtes JSON, gesperrter Speicher, kein Speicher → Standard). */
-export function ladeEinstellungen(
-  speicher: Pick<Storage, "getItem"> | null,
-): Einstellungen {
-  if (!speicher) {
-    return { ...STANDARD_EINSTELLUNGEN };
-  }
-  try {
-    const text = speicher.getItem(SPEICHER_SCHLUESSEL);
-    return normalisiere(text === null ? undefined : JSON.parse(text));
-  } catch {
-    return { ...STANDARD_EINSTELLUNGEN };
-  }
-}
-
-/** Wirft nie (Speicher voll, privater Modus …): dann eben nicht gespeichert. */
-export function speichereEinstellungen(
-  speicher: Pick<Storage, "setItem"> | null,
-  e: Einstellungen,
-): void {
-  try {
-    speicher?.setItem(SPEICHER_SCHLUESSEL, JSON.stringify(e));
-  } catch {
-    // bewusst still
-  }
-}
-
 export interface Menue {
-  zeigen(): void;
+  /** Ohne Text: „Spielen“ bzw. nach dem ersten Spielen „Weiter“. */
+  zeigen(knopfText?: string): void;
   verbergen(): void;
   sichtbar(): boolean;
   /** Kurzer Hinweis unter dem Knopf; `null` blendet ihn aus. */
@@ -154,7 +98,7 @@ export function createMenue(
 ): Menue {
   const doc = parent.ownerDocument;
   ensureStyle(doc);
-  let werte: Einstellungen = normalisiere(start);
+  let werte: Einstellungen = normalisiereEinstellungen(start);
 
   const el = <K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -196,7 +140,10 @@ export function createMenue(
     input.step = String(GRENZEN[feld].schritt);
     input.value = String(werte[feld]);
     input.addEventListener("input", () => {
-      werte = normalisiere({ ...werte, [feld]: Number(input.value) });
+      werte = normalisiereEinstellungen({
+        ...werte,
+        [feld]: Number(input.value),
+      });
       wert.textContent = FORMAT[feld](werte[feld]);
       melde();
     });
@@ -250,8 +197,8 @@ export function createMenue(
   };
 
   return {
-    zeigen: () => {
-      knopf.textContent = gespielt ? "Weiter" : "Spielen";
+    zeigen: (knopfText) => {
+      knopf.textContent = knopfText ?? (gespielt ? "Weiter" : "Spielen");
       root.hidden = false;
     },
     verbergen: () => {

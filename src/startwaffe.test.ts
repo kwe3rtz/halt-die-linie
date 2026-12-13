@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { standardWaffe, sturmMp18 } from "./data/waffen";
 import { startwaffe } from "./startwaffe";
 
 describe("startwaffe", () => {
@@ -10,5 +11,11 @@ describe("startwaffe", () => {
 
   it("startwaffe mit mp18 ist die Sturm-MP 18", () => {
     expect(startwaffe(new URLSearchParams("?mp18")).id).toBe("sturm-mp-18");
+  });
+
+  it("ohne ?mp18 die übergebene Standardwaffe, mit ?mp18 die Sturm-MP 18", () => {
+    const andere = { ...standardWaffe, id: "test-gewehr" };
+    expect(startwaffe(new URLSearchParams(""), andere)).toBe(andere);
+    expect(startwaffe(new URLSearchParams("?mp18"), andere)).toBe(sturmMp18);
   });
 });

@@ -5,8 +5,9 @@ Babylon.js-Version: **9.23.0** (exakt gepinnt in `package.json`, Paket
 
 Die Codebasis ist in klare Verantwortungsbereiche aufgeteilt: Simulation
 (`src/sim`), Renderer (`src/render`), Input (`src/input`), UI (`src/ui`),
-Daten/Schema (`src/data`), Persistenz (`src/platform`). `src/main.ts` verdrahtet
-alles, `src/loop.ts` taktet.
+Daten/Schema (`src/data`), Persistenz (`src/platform`). `src/main.ts` holt nur
+den Canvas, `src/app.ts` verdrahtet alles und wechselt die Bildschirme,
+`src/loop.ts` taktet.
 
 ## Goldene Regel
 
@@ -36,7 +37,7 @@ bekommt State + `alpha` (Rest im Akkumulator) und interpoliert.
 `performance.now()` / `requestAnimationFrame` leben in `loop.ts` — außerhalb der
 Sim-Grenze. `loop.ts` hängt nur an den Sim-Typen (`InputCommand`, `SimState`),
 nicht an den `render`/`input`-Modulen. Ein optionaler `onFrame`-Haken liefert je
-Frame `{ simTick, fps, alpha, command }` — daran hängt `main.ts` das Debug-Overlay.
+Frame `{ simTick, fps, alpha, command }` — daran hängt `app.ts` das Debug-Overlay.
 
 ## UI / Overlays
 
@@ -52,6 +53,26 @@ Dasselbe Muster: `src/ui/hud.ts` (HP / Munition / Welle / Nachschub / Finale-
 Text). Kompass und Lagekarte (AP4-05) sind seit HL-01 geparkt und nur noch in
 der Git-Historie (Tag `konzept-v0.3`). Alle UI-Teile bekommen
 den State pro Frame, pollen nichts.
+
+Bildschirme (HL-08/HL-09): Stopp, Gefallen und der Unterstand
+(`src/ui/stopp.ts`, `gefallen.ts`, `unterstand.ts`) teilen den
+`hdl-bildschirm`-Stil und nehmen auf der ganzen Fläche Klicks an. Ist einer
+offen, steht der Loop ohne Pointer-Lock und Esc öffnet kein Pause-Menü
+(`verbindePause`, `bildschirmOffen`). Der Unterstand ist der Startbildschirm
+und liegt eine z-Ebene unter dem Pause-Menü, das er über „Einstellungen“ (Knopf
+„Zurück“) öffnet.
+
+## Spielstand
+
+`src/platform/spielstand.ts` (HL-09): `SpielstandSpeicher` (`laden`,
+`speichern`, `dauerhaft`) mit der lokalen Umsetzung `createLokalerSpeicher`
+(`localStorage`, Schlüssel `hdl-spielstand`, Sicherung bei unlesbarem Stand,
+Rückfall auf den Arbeitsspeicher). Der Inhalt (`Fortschritt`) und seine
+Buchungen und Migration liegen rein in `src/sim/fortschritt.ts`.
+`src/spielablauf.ts` (ohne DOM) setzt die Speicherpunkte (Unterstand, Start
+eines Einsatzes, jeder Stopp, Tod, Einstellungen) und die Abbruch-Regel beim
+Neuladen um; `src/app.ts` ruft ihn je Frame (`beobachte`) und an den Knöpfen.
+`localStorage` greifen nur `src/platform/**` und `src/app.ts` an.
 
 ## Audio
 

@@ -1,0 +1,323 @@
+// HL-09, Task 3: Spielablauf mit Speicherpunkten. Echte Sektor-Sim, Speicher
+// als Attrappe (zählt `speichern`) oder als lokaler Speicher auf einer
+// gemeinsamen Storage-Attrappe (für das Neuladen).
+import { describe, expect, it } from "vitest";
+import { abschnitt, sektorGreybox } from "./data/sektor";
+import type { Einstellungen } from "./data/einstellungen";
+import {
+  createLokalerSpeicher,
+  SpielstandDefekt,
+  type SpielstandSpeicher,
+} from "./platform/spielstand";
+import { neuerFortschritt, type Fortschritt } from "./sim/fortschritt";
+import { createSim, type InputCommand, type Sim } from "./sim/index";
+import { starteSpielablauf, type Spielablauf } from "./spielablauf";
+
+const DT = 1 / 60;
+const SEED = 1;
+
+const RUHE: InputCommand = {
+  move: { x: 0, y: 0 },
+  look: { dx: 0, dy: 0 },
+  buttons: {
+    fire: false,
+    aim: false,
+    sprint: false,
+    interact: false,
+    ability: false,
+    jump: false,
+    reload: false,
+    nahkampf: false,
+  },
+};
+
+const SCHLAG: InputCommand = {
+  ...RUHE,
+  buttons: { ...RUHE.buttons, nahkampf: true },
+};
+
+const neueSim = (nr: number): Sim =>
+  createSim(SEED + nr, sektorGreybox, { waves: true, abschnitt });
+
+/** Speicher-Attrappe: zählt `speichern`, merkt den letzten Stand. */
+function zaehlSpeicher(
+  laden: () => Promise<Fortschritt | null> = () => Promise.resolve(null),
+) {
+  const z = { anzahl: 0, letzter: null as Fortschritt | null };
+  const speicher: SpielstandSpeicher = {
+    laden,
+    speichern(f) {
+      z.anzahl += 1;
+      z.letzter = structuredClone(f);
+      return Promise.resolve();
+    },
+    dauerhaft: () => true,
+  };
+  return { z, speicher };
+}
+
+/** Storage-Attrappe auf einer Map. */
+function storageAttrappe(): Storage {
+  const daten = new Map<string, string>();
+  return {
+    get length() {
+      return daten.size;
+    },
+    clear: () => daten.clear(),
+    key: (i: number) => [...daten.keys()][i] ?? null,
+    getItem: (k: string) => daten.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      daten.set(k, v);
+    },
+    removeItem: (k: string) => {
+      daten.delete(k);
+    },
+  };
+}
+
+function lokal(storage: Storage): Promise<Spielablauf<Sim>> {
+  return starteSpielablauf({
+    speicher: createLokalerSpeicher(storage),
+    neueSim,
+  });
+}
+
+function tick(a: Spielablauf<Sim>): void {
+  a.sim().tick(RUHE, DT);
+  a.beobachte();
+}
+
+/** Bricht die laufende Welle; ein Tick + `beobachte` → Stopp. */
+function zumStopp(a: Spielablauf<Sim>): void {
+  a.sim()._brichWelle();
+  tick(a);
+  expect(a.sim().getState().einsatz.phase).toBe("stopp");
+}
+
+/** Vorrücken und den Übergang durchlaufen; Nachzügler fallen nah am Mann. */
+function durchDenUebergang(a: Spielablauf<Sim>): void {
+  const sim = a.sim();
+  sim.vorruecken();
+  tick(a);
+  let ticks = 0;
+  while (sim.getState().einsatz.phase === "uebergang" && ticks < 40 * 60) {
+    toeteNahe(sim);
+    tick(a);
+    ticks += 1;
+  }
+  expect(sim.getState().einsatz.phase).toBe("etappe");
+}
+
+/**
+ * Kill-Sold im Übergang: ein Schlurfer direkt vor dem Mann (Blick +z), der
+ * Spaten schlägt zu, bis der Kill gutgeschrieben ist (`_schadeGegner` bringt
+ * keinen Sold).
+ */
+function spatenKill(a: Spielablauf<Sim>): void {
+  const sim = a.sim();
+  expect(sim.getState().einsatz.phase).toBe("uebergang");
+  const p = sim.getState().player.pos;
+  sim.spawnEnemy("schlurfer", { x: p.x, y: p.y, z: p.z + 1.2 });
+  const vorher = sim.getState().einsatz.einsatzSold;
+  let ticks = 0;
+  while (sim.getState().einsatz.einsatzSold === vorher && ticks < 240) {
+    sim.tick(SCHLAG, DT);
+    a.beobachte();
+    ticks += 1;
+  }
+  expect(sim.getState().einsatz.phase).toBe("uebergang");
+}
+
+/** Wer nahe am Mann ist, fällt per Schuss-Ersatz (`_schadeGegner`, ohne Kill-Sold). */
+function toeteNahe(sim: Sim): void {
+  const s = sim.getState();
+  for (const e of s.enemies) {
+    if (e.zustand === "tot") continue;
+    const d = Math.hypot(e.pos.x - s.player.pos.x, e.pos.z - s.player.pos.z);
+    if (d <= 2) sim._schadeGegner(e.id, 1e6);
+  }
+}
+
+describe("Spielablauf (HL-09)", () => {
+  it("gespeichert wird beim Betreten des Unterstands, beim Start, an jedem Stopp", async () => {
+    const { z, speicher } = zaehlSpeicher();
+    const a = await starteSpielablauf({ speicher, neueSim });
+    expect(a.ort()).toBe("unterstand");
+    expect(z.anzahl).toBe(1);
+
+    a.inDenGraben();
+    expect(a.ort()).toBe("einsatz");
+    expect(z.anzahl).toBe(2);
+    expect(z.letzter?.laufenderEinsatz).toEqual({
+      etappe: 1,
+      einsatzSold: 0,
+      gehalten: 0,
+    });
+
+    for (let i = 0; i < 600; i++) tick(a);
+    expect(a.sim().getState().einsatz.phase).toBe("etappe");
+    expect(z.anzahl).toBe(2);
+
+    zumStopp(a);
+    a.beobachte();
+    a.beobachte();
+    expect(z.anzahl).toBe(3);
+    expect(z.letzter?.laufenderEinsatz?.einsatzSold).toBe(40);
+    expect(z.letzter?.laufenderEinsatz?.gehalten).toBe(1);
+
+    durchDenUebergang(a);
+    expect(z.anzahl).toBe(3);
+    zumStopp(a);
+    expect(z.anzahl).toBe(4);
+
+    const alteSim = a.sim();
+    const einsatzSold = alteSim.getState().einsatz.einsatzSold;
+    a.zurueckInDenUnterstand();
+    expect(z.anzahl).toBe(5);
+    expect(a.fortschritt().sold).toBe(einsatzSold);
+    expect(a.fortschritt().rekord).toBe(2);
+    expect(a.fortschritt().laufenderEinsatz).toBeNull();
+    expect(z.letzter?.laufenderEinsatz).toBeNull();
+    expect(a.ort()).toBe("unterstand");
+    expect(a.sim()).not.toBe(alteSim);
+    expect(a.sim().getState().einsatz.phase).toBe("etappe");
+  });
+
+  it("neuladen am Stopp zählt als gefallen und schreibt halben Sold einmal gut", async () => {
+    const storage = storageAttrappe();
+    const a = await lokal(storage);
+    a.inDenGraben();
+    zumStopp(a);
+    expect(a.fortschritt().laufenderEinsatz?.einsatzSold).toBe(40);
+
+    const b = await lokal(storage);
+    expect(b.fortschritt().sold).toBe(20);
+    expect(b.fortschritt().rekord).toBe(1);
+    expect(b.fortschritt().laufenderEinsatz).toBeNull();
+    expect(b.hinweise()).toEqual([
+      { art: "abbruch", etappe: 1, gutschrift: 20 },
+    ]);
+    expect(b.ort()).toBe("unterstand");
+
+    const c = await lokal(storage);
+    expect(c.fortschritt().sold).toBe(20);
+    expect(c.fortschritt().rekord).toBe(1);
+    expect(c.hinweise().filter((h) => h.art === "abbruch")).toEqual([]);
+  });
+
+  it("neuladen im Übergang zählt den Stand vom letzten Stopp", async () => {
+    const storage = storageAttrappe();
+    const a = await lokal(storage);
+    a.inDenGraben();
+    zumStopp(a);
+    a.sim().vorruecken();
+    tick(a);
+    spatenKill(a);
+    expect(a.sim().getState().einsatz.einsatzSold).toBeGreaterThan(40);
+
+    const b = await lokal(storage);
+    expect(b.fortschritt().sold).toBe(20);
+    expect(b.hinweise()).toEqual([
+      { art: "abbruch", etappe: 1, gutschrift: 20 },
+    ]);
+  });
+
+  it("neuladen am Gefallen-Bildschirm bucht nicht doppelt", async () => {
+    const storage = storageAttrappe();
+    const a = await lokal(storage);
+    a.inDenGraben();
+    zumStopp(a);
+    a.sim().vorruecken();
+    tick(a);
+    spatenKill(a);
+    a.sim().applyDamage(1000);
+    tick(a);
+    expect(a.sim().getState().einsatz.phase).toBe("gefallen");
+    const s = a.sim().getState().einsatz.einsatzSold;
+    expect(s).toBeGreaterThan(40);
+    expect(a.fortschritt().sold).toBe(Math.floor(s / 2));
+    expect(a.fortschritt().rekord).toBe(1);
+    expect(a.fortschritt().laufenderEinsatz).toBeNull();
+
+    const b = await lokal(storage);
+    expect(b.fortschritt().sold).toBe(Math.floor(s / 2));
+    expect(b.hinweise()).toEqual([]);
+
+    a.zurueckInDenUnterstand();
+    expect(a.fortschritt().sold).toBe(Math.floor(s / 2));
+    expect(a.ort()).toBe("unterstand");
+  });
+
+  it("doppelte Heimkehr bucht einmal, doppelter Start startet einmal", async () => {
+    const { z, speicher } = zaehlSpeicher();
+    const a = await starteSpielablauf({ speicher, neueSim });
+
+    const erste = a.inDenGraben();
+    const zweite = a.inDenGraben();
+    expect(zweite).toBe(erste);
+    expect(a.sim()).toBe(erste);
+    expect(z.anzahl).toBe(2);
+
+    zumStopp(a);
+    const vorher = z.anzahl;
+    a.zurueckInDenUnterstand();
+    a.zurueckInDenUnterstand();
+    expect(a.fortschritt().sold).toBe(40);
+    expect(z.anzahl).toBe(vorher + 1);
+  });
+
+  it("defekter Spielstand startet als Gast mit Hinweis", async () => {
+    const { speicher } = zaehlSpeicher(() =>
+      Promise.reject(new SpielstandDefekt("kaputt")),
+    );
+    const a = await starteSpielablauf({ speicher, neueSim });
+    expect(a.fortschritt()).toEqual(neuerFortschritt());
+    expect(a.hinweise()).toEqual([{ art: "defekt" }]);
+    a.inDenGraben();
+    expect(a.hinweise()).toEqual([]);
+  });
+
+  it("gesperrter Speicher meldet fluechtig", async () => {
+    const a = await starteSpielablauf({
+      speicher: createLokalerSpeicher(null),
+      neueSim,
+    });
+    expect(a.hinweise()).toEqual([{ art: "fluechtig" }]);
+    a.inDenGraben();
+    expect(a.hinweise()).toEqual([{ art: "fluechtig" }]);
+  });
+
+  it("einstellungen werden gespeichert, laufenderEinsatz bleibt", async () => {
+    const { z, speicher } = zaehlSpeicher();
+    const a = await starteSpielablauf({ speicher, neueSim });
+    a.inDenGraben();
+    for (let i = 0; i < 60; i++) tick(a);
+    const neu: Einstellungen = {
+      ...a.fortschritt().einstellungen,
+      yUmkehren: !a.fortschritt().einstellungen.yUmkehren,
+      lautstaerke: 0.3,
+    };
+    a.einstellungenAendern(neu);
+    expect(z.anzahl).toBe(3);
+    expect(z.letzter?.einstellungen).toEqual(neu);
+    expect(z.letzter?.laufenderEinsatz).toEqual({
+      etappe: 1,
+      einsatzSold: 0,
+      gehalten: 0,
+    });
+    expect(a.fortschritt().einstellungen).toEqual(neu);
+  });
+
+  it("zurueck in etappe ist ein No-op", async () => {
+    const { z, speicher } = zaehlSpeicher();
+    const a = await starteSpielablauf({ speicher, neueSim });
+    const sim = a.inDenGraben();
+    tick(a);
+    const stand = a.fortschritt();
+    a.zurueckInDenUnterstand();
+    expect(a.ort()).toBe("einsatz");
+    expect(a.sim()).toBe(sim);
+    expect(a.fortschritt()).toBe(stand);
+    expect(z.anzahl).toBe(2);
+  });
+});
