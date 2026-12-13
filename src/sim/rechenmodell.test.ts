@@ -1,0 +1,121 @@
+// Korridor-Test (design.md §16.4): Bricht eine Preis- oder Sold-Änderung das
+// Tempo, wird die CI rot. Gerechnet wird mit Erwartungswerten, also
+// deterministisch.
+import { describe, expect, it } from "vitest";
+import { REFERENZ_KOENNEN } from "../data/rechenmodell";
+import { UPGRADES } from "../data/upgrades";
+import { langgewehrM98 } from "../data/waffen";
+import { neuerFortschritt } from "./fortschritt";
+import {
+  bewerteEtappe,
+  etappenTabelle,
+  simuliereReferenzspieler,
+  tiefsteHaltbareEtappe,
+} from "./rechenmodell";
+import { kampfwerte, vollausbau } from "./upgrades";
+
+const M98 = { langwaffe: { art: "gekauft" as const, id: langgewehrM98.id } };
+
+function etappen(koennen: number): number {
+  return simuliereReferenzspieler(koennen).etappenBisAllesGekauft;
+}
+
+describe("Rechenmodell: Korridor (design.md §16.4)", () => {
+  it("Können 1,0: 20 bis 25 Etappen", () => {
+    const e = etappen(1);
+    expect(e).toBeGreaterThanOrEqual(20);
+    expect(e).toBeLessThanOrEqual(25);
+  });
+
+  it("Können 0,8: höchstens 28", () => {
+    expect(etappen(0.8)).toBeLessThanOrEqual(28);
+  });
+
+  // Entscheidung Maximilian (13.12.2026): strenge Monotonie geht mit Preisen
+  // und Sold aus dem Design nicht auf; je Können-Schritt höchstens 3 Etappen mehr.
+  it("mehr Können braucht höchstens 3 Etappen mehr", () => {
+    let vorher = etappen(0.6);
+    for (let j = 7; j <= 14; j++) {
+      const jetzt = etappen(j / 10);
+      expect(jetzt, `Können ${j / 10}`).toBeLessThanOrEqual(vorher + 3);
+      vorher = jetzt;
+    }
+  });
+
+  it("Spielweisen bei Vollausbau innerhalb ±1 Etappe", () => {
+    const voll = vollausbau();
+    const schuetze = kampfwerte(
+      { upgrades: { ...voll, grabendolch: 0, nahkampfdrill: 0 } },
+      M98,
+    );
+    const graben = kampfwerte(
+      { upgrades: { ...voll, spitzgeschoss: 0, ladedrill: 0 } },
+      { langwaffe: null },
+    );
+    const s = tiefsteHaltbareEtappe(schuetze, REFERENZ_KOENNEN);
+    const g = tiefsteHaltbareEtappe(graben, REFERENZ_KOENNEN);
+    expect(Math.abs(s - g)).toBeLessThanOrEqual(1);
+  });
+
+  it("Startausrüstung hält Etappe 2, aber nicht 4", () => {
+    const k = kampfwerte(neuerFortschritt(), M98);
+    expect(bewerteEtappe(k, 2, REFERENZ_KOENNEN).haltbar).toBe(true);
+    expect(bewerteEtappe(k, 4, REFERENZ_KOENNEN).haltbar).toBe(false);
+  });
+});
+
+describe("Rechenmodell: Empfehlung (design.md §11)", () => {
+  it("empfehlung erscheint für Etappe 5 mit Startausrüstung", () => {
+    const k = kampfwerte(neuerFortschritt(), M98);
+    const b = bewerteEtappe(k, 5, REFERENZ_KOENNEN);
+    expect(b.haltbar).toBe(false);
+    expect(b.empfehlung).not.toBeNull();
+    const def = UPGRADES.find((u) => u.id === b.empfehlung);
+    expect(def?.imSpiel).toBe(true);
+  });
+
+  it("haltbare Etappe 2 → empfehlung null", () => {
+    const k = kampfwerte(neuerFortschritt(), M98);
+    expect(bewerteEtappe(k, 2, REFERENZ_KOENNEN).empfehlung).toBeNull();
+  });
+
+  it("alles imSpiel voll und nicht haltbar → empfehlung null", () => {
+    const upgrades: Record<string, number> = {};
+    for (const u of UPGRADES) {
+      if (u.imSpiel) upgrades[u.id] = u.preise.length;
+    }
+    const k = kampfwerte({ upgrades }, M98);
+    const b = bewerteEtappe(k, 30, REFERENZ_KOENNEN);
+    expect(b.haltbar).toBe(false);
+    expect(b.empfehlung).toBeNull();
+  });
+
+  it("knapp heißt haltbar mit L/D unter 1,2", () => {
+    const k = kampfwerte(neuerFortschritt(), M98);
+    for (let n = 1; n <= 6; n++) {
+      const b = bewerteEtappe(k, n, REFERENZ_KOENNEN);
+      expect(b.haltbar).toBe(b.ld >= 1);
+      expect(b.knapp).toBe(b.ld >= 1 && b.ld < 1.2);
+    }
+  });
+});
+
+describe("Rechenmodell: Etappen-Tabelle (design.md §16.3)", () => {
+  it("etappenTabelle Etappe 1: 24 Gegner, Sold 77, Start-L/D 1,68 ±0,02", () => {
+    const [z] = etappenTabelle(REFERENZ_KOENNEN, 1);
+    expect(z?.etappe).toBe(1);
+    expect(z?.gegner).toBe(24);
+    expect(z?.sold).toBe(77);
+    expect(z?.start.ld).toBeGreaterThanOrEqual(1.66);
+    expect(z?.start.ld).toBeLessThanOrEqual(1.7);
+  });
+
+  it("dauer ist null, wenn die Etappe nicht haltbar ist", () => {
+    const zeilen = etappenTabelle(REFERENZ_KOENNEN, 6);
+    expect(zeilen).toHaveLength(6);
+    for (const z of zeilen) {
+      expect(z.start.dauerS === null).toBe(z.start.ld < 1);
+      expect(z.voll.dauerS === null).toBe(z.voll.ld < 1);
+    }
+  });
+});

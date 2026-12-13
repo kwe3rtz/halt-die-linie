@@ -1,0 +1,80 @@
+// Annahmen des Rechenmodells (design.md §16.2, Kalibrier-Entwurf). Grob mit
+// Absicht; nach jedem Spieltest wird Können kalibriert, nicht das Modell.
+import type { UpgradeId } from "./upgrades";
+import { langgewehrM98, pistoleP08 } from "./waffen";
+
+/** So lange hält die Stellung ohne Stellungs-Upgrades, s. */
+export const HALTEZEIT_S = 120;
+
+/** Zuschlag auf die Haltezeit je Upgrade-Stufe. */
+export const HALTEZEIT_GEWICHT: Readonly<Partial<Record<UpgradeId, number>>> = {
+  bruestung: 0.1,
+  stacheldraht: 0.12,
+  stahlhelm: 0.12,
+  ausdauer: 0.04,
+};
+
+/** Trefferquote und Kopfanteil eines Durchschnittsspielers je Schusswaffe. */
+export interface ModellSchuss {
+  treffer: number;
+  kopf: number;
+}
+
+/** Je Waffen-Id; andere Schusswaffen rechnen mit den M98-Werten. */
+export const MODELL_SCHUSS: Readonly<Record<string, ModellSchuss>> = {
+  [langgewehrM98.id]: { treffer: 0.7, kopf: 0.25 },
+  [pistoleP08.id]: { treffer: 0.6, kopf: 0.2 },
+};
+
+/** Trefferquote im Nahkampf. */
+export const NAHKAMPF_TREFFER = 0.85;
+
+/** Nahkampf setzt den Spieler aus: nur dieser Anteil zählt. */
+export const NAHKAMPF_RISIKO: Readonly<Record<"spaten" | "dolch", number>> = {
+  spaten: 0.55,
+  dolch: 0.6,
+};
+
+/** Schütze: Anteil der besten Nebenwaffe/Nahkampfwaffe neben der Langwaffe. */
+export const SCHUETZE_NEBEN_ANTEIL = 0.25;
+/** Grabenkämpfer: Anteil von P08 und Nahkampf. */
+export const GRABEN_ANTEIL = 0.55;
+/** Grabenkämpfer: Tempo-Bonus je Ausdauer-Stufe. */
+export const GRABEN_AUSDAUER_BONUS = 0.04;
+/** Leuchtraketen: bessere Trefferlage je Stufe. */
+export const LICHT_BONUS = 0.06;
+/** Fester Anteil der Etappendauer: 4 Wellen × (Anmarsch 15 s + Pause 4 s), s. */
+export const ANMARSCH_FIX_S = 75;
+
+/** Unter dieser L/D ist eine haltbare Etappe „knapp“. */
+export const KNAPP_SCHWELLE = 1.2;
+/** Referenzspieler: Todeswahrscheinlichkeit in einer knappen Etappe. */
+export const TODESRISIKO_KNAPP = 0.25;
+/** Referenzspieler: Zeit je Unterstand, s. */
+export const UNTERSTAND_S = 30;
+/** Referenzspieler: höchstens so viele Einsätze. */
+export const MAX_EINSAETZE = 60;
+/** Können des Durchschnittsspielers (Stopp-Hinweis, Korridor). */
+export const REFERENZ_KOENNEN = 1;
+
+/** Kaufreihenfolge des Referenzspielers (18 Käufe, §16.2). */
+export const REFERENZ_REIHENFOLGE: readonly UpgradeId[] = [
+  "pistole",
+  "bruestung",
+  "spitzgeschoss",
+  "grabendolch",
+  "stahlhelm",
+  "ausdauer",
+  "stacheldraht",
+  "spitzgeschoss",
+  "nahkampfdrill",
+  "bruestung",
+  "ladedrill",
+  "leuchtraketen",
+  "stacheldraht",
+  "spitzgeschoss",
+  "ausdauer",
+  "nahkampfdrill",
+  "bruestung",
+  "ladedrill",
+];

@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "modell": "vite-node tools/rechenmodell.ts"
   },
   "dependencies": {
     "@babylonjs/core": "9.23.0"
