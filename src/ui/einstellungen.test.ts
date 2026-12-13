@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  GRENZEN,
   SPEICHER_SCHLUESSEL,
   STANDARD_EINSTELLUNGEN,
   type Einstellungen,
@@ -9,46 +8,9 @@ import {
 import {
   createMenue,
   ladeEinstellungen,
-  normalisiere,
   speichereEinstellungen,
   type Menue,
 } from "./einstellungen";
-
-describe("einstellungen — normalisiere", () => {
-  it("fehlende Werte ergeben den Standard", () => {
-    expect(normalisiere(undefined)).toEqual(STANDARD_EINSTELLUNGEN);
-    expect(normalisiere(null)).toEqual(STANDARD_EINSTELLUNGEN);
-    expect(normalisiere({})).toEqual(STANDARD_EINSTELLUNGEN);
-    expect(normalisiere("quatsch")).toEqual(STANDARD_EINSTELLUNGEN);
-  });
-
-  it("Zahlen außerhalb der Grenzen werden geklemmt", () => {
-    expect(normalisiere({ empfindlichkeit: 99 }).empfindlichkeit).toBe(3);
-    expect(normalisiere({ empfindlichkeit: 0 }).empfindlichkeit).toBe(
-      GRENZEN.empfindlichkeit.min,
-    );
-    expect(normalisiere({ lautstaerke: -1 }).lautstaerke).toBe(0);
-    expect(normalisiere({ sichtfeldGrad: 200 }).sichtfeldGrad).toBe(100);
-  });
-
-  it("falscher Typ ergibt den Standardwert", () => {
-    expect(normalisiere({ lautstaerke: "laut" }).lautstaerke).toBe(1.0);
-    expect(normalisiere({ empfindlichkeit: Number.NaN }).empfindlichkeit).toBe(
-      1.0,
-    );
-    expect(normalisiere({ yUmkehren: "ja" }).yUmkehren).toBe(false);
-  });
-
-  it("gültige Werte bleiben erhalten", () => {
-    const e: Einstellungen = {
-      empfindlichkeit: 1.5,
-      yUmkehren: true,
-      lautstaerke: 0.3,
-      sichtfeldGrad: 80,
-    };
-    expect(normalisiere(e)).toEqual(e);
-  });
-});
 
 describe("einstellungen — laden und speichern", () => {
   it("lädt gespeicherte Werte", () => {

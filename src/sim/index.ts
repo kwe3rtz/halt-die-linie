@@ -115,6 +115,23 @@ export { zoneAt, inBoundsXZ } from "./sektor";
 export { kuerzesterPfad, naechsterKnoten } from "./navgraph";
 export type { EinsatzPhase, EinsatzStand } from "./einsatz";
 export { rekordNach } from "./einsatz";
+export {
+  FORMAT_VERSION,
+  langwaffeDef,
+  migriere,
+  mitEinstellungen,
+  mitLaufendemEinsatz,
+  neuerFortschritt,
+  normalisiereEinstellungen,
+  verbucheAbbruch,
+  verbucheHeimkehr,
+} from "./fortschritt";
+export type {
+  Ausruestung,
+  AusruestungsRef,
+  Fortschritt,
+  LagerEintrag,
+} from "./fortschritt";
 // Für Stopp- und Gefallen-Bildschirm (HL-08): Vorschau und Verlustregel.
 export { gegnerMischung } from "./wave";
 export { etappenSoldModell, todesGutschrift, todesVerlust } from "./wirtschaft";
