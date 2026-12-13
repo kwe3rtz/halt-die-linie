@@ -6,3 +6,4 @@ export * from "./gegner";
 export * from "./wirtschaft";
 export * from "./module";
 export * from "./sektor";
+export * from "./upgrades";

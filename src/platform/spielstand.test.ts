@@ -47,7 +47,7 @@ function beispielStand(): Fortschritt {
     ...neuerFortschritt(),
     sold: 120,
     rekord: 7,
-    upgrades: { magazin: 2 },
+    upgrades: { ladedrill: 2 },
     laufenderEinsatz: { etappe: 3, einsatzSold: 40, gehalten: 5 },
   };
 }
