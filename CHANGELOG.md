@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-08** · #43 · **Stopp-Bildschirm und Vorrücken.** Sold statt Nachschub
+  (Grundsold 40 × 1,25^(n−1), Kill 1/2), Stopp-Bildschirm mit Atempause (+30 LP)
+  und Rekord, Vorrücken durch den Verbindungsgraben mit 3–5 Nachzüglern, Abschnitt
+  je Etappe neu gewürfelt (Requisiten, Licht), Gefallen-Bildschirm (halber Sold
+  bleibt), neuer Einsatz ohne Neuladen.
 - **HL-06** · #42 · **Die Brüstung.** Vor jeder Nische ein Sandsack-Segment
   (300 Haltepunkte, ein Toter nimmt 20/s); bei 0 klettern die Toten in 1,5 s
   herein und sind dabei verwundbar. Am Segment schlagen sie den Spieler (bis
