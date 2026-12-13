@@ -1,7 +1,7 @@
 // Stopp-Bildschirm (HL-08, design.md §4/§14): Nach „Die Welle bricht“ hält
 // der Einsatz an. Die Tafel zeigt Sold, Atempause, die nächste Etappe und den
 // Rekord; der Spieler kehrt in den Unterstand zurück oder rückt vor. Reines
-// DOM im Stil des Pause-Menüs; Lock und Loop verdrahtet `main.ts`.
+// DOM im Stil des Pause-Menüs; Lock und Loop verdrahtet `app.ts`.
 import { gegnerDefs } from "../data/gegner";
 import { etappenSoldModell, gegnerMischung, type SimState } from "../sim";
 
@@ -116,7 +116,8 @@ const CSS = `
 .hdl-bildschirm__knopf:focus-visible { outline: 2px solid #e6ece0; outline-offset: 2px; }
 `;
 
-function ensureStyle(doc: Document): void {
+/** Gemeinsamer Stil der Bildschirme (Stopp, Gefallen, Unterstand). */
+export function ensureBildschirmStyle(doc: Document): void {
   if (doc.getElementById(STYLE_ID)) {
     return;
   }
@@ -143,7 +144,7 @@ export function baueBildschirm<T extends object>(
   },
 ): Bildschirm<T & { titel: string }> {
   const doc = parent.ownerDocument;
-  ensureStyle(doc);
+  ensureBildschirmStyle(doc);
 
   const root = doc.createElement("div");
   root.className = aufbau.modifier

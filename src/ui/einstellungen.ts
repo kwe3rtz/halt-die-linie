@@ -1,47 +1,13 @@
-// Einstellungen (#38): Laden/Speichern (localStorage, wirft nie) und das
-// Pause-Menü als DOM-Overlay im Stil des HUD. Das Menü kennt weder Loop noch
-// Pointer-Lock – es meldet nur Änderungen und „Weiter“ (siehe `pause.ts`).
+// Einstellungen (#38): das Pause-Menü als DOM-Overlay im Stil des HUD. Das
+// Menü kennt weder Loop noch Pointer-Lock – es meldet nur Änderungen und „Weiter“ (siehe `pause.ts`).
 import { normalisiereEinstellungen } from "../sim";
-import {
-  GRENZEN,
-  SPEICHER_SCHLUESSEL,
-  STANDARD_EINSTELLUNGEN,
-  type Einstellungen,
-} from "../data/einstellungen";
+import { GRENZEN, type Einstellungen } from "../data/einstellungen";
 
 type ZahlFeld = keyof typeof GRENZEN;
 
-/** Wirft nie (kaputtes JSON, gesperrter Speicher, kein Speicher → Standard). */
-export function ladeEinstellungen(
-  speicher: Pick<Storage, "getItem"> | null,
-): Einstellungen {
-  if (!speicher) {
-    return { ...STANDARD_EINSTELLUNGEN };
-  }
-  try {
-    const text = speicher.getItem(SPEICHER_SCHLUESSEL);
-    return normalisiereEinstellungen(
-      text === null ? undefined : JSON.parse(text),
-    );
-  } catch {
-    return { ...STANDARD_EINSTELLUNGEN };
-  }
-}
-
-/** Wirft nie (Speicher voll, privater Modus …): dann eben nicht gespeichert. */
-export function speichereEinstellungen(
-  speicher: Pick<Storage, "setItem"> | null,
-  e: Einstellungen,
-): void {
-  try {
-    speicher?.setItem(SPEICHER_SCHLUESSEL, JSON.stringify(e));
-  } catch {
-    // bewusst still
-  }
-}
-
 export interface Menue {
-  zeigen(): void;
+  /** Ohne Text: „Spielen“ bzw. nach dem ersten Spielen „Weiter“. */
+  zeigen(knopfText?: string): void;
   verbergen(): void;
   sichtbar(): boolean;
   /** Kurzer Hinweis unter dem Knopf; `null` blendet ihn aus. */
@@ -231,8 +197,8 @@ export function createMenue(
   };
 
   return {
-    zeigen: () => {
-      knopf.textContent = gespielt ? "Weiter" : "Spielen";
+    zeigen: (knopfText) => {
+      knopf.textContent = knopfText ?? (gespielt ? "Weiter" : "Spielen");
       root.hidden = false;
     },
     verbergen: () => {

@@ -1,5 +1,6 @@
 // Spieler-Einstellungen (#38): Maus, Ton, Sichtfeld. Reine Daten, kein DOM.
-// Laden/Speichern und das Menü leben in `src/ui/einstellungen.ts`.
+// Das Menü lebt in `src/ui/einstellungen.ts`, gespeichert werden sie mit dem
+// Spielstand (`src/platform/spielstand.ts`, HL-09).
 
 export interface Einstellungen {
   /** Faktor auf die Maus-Bewegung. */
@@ -24,5 +25,3 @@ export const GRENZEN = {
   lautstaerke: { min: 0, max: 1, schritt: 0.05 },
   sichtfeldGrad: { min: 55, max: 100, schritt: 1 },
 } as const;
-
-export const SPEICHER_SCHLUESSEL = "hdl-einstellungen-v1";
