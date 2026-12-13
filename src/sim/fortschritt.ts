@@ -107,8 +107,8 @@ function bereinigeUpgrades(roh: unknown): Record<string, number> {
     return aus;
   }
   for (const [name, stufe] of Object.entries(roh)) {
-    if (typeof stufe === "number" && Number.isFinite(stufe) && stufe >= 1) {
-      aus[name] = Math.floor(stufe);
+    if (typeof stufe === "number" && Number.isInteger(stufe) && stufe >= 0) {
+      aus[name] = stufe;
     }
   }
   return aus;
@@ -126,43 +126,50 @@ function bereinigeLangwaffe(roh: unknown): AusruestungsRef {
   return { art: "gekauft", id: standardWaffe.id };
 }
 
+/** `null` bleibt `null`; alles andere Ungültige wird zum 0-Stand (Abbruch ohne Gutschrift). */
 function bereinigeEinsatz(roh: unknown): EinsatzStand | null {
-  if (!istObjekt(roh)) {
+  if (roh === null) {
     return null;
   }
+  const o = istObjekt(roh) ? roh : {};
   return {
-    etappe: ganzeZahl(roh.etappe, 1, 1),
-    einsatzSold: ganzeZahl(roh.einsatzSold, 0, 0),
-    gehalten: ganzeZahl(roh.gehalten, 0, 0),
+    etappe: ganzeZahl(o.etappe, 1, 1),
+    einsatzSold: ganzeZahl(o.einsatzSold, 0, 0),
+    gehalten: ganzeZahl(o.gehalten, 0, 0),
   };
 }
 
 /**
- * Rohdaten (z. B. aus JSON) → gültiger Fortschritt. `null`, wenn nicht
- * rettbar: kein Objekt, andere `formatVersion`, `sold` kein Zahlenwert ≥ 0
- * oder `einstellungen` fehlt. Sonst wird Einzelnes bereinigt.
+ * Rohdaten (z. B. aus JSON) → gültiger Fortschritt. `null`, wenn ein Feld
+ * fehlt oder den falschen Typ hat (alle acht Felder, `sold`/`rekord` Zahlen
+ * ≥ 0). Großzügig nur innen: Einstellungen geklemmt, Upgrades/Langwaffe/
+ * laufender Einsatz bereinigt.
  */
 export function migriere(roh: unknown): Fortschritt | null {
   if (!istObjekt(roh) || roh.formatVersion !== FORMAT_VERSION) {
     return null;
   }
+  const { sold, rekord } = roh;
+  const gueltigeZahl = (x: unknown): x is number =>
+    typeof x === "number" && Number.isFinite(x) && x >= 0;
+  if (!gueltigeZahl(sold) || !gueltigeZahl(rekord)) {
+    return null;
+  }
   if (
-    typeof roh.sold !== "number" ||
-    !Number.isFinite(roh.sold) ||
-    roh.sold < 0
+    !istObjekt(roh.upgrades) ||
+    !istObjekt(roh.ausruestung) ||
+    !Array.isArray(roh.lager) ||
+    !istObjekt(roh.einstellungen) ||
+    !("laufenderEinsatz" in roh)
   ) {
     return null;
   }
-  if (!istObjekt(roh.einstellungen)) {
-    return null;
-  }
-  const ausr = istObjekt(roh.ausruestung) ? roh.ausruestung : {};
   return {
     formatVersion: FORMAT_VERSION,
-    sold: Math.floor(roh.sold),
-    rekord: ganzeZahl(roh.rekord, 0, 0),
+    sold: Math.floor(sold),
+    rekord: Math.floor(rekord),
     upgrades: bereinigeUpgrades(roh.upgrades),
-    ausruestung: { langwaffe: bereinigeLangwaffe(ausr.langwaffe) },
+    ausruestung: { langwaffe: bereinigeLangwaffe(roh.ausruestung.langwaffe) },
     lager: [],
     einstellungen: normalisiereEinstellungen(roh.einstellungen),
     laufenderEinsatz: bereinigeEinsatz(roh.laufenderEinsatz),

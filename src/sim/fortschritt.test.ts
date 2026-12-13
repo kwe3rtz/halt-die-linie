@@ -8,6 +8,8 @@ import { sturmMp18, standardWaffe } from "../data/waffen";
 import {
   langwaffeDef,
   migriere,
+  mitEinstellungen,
+  mitLaufendemEinsatz,
   neuerFortschritt,
   normalisiereEinstellungen,
   verbucheAbbruch,
@@ -110,6 +112,52 @@ describe("fortschritt — migriere", () => {
     expect(migriere(ohne("einstellungen"))).toBeNull();
   });
 
+  it("migriere: fehlende oder falsch typisierte Felder ergeben null", () => {
+    const gut = JSON.parse(JSON.stringify(neuerFortschritt())) as Record<
+      string,
+      unknown
+    >;
+    for (const feld of [
+      "rekord",
+      "upgrades",
+      "ausruestung",
+      "lager",
+      "laufenderEinsatz",
+    ]) {
+      const kopie = { ...gut };
+      delete kopie[feld];
+      expect(migriere(kopie), `${feld} fehlt`).toBeNull();
+    }
+    expect(migriere({ ...gut, rekord: -1 })).toBeNull();
+    expect(migriere({ ...gut, rekord: "3" })).toBeNull();
+    expect(migriere({ ...gut, upgrades: "x" })).toBeNull();
+    expect(migriere({ ...gut, upgrades: null })).toBeNull();
+    expect(migriere({ ...gut, ausruestung: 5 })).toBeNull();
+    expect(migriere({ ...gut, ausruestung: null })).toBeNull();
+    expect(migriere({ ...gut, lager: {} })).toBeNull();
+    expect(migriere({ ...gut, lager: "x" })).toBeNull();
+  });
+
+  it("migriere: ungültiger laufenderEinsatz wird zum 0-Stand, Stufe 0 bleibt", () => {
+    const gut = JSON.parse(JSON.stringify(neuerFortschritt())) as Record<
+      string,
+      unknown
+    >;
+    const nullStand = { etappe: 1, einsatzSold: 0, gehalten: 0 };
+    expect(
+      migriere({ ...gut, laufenderEinsatz: "x" })?.laufenderEinsatz,
+    ).toEqual(nullStand);
+    expect(migriere({ ...gut, laufenderEinsatz: 7 })?.laufenderEinsatz).toEqual(
+      nullStand,
+    );
+    expect(
+      migriere({ ...gut, laufenderEinsatz: null })?.laufenderEinsatz,
+    ).toBeNull();
+    expect(migriere({ ...gut, upgrades: { x: 0 } })?.upgrades).toEqual({
+      x: 0,
+    });
+  });
+
   it("JSON-Rundreise von neuerFortschritt ist gleich", () => {
     const f = neuerFortschritt();
     expect(migriere(JSON.parse(JSON.stringify(f)))).toEqual(f);
@@ -139,6 +187,26 @@ describe("fortschritt — migriere", () => {
     expect(
       migriere({ ...roh, laufenderEinsatz: { etappe: "x" } })?.laufenderEinsatz,
     ).toEqual({ etappe: 1, einsatzSold: 0, gehalten: 0 });
+  });
+});
+
+describe("fortschritt — Zustandswechsel", () => {
+  it("mitLaufendemEinsatz setzt eine Kopie des Stands, f bleibt gleich", () => {
+    const f = neuerFortschritt();
+    const stand = { etappe: 2, einsatzSold: 5, gehalten: 1 };
+    const neu = mitLaufendemEinsatz(f, stand);
+    expect(neu.laufenderEinsatz).toEqual(stand);
+    expect(neu.laufenderEinsatz).not.toBe(stand);
+    expect(f.laufenderEinsatz).toBeNull();
+  });
+
+  it("mitEinstellungen ersetzt nur die Einstellungen", () => {
+    const f = mit({ sold: 7 });
+    const e: Einstellungen = { ...STANDARD_EINSTELLUNGEN, yUmkehren: true };
+    const neu = mitEinstellungen(f, e);
+    expect(neu.einstellungen).toEqual(e);
+    expect(neu.sold).toBe(7);
+    expect(f.einstellungen.yUmkehren).toBe(false);
   });
 });
 
