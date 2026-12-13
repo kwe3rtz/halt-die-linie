@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-09** · #44 · **Der Unterstand und der Spielstand.** Start im Unterstand
+  (Sold, Rekord, Ausrüstung, Einstellungen, „In den Graben“), Spielstand im
+  Browser mit Sicherung und Arbeitsspeicher-Rückfall, Heimkehr schreibt Sold
+  gut, Neuladen im Einsatz zählt als gefallen (halber Sold vom letzten Stopp,
+  genau einmal). Verdrahtung nach `src/app.ts`, Ablauf in `src/spielablauf.ts`.
 - **HL-08** · #43 · **Stopp-Bildschirm und Vorrücken.** Sold statt Nachschub
   (Grundsold 40 × 1,25^(n−1), Kill 1/2), Stopp-Bildschirm mit Atempause (+30 LP)
   und Rekord, Vorrücken durch den Verbindungsgraben mit 3–5 Nachzüglern, Abschnitt
