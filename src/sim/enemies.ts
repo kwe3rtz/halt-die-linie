@@ -957,7 +957,18 @@ export function updateEnemies(
       e.blick = { x: dx / dist, z: dz / dist };
     }
 
-    if (
+    // HL-25: Ein Toter mit Sinnen im Graben hängt beim Streifen oder Jagen
+    // öfter an Traversen und im Gedränge. Nach dem ersten Eingriff (Pfad neu)
+    // gibt er Fährte und Streif-Ziel auf und wählt neu, statt nach draußen
+    // versetzt oder entfernt zu werden.
+    if (sinne && e.stillstand >= FEST_ZEIT && e.festVersuche >= 1) {
+      e.stillstand = 0;
+      e.festVersuche = 0;
+      e.gedaechtnis = 0;
+      e.faehrte = null;
+      e.streifZiel = "";
+      e.ziel = "";
+    } else if (
       nav &&
       e.stillstand >= FEST_ZEIT &&
       !loeseFest(e, world, playerPos, nav)

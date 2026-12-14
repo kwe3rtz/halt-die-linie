@@ -716,7 +716,10 @@ export function createSim(
           },
           neuesStreifZiel: (e) => {
             const hier = naechsterNavKnoten(navGraph, e.pos);
-            const andere = grabenKnoten.filter((id) => id !== hier);
+            // Weder der nächste noch der gerade erreichte Knoten.
+            const andere = grabenKnoten.filter(
+              (id) => id !== hier && id !== e.ziel,
+            );
             return andere[streifRng.int(0, andere.length - 1)] ?? hier;
           },
         }
@@ -797,6 +800,7 @@ export function createSim(
       return;
     }
     vorruecken(einsatzState, einsatzRng);
+    trupp.rest = 0; // HL-25: kein Trupp aus der alten Etappe
     // Die Leichen der Etappe verschwinden mit dem Wechsel des Abschnitts.
     enemies = [];
     wellenGegner.clear();
