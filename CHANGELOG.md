@@ -6,6 +6,10 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-27a** · #64 · **Jeder Tote hat sein Wesen.** Gewürfelt beim Spawn:
+  Aggression 0,7–1,4 (Gedächtnis 3,5–7 s, Jagdtempo −7,5 % bis +10 %),
+  Sinne 0,8–1,25 auf Sicht und Gehör, 8 % mit feiner Nase (30 m, auch durch
+  Wände). Eigener Zufallsstrom, Rechenmodell unverändert.
 - **HL-25** · #60 · **Die Toten jagen.** Tote im Graben jagen nur, solange
   sie den Spieler sehen (18 m, 140°), hören oder riechen (2,5 m), suchen 5 s
   an der letzten Stelle und streifen dann. Schüsse locken an (M98 40 m, P08
