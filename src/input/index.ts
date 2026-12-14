@@ -4,7 +4,7 @@
 // Der Kommando-Typ ist Teil der öffentlichen Sim-Schnittstelle (die goldene
 // Regel: die Sim bekommt alles übergeben) und lebt daher in `src/sim`. Dieser
 // Layer erzeugt nur Werte, die diesem Vertrag entsprechen.
-import type { InputCommand } from "../sim";
+import type { Hand, InputCommand, Wechsel } from "../sim";
 
 export type { InputCommand } from "../sim";
 
@@ -19,7 +19,10 @@ export type InputAction =
   | "ability"
   | "jump"
   | "reload"
-  | "nahkampf";
+  | "nahkampf"
+  | "waffe1"
+  | "waffe2"
+  | "waffe3";
 
 /** Aktion → `KeyboardEvent.code`. Datengetrieben, zur Laufzeit umbelegbar. */
 export type KeyBindings = Record<InputAction, string>;
@@ -36,7 +39,25 @@ export const defaultBindings: KeyBindings = {
   reload: "KeyR",
   // Spatenschlag (HL-04), zusätzlich zur rechten Maustaste.
   nahkampf: "KeyV",
+  // Waffenwechsel (HL-12): Langwaffe, Nebenwaffe, Nahkampf.
+  waffe1: "Digit1",
+  waffe2: "Digit2",
+  waffe3: "Digit3",
 };
+
+/** Zifferntasten in Vorrang-Reihenfolge: bei mehreren gewinnt die kleinste. */
+const WAFFEN_TASTEN: ReadonlyArray<[InputAction, Hand]> = [
+  ["waffe1", "langwaffe"],
+  ["waffe2", "nebenwaffe"],
+  ["waffe3", "nahkampf"],
+];
+
+/**
+ * Sperre nach einem Radschritt, ms (HL-12). Ein Trackpad-Schwung oder ein frei
+ * drehendes Rad schickt 0,3 bis 1,5 s lang Ereignisse; ohne Sperre würde die
+ * Hand dabei mehrfach wechseln. Deltas in der Sperre werden verworfen.
+ */
+const RAD_SPERRE_MS = 180;
 
 /**
  * Maustasten sind fest verdrahtet (nicht per `code` umbelegbar):
@@ -58,8 +79,9 @@ export interface Input {
   setBlick(faktor: number, yUmkehren: boolean): void;
   /**
    * Verwirft die „seit dem letzten poll() gedrückt“-Merker (Tasten, Maus) und
-   * die aufgelaufenen Maus-Deltas (HL-08). Beim Fortsetzen nach Pause oder
-   * Bildschirm: Was dort gedrückt wurde, soll im Spiel nicht nachwirken.
+   * die aufgelaufenen Maus-Deltas und Radschritte (HL-08, HL-12). Beim
+   * Fortsetzen nach Pause oder Bildschirm: Was dort gedrückt wurde, soll im
+   * Spiel nicht nachwirken.
    * Gehaltene Tasten bleiben gedrückt.
    */
   verwerfeMerker(): void;
@@ -95,6 +117,10 @@ export function createInput(target: HTMLElement): Input {
   const seitPollTasten = new Set<string>();
   let lookDx = 0;
   let lookDy = 0;
+  // Summe der Raddeltas seit dem letzten poll() (HL-12), nur mit Pointer-Lock.
+  let radSumme = 0;
+  // Bis zu diesem `performance.now()` verwirft das Rad Deltas (RAD_SPERRE_MS).
+  let radSperreBis = -Infinity;
   let blickFaktor = 1;
   let blickYUmkehren = false;
 
@@ -113,6 +139,7 @@ export function createInput(target: HTMLElement): Input {
     pressedMouseButtons.clear();
     seitPollGedrueckt.clear();
     seitPollTasten.clear();
+    radSumme = 0;
   };
 
   // #34: Maustasten kommen über Pointer-Ereignisse und werden allein aus der
@@ -163,11 +190,20 @@ export function createInput(target: HTMLElement): Input {
       void Promise.resolve(target.requestPointerLock()).catch(() => undefined);
     }
   };
+  const onWheel = (event: WheelEvent) => {
+    // Über dem Canvas scrollt die Seite nie (Listener mit `passive: false`).
+    event.preventDefault();
+    // Ohne Pointer-Lock (Unterstand, Pause) wechselt das Rad nichts (HL-12).
+    if (isLocked() && performance.now() >= radSperreBis) {
+      radSumme += event.deltaY;
+    }
+  };
   const onPointerLockChange = () => {
     if (!isLocked()) {
       // Lock verloren: aufgelaufene Deltas verwerfen, Buttons zurücksetzen.
       lookDx = 0;
       lookDy = 0;
+      radSumme = 0;
       pressedMouseButtons.clear();
       seitPollGedrueckt.clear();
     }
@@ -182,6 +218,7 @@ export function createInput(target: HTMLElement): Input {
   target.addEventListener("contextmenu", onContextMenu);
   target.addEventListener("pointermove", onPointerMove);
   target.addEventListener("click", onClick);
+  target.addEventListener("wheel", onWheel, { passive: false });
   target.ownerDocument.addEventListener(
     "pointerlockchange",
     onPointerLockChange,
@@ -191,6 +228,22 @@ export function createInput(target: HTMLElement): Input {
     const neg = pressedKeys.has(bindings[negative]) ? 1 : 0;
     const pos = pressedKeys.has(bindings[positive]) ? 1 : 0;
     return pos - neg;
+  };
+
+  // Wechselwunsch (HL-12): Zifferntasten gehen vor dem Rad. Die Ziffern zählen
+  // nur als Druck seit dem letzten poll() — gehalten wechselt nichts nach.
+  // Das Rad macht höchstens einen Schritt in Richtung der Summe.
+  const wechselWunsch = (): Wechsel | null => {
+    for (const [aktion, hand] of WAFFEN_TASTEN) {
+      if (seitPollTasten.has(bindings[aktion])) {
+        return hand;
+      }
+    }
+    if (radSumme !== 0) {
+      radSperreBis = performance.now() + RAD_SPERRE_MS;
+      return radSumme > 0 ? "weiter" : "zurueck";
+    }
+    return null;
   };
 
   return {
@@ -221,9 +274,11 @@ export function createInput(target: HTMLElement): Input {
             pressedKeys.has(bindings.nahkampf) ||
             seitPollTasten.has(bindings.nahkampf),
         },
+        wechsel: wechselWunsch(),
       };
       lookDx = 0;
       lookDy = 0;
+      radSumme = 0;
       seitPollGedrueckt.clear();
       seitPollTasten.clear();
       return command;
@@ -234,6 +289,7 @@ export function createInput(target: HTMLElement): Input {
     verwerfeMerker: () => {
       lookDx = 0;
       lookDy = 0;
+      radSumme = 0;
       seitPollGedrueckt.clear();
       seitPollTasten.clear();
     },
@@ -250,6 +306,7 @@ export function createInput(target: HTMLElement): Input {
       target.removeEventListener("contextmenu", onContextMenu);
       target.removeEventListener("pointermove", onPointerMove);
       target.removeEventListener("click", onClick);
+      target.removeEventListener("wheel", onWheel);
       target.ownerDocument.removeEventListener(
         "pointerlockchange",
         onPointerLockChange,
@@ -258,6 +315,7 @@ export function createInput(target: HTMLElement): Input {
       pressedMouseButtons.clear();
       seitPollGedrueckt.clear();
       seitPollTasten.clear();
+      radSumme = 0;
     },
   };
 }

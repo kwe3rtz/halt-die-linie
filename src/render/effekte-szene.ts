@@ -25,6 +25,7 @@ import {
   MUENDUNGSLICHT_FARBE,
   MUENDUNGSLICHT_INTENSITAET,
   MUENDUNGSLICHT_REICHWEITE,
+  muendungFuer,
   muendungslicht,
   SPLITTER_ANZAHL,
   SPLITTER_MS,
@@ -89,6 +90,8 @@ export function erzeugeSchussEffekt(
 
   let tracer: LinesMesh | null = null;
   let letzterSchuss = -Infinity;
+  // Mündungslicht je Waffe (HL-12): die P08 blitzt kleiner.
+  let muendung = 1;
   let stoesse: AktiverStoss[] = [];
   let klettern: KletterZustand = KLETTERN_RUHE;
 
@@ -100,6 +103,8 @@ export function erzeugeSchussEffekt(
   return {
     ausloesen(schuss, now) {
       letzterSchuss = now;
+      muendung = muendungFuer(schuss.waffe);
+      licht.range = MUENDUNGSLICHT_REICHWEITE * muendung;
       // Je Schuss ein eigener Stoß aus den Werten der Waffe; Zufall nur im
       // Client (Darstellung), die Sim bleibt deterministisch.
       const gefuehl = rueckstossFuer(schuss.waffe);
@@ -142,7 +147,8 @@ export function erzeugeSchussEffekt(
     },
     aktualisieren(now) {
       const alter = now - letzterSchuss;
-      licht.intensity = MUENDUNGSLICHT_INTENSITAET * muendungslicht(alter);
+      licht.intensity =
+        MUENDUNGSLICHT_INTENSITAET * muendung * muendungslicht(alter);
       if (alter > BLITZ_MS) {
         blitz.isVisible = false;
         tracerWeg();

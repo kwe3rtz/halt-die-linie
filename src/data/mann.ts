@@ -7,6 +7,7 @@ import {
   grabendolch,
   grabenspaten,
   langgewehrM98,
+  nahkampfwaffen,
   pistoleP08,
   schusswaffen,
   sturmMp18,
@@ -49,6 +50,23 @@ export const stahlhelm: KopfDef = {
 /** Die vier Ausrüstungsplätze (§9). */
 export type Platz = "langwaffe" | "nebenwaffe" | "nahkampf" | "kopf";
 
+/**
+ * Was der Mann in der Hand halten kann (HL-12): jeder Platz außer dem Kopf.
+ * Reihenfolge Lang → Neben → Nahkampf (Tasten 1/2/3).
+ */
+export type Hand = Exclude<Platz, "kopf">;
+
+/**
+ * So lange dauert das Ziehen nach einem Wechsel, s (HL-12, [C]; §8 „P08
+ * schnell ziehen“). Kein eigener Zustand: Die Sim setzt den Cooldown der
+ * gezogenen Waffe auf mindestens diesen Wert.
+ */
+export const ZIEHEN_S: Readonly<Record<Hand, number>> = {
+  langwaffe: 0.6,
+  nebenwaffe: 0.3,
+  nahkampf: 0.3,
+};
+
 /** Die Defs, die in einen Platz dürfen (eine Liste je Platz). */
 export interface PlatzDefs {
   langwaffe: readonly WeaponDef[];
@@ -61,7 +79,7 @@ export interface PlatzDefs {
 export const PLATZ_DEFS: Readonly<PlatzDefs> = {
   langwaffe: schusswaffen,
   nebenwaffe: [pistoleP08],
-  nahkampf: [grabenspaten, grabendolch],
+  nahkampf: nahkampfwaffen,
   kopf: [stahlhelm],
 };
 

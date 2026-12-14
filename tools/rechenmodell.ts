@@ -10,7 +10,7 @@ import {
   tiefsteHaltbareEtappe,
 } from "../src/sim/rechenmodell";
 import { startAusruestung } from "../src/sim/fortschritt";
-import { kampfwerte, vollausbau } from "../src/sim/upgrades";
+import { kampfwerte, traegtGekauftes, vollausbau } from "../src/sim/upgrades";
 
 const arg = process.argv[2];
 const koennen =
@@ -69,19 +69,19 @@ const m98 = {
   ...startAusruestung(),
   langwaffe: { art: "gekauft" as const, id: langgewehrM98.id },
 };
+// Wie der Referenzspieler: Er trägt, was er kauft.
+const uSchuetze = { ...voll, grabendolch: 0, nahkampfdrill: 0 };
+const uGraben = { ...voll, spitzgeschoss: 0, ladedrill: 0 };
 const spielweisen = [
   [
     "Schütze",
-    kampfwerte(
-      { upgrades: { ...voll, grabendolch: 0, nahkampfdrill: 0 } },
-      m98,
-    ),
+    kampfwerte({ upgrades: uSchuetze }, traegtGekauftes(uSchuetze, m98)),
   ],
   [
     "Grabenkämpfer",
     kampfwerte(
-      { upgrades: { ...voll, spitzgeschoss: 0, ladedrill: 0 } },
-      { ...startAusruestung(), langwaffe: null },
+      { upgrades: uGraben },
+      traegtGekauftes(uGraben, { ...startAusruestung(), langwaffe: null }),
     ),
   ],
 ] as const;

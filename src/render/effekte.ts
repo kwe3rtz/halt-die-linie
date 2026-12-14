@@ -4,7 +4,7 @@
 // und nach dem Verlauf liefern alle Funktionen ihren Ruhewert.
 // Die Babylon-Seite (Licht, Splitter) liegt in `effekte-szene.ts`.
 import type { RueckstossGefuehl } from "../data/schema";
-import { langgewehrM98, schusswaffen } from "../data/waffen";
+import { alleSchusswaffen, langgewehrM98, pistoleP08 } from "../data/waffen";
 import type { Vec3 } from "../sim/math";
 
 /** 0..1 auf [0, 1] begrenzt. */
@@ -21,6 +21,18 @@ export const MUENDUNGSLICHT_INTENSITAET = 1.6;
 export const MUENDUNGSLICHT_REICHWEITE = 12;
 /** Warmes Pulverlicht, etwas gelber als die Laternen. */
 export const MUENDUNGSLICHT_FARBE = [1, 0.78, 0.45] as const;
+
+const GEFUEHL_JE_WAFFE = new Map(
+  alleSchusswaffen.map((w) => [w.id, w.gefuehl]),
+);
+
+/**
+ * Faktor auf Intensität und Reichweite des Mündungslichts je Waffe (HL-12):
+ * `gefuehl.muendung`, Standard und unbekannte Waffe 1.
+ */
+export function muendungFuer(waffeId: string): number {
+  return GEFUEHL_JE_WAFFE.get(waffeId)?.muendung ?? 1;
+}
 
 /** Intensität 0..1: voll beim Schuss, linear auf 0 bei `MUENDUNGSLICHT_MS`. */
 export function muendungslicht(alterMs: number): number {
@@ -51,13 +63,15 @@ export function stossVerlauf(alterMs: number, dauerMs: number): number {
   return rest * rest;
 }
 
-const RUECKSTOSS_JE_WAFFE: ReadonlyMap<string, RueckstossGefuehl> = new Map(
-  schusswaffen.map((w) => [w.id, w.gefuehl.rueckstoss]),
-);
-
-/** Rückstoß-Werte zur Waffen-Id eines `schuss`; unbekannt → die des M98. */
+/**
+ * Rückstoß-Werte zur Waffen-Id eines `schuss` (Langwaffen und P08, HL-12);
+ * unbekannt → die des M98.
+ */
 export function rueckstossFuer(waffeId: string): RueckstossGefuehl {
-  return RUECKSTOSS_JE_WAFFE.get(waffeId) ?? langgewehrM98.gefuehl.rueckstoss;
+  return (
+    GEFUEHL_JE_WAFFE.get(waffeId)?.rueckstoss ??
+    langgewehrM98.gefuehl.rueckstoss
+  );
 }
 
 /** Ein laufender Kamerastoß (einer je Schuss). */
@@ -194,6 +208,65 @@ export function spatenSchwung(alterMs: number): number {
     return Math.sin((Math.PI / 2) * (u / SCHWUNG_SPITZE_ANTEIL));
   }
   const r = (u - SCHWUNG_SPITZE_ANTEIL) / (1 - SCHWUNG_SPITZE_ANTEIL);
+  return Math.max(0, Math.cos((Math.PI / 2) * r));
+}
+
+// --- Viewmodel je Waffe, Ziehen, Dolch (HL-12) ------------------------------
+
+/** Maße der Viewmodel-Box (Kamera-Raum, m) und ihr Platz vor der Kamera. */
+export interface ViewmodelMass {
+  breite: number;
+  hoehe: number;
+  tiefe: number;
+  x: number;
+  z: number;
+}
+
+/** Langwaffen (M98, MP 18): wie bisher eine lange, schmale Box. */
+const VIEWMODEL_LANG: ViewmodelMass = {
+  breite: 0.035,
+  hoehe: 0.045,
+  tiefe: 0.34,
+  x: 0.17,
+  z: 0.95,
+};
+const VIEWMODEL_JE_WAFFE: ReadonlyMap<string, ViewmodelMass> = new Map([
+  [pistoleP08.id, { breite: 0.03, hoehe: 0.06, tiefe: 0.16, x: 0.15, z: 0.6 }],
+]);
+
+/** Viewmodel-Maße zur Def-Id der Schusswaffe in der Hand; unbekannt → M98. */
+export function viewmodelMass(defId: string): ViewmodelMass {
+  return VIEWMODEL_JE_WAFFE.get(defId) ?? VIEWMODEL_LANG;
+}
+
+/**
+ * Versatz nach unten beim Ziehen 1 → 0 über `dauerMs` (das Viewmodel taucht
+ * von unten auf, quadratisches Ease-out). Die Dauer ist die echte Ziehzeit der
+ * Hand (`ZIEHEN_S`), damit die Waffe sichtbar bereit ist, wenn die Sim feuert.
+ * Beim Wechsel selbst (alterMs 0) ist der Versatz 1, davor und danach 0.
+ */
+export function ziehenVersatz(alterMs: number, dauerMs: number): number {
+  if (alterMs < 0 || alterMs >= dauerMs) {
+    return 0;
+  }
+  const rest = 1 - alterMs / dauerMs;
+  return rest * rest;
+}
+
+export const DOLCH_STICH_MS = 160;
+/** Spitze des Stichs als Anteil: schnell vor, etwas langsamer zurück. */
+const STICH_SPITZE_ANTEIL = 0.35;
+
+/** Dolchstich nach vorn 0..1..0 über `DOLCH_STICH_MS` (wie `spatenSchwung`). */
+export function dolchStich(alterMs: number): number {
+  if (alterMs <= 0 || alterMs >= DOLCH_STICH_MS) {
+    return 0;
+  }
+  const u = alterMs / DOLCH_STICH_MS;
+  if (u < STICH_SPITZE_ANTEIL) {
+    return Math.sin((Math.PI / 2) * (u / STICH_SPITZE_ANTEIL));
+  }
+  const r = (u - STICH_SPITZE_ANTEIL) / (1 - STICH_SPITZE_ANTEIL);
   return Math.max(0, Math.cos((Math.PI / 2) * r));
 }
 

@@ -9,6 +9,7 @@
 // Platzhalter-Töne (Oszillatoren), stummschaltbar (Taste `T`), Default leise.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
+import { grabendolch, pistoleP08 } from "../data/waffen";
 import type { SimEreignis } from "../sim";
 
 /** Relativer Peilwinkel Spieler→Ziel, [-π, π]. 0 = geradeaus, + = rechts. */
@@ -39,7 +40,8 @@ export type KlangId =
   | "schwung"
   | "wucht"
   | "einbruch"
-  | "sandsack";
+  | "sandsack"
+  | "ziehen";
 
 /**
  * Ordnet ein Sim-Ereignis einem Klang zu (rein). `kill` → null: der Treffer-Ton
@@ -65,22 +67,29 @@ export function klangFuer(
       return { klang: "pfiff" };
     case "kill":
       return null;
+    // Waffenwechsel (HL-12): kurzer Metallklick beim Ziehen.
+    case "ziehen":
+      return { klang: "ziehen", waffe: e.waffe };
     // Brüstung (HL-06): ein Segment bricht ein, eine Lage Sandsäcke liegt.
     case "segmentOffen":
       return { klang: "einbruch" };
     case "segmentGeflickt":
       return { klang: "sandsack" };
     // Spaten (HL-04): jeder Schlag rauscht durch die Luft, ein überlebender
-    // Gegner bekommt den dumpfen Wucht-Ton dazu.
+    // Gegner bekommt den dumpfen Wucht-Ton dazu. Der Dolch (HL-12) zischt
+    // kürzer und heller, deshalb trägt der Schwung die Waffe mit.
     case "schlag":
-      return { klang: "schwung" };
+      return { klang: "schwung", waffe: e.waffe };
     case "wucht":
       return { klang: "wucht" };
   }
 }
 
-/** Schuss-Klangwerte je Waffe: M98 lauter/tiefer, MP 18 kürzer/heller. */
-interface SchussKlang {
+/**
+ * Schuss-Klangwerte je Waffe: M98 lauter/tiefer, MP 18 kürzer/heller, P08
+ * (HL-12) noch kürzer, heller und leiser.
+ */
+export interface SchussKlang {
   rauschDauer: number;
   rauschFreq: number;
   rauschGain: number;
@@ -106,7 +115,20 @@ const SCHUSS_KLANG: Record<string, SchussKlang> = {
     knallDauer: 0.07,
     knallGain: 0.17,
   },
+  [pistoleP08.id]: {
+    rauschDauer: 0.04,
+    rauschFreq: 3800,
+    rauschGain: 0.14,
+    knallFreq: 210,
+    knallDauer: 0.06,
+    knallGain: 0.14,
+  },
 };
+
+/** Schuss-Klangwerte zur Waffen-Id; unbekannt → M98. */
+export function schussKlangFuer(waffe: string): SchussKlang {
+  return SCHUSS_KLANG[waffe] ?? SCHUSS_M98;
+}
 
 /** Höchstens so viele Klänge je Frame (Dauerfeuer, Mehrfachticks). */
 const MAX_KLAENGE_PRO_FRAME = 8;
@@ -343,7 +365,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
   ): void => {
     switch (klang) {
       case "schuss": {
-        const k = SCHUSS_KLANG[waffe ?? ""] ?? SCHUSS_M98;
+        const k = schussKlangFuer(waffe ?? "");
         rauschen(ac, "bandpass", k.rauschFreq, k.rauschDauer, k.rauschGain);
         schlag(ac, k.knallFreq, k.knallDauer, k.knallGain);
         break;
@@ -373,8 +395,17 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         signalhorn(0);
         break;
       case "schwung":
-        // Spaten zischt durch die Luft: Rauschen, hell → dunkel.
-        rauschSweep(ac, 2600, 700, 0.18, 0.14);
+        if (waffe === grabendolch.id) {
+          // Dolch (HL-12): kurzer, heller Zischer.
+          rauschSweep(ac, 4200, 1600, 0.09, 0.1);
+        } else {
+          // Spaten zischt durch die Luft: Rauschen, hell → dunkel.
+          rauschSweep(ac, 2600, 700, 0.18, 0.14);
+        }
+        break;
+      case "ziehen":
+        // Waffe gezogen (HL-12): ein kurzer, heller Metallklick.
+        rauschen(ac, "highpass", 3800, 0.035, 0.13);
         break;
       case "wucht":
         // Dumpfer, tiefer Aufprall: tiefer Sinus plus gedämpftes Rauschen.

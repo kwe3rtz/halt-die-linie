@@ -24,6 +24,11 @@ const sampleData: DebugData = {
       reloading: false,
     },
     ausdauer: { anteil: 1, erschoepft: false },
+    hand: "langwaffe",
+    haende: [
+      { hand: "langwaffe", defId: "langgewehr-m98" },
+      { hand: "nahkampf", defId: "grabenspaten" },
+    ],
   },
   command: {
     move: { x: 0, y: 1 },

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDebugOverlay } from "./debug";
-import { createHud, type Hud, type HudData } from "./hud";
+import { createHud, haendeZeile, type Hud, type HudData } from "./hud";
 import type { SimEreignis } from "../sim";
 
 const base: HudData = {
@@ -462,26 +462,94 @@ describe("hud", () => {
     expect(panel?.hidden).toBe(true);
   });
 
-  it("hud ohne Waffe verbirgt die Munition", () => {
+  it("hud zeigt die hände, ohne schusswaffe keine munition", () => {
     hud.update({
       ...base,
       weapon: null,
-      nahkampf: "Grabenspaten",
+      haende: haendeZeile({
+        hand: "nahkampf",
+        haende: [{ hand: "nahkampf", defId: "grabenspaten" }],
+      }),
       depotInReichweite: null,
     });
     expect(q(".hdl-hud__ammo")?.hidden).toBe(true);
-    expect(q(".hdl-hud__nahkampf")?.hidden).toBe(false);
-    expect(q(".hdl-hud__nahkampf")?.textContent).toBe("Grabenspaten");
+    const zeile = q(".hdl-hud__haende");
+    expect(zeile?.hidden).toBe(false);
+    const aktiv = q(".hdl-hud__hand--aktiv");
+    expect(aktiv?.textContent).toBe("3 Grabenspaten");
+    expect(zeile?.querySelectorAll(".hdl-hud__hand")).toHaveLength(1);
 
-    // Mit Waffe wieder da, der Nahkampf-Hinweis weg.
-    hud.update({ ...base, nahkampf: "Grabenspaten" });
+    // Mit Waffe wieder da; Hände-Zeile mit drei Einträgen, P08 aktiv.
+    hud.update({
+      ...base,
+      haende: haendeZeile({
+        hand: "nebenwaffe",
+        haende: [
+          { hand: "langwaffe", defId: "langgewehr-m98" },
+          { hand: "nebenwaffe", defId: "pistole-p08" },
+          { hand: "nahkampf", defId: "grabenspaten" },
+        ],
+      }),
+    });
     expect(q(".hdl-hud__ammo")?.hidden).toBe(false);
     expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 / 45");
-    expect(q(".hdl-hud__nahkampf")?.hidden).toBe(true);
+    expect(
+      [...(zeile?.querySelectorAll(".hdl-hud__hand") ?? [])].map(
+        (n) => n.textContent,
+      ),
+    ).toEqual(["1 Langgewehr M98", "2 Pistole P08", "3 Grabenspaten"]);
+    expect(q(".hdl-hud__hand--aktiv")?.textContent).toBe("2 Pistole P08");
+    expect(zeile?.querySelectorAll(".hdl-hud__hand--aktiv")).toHaveLength(1);
+
+    // Ohne Hände-Daten keine Zeile.
+    hud.update(base);
+    expect(q(".hdl-hud__haende")?.hidden).toBe(true);
+  });
+
+  it("depot-hinweis auch mit nahkampf in der hand", () => {
+    hud.update({ ...base, weapon: null, depotInReichweite: "front" });
+    expect(q(".hdl-hud__ammo")?.hidden).toBe(true);
+    const depot = q(".hdl-hud__depot");
+    expect(depot?.hidden).toBe(false);
+    expect(depot?.textContent).toContain("front");
+    // Eigenes Element, nicht mehr im Munitions-Panel.
+    expect(q(".hdl-hud__ammo")?.contains(depot ?? null)).toBe(false);
   });
 
   it("dispose entfernt den Knoten", () => {
     hud.dispose();
     expect(root()).toBeNull();
+  });
+});
+
+describe("haendeZeile", () => {
+  it("taste fest je hand, name über waffenName, aktiv die hand", () => {
+    expect(
+      haendeZeile({
+        hand: "nebenwaffe",
+        haende: [
+          { hand: "langwaffe", defId: "langgewehr-m98" },
+          { hand: "nebenwaffe", defId: "pistole-p08" },
+          { hand: "nahkampf", defId: "grabenspaten" },
+        ],
+      }),
+    ).toEqual([
+      { taste: "1", name: "Langgewehr M98", aktiv: false },
+      { taste: "2", name: "Pistole P08", aktiv: true },
+      { taste: "3", name: "Grabenspaten", aktiv: false },
+    ]);
+    // Ohne Langwaffe: Taste bleibt fest.
+    expect(
+      haendeZeile({
+        hand: "nebenwaffe",
+        haende: [
+          { hand: "nebenwaffe", defId: "pistole-p08" },
+          { hand: "nahkampf", defId: "grabendolch" },
+        ],
+      }),
+    ).toEqual([
+      { taste: "2", name: "Pistole P08", aktiv: true },
+      { taste: "3", name: "Grabendolch", aktiv: false },
+    ]);
   });
 });

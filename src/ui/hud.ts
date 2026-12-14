@@ -1,9 +1,33 @@
 // Minimales HUD: reines DOM + CSS über dem Canvas (kein Babylon-GUI), getrennt
 // vom F3-Debug-Overlay. Bekommt den Sim-State pro Frame übergeben (`update`),
 // pollt nichts selbst. Sichtbar auch bei aktivem Pointer-Lock. HL-11:
-// Ausdauer-Balken unter den LP; ohne Langwaffe keine Munitionsanzeige, dafür
-// der Nahkampf.
+// Ausdauer-Balken unter den LP. HL-12: Hände-Zeile („1 Langgewehr M98 ·
+// 2 Pistole P08 · 3 Grabenspaten“, die Hand hervorgehoben) über der Munition;
+// ohne Schusswaffe in der Hand keine Munitionsanzeige. Der Depot-Hinweis steht
+// für sich, damit er auch mit dem Nahkampf in der Hand erscheint.
+import type { Hand } from "../data/mann";
+import { waffenName } from "../data/waffen";
 import type { SimEreignis, SimState } from "../sim";
+
+type HandEintrag = { taste: "1" | "2" | "3"; name: string; aktiv: boolean };
+
+/** Feste Taste je Hand (HL-12): die Ziffer bleibt, auch wenn ein Platz leer ist. */
+const TASTE: Readonly<Record<Hand, HandEintrag["taste"]>> = {
+  langwaffe: "1",
+  nebenwaffe: "2",
+  nahkampf: "3",
+};
+
+/** Die belegten Hände fürs HUD, in der Reihenfolge der Sim (Lang → Neben → Nahkampf). */
+export function haendeZeile(
+  p: Pick<SimState["player"], "hand" | "haende">,
+): HandEintrag[] {
+  return p.haende.map((h) => ({
+    taste: TASTE[h.hand],
+    name: waffenName(h.defId),
+    aktiv: h.hand === p.hand,
+  }));
+}
 
 export interface HudData {
   hp: number;
@@ -11,12 +35,12 @@ export interface HudData {
   tot: boolean;
   /** Seit HL-05 immer 0 (kein Respawn); bleibt für die Schnittstelle. */
   respawnRest: number;
-  /** `null` = ohne Langwaffe (HL-11): Munitions-Panel verborgen. */
+  /** Schusswaffe in der Hand; `null` (Nahkampf in der Hand): Munitions-Panel verborgen. */
   weapon: { imLauf: number; reserve: number; reloading: boolean } | null;
   /** Ausdauer (HL-11): Balken unter den LP; erschöpft = gedimmt. Fehlt: kein Balken. */
   ausdauer?: { anteil: number; erschoepft: boolean };
-  /** Name des Nahkampfs; ohne Langwaffe an der Stelle der Munition. Optional. */
-  nahkampf?: string;
+  /** Belegte Hände (HL-12, `haendeZeile`). Fehlt/leer: keine Zeile. */
+  haende?: readonly HandEintrag[];
   wave: SimState["wave"];
   /** Sold des Einsatzes (HL-08, design.md §14). */
   sold: number;
@@ -65,14 +89,28 @@ const CSS = `
   border-radius: 4px;
 }
 .hdl-hud__hp { left: 14px; bottom: 14px; width: 190px; }
-.hdl-hud__ammo { right: 14px; bottom: 14px; text-align: right; min-width: 96px; }
+.hdl-hud__ammo { text-align: right; min-width: 96px; }
 .hdl-hud__wave { left: 50%; top: 12px; transform: translateX(-50%); text-align: center; min-width: 180px; }
 .hdl-hud__row { display: flex; justify-content: space-between; gap: 12px; }
 .hdl-hud__ausdauer { height: 4px; margin-top: 4px; }
 .hdl-hud__ausdauer > span { background: #c9d6a8; }
 .hdl-hud__ausdauer--leer > span { background: #8a8f80; }
 .hdl-hud__ausdauer--leer { opacity: 0.5; }
-.hdl-hud__nahkampf { right: 14px; bottom: 14px; text-align: right; min-width: 96px; font-size: 15px; }
+/* Unten rechts gestapelt: Depot-Hinweis, Hände-Zeile, Munition (unten). */
+.hdl-hud__unten-rechts {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.hdl-hud__unten-rechts > .hdl-hud__panel { position: static; }
+.hdl-hud__unten-rechts > [hidden] { display: none; }
+.hdl-hud__haende { display: flex; gap: 10px; font-size: 12px; }
+.hdl-hud__hand { opacity: 0.55; }
+.hdl-hud__hand--aktiv { opacity: 1; color: #e6c66a; font-weight: 600; }
 .hdl-hud__ammo-count { font-size: 20px; font-variant-numeric: tabular-nums; }
 .hdl-hud__reload { color: #e6c66a; font-size: 12px; }
 .hdl-hud__depot { color: #b8dc8c; font-size: 12px; font-weight: 600; }
@@ -229,13 +267,20 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const ammoReload = el("div", "hdl-hud__reload");
   ammoReload.textContent = "Nachladen…";
   ammoReload.hidden = true;
-  const ammoDepot = el("div", "hdl-hud__depot");
-  ammoDepot.hidden = true;
-  ammoPanel.append(ammoCount, ammoReload, ammoDepot);
+  ammoPanel.append(ammoCount, ammoReload);
 
-  // Ohne Langwaffe (HL-11): an der Stelle der Munition nur der Nahkampf.
-  const nahkampfPanel = el("div", "hdl-hud__panel hdl-hud__nahkampf");
-  nahkampfPanel.hidden = true;
+  // Hände-Zeile (HL-12) direkt über der Munition; Einträge je Update neu
+  // (höchstens drei).
+  const haendePanel = el("div", "hdl-hud__panel hdl-hud__haende");
+  haendePanel.hidden = true;
+  let haendeSchluessel = "";
+
+  // Depot-Hinweis (AP5-02) als eigenes Element: auch mit Nahkampf in der Hand.
+  const depotHinweis = el("div", "hdl-hud__panel hdl-hud__depot");
+  depotHinweis.hidden = true;
+
+  const untenRechts = el("div", "hdl-hud__unten-rechts");
+  untenRechts.append(depotHinweis, haendePanel, ammoPanel);
 
   // Welle + Sold
   const wavePanel = el("div", "hdl-hud__panel hdl-hud__wave");
@@ -287,8 +332,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
 
   root.append(
     hpPanel,
-    ammoPanel,
-    nahkampfPanel,
+    untenRechts,
     wavePanel,
     bruestungPanel,
     flickenPanel,
@@ -343,6 +387,28 @@ export function createHud(parent: HTMLElement = document.body): Hud {
     });
   };
 
+  const zeigeHaende = (haende: readonly HandEintrag[]): void => {
+    haendePanel.hidden = haende.length === 0;
+    // Nur bei Änderung neu bauen (das HUD läuft je Frame).
+    const schluessel = haende
+      .map((h) => `${h.taste}:${h.name}:${h.aktiv ? 1 : 0}`)
+      .join("|");
+    if (schluessel === haendeSchluessel) {
+      return;
+    }
+    haendeSchluessel = schluessel;
+    haendePanel.replaceChildren(
+      ...haende.map((h) => {
+        const n = el(
+          "span",
+          h.aktiv ? "hdl-hud__hand hdl-hud__hand--aktiv" : "hdl-hud__hand",
+        );
+        n.textContent = `${h.taste} ${h.name}`;
+        return n;
+      }),
+    );
+  };
+
   const zeigeFlicken = (flicken: HudData["flicken"]): void => {
     const f = flicken ?? null;
     flickenPanel.hidden = f === null;
@@ -373,17 +439,15 @@ export function createHud(parent: HTMLElement = document.body): Hud {
 
       const waffe = data.weapon;
       ammoPanel.hidden = waffe === null;
-      const nahkampf = waffe === null ? (data.nahkampf ?? "") : "";
-      nahkampfPanel.hidden = nahkampf === "";
-      nahkampfPanel.textContent = nahkampf;
       if (waffe !== null) {
         ammoCount.textContent = `${waffe.imLauf} / ${waffe.reserve}`;
         ammoReload.hidden = !waffe.reloading;
       }
+      zeigeHaende(data.haende ?? []);
       const depot = data.depotInReichweite ?? null;
-      ammoDepot.hidden = depot === null;
+      depotHinweis.hidden = depot === null;
       if (depot !== null) {
-        ammoDepot.textContent = `E · Munition auffüllen (Depot ${depot})`;
+        depotHinweis.textContent = `E · Munition auffüllen (Depot ${depot})`;
       }
 
       zeigeBruestung(data.bruestung ?? []);

@@ -141,6 +141,115 @@ describe("unterstandTexte", () => {
     expect(helm.gewicht).toBe("Gewicht 6,8 kg · Tempo 0,90");
   });
 
+  it("nebenwaffe und nahkampf umrüsten, sobald gekauft", () => {
+    const start = neuerFortschritt().ausruestung;
+    // Ohne Kauf kein Knopf (wie HL-11).
+    const ohne = unterstandTexte(fortschritt(), []).ausruestung;
+    expect(ohne[1]?.knopf).toBeNull();
+    expect(ohne[2]?.knopf).toBeNull();
+
+    // P08 gekauft, Platz leer → „mitnehmen“.
+    const leer = unterstandTexte(
+      fortschritt({ upgrades: { pistole: 1 } }),
+      [],
+    ).ausruestung;
+    expect(leer[1]).toEqual({
+      platz: "nebenwaffe",
+      titel: "Nebenwaffe",
+      inhalt: "–",
+      knopf: { text: "mitnehmen", ziel: "pistole-p08" },
+    });
+    const mitP08 = unterstandTexte(
+      fortschritt({
+        upgrades: { pistole: 1 },
+        ausruestung: {
+          ...start,
+          nebenwaffe: { art: "gekauft", id: "pistole-p08" },
+        },
+      }),
+      [],
+    ).ausruestung;
+    expect(mitP08[1]).toEqual({
+      platz: "nebenwaffe",
+      titel: "Nebenwaffe",
+      inhalt: "Pistole P08 · 0,9 kg",
+      knopf: { text: "ablegen", ziel: null },
+    });
+
+    // Dolch gekauft, Spaten im Platz → „Dolch nehmen“.
+    const spaten = unterstandTexte(
+      fortschritt({ upgrades: { grabendolch: 1 } }),
+      [],
+    ).ausruestung;
+    expect(spaten[2]).toEqual({
+      platz: "nahkampf",
+      titel: "Nahkampf",
+      inhalt: "Grabenspaten · 1,4 kg",
+      knopf: { text: "Dolch nehmen", ziel: "grabendolch" },
+    });
+    // Leerer Nahkampf-Platz zählt wie der Spaten.
+    const nahLeer = unterstandTexte(
+      fortschritt({
+        upgrades: { grabendolch: 1 },
+        ausruestung: { ...start, nahkampf: null },
+      }),
+      [],
+    ).ausruestung;
+    expect(nahLeer[2]?.knopf).toEqual({
+      text: "Dolch nehmen",
+      ziel: "grabendolch",
+    });
+    const dolch = unterstandTexte(
+      fortschritt({
+        upgrades: { grabendolch: 1 },
+        ausruestung: {
+          ...start,
+          nahkampf: { art: "gekauft", id: "grabendolch" },
+        },
+      }),
+      [],
+    ).ausruestung;
+    expect(dolch[2]).toEqual({
+      platz: "nahkampf",
+      titel: "Nahkampf",
+      inhalt: "Grabendolch · 0,3 kg",
+      knopf: { text: "Spaten nehmen", ziel: "grabenspaten" },
+    });
+  });
+
+  it("grabenkämpfer im unterstand: Gewicht 2,5 kg · Tempo 1,03", () => {
+    const t = unterstandTexte(
+      fortschritt({
+        upgrades: { pistole: 1, grabendolch: 1, stahlhelm: 1 },
+        ausruestung: {
+          langwaffe: null,
+          nebenwaffe: { art: "gekauft", id: "pistole-p08" },
+          nahkampf: { art: "gekauft", id: "grabendolch" },
+          kopf: { art: "gekauft", id: "stahlhelm" },
+        },
+      }),
+      [],
+    );
+    expect(t.gewicht).toBe("Gewicht 2,5 kg · Tempo 1,03");
+  });
+
+  it("Pistole, Dolch und Drill sind kaufbar", () => {
+    const t = unterstandTexte(fortschritt({ sold: 100 }), []);
+    const zeile = (id: string) => t.upgrades.find((z) => z.id === id);
+    expect(zeile("pistole")).toMatchObject({ knopf: "40 Sold", kaufbar: true });
+    expect(zeile("grabendolch")).toMatchObject({
+      knopf: "50 Sold",
+      kaufbar: true,
+    });
+    expect(zeile("nahkampfdrill")).toMatchObject({
+      knopf: "90 Sold",
+      kaufbar: true,
+    });
+    expect(
+      t.upgrades.filter((z) => z.knopf === "kommt bald").map((z) => z.id),
+    ).toEqual(["stacheldraht", "leuchtraketen"]);
+  });
+
   it("rekord 0 → „Rekord: –“", () => {
     expect(unterstandTexte(fortschritt(), []).kopf).toBe("Sold 0 · Rekord: –");
   });
@@ -418,6 +527,25 @@ describe("createUnterstand", () => {
     expect(
       document.querySelectorAll(".hdl-unterstand__platz button"),
     ).toHaveLength(1);
+  });
+
+  it("klick „Dolch nehmen“ ruft onUmruesten einmal (Doppelklick)", () => {
+    const onUmruesten = vi.fn();
+    b = createUnterstand(document.body, {
+      onInDenGraben: vi.fn(),
+      onEinstellungen: vi.fn(),
+      onKaufen: vi.fn(),
+      onUmruesten,
+    });
+    b.zeigen(
+      unterstandTexte(fortschritt({ upgrades: { grabendolch: 1 } }), []),
+    );
+    const k = knopf("Dolch nehmen");
+    k.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    k.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+    k.click();
+    expect(onUmruesten).toHaveBeenCalledTimes(1);
+    expect(onUmruesten).toHaveBeenCalledWith("nahkampf", "grabendolch");
   });
 
   it("gliedert nach Strang (Überschrift) und Ast (Unterzeile)", () => {

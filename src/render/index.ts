@@ -34,6 +34,7 @@ import { sichtfeldRad } from "./sichtfeld";
 import { createVerlauf } from "./verlauf";
 import {
   bildschirmRuck,
+  dolchStich,
   kippRichtung,
   pitchMitStoss,
   naechsteTaumelStaerke,
@@ -42,9 +43,13 @@ import {
   umfallRichtung,
   umfallTempo,
   umfallWinkel,
+  viewmodelMass,
+  ziehenVersatz,
   zucken,
 } from "./effekte";
 import { erzeugeKopfSplitter, erzeugeSchussEffekt } from "./effekte-szene";
+import { ZIEHEN_S } from "../data/mann";
+import { grabendolch, grabenspaten, standardWaffe } from "../data/waffen";
 import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
 import { PARAPET_OBERKANTE } from "../data/module";
 
@@ -188,25 +193,38 @@ export function createRenderer(
   scene.setRenderingAutoClearDepthStencil(GROUP_VIEWMODEL, true, true, true);
   scene.setRenderingAutoClearDepthStencil(GROUP_SCREENFX, true, true, true);
 
-  // Grobes Viewmodel, als Kamera-Kind positioniert.
+  // Grobes Viewmodel, als Kamera-Kind positioniert. Eine Einheits-Box, die
+  // Maße je Waffe kommen über die Skalierung (`viewmodelMass`, HL-12).
   const viewmodelMat = new StandardMaterial("viewmodel", scene);
   viewmodelMat.diffuseColor = new Color3(0.14, 0.14, 0.16);
   viewmodelMat.specularColor = new Color3(0, 0, 0);
-  const viewmodel = MeshBuilder.CreateBox(
-    "viewmodel",
-    { width: 0.035, height: 0.045, depth: 0.34 },
-    scene,
-  );
+  const viewmodel = MeshBuilder.CreateBox("viewmodel", { size: 1 }, scene);
   viewmodel.material = viewmodelMat;
   viewmodel.parent = camera;
   const VIEWMODEL_Y = -0.15;
-  viewmodel.position.set(0.17, VIEWMODEL_Y, 0.95);
   viewmodel.isPickable = false;
   viewmodel.renderingGroupId = GROUP_VIEWMODEL;
+  let viewmodelId: string | null = null;
+  const setzeViewmodel = (defId: string): void => {
+    if (defId === viewmodelId) {
+      return;
+    }
+    viewmodelId = defId;
+    const m = viewmodelMass(defId);
+    viewmodel.scaling.set(m.breite, m.hoehe, m.tiefe);
+    viewmodel.position.set(m.x, VIEWMODEL_Y, m.z);
+  };
+  setzeViewmodel(standardWaffe.id);
+  /** Ziehen (HL-12): das Viewmodel taucht von unten auf. */
+  const ZIEHEN_TIEFE = 0.25;
+  let ziehenSeit = -Infinity;
+  // Dauer des laufenden Ziehens: die echte Ziehzeit der gezogenen Hand.
+  let ziehenDauerMs: number = ZIEHEN_S.langwaffe * 1000;
 
   // Grabenspaten (HL-04): Stiel und Blatt an einem Drehpunkt unten links vor
-  // der Kamera. In Ruhe ausgeblendet; bei `schlag` schwingt er durchs Bild
-  // (`spatenSchwung`), das Gewehr taucht dabei nach unten weg.
+  // der Kamera. Ausgeblendet, solange er nicht in der Hand ist (HL-12); bei
+  // `schlag` schwingt er durchs Bild (`spatenSchwung`), das Gewehr taucht
+  // dabei nach unten weg.
   const spatenDreh = new TransformNode("spatenDreh", scene);
   spatenDreh.parent = camera;
   spatenDreh.position.set(-0.12, -0.5, 0.55);
@@ -237,6 +255,41 @@ export function createRenderer(
   }
   spatenDreh.setEnabled(false);
   let schlagSeit = -Infinity;
+
+  // Grabendolch (HL-12): kurze dunkle Klinge mit Griff am selben Drehpunkt
+  // wie der Spaten. Er sticht nach vorn (`dolchStich`), statt zu schwingen.
+  const DOLCH_X = -0.12;
+  const DOLCH_Y = -0.5;
+  const DOLCH_Z = 0.55;
+  const DOLCH_STICH_WEG = 0.25;
+  const dolchDreh = new TransformNode("dolchDreh", scene);
+  dolchDreh.parent = camera;
+  dolchDreh.position.set(DOLCH_X, DOLCH_Y, DOLCH_Z);
+  dolchDreh.rotation.set(0.9, 0, 0.35);
+  const klingeMat = new StandardMaterial("dolchKlinge", scene);
+  klingeMat.diffuseColor = new Color3(0.2, 0.21, 0.22);
+  klingeMat.specularColor = new Color3(0.2, 0.2, 0.2);
+  const dolchGriff = MeshBuilder.CreateBox(
+    "dolchGriff",
+    { width: 0.028, height: 0.11, depth: 0.028 },
+    scene,
+  );
+  dolchGriff.position.set(0, 0.3, 0);
+  dolchGriff.material = stielMat;
+  const dolchKlinge = MeshBuilder.CreateBox(
+    "dolchKlinge",
+    { width: 0.022, height: 0.16, depth: 0.006 },
+    scene,
+  );
+  dolchKlinge.position.set(0, 0.435, 0);
+  dolchKlinge.material = klingeMat;
+  for (const m of [dolchGriff, dolchKlinge]) {
+    m.parent = dolchDreh;
+    m.isPickable = false;
+    m.renderingGroupId = GROUP_VIEWMODEL;
+  }
+  dolchDreh.setEnabled(false);
+  let stichSeit = -Infinity;
   let ruckSeit = -Infinity;
 
   // Treffer-Effekte (HL-03): Schuss (Blitz, Tracer, Mündungslicht, Stoß) und
@@ -992,9 +1045,20 @@ export function createRenderer(
         continue;
       }
       // HL-04: Spaten – jeder Schlag schwingt das Viewmodel, Wucht auf
-      // einen überlebenden Gegner gibt einen kurzen Bildschirmruck.
+      // einen überlebenden Gegner gibt einen kurzen Bildschirmruck. Der
+      // Dolch (HL-12) sticht stattdessen nach vorn.
       if (e.art === "schlag") {
-        schlagSeit = now;
+        if (e.waffe === grabendolch.id) {
+          stichSeit = now;
+        } else {
+          schlagSeit = now;
+        }
+        continue;
+      }
+      // HL-12: Waffenwechsel – die gezogene Waffe taucht von unten auf.
+      if (e.art === "ziehen") {
+        ziehenSeit = now;
+        ziehenDauerMs = ZIEHEN_S[e.hand] * 1000;
         continue;
       }
       if (e.art === "wucht") {
@@ -1033,16 +1097,36 @@ export function createRenderer(
       bildschirmRuck(now - ruckSeit),
     );
 
+    // HL-12: Mit dem Nahkampf in der Hand steht dessen Waffe in Ruhehaltung
+    // im Bild; die Def-Id kommt aus den belegten Händen.
+    const nahHand = state.player.hand === "nahkampf";
+    const nahId =
+      state.player.haende.find((h) => h.hand === "nahkampf")?.defId ??
+      grabenspaten.id;
+    const zieh = ZIEHEN_TIEFE * ziehenVersatz(now - ziehenSeit, ziehenDauerMs);
+
     // Spatenschwung: von unten links schräg nach vorn durchs Bild.
     const schwung = spatenSchwung(now - schlagSeit);
-    spatenDreh.setEnabled(schwung > 0);
-    if (schwung > 0) {
-      spatenDreh.position.y = -0.5 + 0.3 * schwung;
-      spatenDreh.rotation.set(0.9 - 1.6 * schwung, 0, 0.7 - 1.3 * schwung);
+    spatenDreh.setEnabled(
+      schwung > 0 || (nahHand && nahId === grabenspaten.id),
+    );
+    spatenDreh.position.y = -0.5 + 0.3 * schwung - zieh;
+    spatenDreh.rotation.set(0.9 - 1.6 * schwung, 0, 0.7 - 1.3 * schwung);
+
+    // Dolchstich: gerade nach vorn.
+    const stich = dolchStich(now - stichSeit);
+    dolchDreh.setEnabled(stich > 0 || (nahHand && nahId === grabendolch.id));
+    dolchDreh.position.y = DOLCH_Y - zieh;
+    dolchDreh.position.z = DOLCH_Z + DOLCH_STICH_WEG * stich;
+
+    // HL-11: Ohne Schusswaffe in der Hand kein Viewmodel (nur der Nahkampf).
+    // HL-12: Box je Waffe; beim Schlag taucht die Schusswaffe nach unten weg.
+    const waffe = state.player.weapon;
+    viewmodel.setEnabled(waffe !== null);
+    if (waffe !== null) {
+      setzeViewmodel(waffe.defId);
     }
-    // HL-11: Ohne Langwaffe kein Gewehr in der Hand (nur der Spaten schwingt).
-    viewmodel.setEnabled(state.player.weapon !== null);
-    viewmodel.position.y = VIEWMODEL_Y - 0.14 * schwung;
+    viewmodel.position.y = VIEWMODEL_Y - 0.14 * Math.max(schwung, stich) - zieh;
     schussEffekt.aktualisieren(now);
     kopfSplitter.aktualisieren(now);
 
@@ -1085,8 +1169,12 @@ export function createRenderer(
       spatenStiel.dispose();
       spatenBlatt.dispose();
       spatenDreh.dispose();
+      dolchGriff.dispose();
+      dolchKlinge.dispose();
+      dolchDreh.dispose();
       stielMat.dispose();
       blattMat.dispose();
+      klingeMat.dispose();
       screenFx.material?.dispose();
       screenFx.dispose();
       for (const v of enemyVisuals.values()) {

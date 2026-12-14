@@ -108,16 +108,16 @@ export const sturmMp18: WeaponDef = {
 };
 
 /**
- * Alle Schusswaffen mit Id – die Darstellung sucht hier ihr `gefuehl` (HL-04).
- * Neue Schusswaffen hier eintragen.
+ * Die Langwaffen mit Id (`PLATZ_DEFS.langwaffe`). Neue Langwaffen hier
+ * eintragen; die P08 steht in `alleSchusswaffen` (HL-12).
  */
 export const schusswaffen: readonly WeaponDef[] = [langgewehrM98, sturmMp18];
 
 /**
- * Pistole P08 (design.md §8): Nebenwaffe, Kauf ab Pistole I (HL-10). Halbauto,
- * höchstens 3 Schuss/s, 8 Schuss, Magazin in 1,6 s. Steht bewusst NICHT in
- * `schusswaffen` (sonst wäre sie als Langwaffe wählbar); das macht HL-12.
- * Handling und Gefühl sind Platzhalter.
+ * Pistole P08 (design.md §8): Nebenwaffe, Kauf ab Pistole I (HL-10), im Spiel
+ * ab HL-12. Halbauto, höchstens 3 Schuss/s (Kadenz 180), 8 Schuss, Magazin in
+ * 1,6 s. Steht bewusst NICHT in `schusswaffen` (sonst wäre sie als Langwaffe
+ * wählbar), aber in `alleSchusswaffen`. Handling und Gefühl sind Platzhalter.
  */
 export const pistoleP08: WeaponDef = {
   id: "pistole-p08",
@@ -148,9 +148,19 @@ export const pistoleP08: WeaponDef = {
       klettern: 0.003,
       kletternAbklingMs: 400,
     },
+    muendung: 0.6,
   },
   gewichtKg: 0.9,
 };
+
+/**
+ * Alle Schusswaffen mit Id, Langwaffen und Nebenwaffe (HL-12) – die
+ * Darstellung sucht hier ihr `gefuehl`.
+ */
+export const alleSchusswaffen: readonly WeaponDef[] = [
+  ...schusswaffen,
+  pistoleP08,
+];
 
 /** Standard-Startwaffe des Spielers in AP2. */
 export const standardWaffe: WeaponDef = langgewehrM98;
@@ -171,8 +181,9 @@ export const grabenspaten: NahkampfDef = {
 };
 
 /**
- * Grabendolch (design.md §8): Nahkampf, Kauf ab Grabendolch I (HL-10). Ein
- * Stich pro 0,4 s, 1,4 m Reichweite, ohne Wucht. Im Spiel ab HL-12.
+ * Grabendolch (design.md §8): Nahkampf, Kauf ab Grabendolch I (HL-10), im
+ * Spiel ab HL-12. Ein Stich pro 0,4 s, 1,4 m Reichweite, ohne Wucht (kein
+ * Rückstoß, keine Betäubung).
  */
 export const grabendolch: NahkampfDef = {
   id: "grabendolch",
@@ -182,6 +193,21 @@ export const grabendolch: NahkampfDef = {
   reichweite: 1.4,
   gewichtKg: 0.3,
 };
+
+/** Alle Nahkampfwaffen mit Id (HL-12). */
+export const nahkampfwaffen: readonly NahkampfDef[] = [
+  grabenspaten,
+  grabendolch,
+];
+
+/** Anzeigename einer Schuss- oder Nahkampfwaffe; unbekannte Id → die Id. */
+export function waffenName(id: string): string {
+  return (
+    alleSchusswaffen.find((w) => w.id === id)?.name ??
+    nahkampfwaffen.find((w) => w.id === id)?.name ??
+    id
+  );
+}
 
 /** Halber Öffnungswinkel des Schlag-Kegels um die Blickrichtung, Grad (Setzung). */
 export const NAHKAMPF_KEGEL_GRAD = 40;

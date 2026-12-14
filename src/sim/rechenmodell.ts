@@ -28,6 +28,8 @@ import { langgewehrM98 } from "../data/waffen";
 import { neuerFortschritt } from "./fortschritt";
 import {
   kampfwerte,
+  ruesteGekauftesAus,
+  traegtGekauftes,
   upgradeDef,
   vollausbau,
   type Kampfwerte,
@@ -211,11 +213,14 @@ export function dauerS(k: Kampfwerte, etappe: number, koennen: number): number {
   );
 }
 
-/** Kampfwerte nach dem Kauf der nächsten Stufe (ohne Preisprüfung). */
+/**
+ * Kampfwerte nach dem Kauf der nächsten Stufe (ohne Preisprüfung); das
+ * Gekaufte kommt wie beim Kauf in seinen Platz, wenn der frei ist.
+ */
 function mitStufeMehr(k: Kampfwerte, id: UpgradeId): Kampfwerte {
   return kampfwerte(
     { upgrades: { ...k.stufen, [id]: k.stufen[id] + 1 } },
-    k.ausruestung,
+    ruesteGekauftesAus(k.ausruestung, id),
   );
 }
 
@@ -323,7 +328,8 @@ export function simuliereReferenzspieler(koennen: number): {
       gekauft = true;
     }
     if (gekauft) {
-      k = kampfwerte({ upgrades }, ausruestung);
+      // Er trägt, was er kauft.
+      k = kampfwerte({ upgrades }, traegtGekauftes(upgrades, ausruestung));
     }
   }
 
@@ -352,7 +358,11 @@ export interface EtappenZeile {
 export function etappenTabelle(koennen: number, bis: number): EtappenZeile[] {
   const ausruestung = neuerFortschritt().ausruestung;
   const start = kampfwerte({ upgrades: {} }, ausruestung);
-  const voll = kampfwerte({ upgrades: vollausbau() }, ausruestung);
+  const alles = vollausbau();
+  const voll = kampfwerte(
+    { upgrades: alles },
+    traegtGekauftes(alles, ausruestung),
+  );
   const zeilen: EtappenZeile[] = [];
   for (let n = 1; n <= bis; n++) {
     const ldStart = ld(start, n, koennen);

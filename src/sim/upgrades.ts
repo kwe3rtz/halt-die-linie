@@ -31,9 +31,13 @@ import {
   pistoleP08,
 } from "../data/waffen";
 import {
+  freigeschaltet,
   kopfDef,
   langwaffeDef,
+  nahkampfDef,
+  nebenwaffeDef,
   type Ausruestung,
+  type AusruestungsRef,
   type Fortschritt,
 } from "./fortschritt";
 import type { SimOptions } from "./index";
@@ -80,10 +84,56 @@ export function vollausbau(): UpgradeStufen {
   return aus;
 }
 
+function gekauft(id: string): AusruestungsRef {
+  return { art: "gekauft", id };
+}
+
+/**
+ * Legt Gekauftes in seinen Platz, wenn der frei ist (HL-12): P08 in die leere
+ * Nebenwaffe, Dolch in einen leeren Nahkampf-Platz oder statt des Spatens,
+ * Stahlhelm auf den leeren Kopf. Sonst (oder ohne Platz) dieselbe Referenz.
+ */
+export function ruesteGekauftesAus(a: Ausruestung, id: UpgradeId): Ausruestung {
+  switch (id) {
+    case "pistole":
+      return a.nebenwaffe === null
+        ? { ...a, nebenwaffe: gekauft(pistoleP08.id) }
+        : a;
+    case "grabendolch": {
+      const n = a.nahkampf;
+      const frei =
+        n === null || (n.art === "gekauft" && n.id === grabenspaten.id);
+      return frei ? { ...a, nahkampf: gekauft(grabendolch.id) } : a;
+    }
+    case "stahlhelm":
+      return a.kopf === null ? { ...a, kopf: gekauft(stahlhelm.id) } : a;
+    default:
+      return a;
+  }
+}
+
+/**
+ * Die Ausrüstung, wenn man alles Gekaufte trägt (Rechenmodell: „er trägt, was
+ * er kauft“). Wendet `ruesteGekauftesAus` auf jedes Upgrade mit Stufe ≥ 1 an,
+ * in der Reihenfolge von `UPGRADES`.
+ */
+export function traegtGekauftes(
+  u: Fortschritt["upgrades"],
+  basis: Ausruestung,
+): Ausruestung {
+  let a = basis;
+  for (const def of UPGRADES) {
+    if ((u[def.id] ?? 0) >= 1) {
+      a = ruesteGekauftesAus(a, def.id);
+    }
+  }
+  return a;
+}
+
 /**
  * Kauft die nächste Stufe. `f` bleibt unverändert; Sold wird nie negativ.
- * Gekauftes belegt keinen Lagerplatz (§9); der Stahlhelm kommt gleich auf den
- * Kopf, wenn der Platz leer ist.
+ * Gekauftes belegt keinen Lagerplatz (§9) und kommt gleich in seinen Platz,
+ * wenn der frei ist (`ruesteGekauftesAus`).
  */
 export function kaufe(
   f: Fortschritt,
@@ -98,16 +148,13 @@ export function kaufe(
   if (f.sold < preis) {
     return { ok: false, grund: "zu_wenig_sold" };
   }
-  const aufsetzen = id === "stahlhelm" && f.ausruestung.kopf === null;
   return {
     ok: true,
     f: {
       ...f,
       sold: f.sold - preis,
       upgrades: { ...f.upgrades, [id]: (f.upgrades[id] ?? 0) + 1 },
-      ausruestung: aufsetzen
-        ? { ...f.ausruestung, kopf: { art: "gekauft", id: stahlhelm.id } }
-        : f.ausruestung,
+      ausruestung: ruesteGekauftesAus(f.ausruestung, id),
     },
   };
 }
@@ -138,9 +185,9 @@ export interface Kampfwerte {
   ausruestung: Ausruestung;
   /** `null`, wenn keine Langwaffe ausgerüstet ist. */
   langwaffe: SchussWerte | null;
-  /** P08 ab Pistole I, sonst `null`. */
+  /** P08, wenn sie im Nebenwaffen-Platz liegt und gekauft ist, sonst `null`. */
   nebenwaffe: SchussWerte | null;
-  /** Dolch ab Grabendolch I, sonst Spaten. */
+  /** Die Waffe im Nahkampf-Platz; leer oder nicht gekauft → Spaten. */
   nahkampf: NahkampfWerte;
   /** Brüstung verstärken: 1 + 0,30 · Stufe. */
   bruestungHpFaktor: number;
@@ -210,9 +257,10 @@ export function kampfwerte(
         : schussWerte(def, 0, 0, 1);
   }
 
-  // Nahkampfdrill: P08 und jede Nahkampfwaffe.
+  // Nebenwaffe und Nahkampf aus der Ausrüstung (HL-12). Der Nahkampfdrill
+  // gilt dem Waffentyp: jeder P08 und jeder Nahkampfwaffe.
   const nebenwaffe =
-    s.pistole > 0
+    nebenwaffeDef(a)?.id === pistoleP08.id && s.pistole >= 1
       ? schussWerte(
           pistoleP08,
           0,
@@ -220,7 +268,8 @@ export function kampfwerte(
           1 - NAHKAMPFDRILL_P08_NACHLADEN * s.nahkampfdrill,
         )
       : null;
-  const nahDef = s.grabendolch > 0 ? grabendolch : grabenspaten;
+  const imPlatz = nahkampfDef(a);
+  const nahDef = freigeschaltet(f, imPlatz.id) ? imPlatz : grabenspaten;
   const nahDrill: NahkampfDef =
     s.nahkampfdrill === 0
       ? nahDef
@@ -244,7 +293,7 @@ export function kampfwerte(
     nebenwaffe,
     nahkampf: {
       def: nahDrill,
-      risikoArt: s.grabendolch > 0 ? "dolch" : "spaten",
+      risikoArt: nahDef.id === grabendolch.id ? "dolch" : "spaten",
     },
     bruestungHpFaktor: 1 + BRUESTUNG_HP_JE_STUFE * s.bruestung,
     drahtTempoFaktor: DRAHT_TEMPO[s.stacheldraht] ?? 1,
@@ -260,8 +309,9 @@ export function kampfwerte(
 
 /**
  * Die Sim-Optionen aus den Kampfwerten: Langwaffe, Ladedrill, Brüstung (HL-10),
- * Tempo, Ausdauer und Helm-Schutz (HL-11). Ohne Langwaffe ist `weapon` `null`:
- * Die Sim spielt dann nur mit dem Spaten (kein Rückfall auf die Standardwaffe).
+ * Tempo, Ausdauer und Helm-Schutz (HL-11), Nebenwaffe mit Drill-Nachladen und
+ * Nahkampfwaffe mit Drill (HL-12). Ohne Langwaffe ist `weapon` `null` (kein
+ * Rückfall auf die Standardwaffe); ohne P08 ist `nebenwaffe` `null`.
  */
 export function simOptionen(
   k: Kampfwerte,
@@ -270,6 +320,9 @@ export function simOptionen(
     SimOptions,
     | "weapon"
     | "nachladeFaktor"
+    | "nebenwaffe"
+    | "nebenNachladeFaktor"
+    | "nahkampf"
     | "bruestungHpFaktor"
     | "tempoFaktor"
     | "ausdauer"
@@ -279,6 +332,9 @@ export function simOptionen(
   return {
     weapon: k.langwaffe?.def ?? null,
     nachladeFaktor: k.langwaffe?.nachladeFaktor ?? 1,
+    nebenwaffe: k.nebenwaffe?.def ?? null,
+    nebenNachladeFaktor: k.nebenwaffe?.nachladeFaktor ?? 1,
+    nahkampf: k.nahkampf.def,
     bruestungHpFaktor: k.bruestungHpFaktor,
     tempoFaktor: k.tempoFaktor,
     ausdauer: ausdauerWerte(k.gewichtKg, k.sprintFaktor, k.erholungFaktor),

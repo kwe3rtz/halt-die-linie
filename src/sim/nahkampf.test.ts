@@ -6,6 +6,7 @@ import {
   type LevelData,
   type Sim,
   type SimEreignis,
+  type SimOptions,
 } from "./index";
 import { createCollisionWorld } from "./collision";
 import {
@@ -23,6 +24,7 @@ import {
   waehleZiel,
 } from "./nahkampf";
 import {
+  grabendolch,
   grabenspaten,
   NAHKAMPF_KEGEL_GRAD,
   WUCHT_DAUER_S,
@@ -81,8 +83,9 @@ function mitWand(zVorn: number, dicke = 0.2): LevelData {
 function sim(
   gegner: { defId: string; x?: number; z: number }[],
   level: LevelData = ebene,
+  options: SimOptions = {},
 ): Sim {
-  const s = createSim(1, level);
+  const s = createSim(1, level, options);
   for (let i = 0; i < 40; i += 1) s.tick(command(), DT);
   const p = s.getState().player.pos;
   for (const g of gegner) {
@@ -434,5 +437,44 @@ describe("Regeln Nachladen, Sprint, Schlag (Spieltest 10.12.)", () => {
     s.tick(cmd({ sprint: true, vor: true }), DT);
     s.tick(SCHLAG, DT);
     expect(arten(s.getState().ereignisse)).toContain("schlag");
+  });
+});
+
+describe("Grabendolch und Nahkampf-Option (HL-12)", () => {
+  it("Dolch: 45 Schaden, ein Stich pro 0,4 s, 1,4 m, 0,3 kg", () => {
+    expect(grabendolch.gewichtKg).toBe(0.3);
+    const DOLCH = { nahkampf: grabendolch };
+
+    const nah = sim([{ defId: "schlurfer", z: 1.3 }], ebene, DOLCH);
+    nah.tick(SCHLAG, DT);
+    const e = nah.getState().ereignisse;
+    expect(arten(e)).toEqual(["schlag", "treffer"]);
+    expect(e[0]).toEqual({ art: "schlag", waffe: "grabendolch" });
+    expect(e[1]).toMatchObject({ art: "treffer", gegnerId: 1, schaden: 45 });
+    expect(arten(e)).not.toContain("wucht");
+
+    const fern = sim([{ defId: "schlurfer", z: 1.5 }], ebene, DOLCH);
+    fern.tick(SCHLAG, DT);
+    expect(arten(fern.getState().ereignisse)).toEqual(["schlag"]);
+
+    // Gehalten: der nächste Stich nach 24 Ticks (0,4 s), nicht nach 23.
+    const leer = sim([], ebene, DOLCH);
+    const stichTicks: number[] = [];
+    for (let i = 0; i < 30; i += 1) {
+      leer.tick(SCHLAG, DT);
+      if (arten(leer.getState().ereignisse).includes("schlag")) {
+        stichTicks.push(i);
+      }
+    }
+    expect(stichTicks).toEqual([0, 24]);
+  });
+
+  it("ohne option schlägt weiter der spaten", () => {
+    const s = sim([{ defId: "brocken", z: 1.2 }]);
+    s.tick(SCHLAG, DT);
+    const e = s.getState().ereignisse;
+    expect(arten(e)).toEqual(["schlag", "treffer", "wucht"]);
+    expect(e[0]).toEqual({ art: "schlag", waffe: "grabenspaten" });
+    expect(e[1]).toMatchObject({ art: "treffer", schaden: 70 });
   });
 });

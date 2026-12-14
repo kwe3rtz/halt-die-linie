@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { stahlhelm } from "../data/mann";
 import { UPGRADES } from "../data/upgrades";
-import { langgewehrM98, standardWaffe, sturmMp18 } from "../data/waffen";
+import {
+  grabendolch,
+  grabenspaten,
+  langgewehrM98,
+  pistoleP08,
+  standardWaffe,
+  sturmMp18,
+} from "../data/waffen";
 import {
   neuerFortschritt,
   startAusruestung,
@@ -12,6 +19,7 @@ import {
   kampfwerte,
   kaufe,
   naechsterPreis,
+  ruesteGekauftesAus,
   simOptionen,
   stufen,
   upgradeDef,
@@ -34,13 +42,10 @@ describe("Upgrade-Daten", () => {
     );
   });
 
-  it("nur Spitzgeschoss, Ladedrill, Brüstung, Stahlhelm und Ausdauer sind imSpiel", () => {
-    expect(UPGRADES.filter((u) => u.imSpiel).map((u) => u.id)).toEqual([
-      "spitzgeschoss",
-      "ladedrill",
-      "bruestung",
-      "stahlhelm",
-      "ausdauer",
+  it("nur Stacheldraht und Leuchtraketen sind „kommt bald“", () => {
+    expect(UPGRADES.filter((u) => !u.imSpiel).map((u) => u.id)).toEqual([
+      "stacheldraht",
+      "leuchtraketen",
     ]);
   });
 
@@ -124,6 +129,18 @@ const MIT_HELM: Ausruestung = {
   ...M98,
   kopf: { art: "gekauft", id: stahlhelm.id },
 };
+const M98_P08: Ausruestung = {
+  ...M98,
+  nebenwaffe: { art: "gekauft", id: pistoleP08.id },
+};
+const M98_DOLCH: Ausruestung = {
+  ...M98,
+  nahkampf: { art: "gekauft", id: grabendolch.id },
+};
+const P08_DOLCH: Ausruestung = {
+  ...M98_P08,
+  nahkampf: { art: "gekauft", id: grabendolch.id },
+};
 
 describe("Kampfwerte (HL-10)", () => {
   it("spitzgeschoss: M98 85 → 98 → 110 → 123", () => {
@@ -190,19 +207,19 @@ describe("Kampfwerte (HL-10)", () => {
       kampfwerte({ upgrades: { leuchtraketen: 1 } }, M98).leuchtraketen,
     ).toBe(2);
 
-    const p08 = kampfwerte({ upgrades: { pistole: 1 } }, M98).nebenwaffe!;
+    const p08 = kampfwerte({ upgrades: { pistole: 1 } }, M98_P08).nebenwaffe!;
     expect(p08.def.id).toBe("pistole-p08");
     expect(p08.nachladeS).toBeCloseTo(1.6, 9);
     const p08Drill = kampfwerte(
       { upgrades: { pistole: 1, nahkampfdrill: 2 } },
-      M98,
+      M98_P08,
     ).nebenwaffe!;
     expect(p08Drill.nachladeS).toBeCloseTo(0.96, 9);
     expect(p08Drill.def.basisSchaden).toBe(34);
 
     const dolch = kampfwerte(
       { upgrades: { grabendolch: 1, nahkampfdrill: 2 } },
-      M98,
+      M98_DOLCH,
     ).nahkampf;
     expect(dolch.def.id).toBe("grabendolch");
     expect(dolch.risikoArt).toBe("dolch");
@@ -311,5 +328,172 @@ describe("Kampfwerte (HL-10)", () => {
     expect(o.bruestungHpFaktor).toBeCloseTo(1.6, 9);
     // Die Daten bleiben unberührt.
     expect(langgewehrM98.basisSchaden).toBe(85);
+  });
+});
+
+describe("Grabenkämpfer (HL-12)", () => {
+  it("nahkampfdrill je Stufe: Nahkampf +20 % Schaden, +15 % Tempo; P08 −20 % Nachladezeit", () => {
+    const erwartet = [
+      { dolch: 45, dolchI: 0.4, spaten: 70, spatenI: 0.8, nachladeS: 1.6 },
+      {
+        dolch: 54,
+        dolchI: 0.4 / 1.15,
+        spaten: 84,
+        spatenI: 0.8 / 1.15,
+        nachladeS: 1.28,
+      },
+      {
+        dolch: 63,
+        dolchI: 0.4 / 1.3,
+        spaten: 98,
+        spatenI: 0.8 / 1.3,
+        nachladeS: 0.96,
+      },
+    ];
+    erwartet.forEach((e, stufe) => {
+      const upgrades = { pistole: 1, grabendolch: 1, nahkampfdrill: stufe };
+      const k = kampfwerte({ upgrades }, P08_DOLCH);
+      expect(k.nahkampf.def.id).toBe(grabendolch.id);
+      expect(k.nahkampf.def.schaden).toBe(e.dolch);
+      expect(k.nahkampf.def.intervall).toBeCloseTo(e.dolchI, 9);
+      expect(k.nebenwaffe!.nachladeS).toBeCloseTo(e.nachladeS, 9);
+      expect(k.nebenwaffe!.def.basisSchaden).toBe(34);
+
+      const spaten = kampfwerte({ upgrades }, M98_P08).nahkampf;
+      expect(spaten.def.id).toBe(grabenspaten.id);
+      expect(spaten.def.schaden).toBe(e.spaten);
+      expect(spaten.def.intervall).toBeCloseTo(e.spatenI, 9);
+    });
+  });
+
+  it("upgrade wirkt auf den Waffentyp", () => {
+    // Ein Upgrade-Stand, zwei Ausrüstungen: Der Drill wirkt auf jede
+    // Nahkampfwaffe und auf jede P08 im Nebenwaffen-Platz (§11).
+    // Fund-P08 aus dem Lager folgt mit HL-16.
+    const f = {
+      upgrades: { pistole: 1, grabendolch: 1, nahkampfdrill: 2 },
+    };
+    const mitDolch = simOptionen(kampfwerte(f, P08_DOLCH));
+    const mitSpaten = simOptionen(kampfwerte(f, M98_P08));
+    expect(mitDolch.nahkampf.id).toBe(grabendolch.id);
+    expect(mitDolch.nahkampf.schaden).toBe(63);
+    expect(mitSpaten.nahkampf.id).toBe(grabenspaten.id);
+    expect(mitSpaten.nahkampf.schaden).toBe(98);
+    expect(mitDolch.nebenNachladeFaktor).toBeCloseTo(0.6, 9);
+    expect(mitSpaten.nebenNachladeFaktor).toBeCloseTo(0.6, 9);
+
+    // Spitzgeschoss gilt nur dem M98, nicht der P08.
+    const spitz = simOptionen(
+      kampfwerte({ upgrades: { pistole: 1, spitzgeschoss: 3 } }, M98_P08),
+    );
+    expect(spitz.nebenwaffe?.basisSchaden).toBe(34);
+    expect(spitz.weapon?.basisSchaden).toBe(123);
+  });
+
+  it("Grabenkämpfer-Ausrüstung (P08, Dolch, Helm) ergibt Tempo 1,03", () => {
+    const upgrades = { pistole: 1, grabendolch: 1, stahlhelm: 1 };
+    const graben: Ausruestung = {
+      langwaffe: null,
+      nebenwaffe: { art: "gekauft", id: pistoleP08.id },
+      nahkampf: { art: "gekauft", id: grabendolch.id },
+      kopf: { art: "gekauft", id: stahlhelm.id },
+    };
+    const k = kampfwerte({ upgrades }, graben);
+    expect(k.gewichtKg).toBeCloseTo(2.5, 6);
+    expect(k.tempoFaktor).toBeCloseTo(1.025, 6);
+    expect(Math.round(k.tempoFaktor * 100) / 100).toBe(1.03);
+    expect(simOptionen(k).tempoFaktor).toBe(k.tempoFaktor);
+
+    // Zum Vergleich: der Schütze voll (M98, P08, Dolch, Helm).
+    const schuetze = kampfwerte(
+      { upgrades },
+      { ...graben, langwaffe: { art: "gekauft", id: langgewehrM98.id } },
+    );
+    expect(schuetze.tempoFaktor).toBeCloseTo(0.902, 6);
+    expect(Math.round(schuetze.tempoFaktor * 100) / 100).toBe(0.9);
+  });
+
+  it("kampfwerte: nebenwaffe und nahkampf folgen der ausrüstung", () => {
+    // Gekauft, aber abgelegt → keine Nebenwaffe.
+    expect(kampfwerte({ upgrades: { pistole: 1 } }, M98).nebenwaffe).toBeNull();
+    // Im Platz, aber nicht gekauft → keine Nebenwaffe.
+    expect(kampfwerte({ upgrades: {} }, M98_P08).nebenwaffe).toBeNull();
+    // Dolch im Platz ohne Kauf → Spaten.
+    const ohneKauf = kampfwerte({ upgrades: {} }, M98_DOLCH).nahkampf;
+    expect(ohneKauf.def).toBe(grabenspaten);
+    expect(ohneKauf.risikoArt).toBe("spaten");
+    // Dolch gekauft, aber Spaten im Platz → Spaten.
+    const spaten = kampfwerte({ upgrades: { grabendolch: 1 } }, M98).nahkampf;
+    expect(spaten.def).toBe(grabenspaten);
+    expect(spaten.risikoArt).toBe("spaten");
+    // Leerer Nahkampf-Platz → Spaten.
+    expect(
+      kampfwerte({ upgrades: {} }, { ...M98, nahkampf: null }).nahkampf.def,
+    ).toBe(grabenspaten);
+  });
+
+  it("kaufe rüstet das gekaufte aus, wenn der platz frei ist", () => {
+    // P08 in die leere Nebenwaffe.
+    const p = kaufe(mitSold(40), "pistole");
+    if (!p.ok) throw new Error("Kauf fehlgeschlagen");
+    expect(p.f.sold).toBe(0);
+    expect(p.f.ausruestung.nebenwaffe).toEqual({
+      art: "gekauft",
+      id: pistoleP08.id,
+    });
+    expect(kampfwerte(p.f, p.f.ausruestung).nebenwaffe?.def.id).toBe(
+      pistoleP08.id,
+    );
+
+    // Belegte Nebenwaffe bleibt.
+    const belegt: Fortschritt = {
+      ...mitSold(40),
+      ausruestung: {
+        ...startAusruestung(),
+        nebenwaffe: { art: "gekauft", id: "andere-pistole" },
+      },
+    };
+    const p2 = kaufe(belegt, "pistole");
+    if (!p2.ok) throw new Error("Kauf fehlgeschlagen");
+    expect(p2.f.ausruestung.nebenwaffe).toEqual({
+      art: "gekauft",
+      id: "andere-pistole",
+    });
+
+    // Dolch ersetzt den Spaten …
+    const d = kaufe(mitSold(50), "grabendolch");
+    if (!d.ok) throw new Error("Kauf fehlgeschlagen");
+    expect(d.f.ausruestung.nahkampf).toEqual({
+      art: "gekauft",
+      id: grabendolch.id,
+    });
+    // … und kommt in einen leeren Platz.
+    const leer = ruesteGekauftesAus({ ...M98, nahkampf: null }, "grabendolch");
+    expect(leer.nahkampf).toEqual({ art: "gekauft", id: grabendolch.id });
+    // Liegt der Dolch schon dort, bleibt alles (dieselbe Referenz).
+    expect(ruesteGekauftesAus(M98_DOLCH, "grabendolch")).toBe(M98_DOLCH);
+    // Andere Waffe im Nahkampf-Platz bleibt.
+    const fremd: Ausruestung = {
+      ...M98,
+      nahkampf: { art: "gekauft", id: "andere-klinge" },
+    };
+    expect(ruesteGekauftesAus(fremd, "grabendolch")).toBe(fremd);
+
+    // Nichts zu tun → dieselbe Referenz.
+    expect(ruesteGekauftesAus(M98, "spitzgeschoss")).toBe(M98);
+    expect(ruesteGekauftesAus(M98_P08, "pistole")).toBe(M98_P08);
+    expect(ruesteGekauftesAus(MIT_HELM, "stahlhelm")).toBe(MIT_HELM);
+    // Helm wie in HL-11.
+    expect(ruesteGekauftesAus(M98, "stahlhelm").kopf).toEqual({
+      art: "gekauft",
+      id: stahlhelm.id,
+    });
+  });
+
+  it("simOptionen: Startstand → keine Nebenwaffe, Spaten", () => {
+    const o = simOptionen(kampfwerte(neuerFortschritt(), startAusruestung()));
+    expect(o.nebenwaffe).toBeNull();
+    expect(o.nebenNachladeFaktor).toBe(1);
+    expect(o.nahkampf).toBe(grabenspaten);
   });
 });
