@@ -290,23 +290,53 @@ describe("input layer", () => {
   });
 
   it("mausrad: ein schritt je poll in richtung der summe (HL-12)", () => {
+    let jetzt = 1000;
+    const uhr = vi.spyOn(performance, "now").mockImplementation(() => jetzt);
     sperre();
     const e = rad(100);
     rad(100);
     expect(e.defaultPrevented).toBe(true);
     expect(input.poll().wechsel).toBe("weiter");
     expect(input.poll().wechsel ?? null).toBeNull();
+    jetzt += 200; // Sperre abgelaufen
     rad(-50);
     expect(input.poll().wechsel).toBe("zurueck");
     // Summe 0: kein Schritt.
+    jetzt += 200;
     rad(40);
     rad(-40);
     expect(input.poll().wechsel ?? null).toBeNull();
     // Zifferntasten gehen vor dem Rad.
+    jetzt += 200;
     rad(100);
     press("Digit3");
     release("Digit3");
     expect(input.poll().wechsel).toBe("nahkampf");
+    uhr.mockRestore();
+  });
+
+  it("mausrad: nach einem Schritt 180 ms Sperre, verworfen statt gesammelt", () => {
+    let jetzt = 1000;
+    const uhr = vi.spyOn(performance, "now").mockImplementation(() => jetzt);
+    sperre();
+    rad(100);
+    expect(input.poll().wechsel).toBe("weiter");
+    // Trackpad-Schwung: weitere Ereignisse über mehrere Polls in der Sperre.
+    for (let i = 0; i < 5; i += 1) {
+      jetzt += 30;
+      rad(100);
+      expect(input.poll().wechsel ?? null).toBeNull();
+    }
+    // 150 ms seit dem Schritt: noch gesperrt, und nichts wurde angesammelt.
+    jetzt = 1000 + 179;
+    rad(100);
+    expect(input.poll().wechsel ?? null).toBeNull();
+    jetzt = 1000 + 181;
+    expect(input.poll().wechsel ?? null).toBeNull();
+    // Nach der Sperre zählt ein neues Ereignis wieder.
+    rad(-100);
+    expect(input.poll().wechsel).toBe("zurueck");
+    uhr.mockRestore();
   });
 
   it("mausrad ohne pointer-lock zählt nicht (HL-12)", () => {

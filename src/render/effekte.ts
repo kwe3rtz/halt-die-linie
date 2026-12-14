@@ -4,7 +4,7 @@
 // und nach dem Verlauf liefern alle Funktionen ihren Ruhewert.
 // Die Babylon-Seite (Licht, Splitter) liegt in `effekte-szene.ts`.
 import type { RueckstossGefuehl } from "../data/schema";
-import { alleSchusswaffen, langgewehrM98 } from "../data/waffen";
+import { alleSchusswaffen, langgewehrM98, pistoleP08 } from "../data/waffen";
 import type { Vec3 } from "../sim/math";
 
 /** 0..1 auf [0, 1] begrenzt. */
@@ -231,7 +231,7 @@ const VIEWMODEL_LANG: ViewmodelMass = {
   z: 0.95,
 };
 const VIEWMODEL_JE_WAFFE: ReadonlyMap<string, ViewmodelMass> = new Map([
-  ["pistole-p08", { breite: 0.03, hoehe: 0.06, tiefe: 0.16, x: 0.15, z: 0.6 }],
+  [pistoleP08.id, { breite: 0.03, hoehe: 0.06, tiefe: 0.16, x: 0.15, z: 0.6 }],
 ]);
 
 /** Viewmodel-Maße zur Def-Id der Schusswaffe in der Hand; unbekannt → M98. */
@@ -239,17 +239,17 @@ export function viewmodelMass(defId: string): ViewmodelMass {
   return VIEWMODEL_JE_WAFFE.get(defId) ?? VIEWMODEL_LANG;
 }
 
-export const ZIEHEN_MS = 220;
-
 /**
- * Versatz nach unten beim Ziehen 1 → 0 über `ZIEHEN_MS` (das Viewmodel
- * taucht von unten auf, quadratisches Ease-out). Davor und danach 0.
+ * Versatz nach unten beim Ziehen 1 → 0 über `dauerMs` (das Viewmodel taucht
+ * von unten auf, quadratisches Ease-out). Die Dauer ist die echte Ziehzeit der
+ * Hand (`ZIEHEN_S`), damit die Waffe sichtbar bereit ist, wenn die Sim feuert.
+ * Beim Wechsel selbst (alterMs 0) ist der Versatz 1, davor und danach 0.
  */
-export function ziehenVersatz(alterMs: number): number {
-  if (alterMs <= 0 || alterMs >= ZIEHEN_MS) {
+export function ziehenVersatz(alterMs: number, dauerMs: number): number {
+  if (alterMs < 0 || alterMs >= dauerMs) {
     return 0;
   }
-  const rest = 1 - alterMs / ZIEHEN_MS;
+  const rest = 1 - alterMs / dauerMs;
   return rest * rest;
 }
 

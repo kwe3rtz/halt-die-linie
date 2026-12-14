@@ -11,7 +11,6 @@ import {
   dolchStich,
   muendungFuer,
   viewmodelMass,
-  ZIEHEN_MS,
   ziehenVersatz,
   erzeugeStoss,
   rueckstossFuer,
@@ -346,17 +345,24 @@ describe("Viewmodel je Waffe (HL-12)", () => {
 });
 
 describe("Ziehen (HL-12)", () => {
-  it("1 direkt nach dem Wechsel, 0 ab ZIEHEN_MS, davor 0", () => {
-    expect(ziehenVersatz(-10)).toBe(0);
-    expect(ziehenVersatz(0.001)).toBeCloseTo(1, 3);
-    expect(ziehenVersatz(ZIEHEN_MS)).toBe(0);
-    expect(ziehenVersatz(ZIEHEN_MS + 100)).toBe(0);
+  const DAUER = 600;
+  it("1 ab dem Wechsel (auch bei 0), 0 ab der Dauer, davor 0", () => {
+    expect(ziehenVersatz(-10, DAUER)).toBe(0);
+    expect(ziehenVersatz(0, DAUER)).toBe(1);
+    expect(ziehenVersatz(0.001, DAUER)).toBeCloseTo(1, 3);
+    expect(ziehenVersatz(DAUER, DAUER)).toBe(0);
+    expect(ziehenVersatz(DAUER + 100, DAUER)).toBe(0);
+  });
+
+  it("richtet sich nach der Dauer der Hand", () => {
+    expect(ziehenVersatz(300, 300)).toBe(0);
+    expect(ziehenVersatz(300, 600)).toBeCloseTo(0.25, 5);
   });
 
   it("fällt monoton", () => {
     let vorher = Infinity;
-    for (let t = 1; t <= ZIEHEN_MS; t += 1) {
-      const w = ziehenVersatz(t);
+    for (let t = 0; t <= DAUER; t += 1) {
+      const w = ziehenVersatz(t, DAUER);
       expect(w).toBeLessThanOrEqual(vorher);
       expect(w).toBeGreaterThanOrEqual(0);
       vorher = w;

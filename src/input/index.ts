@@ -53,6 +53,13 @@ const WAFFEN_TASTEN: ReadonlyArray<[InputAction, Hand]> = [
 ];
 
 /**
+ * Sperre nach einem Radschritt, ms (HL-12). Ein Trackpad-Schwung oder ein frei
+ * drehendes Rad schickt 0,3 bis 1,5 s lang Ereignisse; ohne Sperre würde die
+ * Hand dabei mehrfach wechseln. Deltas in der Sperre werden verworfen.
+ */
+const RAD_SPERRE_MS = 180;
+
+/**
  * Maustasten sind fest verdrahtet (nicht per `code` umbelegbar):
  * linke Taste = feuern, rechte Taste = Spatenschlag (HL-04). Zielen (`aim`)
  * bleibt im Kommando, ist aber vorerst immer false (Setzung HL-04).
@@ -112,6 +119,8 @@ export function createInput(target: HTMLElement): Input {
   let lookDy = 0;
   // Summe der Raddeltas seit dem letzten poll() (HL-12), nur mit Pointer-Lock.
   let radSumme = 0;
+  // Bis zu diesem `performance.now()` verwirft das Rad Deltas (RAD_SPERRE_MS).
+  let radSperreBis = -Infinity;
   let blickFaktor = 1;
   let blickYUmkehren = false;
 
@@ -185,7 +194,7 @@ export function createInput(target: HTMLElement): Input {
     // Über dem Canvas scrollt die Seite nie (Listener mit `passive: false`).
     event.preventDefault();
     // Ohne Pointer-Lock (Unterstand, Pause) wechselt das Rad nichts (HL-12).
-    if (isLocked()) {
+    if (isLocked() && performance.now() >= radSperreBis) {
       radSumme += event.deltaY;
     }
   };
@@ -230,8 +239,10 @@ export function createInput(target: HTMLElement): Input {
         return hand;
       }
     }
-    if (radSumme > 0) return "weiter";
-    if (radSumme < 0) return "zurueck";
+    if (radSumme !== 0) {
+      radSperreBis = performance.now() + RAD_SPERRE_MS;
+      return radSumme > 0 ? "weiter" : "zurueck";
+    }
     return null;
   };
 

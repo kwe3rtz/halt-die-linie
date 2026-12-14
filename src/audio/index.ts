@@ -9,6 +9,7 @@
 // Platzhalter-Töne (Oszillatoren), stummschaltbar (Taste `T`), Default leise.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
+import { grabendolch, pistoleP08 } from "../data/waffen";
 import type { SimEreignis } from "../sim";
 
 /** Relativer Peilwinkel Spieler→Ziel, [-π, π]. 0 = geradeaus, + = rechts. */
@@ -114,7 +115,7 @@ const SCHUSS_KLANG: Record<string, SchussKlang> = {
     knallDauer: 0.07,
     knallGain: 0.17,
   },
-  "pistole-p08": {
+  [pistoleP08.id]: {
     rauschDauer: 0.04,
     rauschFreq: 3800,
     rauschGain: 0.14,
@@ -394,7 +395,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         signalhorn(0);
         break;
       case "schwung":
-        if (waffe === "grabendolch") {
+        if (waffe === grabendolch.id) {
           // Dolch (HL-12): kurzer, heller Zischer.
           rauschSweep(ac, 4200, 1600, 0.09, 0.1);
         } else {

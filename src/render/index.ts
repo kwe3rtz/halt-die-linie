@@ -48,6 +48,7 @@ import {
   zucken,
 } from "./effekte";
 import { erzeugeKopfSplitter, erzeugeSchussEffekt } from "./effekte-szene";
+import { ZIEHEN_S } from "../data/mann";
 import { grabendolch, grabenspaten, standardWaffe } from "../data/waffen";
 import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
 import { PARAPET_OBERKANTE } from "../data/module";
@@ -217,6 +218,8 @@ export function createRenderer(
   /** Ziehen (HL-12): das Viewmodel taucht von unten auf. */
   const ZIEHEN_TIEFE = 0.25;
   let ziehenSeit = -Infinity;
+  // Dauer des laufenden Ziehens: die echte Ziehzeit der gezogenen Hand.
+  let ziehenDauerMs: number = ZIEHEN_S.langwaffe * 1000;
 
   // Grabenspaten (HL-04): Stiel und Blatt an einem Drehpunkt unten links vor
   // der Kamera. Ausgeblendet, solange er nicht in der Hand ist (HL-12); bei
@@ -1055,6 +1058,7 @@ export function createRenderer(
       // HL-12: Waffenwechsel – die gezogene Waffe taucht von unten auf.
       if (e.art === "ziehen") {
         ziehenSeit = now;
+        ziehenDauerMs = ZIEHEN_S[e.hand] * 1000;
         continue;
       }
       if (e.art === "wucht") {
@@ -1099,7 +1103,7 @@ export function createRenderer(
     const nahId =
       state.player.haende.find((h) => h.hand === "nahkampf")?.defId ??
       grabenspaten.id;
-    const zieh = ZIEHEN_TIEFE * ziehenVersatz(now - ziehenSeit);
+    const zieh = ZIEHEN_TIEFE * ziehenVersatz(now - ziehenSeit, ziehenDauerMs);
 
     // Spatenschwung: von unten links schräg nach vorn durchs Bild.
     const schwung = spatenSchwung(now - schlagSeit);
