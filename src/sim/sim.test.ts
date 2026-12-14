@@ -1256,4 +1256,15 @@ describe("HL-20: Testeingänge der Cheats", () => {
     expect(n.imLauf).toBe(pistoleP08.magazin);
     expect(n.reserve).toBe(pistoleP08.reserve);
   });
+
+  it("_fuelleMunition: bricht ein laufendes Nachladen ab", () => {
+    const sim = createSim(1, testWorld, {});
+    for (let i = 0; i < 120; i += 1) {
+      sim.tick(command({ fire: i % 2 === 0 }), DT);
+    }
+    sim.tick(command({ reload: true }), DT);
+    expect(sim.getState().player.weapon!.reloading).toBe(true);
+    sim._fuelleMunition();
+    expect(sim.getState().player.weapon!.reloading).toBe(false);
+  });
 });

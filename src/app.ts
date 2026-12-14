@@ -22,7 +22,7 @@ import {
 import { createLokalerSpeicher } from "./platform/spielstand";
 import { starteSpielablauf } from "./spielablauf";
 import { allesFreigeschaltet, mitCheatSold } from "./cheats";
-import { createCheatPanel } from "./ui/cheats";
+import { createCheatPanel, type CheatPanel } from "./ui/cheats";
 import { createDebugOverlay } from "./ui/debug";
 import { createHud, haendeZeile } from "./ui/hud";
 import { createMenue } from "./ui/einstellungen";
@@ -94,6 +94,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   const einstellungen = ablauf.fortschritt().einstellungen;
   anwenden(einstellungen);
   let pause: PauseSteuerung | null = null;
+  let cheats: CheatPanel | null = null;
   const menue = createMenue(document.body, einstellungen, {
     onAendern: (e) => {
       anwenden(e);
@@ -121,6 +122,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     stopp.verbergen();
     gefallen.verbergen();
     zeigeUnterstand();
+    frischeCheats();
     // Kein `pause.weiter()`: Im Unterstand bleibt die Maus frei.
     pause?.abgleichen();
   };
@@ -140,6 +142,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   const unterstand = createUnterstand(document.body, {
     onInDenGraben: () => {
       ablauf.inDenGraben();
+      frischeCheats();
       unterstand.verbergen();
       pause?.weiter();
     },
@@ -161,6 +164,12 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
 
   // Phasenwechsel nach `stopp`/`gefallen` → Bildschirm nach kurzer
   // Verzögerung (Banner bzw. Tod-Overlay bleiben so lange sichtbar).
+  // HL-20: offenes Cheat-Panel folgt Ort und Phase (`cheats` entsteht später).
+  const frischeCheats = (): void => {
+    if (cheats?.offen()) {
+      cheats.zeigen();
+    }
+  };
   let letztePhase: SimState["einsatz"]["phase"] = "etappe";
   let bildschirmTimer: ReturnType<typeof setTimeout> | undefined;
   const brichBildschirmTimerAb = (): void => {
@@ -190,6 +199,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       return;
     }
     letztePhase = phase;
+    frischeCheats();
     brichBildschirmTimerAb();
     if (phase === "stopp" || phase === "gefallen") {
       bildschirmTimer = setTimeout(
@@ -235,7 +245,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
 
   // HL-20: Cheat-Menü mit F9 (nur zum Testen). Sold und Freischalten wirken nur
   // im Unterstand (`ablauf.cheat`), danach neu zeichnen.
-  const cheats = createCheatPanel(
+  cheats = createCheatPanel(
     document.body,
     {
       sold: () => {
@@ -260,6 +270,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       phase: ablauf.sim().getState().einsatz.phase,
       unverwundbar,
     }),
+    () => document.pointerLockElement === el,
   );
   // F9 im Einsatz: Maus frei, das Pause-Menü folgt wie bei Esc.
   const onCheatTaste = (e: KeyboardEvent): void => {
@@ -326,7 +337,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   window.addEventListener("beforeunload", () => {
     brichBildschirmTimerAb();
     window.removeEventListener("keydown", onCheatTaste);
-    cheats.dispose();
+    cheats?.dispose();
     pause?.dispose();
     stopp.dispose();
     gefallen.dispose();

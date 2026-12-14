@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { UPGRADES } from "./data/upgrades";
 import { allesFreigeschaltet, CHEAT_SOLD, mitCheatSold } from "./cheats";
-import { pistoleP08 } from "./data/waffen";
+import { grabendolch, pistoleP08 } from "./data/waffen";
 import { neuerFortschritt } from "./sim/fortschritt";
 
 describe("mitCheatSold", () => {
@@ -32,7 +32,10 @@ describe("allesFreigeschaltet", () => {
       art: "gekauft",
       id: pistoleP08.id,
     });
-    expect(neu.ausruestung.nahkampf?.art).toBe("gekauft");
+    expect(neu.ausruestung.nahkampf).toEqual({
+      art: "gekauft",
+      id: grabendolch.id,
+    });
     expect(neu.ausruestung.nahkampf).not.toEqual(f.ausruestung.nahkampf);
     expect(neu.ausruestung.kopf).not.toBeNull();
     expect(neu.sold).toBe(77);

@@ -1336,10 +1336,12 @@ export function createSim(
       if (lang !== null && langDef !== null) {
         lang.imLauf = langDef.magazin;
         lang.reserve = langDef.reserve;
+        brichNachladenAb(lang);
       }
       if (neben !== null && nebenDef !== null) {
         neben.imLauf = nebenDef.magazin;
         neben.reserve = nebenDef.reserve;
+        brichNachladenAb(neben);
       }
     },
     _setSpielerPos: (pos) => {

@@ -76,6 +76,8 @@ export function createCheatPanel(
   root: HTMLElement,
   a: CheatAktionen,
   ort: () => CheatOrt,
+  /** Ist die Maus gefangen, öffnet F9 immer (Pause-Menü folgt), statt umzuschalten. */
+  sollOeffnen: () => boolean = () => false,
 ): CheatPanel {
   const doc = root.ownerDocument;
   ensureStyle(doc);
@@ -86,9 +88,17 @@ export function createCheatPanel(
   root.appendChild(el);
 
   let offen = false;
+  // „Etappe beenden“ ist nach dem Klick gesperrt, bis sich Ort oder Phase ändern.
+  let beendet = false;
+  let letzterOrt = "";
 
   const zeichne = (): void => {
     const o = ort();
+    const schluessel = `${o.ort}/${o.phase}`;
+    if (schluessel !== letzterOrt) {
+      letzterOrt = schluessel;
+      beendet = false;
+    }
     const imUnterstand = o.ort === "unterstand";
     const imEinsatz = o.ort === "einsatz";
     el.replaceChildren();
@@ -114,12 +124,20 @@ export function createCheatPanel(
     knopf(`Unverwundbar: ${o.unverwundbar ? "an" : "aus"}`, true, () =>
       a.unverwundbar(!o.unverwundbar),
     );
-    knopf("Etappe beenden", imEinsatz && o.phase === "etappe", () =>
-      a.etappeBeenden(),
+    knopf(
+      "Etappe beenden (nach ‚Weiter‘)",
+      imEinsatz && o.phase === "etappe" && !beendet,
+      () => {
+        beendet = true;
+        a.etappeBeenden();
+      },
     );
   };
 
   const zeigen = (): void => {
+    if (!offen) {
+      beendet = false;
+    }
     offen = true;
     zeichne();
     el.hidden = false;
@@ -132,7 +150,10 @@ export function createCheatPanel(
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.code === "F9") {
       event.preventDefault();
-      if (offen) {
+      if (event.repeat) {
+        return;
+      }
+      if (offen && !sollOeffnen()) {
         verbergen();
       } else {
         zeigen();
