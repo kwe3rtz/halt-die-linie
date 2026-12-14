@@ -12,6 +12,11 @@ Claude baut selbstständig in der Cloud, Maximilian testet und gibt frei.
 - **Sprache:** Spieltexte, Commits, PRs und Doku auf Deutsch, Begriffe wie im
   Design (Unterstand, Einsatz, Etappe, Welle, Sold, Brüstung, Brotbeutel, Lager,
   Fund).
+- **Mehrere Bauende (Mitbauen):** Das Feld „Assignees“ am Issue ist die
+  Reservierung. Nur Issues bauen, die dem eigenen Konto zugewiesen sind
+  (Maximilians Sitzungen: zusätzlich freie, die sie sich vor dem ersten Commit
+  zuweisen). Zweige und Pull Requests anderer nie anfassen. Einzelheiten:
+  `WORKFLOW.md` „Mitbauen“, Übersicht: `STATUS.md` „Arbeitsteilung“.
 - **GitHub:** Nur REST (`gh api repos/kwe3rtz/halt-die-linie/...`), GraphQL ist
   in Cloud-Sitzungen gesperrt; `gh pr`/`gh issue` funktionieren deshalb nicht.
 
