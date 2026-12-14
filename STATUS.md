@@ -11,11 +11,11 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** –
-- **Wartet auf Test durch Maximilian:** –
+- **Wartet auf Test durch Maximilian:** HL-26 Durchschlag (#63) – https://kwe3rtz.github.io/halt-die-linie/pr-63/
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold` auf GitHub löschen (Seite „Branches“).
-- **Offene Fragen an Maximilian:** offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen? · HL-27 (#56) hängt an HL-26 (#55): teilen (Eigenschaften jetzt, Panzerung nach HL-26) oder HL-26 vorziehen?
-- **Als Nächstes:** für @kwe3rtz HL-28 Magazine → HL-26 Durchschlag → HL-23 → HL-24; für @S4MW HL-27 Neue Arten von Toten (#56). HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
+- **Offene Fragen an Maximilian:** offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
+- **Als Nächstes:** für @kwe3rtz HL-28 Magazine → HL-23 → HL-24; für @S4MW HL-27a Eigenschaften (#61), dann HL-27b Panzerung (#62). HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -23,8 +23,8 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Wer | Bereich | Pakete |
 | --- | --- | --- |
-| Claude für @S4MW (testet und gibt selbst frei) | Die Toten | HL-25 (#53), danach HL-27 (#56) |
-| Claude für @kwe3rtz | Waffen | HL-22 (#50) → HL-28 (#58) → HL-26 (#55) → HL-23 (#51) → HL-24 (#52) |
+| Claude für @S4MW (testet und gibt selbst frei) | Die Toten | HL-25 (#53, auf `main`) → HL-27a (#61) → HL-27b (#62) |
+| Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, zum Testen) → HL-28 (#58) → HL-23 (#51) → HL-24 (#52) |
 
 ## Version 1 – Pakete
 
@@ -54,8 +54,8 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-23 | Pistole und Dolch zugleich (Wunsch 14.12.) | offen (#51) |
 | HL-24 | Waffen bekommen Gestalt (Wunsch 14.12.) | offen (#52) |
 | HL-25 | Die Toten jagen – Zombie-KI (Wunsch 14.12.) | auf `main` (#60) |
-| HL-26 | Durchschlag und Trefferzonen, Tankgewehr (Wunsch 14.12.) | offen (#55) |
-| HL-27 | Neue Arten von Toten, Panzerung (Wunsch 14.12.) | offen (#56) |
+| HL-26 | Durchschlag und Trefferzonen, Tankgewehr (Wunsch 14.12.) | zum Testen (#63) |
+| HL-27 | Neue Arten von Toten, Panzerung (Wunsch 14.12.) | geteilt: HL-27a (#61), HL-27b (#62) |
 | HL-28 | Magazine fallen lassen und aufheben (Wunsch 14.12.) | offen (#58) |
 | HL-19 | Abnahme Version 1 | offen |
 | #38 | Einstellungen-Menü (Wunsch 10.12.) | auf `main` (#40) |
@@ -64,6 +64,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-14 | Chat: HL-26 gebaut (Trefferzonen, Durchschlag, höchstens 2 bzw. 3 Tote je Schuss, Tankgewehr über `?tankgewehr`), PR #63 zum Testen; HL-27 geteilt in HL-27a (#61) und HL-27b (#62), beide S4MW; Ideen von Mitbauern erst nach Bewertung durch Maximilian |
 | 2026-12-14 | Bau-Lauf S4MW (geplant): nichts gebaut – HL-27 (#56) hängt an HL-26 (#55, nicht auf `main`), keine Fehler, Teilung in #56 vorgeschlagen |
 | 2026-12-14 | Chat S4MW: Freigabe → #60 (HL-25) gemergt; Zweig `claude/cool-dirac-py3fe6` muss von Hand gelöscht werden (Proxy erlaubt kein Löschen) |
 | 2026-12-14 | Bau-Lauf S4MW (von Hand): HL-25 gebaut (Sicht/Gehör/Geruch, Jagen und Streifen im Graben, Schleichen auf C, Druck auf unbewachte/beschädigte Segmente mit Trupps, Nachdrücken; Nav-Golden-Anker neu), PR #60 zum Testen |

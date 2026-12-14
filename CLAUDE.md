@@ -35,10 +35,13 @@ Kapitel „Version 1“: 3 von 19 fertig
 - In Arbeit: Fehler #34 Linksklick
 - Als Nächstes: HL-03, danach HL-04
 - Offen für Maximilian: Pages-Umstellung / Tag / Frage in #…
+- Ideen zum Bewerten: Am 15.12. um 17:00 hatte S4MW die Idee „Granaten werfen“ (#…)
 - Später im Kapitel: HL-05 … HL-19 (Titel kurz)
 ```
 
 Fehler (`bug`) zählen mit, auch wenn sie keinem Meilenstein zugeordnet sind.
+Offene Issues mit `idee` stehen immer unter „Ideen zum Bewerten“ (wer, wann,
+was); Maximilian sagt ja oder nein (siehe `WORKFLOW.md` „Mitbauen“).
 
 **Am Ende** steht ein knapper Abschlussbericht mit 3 bis 5 Zeilen: was gemacht
 wurde, der PR-Link, was Maximilian testen soll (mit Vorschau-Link), was als

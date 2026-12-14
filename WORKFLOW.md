@@ -230,8 +230,18 @@ mitbauen. Anleitung für Menschen: `MITBAUEN.md`. Für jede Claude-Sitzung gilt:
 - **Grenze je Tester:** höchstens zwei offene Pull Requests mit `zum-testen`
   je Tester.
 - **Was nur Maximilian entscheidet:** [M]-Regeln in `docs/design.md`, das Label
-  `bereit`, neue Pakete im Plan. Ideen des Mitbauers kommen als Issue mit dem
-  Label `idee`; Maximilian macht daraus ein Paket.
+  `bereit`, neue Pakete im Plan.
+- **Ideen von Mitbauern** (Wunsch von Maximilian, 14.12.2026): Ideen, Gedanken
+  und Konzepte sind willkommen, aber nichts davon steht fest, bevor Maximilian
+  es bewertet hat. Das Claude des Mitbauers legt je Idee ein Issue mit Label
+  `idee` an: Titel kurz, im Text wer, wann (Datum und Uhrzeit) und die Idee in
+  seinen Worten. Es schreibt nichts in `docs/design.md`, legt kein Paket an,
+  setzt kein `bereit` und baut nichts davon. Der Verwalter und jede Sitzung von
+  Maximilian legen offene Ideen Maximilian vor („Am 15.12. um 17:00 hatte S4MW
+  die Idee …“), mit kurzem Vorschlag (Größe, Bereich). Maximilian sagt ja oder
+  nein: Ja → Claude trägt sie als [M] in `docs/design.md` ein und legt ein Paket
+  an (Label `idee` weg, Kommentar „Angenommen von Maximilian am …“). Nein →
+  Issue mit Kommentar „Abgelehnt von Maximilian am …“ schließen.
 - **`main`:** vor jedem Push auf `main` (`STATUS.md`, `CHANGELOG.md`) erst
   `git pull --rebase`, weil mehrere Läufe schreiben.
 - **`STATUS.md`:** Unter „Jetzt“ steht bei „Läuft“ und „Wartet auf Test“, wer
@@ -269,9 +279,11 @@ Bau-Läufen (Wunsch von Maximilian 14.12.2026). Der Verwalter baut nie Code. Er
    Abhängigkeiten, mehr als zwei `zum-testen` je Tester, PRs ohne
    „Closes #…“ → beheben, wenn es eindeutig ist, sonst melden. Abschnitt
    „Arbeitsteilung“ in `STATUS.md` an die Zuweisungen anpassen.
-6. **Ideen:** Neue Issues mit `idee` bekommen einen Vorschlag als Kommentar
-   (Größe, Bereich, Abhängigkeiten, ob es geteilt werden sollte). Das Label
-   `bereit` setzt weiterhin nur Maximilian.
+6. **Ideen:** Jedes offene Issue mit `idee` ohne Entscheidung von Maximilian
+   bekommt einmal einen Vorschlag als Kommentar (Größe, Bereich,
+   Abhängigkeiten, ob es geteilt werden sollte) und steht in der Push-Nachricht
+   unter „Ideen zum Bewerten“: „Am <Datum> um <Uhrzeit> hatte <Name> die Idee
+   „…“ – Vorschlag: …“. Täglich wiederholen, bis Maximilian entschieden hat.
 
 **Meldung:** Nur wenn er etwas geändert hat oder Maximilian etwas tun muss,
 eine Push-Nachricht mit den Punkten. Sonst still beenden.
