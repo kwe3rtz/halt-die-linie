@@ -6,6 +6,12 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-25** · #60 · **Die Toten jagen.** Tote im Graben jagen nur, solange
+  sie den Spieler sehen (18 m, 140°), hören oder riechen (2,5 m), suchen 5 s
+  an der letzten Stelle und streifen dann. Schüsse locken an (M98 40 m, P08
+  25 m), Nahkampf 3 m, Schritte 8/4/1 m. Schleichen auf C. Unbewachte und
+  beschädigte Segmente ziehen mehr Tote an, ab und zu fällt ein Trupp in den
+  Rücken; die hinteren drücken nach. Sinne +8 % je Etappe.
 - **HL-22** · #59 · **Nahkampf zahlt besser.** Kill-Sold nach Art: Schuss 1,
   Kopfschuss 2, Nahkampf 3. Rechenmodell mit 20 % Kopfschuss, 10 % Nahkampf.
 - **HL-21** · #57 · **Hardcore-Nachladen.** Das M98 lädt ganze 5er-Streifen,
