@@ -3,6 +3,7 @@ import { UPGRADES } from "../data/upgrades";
 import { langgewehrM98, standardWaffe, sturmMp18 } from "../data/waffen";
 import {
   neuerFortschritt,
+  startAusruestung,
   type Ausruestung,
   type Fortschritt,
 } from "./fortschritt";
@@ -108,9 +109,14 @@ describe("kaufe", () => {
 });
 
 const M98: Ausruestung = {
+  ...startAusruestung(),
   langwaffe: { art: "gekauft", id: langgewehrM98.id },
 };
-const MP18: Ausruestung = { langwaffe: { art: "gekauft", id: sturmMp18.id } };
+const MP18: Ausruestung = {
+  ...startAusruestung(),
+  langwaffe: { art: "gekauft", id: sturmMp18.id },
+};
+const OHNE_LANGWAFFE: Ausruestung = { ...startAusruestung(), langwaffe: null };
 
 describe("Kampfwerte (HL-10)", () => {
   it("spitzgeschoss: M98 85 → 98 → 110 → 123", () => {
@@ -201,10 +207,10 @@ describe("Kampfwerte (HL-10)", () => {
   });
 
   it("ohne Langwaffe keine Langwaffen-Werte; stufen und ausrüstung reisen mit", () => {
-    const k = kampfwerte({ upgrades: { bruestung: 2 } }, { langwaffe: null });
+    const k = kampfwerte({ upgrades: { bruestung: 2 } }, OHNE_LANGWAFFE);
     expect(k.langwaffe).toBeNull();
     expect(k.stufen).toEqual(stufen({ bruestung: 2 }));
-    expect(k.ausruestung).toEqual({ langwaffe: null });
+    expect(k.ausruestung).toEqual(OHNE_LANGWAFFE);
   });
 
   it("simOptionen: Startstand → M98 unverändert, Faktoren 1", () => {

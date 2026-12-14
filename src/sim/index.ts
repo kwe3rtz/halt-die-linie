@@ -9,6 +9,7 @@ import {
   type LevelData,
 } from "./collision";
 import { grabenspaten, standardWaffe } from "../data/waffen";
+import { GEHEN_M_S, SPRINT_M_S } from "../data/mann";
 import {
   advanceNahkampf,
   createNahkampfState,
@@ -117,8 +118,14 @@ export type { EinsatzPhase, EinsatzStand } from "./einsatz";
 export { rekordNach } from "./einsatz";
 export {
   FORMAT_VERSION,
+  freigeschaltet,
+  kopfDef,
   langwaffeDef,
   migriere,
+  nahkampfDef,
+  nebenwaffeDef,
+  ruesteUm,
+  startAusruestung,
   mitEinstellungen,
   mitLaufendemEinsatz,
   neuerFortschritt,
@@ -144,6 +151,7 @@ export {
   vollausbau,
 } from "./upgrades";
 export type { Kampfwerte, UpgradeStufen } from "./upgrades";
+export { gewicht, tempoFaktor } from "./gewicht";
 // Stopp-Hinweis „⚠ empfohlen: …“ (HL-10).
 export { bewerteEtappe } from "./rechenmodell";
 export { etappenSoldModell, todesGutschrift, todesVerlust } from "./wirtschaft";
@@ -356,8 +364,8 @@ export interface Sim {
 const PLAYER_RADIUS = 0.35;
 const PLAYER_HEIGHT = 1.8;
 const PLAYER_EYE = 1.6;
-export const WALK_SPEED = 4.5;
-export const SPRINT_SPEED = 7.0;
+export const WALK_SPEED = GEHEN_M_S;
+export const SPRINT_SPEED = SPRINT_M_S;
 const JUMP_SPEED = 7.2;
 const LOOK_SENSITIVITY = 0.0022; // Radiant pro Maus-Pixel
 /** Größter Auf-/Ab-Blick, Radiant (±89°); auch der Client klemmt darauf. */

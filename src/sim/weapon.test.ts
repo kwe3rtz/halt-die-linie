@@ -44,6 +44,7 @@ function makeDef(over: Partial<WeaponDef> = {}): WeaponDef {
         kletternAbklingMs: 600,
       },
     },
+    gewichtKg: 0,
     ...over,
   };
 }

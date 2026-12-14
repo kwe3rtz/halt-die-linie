@@ -33,6 +33,7 @@ export const langgewehrM98Stub: WeaponDef = {
       kletternAbklingMs: 600,
     },
   },
+  gewichtKg: 4.1,
 };
 
 /** KONZEPT.md §4 „Schütze" — Anker, Körper 100/100/100. PLATZHALTER. */
