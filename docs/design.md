@@ -109,6 +109,8 @@ Version 1 ist ein **Einzelspieler-Spiel, das man von vorn bis hinten spielen kan
 
 ## 6. Gegner
 
+**Verhalten (Ziel)** **[M]** (Gespräch 14.12.2026): Die Toten sind keine Bots, die zur Brüstung laufen. Sie sollen (1) **im Graben jagen**: Wer drin ist, verfolgt den Spieler durch den ganzen Graben, um Traversen herum; (2) **hören und reagieren**: Schüsse locken an, wer den Spieler sieht, rennt los, Nahkampf ist leise; (3) **Druck verteilen**: schwache oder unbewachte Segmente suchen, mehrere Nischen zugleich angreifen, in den Rücken kommen; (4) **Gedränge**: schubsen, stauen sich in engen Gängen, Masse fühlt sich nach Masse an. Das Konzept dazu wird vor dem Bau besprochen und hier ergänzt. **[C]**
+
 Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehenden Varianten in `data/gegner.ts` und bekommen nur Nacht-Namen und -Verhalten (Nahkampf, kein Fernkampf). **[C]**
 
 | Typ           | HP (Etappe 1) | Tempo         | Schaden pro Treffer | ab Etappe | Gewicht in der Mischung |
@@ -155,6 +157,8 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 - Werte des M98 wie in `data/waffen.ts`. Andere Zahlen sind Startwerte. **[C]**
 - Die Sturm-MP 18 bleibt als Testwaffe nur im Debug-Pfad. Als Wandwaffe kommt sie in Version 2. **[C]**
 - Nahkampf ist immer dabei. Ist kein Nahkampf-Platz belegt, gilt der Spaten. **[C]**
+- **Hardcore-Nachladen** **[M]** (Gespräch 14.12.2026): Das M98 lädt mit **5er-Ladestreifen**. Wer nachlädt, solange noch Patronen im Gewehr sind, verliert sie (sie müssen erst heraus). Pistole und MP: Das alte Magazin fällt weg, samt den Patronen darin. Die Reserve zählt in Ladestreifen bzw. Magazinen. **[C]** Einzelheiten (Anzeige, Dauer) legt das Paket fest.
+- **Pistole und Dolch zugleich** **[M]** (Gespräch 14.12.2026): Mit P08 im Nebenwaffen-Platz und Dolch im Nahkampf-Platz nimmt Taste 2 beides: Pistole rechts, Dolch links, beide im Bild. Linksklick schießt, Rechtsklick sticht sofort ohne Ziehen, auch im Sprint.
 - **Regeln** **[M]** (Spieltest 10.12.2026): Während des Nachladens kann man nicht schlagen. Sprinten (Sprinttaste und Bewegung) bricht das Nachladen ab, bereits geladene Patronen bleiben; im Sprint beginnt kein Nachladen. Spatenreichweite 1,8 → 2,2 m.
 
 **Waffengefühl** (erste Priorität der Lebendigkeit) **[M]**: Schuss-Sound pro Waffe, Mündungsfeuer mit Lichtblitz, Rückstoß als Kamerastoß, Treffer-Zucken am Gegner, Umfallen statt Verschwinden, eigener Kopftreffer-Effekt (Ton und Partikel), Spatenwucht (Rückstoß, kurzer Bildschirmruck, dumpfer Ton), Trefferanzeige am Fadenkreuz mit Ton. **[C]** (Liste im Einzelnen)
@@ -231,6 +235,7 @@ Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand
 ## 13. Darstellung, Ton und Leistung
 
 - **Reihenfolge der Lebendigkeit** **[M]**: (1) Waffengefühl mit Gegnerreaktion, (2) animierte Mid-Poly-Zombies statt Kapseln, (3) Atmosphäre (Licht, Nebel, Leuchtrakete, Geräuschkulisse).
+- **Waffenmodelle** **[M]** (Gespräch 14.12.2026): M98, P08, Dolch und Spaten baut Claude im Code aus vielen Grundformen (Schaft, Lauf, Kammer, Visier …) statt der Würfel. Echte Modelle können später getauscht werden.
 - **Zombie-Modelle:** höchstens etwa 4.000 Dreiecke pro Modell, eine Textur, Animationen für Gehen, Rennen, Schlagen, Klettern, Treffer-Zucken und Sterben. **[C]**
 - **Asset-Quellen** **[C]** (auf Grundlage von Teil 1):
   - Nur kostenlose Quellen, kein Geld für Assets.
@@ -296,7 +301,7 @@ Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand
 
 ```
 Etappen-Grundsold  S(n) = 40 × 1,25^(n−1)
-Kill-Sold          1 je Kill, +1 bei Kopftreffer- oder Nahkampf-Kill (Modell: 30 % der Kills)
+Kill-Sold          1 je Kill, 2 bei Kopftreffer-Kill, 3 bei Nahkampf-Kill  [M] (Gespräch 14.12.2026)
 Wertsachen         3 Fundstellen × 60 % Wertsachen × Ø 7,5 % von S(n)  ≈ +13 % von S(n)
 Etappen-Sold       S(n) + Kill-Sold + Wertsachen     (gerundet; Tabelle 16.3)
 Tod                −50 % des im Einsatz verdienten Solds, Funde weg
