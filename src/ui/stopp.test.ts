@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { neuerFortschritt, type SimState } from "../sim";
-import { kampfwerte } from "../sim/upgrades";
+import { kampfwerte, traegtGekauftes } from "../sim/upgrades";
 import {
   createStoppBildschirm,
   stoppTexte,
@@ -13,21 +13,23 @@ import {
 /** Startausrüstung: keine Upgrades, Langgewehr M98. */
 const START = kampfwerte(neuerFortschritt(), neuerFortschritt().ausruestung);
 
-/** Alles Kaufbare voll (HL-11: Spitzgeschoss, Ladedrill, Brüstung, Stahlhelm, Ausdauer). */
+/**
+ * Alles Kaufbare voll (HL-12: Spitzgeschoss, Ladedrill, Pistole, Grabendolch,
+ * Nahkampfdrill, Brüstung, Stahlhelm, Ausdauer), getragen wird das Gekaufte.
+ */
+const STARK_STUFEN = {
+  spitzgeschoss: 3,
+  ladedrill: 2,
+  pistole: 1,
+  grabendolch: 1,
+  nahkampfdrill: 2,
+  bruestung: 3,
+  stahlhelm: 1,
+  ausdauer: 2,
+};
 const STARK = kampfwerte(
-  {
-    upgrades: {
-      spitzgeschoss: 3,
-      ladedrill: 2,
-      bruestung: 3,
-      stahlhelm: 1,
-      ausdauer: 2,
-    },
-  },
-  {
-    ...neuerFortschritt().ausruestung,
-    kopf: { art: "gekauft", id: "stahlhelm" },
-  },
+  { upgrades: STARK_STUFEN },
+  traegtGekauftes(STARK_STUFEN, neuerFortschritt().ausruestung),
 );
 
 const einsatz = (

@@ -53,7 +53,7 @@ export const UPGRADES: readonly UpgradeDef[] = [
     ast: "grabenkaempfer",
     name: "Pistole P08",
     kurz: "Pistole P08",
-    imSpiel: false,
+    imSpiel: true,
     preise: [40],
   },
   {
@@ -62,7 +62,7 @@ export const UPGRADES: readonly UpgradeDef[] = [
     ast: "grabenkaempfer",
     name: "Grabendolch",
     kurz: "Grabendolch",
-    imSpiel: false,
+    imSpiel: true,
     preise: [50],
   },
   {
@@ -71,7 +71,7 @@ export const UPGRADES: readonly UpgradeDef[] = [
     ast: "grabenkaempfer",
     name: "Nahkampfdrill",
     kurz: "Nahkampfdrill",
-    imSpiel: false,
+    imSpiel: true,
     preise: [90, 200],
   },
   {

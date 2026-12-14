@@ -155,8 +155,10 @@ export {
   kampfwerte,
   kaufe,
   naechsterPreis,
+  ruesteGekauftesAus,
   simOptionen,
   stufen,
+  traegtGekauftes,
   upgradeDef,
   vollausbau,
 } from "./upgrades";

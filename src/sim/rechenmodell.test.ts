@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import { REFERENZ_KOENNEN } from "../data/rechenmodell";
 import { UPGRADES } from "../data/upgrades";
-import { langgewehrM98 } from "../data/waffen";
+import { stahlhelm } from "../data/mann";
+import { grabendolch, langgewehrM98, pistoleP08 } from "../data/waffen";
 import { neuerFortschritt, startAusruestung } from "./fortschritt";
 import {
   bewerteEtappe,
@@ -12,7 +13,7 @@ import {
   simuliereReferenzspieler,
   tiefsteHaltbareEtappe,
 } from "./rechenmodell";
-import { kampfwerte, vollausbau } from "./upgrades";
+import { kampfwerte, traegtGekauftes, vollausbau } from "./upgrades";
 
 const M98 = {
   ...startAusruestung(),
@@ -46,18 +47,32 @@ describe("Rechenmodell: Korridor (design.md §16.4)", () => {
   });
 
   it("Spielweisen bei Vollausbau innerhalb ±1 Etappe", () => {
+    // Wie der Referenzspieler: Er trägt, was er kauft.
     const voll = vollausbau();
+    const uSchuetze = { ...voll, grabendolch: 0, nahkampfdrill: 0 };
     const schuetze = kampfwerte(
-      { upgrades: { ...voll, grabendolch: 0, nahkampfdrill: 0 } },
-      M98,
+      { upgrades: uSchuetze },
+      traegtGekauftes(uSchuetze, M98),
     );
+    const uGraben = { ...voll, spitzgeschoss: 0, ladedrill: 0 };
     const graben = kampfwerte(
-      { upgrades: { ...voll, spitzgeschoss: 0, ladedrill: 0 } },
-      { ...startAusruestung(), langwaffe: null },
+      { upgrades: uGraben },
+      traegtGekauftes(uGraben, { ...startAusruestung(), langwaffe: null }),
     );
     const s = tiefsteHaltbareEtappe(schuetze, REFERENZ_KOENNEN);
     const g = tiefsteHaltbareEtappe(graben, REFERENZ_KOENNEN);
     expect(Math.abs(s - g)).toBeLessThanOrEqual(1);
+  });
+
+  it("traegtGekauftes: Vollausbau trägt M98, P08, Dolch und Helm", () => {
+    expect(traegtGekauftes(vollausbau(), startAusruestung())).toEqual({
+      langwaffe: { art: "gekauft", id: langgewehrM98.id },
+      nebenwaffe: { art: "gekauft", id: pistoleP08.id },
+      nahkampf: { art: "gekauft", id: grabendolch.id },
+      kopf: { art: "gekauft", id: stahlhelm.id },
+    });
+    const start = startAusruestung();
+    expect(traegtGekauftes({}, start)).toBe(start);
   });
 
   it("Startausrüstung hält Etappe 2, aber nicht 4", () => {
