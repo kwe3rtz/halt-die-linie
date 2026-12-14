@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 14. Dezember 2026 · HL-11 (#46) auf `main`, HL-12 zum Testen (#47).
+**Stand:** 14. Dezember 2026 · HL-12 (#47) auf `main`, HL-20 Cheat-Menü zum Testen (#54).
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -11,10 +11,10 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** –
-- **Wartet auf Test durch Maximilian:** HL-12 Der Grabenkämpfer (#47), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-47/
-- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe` und `hl-11-gewicht` auf GitHub löschen (Seite „Branches“).
-- **Offene Fragen an Maximilian:** Offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
-- **Als Nächstes:** HL-13 Klettern, Zucken, Fallen.
+- **Wartet auf Test durch Maximilian:** HL-20 Cheat-Menü (#54), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-54/
+- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer` auf GitHub löschen (Seite „Branches“).
+- **Offene Fragen an Maximilian:** Konzept Zombie-KI (HL-25) besprechen; offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
+- **Als Nächstes:** HL-21 Hardcore-Nachladen, HL-22 Nahkampf zahlt besser, HL-23 Pistole und Dolch zugleich, HL-24 Waffen bekommen Gestalt; HL-25 Die Toten jagen nach dem Gespräch. HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
 
 ## Version 1 – Pakete
 
@@ -31,13 +31,19 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 | HL-09 | Der Unterstand und der Spielstand | auf `main` (#44) |
 | HL-10 | Erste Upgrades kaufen | auf `main` (#45) |
 | HL-11 | Gewicht, Ausdauer, Stahlhelm | auf `main` (#46) |
-| HL-12 | Der Grabenkämpfer | zum Testen (#47) |
+| HL-12 | Der Grabenkämpfer | auf `main` (#47) |
 | HL-13 | Klettern, Zucken, Fallen | offen |
 | HL-14 | Stacheldraht und Leuchtraketen | offen |
 | HL-15 | Plündern und Brotbeutel | offen |
 | HL-16 | Gefundene Ausrüstung und Lager | offen |
 | HL-17 | Atmosphäre | offen |
 | HL-18 | Konto | offen |
+| HL-20 | Cheat-Menü zum Testen (Wunsch 14.12., fliegt in HL-19 raus) | zum Testen (#54) |
+| HL-21 | Hardcore-Nachladen (Wunsch 14.12.) | offen (#49) |
+| HL-22 | Nahkampf zahlt besser (Wunsch 14.12.) | offen (#50) |
+| HL-23 | Pistole und Dolch zugleich (Wunsch 14.12.) | offen (#51) |
+| HL-24 | Waffen bekommen Gestalt (Wunsch 14.12.) | offen (#52) |
+| HL-25 | Die Toten jagen – Zombie-KI (Wunsch 14.12.) | Konzept besprechen (#53) |
 | HL-19 | Abnahme Version 1 | offen |
 | #38 | Einstellungen-Menü (Wunsch 10.12.) | auf `main` (#40) |
 
@@ -45,6 +51,8 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-14 | Chat: Freigabe → #47 (HL-12) gemergt; Wünsche von Maximilian als [M] in design.md und als HL-20 bis HL-25 angelegt; HL-20 Cheat-Menü gebaut, PR #54 zum Testen |
+| 2026-12-14 | Chat: HL-12 gebaut (P08, Grabendolch, Nahkampfdrill, Waffenwechsel 1/2/3 und Mausrad mit Sperre), PR #47 zum Testen |
 | 2026-12-14 | Chat: Freigabe → #46 (HL-11) gemergt; HL-12 begonnen |
 | 2026-12-14 | Chat: HL-11 gebaut (Ausdauer, Gewicht/Tempo, vier Ausrüstungsplätze, Langwaffe ablegen, Stahlhelm und Ausdauer kaufbar, Spielstand v2), geprüft und nachgebessert, PR #46 zum Testen |
 | 2026-12-14 | Chat: Freigabe → #45 (HL-10) gemergt; HL-11 begonnen |

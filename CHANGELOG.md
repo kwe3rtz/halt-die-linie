@@ -6,6 +6,10 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-12** · #47 · **Der Grabenkämpfer.** Pistole P08 (halbautomatisch,
+  höchstens 3 Schuss/s) als Nebenwaffe, Grabendolch (schnell, 1,4 m),
+  Nahkampfdrill; Waffenwechsel mit 1/2/3 und Mausrad, Ziehen bricht das
+  Nachladen ab; Viewmodel, Rückstoß, Mündungslicht und Ton je Waffe.
 - **HL-11** · #46 · **Gewicht, Ausdauer, Stahlhelm.** Sprint kostet Ausdauer
   (6 s, Erholung 4 s, Balken im HUD), Gewicht bremst
   (Tempo = 1,10 − 0,03 × kg, 0,80 bis 1,10). Vier Ausrüstungsplätze
