@@ -6,6 +6,12 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-10** · #45 · **Erste Upgrades kaufen.** 10 Upgrades in drei Strängen
+  im Unterstand (Summe 2.000 Sold); kaufbar und wirksam: Spitzgeschoss
+  (85/98/110/123), Ladedrill (+12 % Takt, −20 % Nachladen), Brüstung
+  verstärken (+30 %). Rechenmodell mit Korridor-Test und `npm run modell`,
+  „⚠ empfohlen“ am Stopp. Monotonie als Toleranz ≤ +3 Etappen (Entscheidung
+  Maximilian).
 - **HL-09** · #44 · **Der Unterstand und der Spielstand.** Start im Unterstand
   (Sold, Rekord, Ausrüstung, Einstellungen, „In den Graben“), Spielstand im
   Browser mit Sicherung und Arbeitsspeicher-Rückfall, Heimkehr schreibt Sold

@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 13. Dezember 2026 · HL-09 (#44) auf `main`, HL-10 wartet auf Test (#45).
+**Stand:** 14. Dezember 2026 · HL-10 (#45) auf `main`, HL-11 in Arbeit.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,12 +10,11 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Läuft:** –
-- **Wartet auf Test durch Maximilian:**
-  - HL-10 Erste Upgrades kaufen – [PR #45](https://github.com/kwe3rtz/halt-die-linie/pull/45), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-45/
+- **Läuft:** HL-11 Gewicht, Ausdauer, Stahlhelm
+- **Wartet auf Test durch Maximilian:** –
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue` und `hl-05-etappe` auf GitHub löschen (Seite „Branches“).
-- **Offene Fragen an Maximilian:** In #45: Sprung bei Spitzgeschoss II spürbar? „empfohlen“-Hinweis hilfreich? Modell-Tabelle §16.3 bei nicht haltbaren Etappen ohne Dauer anpassen?
-- **Als Nächstes:** HL-11 Gewicht, Ausdauer, Stahlhelm (hängt an HL-10).
+- **Offene Fragen an Maximilian:** Modell-Tabelle §16.3 bei nicht haltbaren Etappen ohne Dauer anpassen? (offen aus #45)
+- **Als Nächstes:** HL-12 Der Grabenkämpfer (hängt an HL-11).
 
 ## Version 1 – Pakete
 
@@ -30,8 +29,8 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 | HL-07 | Die Toten bekommen Körper | offen |
 | HL-08 | Stopp-Bildschirm und Vorrücken | auf `main` (#43) |
 | HL-09 | Der Unterstand und der Spielstand | auf `main` (#44) |
-| HL-10 | Erste Upgrades kaufen | zum Testen (#45) |
-| HL-11 | Gewicht, Ausdauer, Stahlhelm | offen |
+| HL-10 | Erste Upgrades kaufen | auf `main` (#45) |
+| HL-11 | Gewicht, Ausdauer, Stahlhelm | in Arbeit |
 | HL-12 | Der Grabenkämpfer | offen |
 | HL-13 | Klettern, Zucken, Fallen | offen |
 | HL-14 | Stacheldraht und Leuchtraketen | offen |
@@ -46,6 +45,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-14 | Chat: Freigabe → #45 (HL-10) gemergt; HL-11 begonnen |
 | 2026-12-13 | Chat: HL-10 gebaut (10 Upgrades im Unterstand, Spitzgeschoss/Ladedrill/Brüstung kaufbar, Rechenmodell mit Korridor-Test und `npm run modell`, „empfohlen“ am Stopp); Monotonie als Toleranz (Entscheidung Maximilian); PR #45 zum Testen |
 | 2026-12-13 | Chat: Freigabe → #44 (HL-09) gemergt; HL-10 begonnen |
 | 2026-12-13 | Chat: HL-09 gebaut (Unterstand als Start, Spielstand im Browser mit Sicherung, Abbruch-Regel beim Neuladen), geprüft und nachgebessert, PR #44 zum Testen |
