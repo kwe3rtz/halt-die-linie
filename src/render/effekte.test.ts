@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { langgewehrM98, schusswaffen, sturmMp18 } from "../data/waffen";
+import {
+  alleSchusswaffen,
+  langgewehrM98,
+  pistoleP08,
+  sturmMp18,
+} from "../data/waffen";
 import {
   bildschirmRuck,
+  DOLCH_STICH_MS,
+  dolchStich,
+  muendungFuer,
+  viewmodelMass,
+  ZIEHEN_MS,
+  ziehenVersatz,
   erzeugeStoss,
   rueckstossFuer,
   RUCK_MS,
@@ -131,10 +142,20 @@ describe("Rückstoß je Waffe (HL-04)", () => {
   });
 
   it("jede Schusswaffe der Liste findet ihr eigenes Gefühl", () => {
-    expect(schusswaffen.length).toBeGreaterThanOrEqual(2);
-    for (const w of schusswaffen) {
+    expect(alleSchusswaffen.length).toBeGreaterThanOrEqual(3);
+    for (const w of alleSchusswaffen) {
       expect(rueckstossFuer(w.id)).toBe(w.gefuehl.rueckstoss);
     }
+  });
+
+  it("P08 hat ihr eigenes Rückstoß-Muster, kleiner als das M98 (HL-12)", () => {
+    const g = rueckstossFuer("pistole-p08");
+    expect(g).toBe(pistoleP08.gefuehl.rueckstoss);
+    expect(g.rad).toBeLessThan(langgewehrM98.gefuehl.rueckstoss.rad);
+    const a = erzeugeStoss(g, 0, 0.1, 0.2);
+    const b = erzeugeStoss(g, 0, 0.9, 0.8);
+    expect(a.rad).not.toBeCloseTo(b.rad, 6);
+    expect(a.seit).not.toBeCloseTo(b.seit, 6);
   });
 
   it("findet die Werte über die Waffen-Id, sonst die des M98", () => {
@@ -282,6 +303,83 @@ describe("Spatenschwung (HL-04)", () => {
   it("bleibt zwischen 0 und 1", () => {
     for (const t of abtasten(SPATEN_SCHWUNG_MS)) {
       const w = spatenSchwung(t);
+      expect(w).toBeGreaterThanOrEqual(0);
+      expect(w).toBeLessThanOrEqual(1 + 1e-12);
+    }
+  });
+});
+
+describe("Mündungslicht je Waffe (HL-12)", () => {
+  it("P08 0,6, M98 1, unbekannt 1", () => {
+    expect(muendungFuer("pistole-p08")).toBe(0.6);
+    expect(muendungFuer("langgewehr-m98")).toBe(1);
+    expect(muendungFuer("gibt-es-nicht")).toBe(1);
+  });
+});
+
+describe("Viewmodel je Waffe (HL-12)", () => {
+  it("M98 wie bisher, P08 kürzer, unbekannt = M98", () => {
+    expect(viewmodelMass("langgewehr-m98")).toEqual({
+      breite: 0.035,
+      hoehe: 0.045,
+      tiefe: 0.34,
+      x: 0.17,
+      z: 0.95,
+    });
+    expect(viewmodelMass("sturm-mp-18")).toEqual(
+      viewmodelMass("langgewehr-m98"),
+    );
+    expect(viewmodelMass("pistole-p08")).toEqual({
+      breite: 0.03,
+      hoehe: 0.06,
+      tiefe: 0.16,
+      x: 0.15,
+      z: 0.6,
+    });
+    expect(viewmodelMass("pistole-p08").tiefe).toBeLessThan(
+      viewmodelMass("langgewehr-m98").tiefe,
+    );
+    expect(viewmodelMass("gibt-es-nicht")).toEqual(
+      viewmodelMass("langgewehr-m98"),
+    );
+  });
+});
+
+describe("Ziehen (HL-12)", () => {
+  it("1 direkt nach dem Wechsel, 0 ab ZIEHEN_MS, davor 0", () => {
+    expect(ziehenVersatz(-10)).toBe(0);
+    expect(ziehenVersatz(0.001)).toBeCloseTo(1, 3);
+    expect(ziehenVersatz(ZIEHEN_MS)).toBe(0);
+    expect(ziehenVersatz(ZIEHEN_MS + 100)).toBe(0);
+  });
+
+  it("fällt monoton", () => {
+    let vorher = Infinity;
+    for (let t = 1; t <= ZIEHEN_MS; t += 1) {
+      const w = ziehenVersatz(t);
+      expect(w).toBeLessThanOrEqual(vorher);
+      expect(w).toBeGreaterThanOrEqual(0);
+      vorher = w;
+    }
+  });
+});
+
+describe("Dolchstich (HL-12)", () => {
+  it("geht von 0 über 1 zurück auf 0", () => {
+    expect(dolchStich(0)).toBe(0);
+    expect(dolchStich(-10)).toBe(0);
+    expect(dolchStich(DOLCH_STICH_MS)).toBe(0);
+    expect(dolchStich(DOLCH_STICH_MS + 50)).toBe(0);
+    let spitze = 0;
+    for (let t = 0; t <= DOLCH_STICH_MS; t += 1) {
+      spitze = Math.max(spitze, dolchStich(t));
+    }
+    expect(spitze).toBeCloseTo(1, 2);
+  });
+
+  it("bleibt zwischen 0 und 1", () => {
+    for (const t of abtasten(DOLCH_STICH_MS)) {
+      const w = dolchStich(t);
       expect(w).toBeGreaterThanOrEqual(0);
       expect(w).toBeLessThanOrEqual(1 + 1e-12);
     }

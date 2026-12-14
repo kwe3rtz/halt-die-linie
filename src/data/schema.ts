@@ -88,6 +88,11 @@ export interface RueckstossGefuehl {
 /** Wie sich eine Waffe anfühlt (nur Client, die Sim liest das nicht). */
 export interface WaffenGefuehl {
   rueckstoss: RueckstossGefuehl;
+  /**
+   * Faktor auf Intensität und Reichweite des Mündungslichts (HL-12),
+   * Standard 1. Die P08 blitzt kleiner (0,6).
+   */
+  muendung?: number;
 }
 
 export interface WeaponDef {

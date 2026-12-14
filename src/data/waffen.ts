@@ -148,6 +148,7 @@ export const pistoleP08: WeaponDef = {
       klettern: 0.003,
       kletternAbklingMs: 400,
     },
+    muendung: 0.6,
   },
   gewichtKg: 0.9,
 };

@@ -5,6 +5,7 @@ import {
   klangFuer,
   panFuerPeilung,
   relPeilung,
+  schussKlangFuer,
   type Audio,
 } from "./index";
 import type { SimEreignis } from "../sim";
@@ -247,6 +248,18 @@ describe("audio — klangFuer", () => {
     });
     expect(klangFuer(treffer(false))).toEqual({ klang: "treffer" });
     expect(klangFuer(treffer(true))).toEqual({ klang: "kopftreffer" });
+    expect(
+      klangFuer({ art: "ziehen", hand: "nebenwaffe", waffe: "pistole-p08" }),
+    ).toEqual({ klang: "ziehen", waffe: "pistole-p08" });
+  });
+
+  it("P08 klingt kürzer und leiser als das M98 (HL-12)", () => {
+    const m98 = schussKlangFuer("langgewehr-m98");
+    const p08 = schussKlangFuer("pistole-p08");
+    expect(p08.rauschDauer).toBeLessThan(m98.rauschDauer);
+    expect(p08.knallDauer).toBeLessThan(m98.knallDauer);
+    expect(p08.knallGain).toBeLessThan(m98.knallGain);
+    expect(schussKlangFuer("gibt-es-nicht")).toEqual(m98);
   });
 
   it("klangFuer: uebergangStart → pfiff", () => {
@@ -268,6 +281,11 @@ describe("audio — klangFuer", () => {
   it("Spaten (HL-04): schlag → schwung, wucht → wucht", () => {
     expect(klangFuer({ art: "schlag", waffe: "grabenspaten" })).toEqual({
       klang: "schwung",
+      waffe: "grabenspaten",
+    });
+    expect(klangFuer({ art: "schlag", waffe: "grabendolch" })).toEqual({
+      klang: "schwung",
+      waffe: "grabendolch",
     });
     expect(
       klangFuer({ art: "wucht", gegnerId: 3, pos: V, richtung: V }),
@@ -373,6 +391,15 @@ describe("audio — ereignisse (gemocktes WebAudio)", () => {
     audio.ereignisse([
       { art: "schlag", waffe: "grabenspaten" },
       { art: "wucht", gegnerId: 1, pos: V, richtung: V },
+    ]);
+    expect(quellen.length).toBe(2);
+    expect(anDestination).toEqual(["kompressor"]);
+  });
+
+  it("ziehen und Dolch-Schwung spielen über den Bus (HL-12)", () => {
+    audio.ereignisse([
+      { art: "ziehen", hand: "nebenwaffe", waffe: "pistole-p08" },
+      { art: "schlag", waffe: "grabendolch" },
     ]);
     expect(quellen.length).toBe(2);
     expect(anDestination).toEqual(["kompressor"]);
