@@ -21,6 +21,8 @@ import {
 import type { EnemyDef } from "../data/schema";
 import { LEICHE_LIEGEZEIT_S } from "../data/treffer";
 import { WUCHT_DAUER_S } from "../data/waffen";
+import { GEDAECHTNIS_S, NACHDRUECKEN } from "../data/wahrnehmung";
+import { nimmtWahr, type WahrnehmungsKontext } from "./wahrnehmung";
 import {
   ANGRIFF_UEBER_BRUESTUNG_M,
   BRUESTUNG_SCHADEN_PRO_S,
@@ -90,6 +92,17 @@ export interface EnemyEntity {
   stossRest: number;
   /** Rückstoß-Geschwindigkeit (m/s, waagerecht) für `stossRest`. */
   stossVel: Vec3;
+  /**
+   * Blickrichtung (waagerecht, HL-25): folgt der Laufrichtung, für den
+   * Blickwinkel der Sicht. Start: nach Süden, zum Graben.
+   */
+  blick: { x: number; z: number };
+  /** Letzte bekannte Stelle des Spielers (HL-25); `null` = keine. */
+  faehrte: Vec3 | null;
+  /** Sekunden, die der Tote der Fährte noch nachgeht (HL-25). */
+  gedaechtnis: number;
+  /** Knoten, zu dem er beim Streifen im Graben läuft ("" = neu wählen). */
+  streifZiel: string;
 }
 
 /**
@@ -243,6 +256,10 @@ export function spawnEnemy(
     betaeubtRest: 0,
     stossRest: 0,
     stossVel: { x: 0, y: 0, z: 0 },
+    blick: { x: 0, z: -1 },
+    faehrte: null,
+    gedaechtnis: 0,
+    streifZiel: "",
   };
 }
 
@@ -538,6 +555,7 @@ export function updateEnemies(
   dt: number,
   nav?: NavKontext,
   bruestung?: BruestungsKontext,
+  wahrnehmung?: WahrnehmungsKontext,
 ): EnemyEntity[] {
   const survivors: EnemyEntity[] = [];
 
@@ -545,7 +563,13 @@ export function updateEnemies(
   // der Push unabhängig von der Iterationsreihenfolge und deterministisch ist.
   const startPos = enemies
     .filter((e) => e.zustand !== "tot")
-    .map((e) => ({ id: e.id, x: e.pos.x, z: e.pos.z }));
+    .map((e) => ({
+      id: e.id,
+      x: e.pos.x,
+      z: e.pos.z,
+      vx: e.vel.x,
+      vz: e.vel.z,
+    }));
 
   // Höchstens ein Kletterer je Segment (HL-06): belegt, wer zu Tickbeginn
   // klettert, und wer in diesem Tick damit anfängt.
@@ -629,9 +653,55 @@ export function updateEnemies(
       e.angriffCooldown = Math.max(0, e.angriffCooldown - dt);
     }
 
+    // Jagen oder streifen (HL-25): Ein Toter im Graben (kein Nachzügler)
+    // kennt den Spieler nur, solange er ihn sieht, hört oder riecht, und geht
+    // danach noch `GEDAECHTNIS_S` der letzten bekannten Stelle nach. Ohne
+    // Wahrnehmungs-Kontext weiß er immer, wo der Spieler ist (wie vor HL-25).
+    const sinne =
+      wahrnehmung && nav && e.drinnen && !e.nachzuegler
+        ? wahrnehmung
+        : undefined;
+    let jagt = true;
+    if (sinne) {
+      if (spielerLebt && nimmtWahr(e.pos, e.blick, playerPos, world, sinne)) {
+        e.faehrte = { x: playerPos.x, y: playerPos.y, z: playerPos.z };
+        e.gedaechtnis = GEDAECHTNIS_S;
+      } else {
+        e.gedaechtnis = Math.max(0, e.gedaechtnis - dt);
+        // An der Fährte angekommen und nichts mehr zu bemerken: verloren.
+        if (
+          e.faehrte &&
+          Math.hypot(e.faehrte.x - e.pos.x, e.faehrte.z - e.pos.z) <
+            NAHKAMPF_REICHWEITE
+        ) {
+          e.gedaechtnis = 0;
+        }
+        if (!spielerLebt) {
+          e.gedaechtnis = 0;
+        }
+      }
+      jagt = e.gedaechtnis > 0 && e.faehrte !== null;
+      if (jagt) {
+        e.streifZiel = "";
+      } else if (e.streifZiel === "") {
+        e.streifZiel = sinne.neuesStreifZiel(e);
+      }
+    }
+    // Wohin der Tote im Graben will: zum Spieler (ohne Sinne), zur Fährte
+    // (jagt) oder nirgends direkt hin (streift über den Graphen).
+    const jagdPunkt: Vec3 | null = sinne
+      ? jagt
+        ? e.faehrte
+        : null
+      : playerPos;
+
     // Ziel/Pfad pflegen — Neuberechnung nur bei Zielwechsel.
     if (nav) {
-      const ziel = nav.zielFuer(e);
+      const ziel = sinne
+        ? jagdPunkt
+          ? naechsterKnoten(nav.graph, jagdPunkt)
+          : e.streifZiel
+        : nav.zielFuer(e);
       if (ziel !== e.ziel) {
         e.ziel = ziel;
         e.pfad = kuerzesterPfad(
@@ -646,6 +716,7 @@ export function updateEnemies(
     // Direktes Anmarsch-/Nahkampf-Verhalten, wenn kein Graph, der Zielknoten
     // erreicht ist, oder der Spieler nah und auf Kniehöhe frei erreichbar ist.
     const nah =
+      jagt &&
       dist <= NAHKAMPF_SICHT &&
       sichtlinie(
         world,
@@ -687,14 +758,18 @@ export function updateEnemies(
       }
     }
 
-    if (nav && amZiel && !nah && !vorBruestung) {
+    if (sinne && !jagt && amZiel) {
+      // Streif-Ziel erreicht: im nächsten Tick ein neues wählen.
+      e.streifZiel = "";
+    }
+    if (nav && amZiel && !nah && !vorBruestung && jagdPunkt) {
       // Am strategischen Ziel, Spieler außer Reichweite: weiter über den
       // Graphen zum Knoten beim Spieler statt Luftlinie durch die nächste Wand
       // (AP5-04). Genau das tat bisher erst der Watchdog nach 4 s Stillstand —
       // mit 12 s Wandkontakt bis zum Despawn. Ohne Graph-Weg (z. B. Front
       // steht, Spieler hinten) bleibt es bei der Luftlinie wie bisher.
       const hier = naechsterKnoten(nav.graph, e.pos);
-      const dort = naechsterKnoten(nav.graph, playerPos);
+      const dort = naechsterKnoten(nav.graph, jagdPunkt);
       if (hier !== dort && e.pfad[e.pfad.length - 1] !== dort) {
         const pfad = kuerzesterPfad(nav.graph, hier, dort);
         if (pfad.length > 1) {
@@ -739,7 +814,7 @@ export function updateEnemies(
         // Schaden aufs Segment: n Tote → n × BRUESTUNG_SCHADEN_PRO_S.
         schadeSegment(segment, BRUESTUNG_SCHADEN_PRO_S * dt);
       }
-    } else if (dist <= NAHKAMPF_REICHWEITE && direkt) {
+    } else if (dist <= NAHKAMPF_REICHWEITE && direkt && jagt) {
       e.zustand = "angriff";
       e.vel.x = 0;
       e.vel.z = 0;
@@ -750,8 +825,11 @@ export function updateEnemies(
     } else {
       // Nach dem Klettern heißt die Bewegung „im_graben" (HL-06).
       e.zustand = e.drinnen ? "im_graben" : "anmarsch";
-      let zielX = stehplatz ? stehplatz.x : playerPos.x;
-      let zielZ = stehplatz ? stehplatz.z : playerPos.z;
+      // Direkt: zum Spieler, wenn er nah ist, sonst zur Fährte; ein
+      // Streifer am Ziel bleibt stehen.
+      const direktPunkt = nah ? playerPos : (jagdPunkt ?? e.pos);
+      let zielX = stehplatz ? stehplatz.x : direktPunkt.x;
+      let zielZ = stehplatz ? stehplatz.z : direktPunkt.z;
       if (marschModus) {
         const wp = wegpunkt(e, nav.graph);
         if (wp) {
@@ -792,6 +870,8 @@ export function updateEnemies(
     // `moveCapsule` löst danach die Level-Kollision wie gehabt.
     let pushX = 0;
     let pushZ = 0;
+    let nachX = 0;
+    let nachZ = 0;
     for (const o of startPos) {
       if (o.id === e.id) {
         continue;
@@ -806,6 +886,12 @@ export function updateEnemies(
         const t = (GEGNER_MINDESTABSTAND - od) / GEGNER_MINDESTABSTAND; // 0..1
         pushX += (ox / od) * t;
         pushZ += (oz / od) * t;
+        // Nachdrücken (HL-25): Läuft der andere auf diesen zu, schiebt er ihn
+        // mit einem Teil seiner Geschwindigkeit vor sich her.
+        if (o.vx * ox + o.vz * oz > 0) {
+          nachX += o.vx * NACHDRUECKEN * t;
+          nachZ += o.vz * NACHDRUECKEN * t;
+        }
       } else {
         // Exakt derselbe Punkt: deterministisch anhand der Id auf die x-Achse.
         pushX += e.id < o.id ? -1 : 1;
@@ -817,8 +903,8 @@ export function updateEnemies(
     const sepTempo = marschModus
       ? SEPARATION_TEMPO * MARSCH_SEPARATION
       : SEPARATION_TEMPO;
-    e.vel.x += pushX * sepTempo;
-    e.vel.z += pushZ * sepTempo;
+    e.vel.x += pushX * sepTempo + nachX;
+    e.vel.z += pushZ * sepTempo + nachZ;
 
     const sx = e.pos.x - playerPos.x;
     const sz = e.pos.z - playerPos.z;
@@ -862,8 +948,27 @@ export function updateEnemies(
     }
     e.pos = moved.pos;
     e.vel = moved.vel;
+    // Blick folgt der Laufrichtung (HL-25); im Stand zum Spieler, wenn er
+    // ihn jagt und nah ist.
+    const lauf = Math.hypot(e.vel.x, e.vel.z);
+    if (lauf > 0.1) {
+      e.blick = { x: e.vel.x / lauf, z: e.vel.z / lauf };
+    } else if (nah && dist > 1e-6) {
+      e.blick = { x: dx / dist, z: dz / dist };
+    }
 
-    if (
+    // HL-25: Ein Toter mit Sinnen im Graben hängt beim Streifen oder Jagen
+    // öfter an Traversen und im Gedränge. Nach dem ersten Eingriff (Pfad neu)
+    // gibt er Fährte und Streif-Ziel auf und wählt neu, statt nach draußen
+    // versetzt oder entfernt zu werden.
+    if (sinne && e.stillstand >= FEST_ZEIT && e.festVersuche >= 1) {
+      e.stillstand = 0;
+      e.festVersuche = 0;
+      e.gedaechtnis = 0;
+      e.faehrte = null;
+      e.streifZiel = "";
+      e.ziel = "";
+    } else if (
       nav &&
       e.stillstand >= FEST_ZEIT &&
       !loeseFest(e, world, playerPos, nav)

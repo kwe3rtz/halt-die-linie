@@ -312,9 +312,10 @@ describe("Nacht-Sektor — in der Sim", () => {
     ).toBe(true);
     for (const e of es) {
       expect(e.nische).toBeGreaterThanOrEqual(0);
-      const n = sektorGreybox.meta.nischen[e.nische]!;
-      if (e.zielKnoten === n.grabenKnoten) {
-        expect(e.pos.z).toBeLessThan(24.2); // Brustwehr-Innenkante
+      if (e.pos.z < 24.2) {
+        // Im Graben (Brustwehr-Innenkante): HL-25 jagt oder streift er dort,
+        // sein Zielknoten liegt im Graben (`front-*` oder `rl-*`).
+        expect(e.zielKnoten).toMatch(/^(front|rl-)/);
       } else if (e.zustand !== "klettern") {
         expect(e.zielKnoten).toBe(`vor-${e.nische + 1}`);
         expect(e.pos.z).toBeGreaterThan(25.4); // Brustwehr-Außenkante

@@ -222,6 +222,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       weapon: state.player.weapon,
       haende: haendeZeile(state.player),
       ausdauer: state.player.ausdauer,
+      schleicht: state.player.schleicht,
       wave: state.wave,
       sold: state.einsatz.einsatzSold,
       einsatz: state.einsatz,

@@ -89,6 +89,15 @@ describe("input layer", () => {
     expect(input.poll().buttons.jump).toBe(true);
   });
 
+  it("C hält Schleichen (HL-25)", () => {
+    expect(defaultBindings.schleichen).toBe("KeyC");
+    expect(input.poll().buttons.schleichen).toBe(false);
+    press("KeyC");
+    expect(input.poll().buttons.schleichen).toBe(true);
+    release("KeyC");
+    expect(input.poll().buttons.schleichen).toBe(false);
+  });
+
   it("ignores look movement until pointer lock is active", () => {
     mouseMove(canvas, 10, -4);
     expect(input.poll().look).toEqual({ dx: 0, dy: 0 });

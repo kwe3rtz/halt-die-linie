@@ -62,6 +62,8 @@ export interface HudData {
   } | null;
   /** Ausdauer (HL-11): Balken unter den LP; erschöpft = gedimmt. Fehlt: kein Balken. */
   ausdauer?: { anteil: number; erschoepft: boolean };
+  /** Schleicht gerade (HL-25): kleiner Hinweis unter der Ausdauer. */
+  schleicht?: boolean;
   /** Belegte Hände (HL-12, `haendeZeile`). Fehlt/leer: keine Zeile. */
   haende?: readonly HandEintrag[];
   wave: SimState["wave"];
@@ -119,6 +121,7 @@ const CSS = `
 .hdl-hud__ausdauer > span { background: #c9d6a8; }
 .hdl-hud__ausdauer--leer > span { background: #8a8f80; }
 .hdl-hud__ausdauer--leer { opacity: 0.5; }
+.hdl-hud__schleichen { margin-top: 4px; font-size: 11px; opacity: 0.75; letter-spacing: 0.05em; }
 /* Unten rechts gestapelt: Depot-Hinweis, Hände-Zeile, Munition (unten). */
 .hdl-hud__unten-rechts {
   position: absolute;
@@ -282,7 +285,11 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   ausdauerBar.hidden = true;
   const ausdauerFill = el("span");
   ausdauerBar.append(ausdauerFill);
-  hpPanel.append(hpRow, hpBar, ausdauerBar);
+  // Schleichen (HL-25): Hinweis, solange C gehalten wird.
+  const schleichHinweis = el("div", "hdl-hud__schleichen");
+  schleichHinweis.textContent = "schleicht";
+  schleichHinweis.hidden = true;
+  hpPanel.append(hpRow, hpBar, ausdauerBar, schleichHinweis);
 
   // Munition
   const ammoPanel = el("div", "hdl-hud__panel hdl-hud__ammo");
@@ -459,6 +466,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
         ausdauerFill.style.width = `${clamp01(a.anteil) * 100}%`;
         ausdauerBar.classList.toggle("hdl-hud__ausdauer--leer", a.erschoepft);
       }
+      schleichHinweis.hidden = data.schleicht !== true;
 
       const waffe = data.weapon;
       ammoPanel.hidden = waffe === null;

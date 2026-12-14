@@ -615,8 +615,15 @@ describe("golden replay — Sektor-Nav-Graph", () => {
 
     expect(s.enemies.length).toBe(3);
     const nach = [...s.enemies].sort((a, b) => a.id - b.id);
-    expect(nach.map((e) => e.nische)).toEqual([3, 2, 3]);
-    expect(nach.map((e) => e.zielKnoten)).toEqual(["vor-4", "vor-3", "vor-4"]);
+    // HL-25 (Neubaseline, begründet): **regelabhängig** und BEWUSST anders —
+    // die Nische würfelt jetzt die Druck-Steuerung (`waehleNische`: Trupp-Wurf,
+    // dann gewichtet nach unbewacht/Schaden) statt gleichverteilt, aus
+    // demselben Strom `nischenRng`. Der Spieler steht bei x 0,7, also sind die
+    // Nischen 1 und 4 (x −21 / 21) unbewacht. Nischen 2 · 1 · 1 statt 4 · 3 · 4.
+    // Positionen, Welle und Segmente unverändert (im 10-s-Fenster ist noch
+    // niemand im Graben, die Wahrnehmung greift erst dort).
+    expect(nach.map((e) => e.nische)).toEqual([1, 0, 0]);
+    expect(nach.map((e) => e.zielKnoten)).toEqual(["vor-2", "vor-1", "vor-1"]);
     expect(nach.every((e) => e.zustand === "anmarsch")).toBe(true);
     // Etappe 1: nur Schlurfer (HL-05).
     expect(nach.map((e) => e.defId)).toEqual([
