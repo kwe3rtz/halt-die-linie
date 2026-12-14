@@ -35,6 +35,32 @@ export interface WeaponState {
    * Block-Dauer. 1 = unverändert.
    */
   nachladeFaktor: number;
+  /**
+   * HL-21: Der laufende Nachlade-Block wirft beim Abschluss den Rest im
+   * Gewehr/Magazin weg. Erst am Blockende wirksam — bei Abbruch bleibt alles.
+   */
+  verwerfen: boolean;
+}
+
+/** Einheit, in der die Reserve im HUD gezählt wird (HL-21). */
+export type ReserveEinheit = "streifen" | "magazin" | "schuss";
+
+/** Patronen je Packung: Streifen 5, einzeln 1, sonst ein Magazin. */
+export function packungGroesse(def: WeaponDef): number {
+  if (def.nachladeArt === "ladestreifen") return STREIFEN;
+  if (def.nachladeArt === "einzeln") return 1;
+  return def.magazin;
+}
+
+export function reserveEinheit(def: WeaponDef): ReserveEinheit {
+  if (def.nachladeArt === "ladestreifen") return "streifen";
+  if (def.nachladeArt === "einzeln") return "schuss";
+  return "magazin";
+}
+
+/** Reserve in Packungen, aufgerundet (angebrochene zählen voll). */
+export function reservePackungen(state: WeaponState, def: WeaponDef): number {
+  return Math.ceil(state.reserve / packungGroesse(def));
 }
 
 const STREIFEN = 5;
@@ -83,6 +109,7 @@ export function createWeaponState(
     vorgemerkt: 0,
     leerGemeldet: false,
     nachladeFaktor,
+    verwerfen: false,
   };
 }
 
@@ -156,6 +183,7 @@ export function fire(
     if (echt && istUnterbrechbar(def.nachladeArt)) {
       state.reloading = false;
       state.reloadRest = 0;
+      state.verwerfen = false;
     }
     return { schuss: false };
   }
@@ -222,10 +250,9 @@ export function reload(state: WeaponState, def: WeaponDef): boolean {
   if (state.reloading || state.imLauf >= def.magazin || state.reserve <= 0) {
     return false;
   }
-  // Voller Wechsel: Restmunition im „alten Magazin" verfällt (WAFFEN.md).
-  if (!istUnterbrechbar(def.nachladeArt)) {
-    state.imLauf = 0;
-  }
+  // HL-21: Der Rest im Gewehr/Magazin verfällt erst am Blockende; nur
+  // Einzelladen verwirft nichts.
+  state.verwerfen = def.nachladeArt !== "einzeln";
   state.reloading = true;
   state.reloadRest = nachladeBlockS(def) * state.nachladeFaktor;
   return true;
@@ -238,6 +265,7 @@ export function reload(state: WeaponState, def: WeaponDef): boolean {
 export function brichNachladenAb(state: WeaponState): void {
   state.reloading = false;
   state.reloadRest = 0;
+  state.verwerfen = false;
 }
 
 /** Zählt Cooldown/Vormerkung/Nachladen um `dt` herunter und schließt fertige Blöcke ab. */
@@ -264,10 +292,11 @@ export function advanceWeapon(
 
   state.reloadRest -= dt;
   while (state.reloading && state.reloadRest <= 0) {
-    const wollen = Math.min(
-      blockMenge(def.nachladeArt),
-      def.magazin - state.imLauf,
-    );
+    if (state.verwerfen) {
+      state.imLauf = 0;
+      state.verwerfen = false;
+    }
+    const wollen = Math.min(packungGroesse(def), def.magazin - state.imLauf);
     const geladen = Math.max(0, Math.min(wollen, state.reserve));
     state.imLauf += geladen;
     state.reserve -= geladen;
