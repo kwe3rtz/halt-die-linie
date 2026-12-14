@@ -4,11 +4,13 @@ import {
   advanceWeapon,
   createWeaponState,
   fire,
+  nachladeBlockS,
+  nachladeVollS,
   reload,
   type FireButtons,
 } from "./weapon";
 import type { WeaponDef } from "../data/schema";
-import { langgewehrM98, sturmMp18 } from "../data/waffen";
+import { langgewehrM98, pistoleP08, sturmMp18 } from "../data/waffen";
 
 const DT = 1 / 60;
 
@@ -391,5 +393,52 @@ describe("weapon — leer und nachladen-rückgabe (HL-03)", () => {
     state.reloading = false;
     state.reserve = 0;
     expect(reload(state, def)).toBe(false); // keine Reserve
+  });
+});
+
+describe("weapon — Nachladezeit und Faktor (HL-10)", () => {
+  it("nachladeFaktor 0,8: Ladestreifen nach 1,28 s statt 1,6 s", () => {
+    const state = createWeaponState(langgewehrM98, 0.8);
+    expect(state.nachladeFaktor).toBe(0.8);
+    state.imLauf = 0;
+    expect(reload(state, langgewehrM98)).toBe(true);
+    advanceWeapon(state, langgewehrM98, 1.27);
+    expect(state.reloading).toBe(true);
+    expect(state.imLauf).toBe(0);
+    advanceWeapon(state, langgewehrM98, 0.02);
+    expect(state.imLauf).toBe(5);
+    expect(state.reloading).toBe(false);
+  });
+
+  it("ohne Faktor bleibt es bei 1,6 s je Streifen", () => {
+    const state = createWeaponState(langgewehrM98);
+    expect(state.nachladeFaktor).toBe(1);
+    state.imLauf = 0;
+    reload(state, langgewehrM98);
+    advanceWeapon(state, langgewehrM98, 1.59);
+    expect(state.reloading).toBe(true);
+    advanceWeapon(state, langgewehrM98, 0.02);
+    expect(state.imLauf).toBe(5);
+  });
+
+  it("nachladeBlockS / nachladeVollS: M98 1,6, P08 1,6 (eigene Dauer), MP 18 2,2", () => {
+    expect(nachladeBlockS(langgewehrM98)).toBe(1.6);
+    expect(nachladeVollS(langgewehrM98)).toBe(1.6);
+    expect(nachladeBlockS(pistoleP08)).toBe(1.6);
+    expect(nachladeVollS(pistoleP08)).toBe(1.6);
+    expect(nachladeVollS(sturmMp18)).toBe(2.2);
+    // Ladestreifen mit 10 Schuss: zwei Streifen.
+    expect(nachladeVollS(makeDef({ magazin: 10 }))).toBeCloseTo(3.2, 9);
+  });
+
+  it("P08 lädt ihr Magazin in 1,6 s statt der Art-Dauer 2,2 s", () => {
+    const state = createWeaponState(pistoleP08);
+    state.imLauf = 3;
+    reload(state, pistoleP08);
+    advanceWeapon(state, pistoleP08, 1.59);
+    expect(state.reloading).toBe(true);
+    advanceWeapon(state, pistoleP08, 0.02);
+    expect(state.imLauf).toBe(8);
+    expect(state.reserve).toBe(40);
   });
 });

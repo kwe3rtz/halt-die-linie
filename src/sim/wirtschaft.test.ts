@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   etappenGrundsold,
+  erwarteterEinsatzSold,
   etappenSoldModell,
   killSold,
   todesGutschrift,
@@ -52,5 +53,12 @@ describe("Sold-Rechnung (design.md §16.1)", () => {
     expect(todesGutschrift(0)).toBe(0);
     expect(todesVerlust(-5)).toBe(0);
     expect(todesGutschrift(-5)).toBe(0);
+  });
+
+  it("erwarteterEinsatzSold(291, 0.75) = 254,625; (0, x) = 0", () => {
+    expect(erwarteterEinsatzSold(291, 0.75)).toBeCloseTo(254.625, 9);
+    expect(erwarteterEinsatzSold(0, 0.75)).toBe(0);
+    expect(erwarteterEinsatzSold(0, 0)).toBe(0);
+    expect(erwarteterEinsatzSold(100, 1)).toBe(100);
   });
 });

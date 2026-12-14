@@ -1,12 +1,23 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SimState } from "../sim";
+import { neuerFortschritt, type SimState } from "../sim";
+import { kampfwerte } from "../sim/upgrades";
 import {
   createStoppBildschirm,
   stoppTexte,
+  upgradeKurzname,
   type Bildschirm,
   type StoppTexte,
 } from "./stopp";
+
+/** Startausrüstung: keine Upgrades, Langgewehr M98. */
+const START = kampfwerte(neuerFortschritt(), neuerFortschritt().ausruestung);
+
+/** Alles Kaufbare voll (HL-10: Spitzgeschoss, Ladedrill, Brüstung). */
+const STARK = kampfwerte(
+  { upgrades: { spitzgeschoss: 3, ladedrill: 2, bruestung: 3 } },
+  neuerFortschritt().ausruestung,
+);
 
 const einsatz = (
   teil: Partial<SimState["einsatz"]> = {},
@@ -23,36 +34,75 @@ const einsatz = (
 
 describe("stoppTexte", () => {
   it("Etappe 3 gehalten, +118, 291, LP 64 → 94, Nächste Etappe 4 · neu: Brocken · ~143 Sold, Rekord Etappe 3", () => {
-    expect(stoppTexte(einsatz(), 0)).toEqual({
+    // Mit dem kaufbaren Vollausbau ist Etappe 4 haltbar: kein Hinweis.
+    expect(stoppTexte(einsatz(), 0, STARK)).toEqual({
       titel: "Etappe 3 gehalten",
       sold: "Sold dieser Etappe +118",
       gesamt: "Einsatz gesamt 291",
       lp: "LP 64 → 94 (Atempause)",
       naechste: "Nächste: Etappe 4 · neu: Brocken · ~143 Sold",
       rekord: "Rekord: Etappe 3",
+      warnung: "",
     });
   });
 
   it("ohne neue Klasse keine „neu:“-Angabe", () => {
-    const t = stoppTexte(einsatz({ etappe: 2, gehalten: 2 }), 0);
+    const t = stoppTexte(einsatz({ etappe: 2, gehalten: 2 }), 0, START);
     expect(t.naechste).toBe("Nächste: Etappe 3 · ~118 Sold");
     // Etappe 1 → 2 bringt den Läufer.
-    expect(stoppTexte(einsatz({ etappe: 1, gehalten: 1 }), 0).naechste).toBe(
-      "Nächste: Etappe 2 · neu: Läufer · ~96 Sold",
-    );
+    expect(
+      stoppTexte(einsatz({ etappe: 1, gehalten: 1 }), 0, START).naechste,
+    ).toBe("Nächste: Etappe 2 · neu: Läufer · ~96 Sold");
   });
 
   it("rekord = tiefste gehaltene Etappe: bisher 5, gehalten 3 → „Rekord: Etappe 5“", () => {
-    expect(stoppTexte(einsatz(), 5).rekord).toBe("Rekord: Etappe 5");
-    expect(stoppTexte(einsatz({ gehalten: 0 }), 0).rekord).toBe("Rekord: –");
+    expect(stoppTexte(einsatz(), 5, START).rekord).toBe("Rekord: Etappe 5");
+    expect(stoppTexte(einsatz({ gehalten: 0 }), 0, START).rekord).toBe(
+      "Rekord: –",
+    );
   });
 
   it("LP werden aufgerundet wie im HUD", () => {
     const t = stoppTexte(
       einsatz({ atempause: { vorher: 63.2, nachher: 93.2 } }),
       0,
+      START,
     );
     expect(t.lp).toBe("LP 64 → 94 (Atempause)");
+  });
+});
+
+describe("Stopp-Hinweis „⚠ empfohlen“ (HL-10)", () => {
+  it("empfohlen-Hinweis für Etappe 5 mit Startausrüstung", () => {
+    const t = stoppTexte(einsatz({ etappe: 4, gehalten: 4 }), 0, START);
+    expect(t.warnung.startsWith("⚠ empfohlen: ")).toBe(true);
+    // Empfohlen wird die nächste Stufe eines kaufbaren Upgrades.
+    expect(t.warnung).toMatch(
+      /^⚠ empfohlen: (Spitzgeschoss|Ladedrill|Brüstung) I$/,
+    );
+  });
+
+  it("Stopp nach Etappe 3 mit Startausrüstung → Hinweis", () => {
+    expect(stoppTexte(einsatz(), 0, START).warnung).toMatch(/^⚠ empfohlen: /);
+  });
+
+  it("haltbare nächste Etappe → kein Hinweis", () => {
+    expect(
+      stoppTexte(einsatz({ etappe: 1, gehalten: 1 }), 0, START).warnung,
+    ).toBe("");
+  });
+
+  it("alles Kaufbare voll und nicht haltbar → „kaum zu halten“", () => {
+    expect(
+      stoppTexte(einsatz({ etappe: 29, gehalten: 29 }), 0, STARK).warnung,
+    ).toBe("⚠ Etappe 30: kaum zu halten");
+  });
+
+  it("upgradeKurzname: römische Stufe, eine Stufe ohne Ziffer", () => {
+    expect(upgradeKurzname("bruestung", 2)).toBe("Brüstung II");
+    expect(upgradeKurzname("spitzgeschoss", 3)).toBe("Spitzgeschoss III");
+    expect(upgradeKurzname("ladedrill", 1)).toBe("Ladedrill I");
+    expect(upgradeKurzname("stahlhelm", 1)).toBe("Stahlhelm");
   });
 });
 
@@ -68,12 +118,19 @@ describe("createStoppBildschirm", () => {
     const onHeimkehren = vi.fn();
     b = createStoppBildschirm(document.body, { onVorruecken, onHeimkehren });
     expect(b.offen()).toBe(false);
-    b.zeigen(stoppTexte(einsatz(), 0));
+    b.zeigen(stoppTexte(einsatz(), 0, STARK));
     expect(b.offen()).toBe(true);
     const text = document.body.textContent ?? "";
     expect(text).toContain("Etappe 3 gehalten");
     expect(text).toContain("Sold dieser Etappe +118");
     expect(text).toContain("Rekord: Etappe 3");
+    // Ohne Warnung bleibt die gelbe Zeile leer (per CSS verborgen).
+    const warn = document.querySelector(".hdl-bildschirm__zeile--warnung");
+    expect(warn).not.toBeNull();
+    expect(warn?.textContent).toBe("");
+    // Mit Startausrüstung ist Etappe 4 nicht zu halten: gelbe Zeile mit Text.
+    b.zeigen(stoppTexte(einsatz(), 0, START));
+    expect(warn?.textContent).toMatch(/^⚠ empfohlen: /);
 
     const knoepfe = [...document.querySelectorAll("button")];
     const vor = knoepfe.find((k) => k.textContent === "Vorrücken");
@@ -97,7 +154,7 @@ describe("createStoppBildschirm", () => {
     const onVorruecken = vi.fn();
     const onHeimkehren = vi.fn();
     b = createStoppBildschirm(document.body, { onVorruecken, onHeimkehren });
-    b.zeigen(stoppTexte(einsatz(), 0));
+    b.zeigen(stoppTexte(einsatz(), 0, START));
     expect(document.activeElement).toBe(document.body);
     for (const key of [" ", "Enter"]) {
       const ziel = document.activeElement ?? document.body;

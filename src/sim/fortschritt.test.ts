@@ -153,8 +153,8 @@ describe("fortschritt — migriere", () => {
     expect(
       migriere({ ...gut, laufenderEinsatz: null })?.laufenderEinsatz,
     ).toBeNull();
-    expect(migriere({ ...gut, upgrades: { x: 0 } })?.upgrades).toEqual({
-      x: 0,
+    expect(migriere({ ...gut, upgrades: { ladedrill: 0 } })?.upgrades).toEqual({
+      ladedrill: 0,
     });
   });
 
@@ -176,8 +176,17 @@ describe("fortschritt — migriere", () => {
       })?.einstellungen.sichtfeldGrad,
     ).toBe(100);
     expect(
-      migriere({ ...roh, upgrades: { a: 1, b: -1, c: "x" } })?.upgrades,
-    ).toEqual({ a: 1 });
+      migriere({
+        ...roh,
+        upgrades: {
+          spitzgeschoss: 1,
+          ladedrill: -1,
+          bruestung: "x",
+          foo: 2,
+          stahlhelm: 5,
+        },
+      })?.upgrades,
+    ).toEqual({ spitzgeschoss: 1, stahlhelm: 1 });
     expect(
       migriere({
         ...roh,

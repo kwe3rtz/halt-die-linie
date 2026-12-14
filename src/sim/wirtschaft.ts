@@ -47,6 +47,17 @@ export function todesVerlust(einsatzSold: number): number {
 }
 
 /**
+ * Erwarteter Sold eines Einsatzes (Referenzspieler, §16.2): mit
+ * Wahrscheinlichkeit `ueberleben` die ganze Summe, sonst die Gutschrift.
+ */
+export function erwarteterEinsatzSold(
+  summe: number,
+  ueberleben: number,
+): number {
+  return ueberleben * summe + (1 - ueberleben) * TOD_GUTSCHRIFT_ANTEIL * summe;
+}
+
+/**
  * Modell des Etappen-Solds (design.md §16.3): Grundsold + Kills (mit
  * Kopf-/Nahkampf-Anteil) + geleerte Wertsachen. `S(n)` ungerundet.
  */

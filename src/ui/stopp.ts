@@ -2,8 +2,19 @@
 // der Einsatz an. Die Tafel zeigt Sold, Atempause, die nächste Etappe und den
 // Rekord; der Spieler kehrt in den Unterstand zurück oder rückt vor. Reines
 // DOM im Stil des Pause-Menüs; Lock und Loop verdrahtet `app.ts`.
+// HL-10: Ist die nächste Etappe laut Rechenmodell nicht zu halten, warnt eine
+// gelbe Zeile „⚠ empfohlen: …“ (design.md §11, §14).
 import { gegnerDefs } from "../data/gegner";
-import { etappenSoldModell, gegnerMischung, type SimState } from "../sim";
+import { REFERENZ_KOENNEN } from "../data/rechenmodell";
+import type { UpgradeId } from "../data/upgrades";
+import {
+  bewerteEtappe,
+  etappenSoldModell,
+  gegnerMischung,
+  upgradeDef,
+  type Kampfwerte,
+  type SimState,
+} from "../sim";
 
 /** Nach „Die Welle bricht“ so lange das Banner, dann der Stopp-Bildschirm. */
 export const STOPP_VERZOEGERUNG_MS = 2000;
@@ -17,6 +28,8 @@ export interface StoppTexte {
   lp: string;
   naechste: string;
   rekord: string;
+  /** „⚠ empfohlen: …“ oder „⚠ Etappe n: kaum zu halten“; leer = kein Hinweis. */
+  warnung: string;
 }
 
 /** Ein Bildschirm über dem Spiel (Stopp, Gefallen). */
@@ -41,7 +54,34 @@ function neueKlassen(etappe: number): string[] {
     .map((m) => gegnerDefs.find((d) => d.id === m.defId)?.name ?? m.defId);
 }
 
-export function stoppTexte(e: SimState["einsatz"], rekord: number): StoppTexte {
+const ROEMISCH = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+
+/** „Spitzgeschoss II“, „Brüstung III“; Upgrades mit einer Stufe ohne Ziffer. */
+export function upgradeKurzname(id: UpgradeId, stufe: number): string {
+  const def = upgradeDef(id);
+  if (def.preise.length <= 1) {
+    return def.kurz;
+  }
+  return `${def.kurz} ${ROEMISCH[stufe] ?? String(stufe)}`;
+}
+
+/** Hinweis für die nächste Etappe nach dem Rechenmodell (§11, §16.2). */
+function warnungFuer(etappe: number, k: Kampfwerte): string {
+  const b = bewerteEtappe(k, etappe, REFERENZ_KOENNEN);
+  if (b.haltbar) {
+    return "";
+  }
+  if (b.empfehlung === null) {
+    return `⚠ Etappe ${etappe}: kaum zu halten`;
+  }
+  return `⚠ empfohlen: ${upgradeKurzname(b.empfehlung, k.stufen[b.empfehlung] + 1)}`;
+}
+
+export function stoppTexte(
+  e: SimState["einsatz"],
+  rekord: number,
+  k: Kampfwerte,
+): StoppTexte {
   const naechste = e.etappe + 1;
   const neu = neueKlassen(naechste);
   const teile = [`Nächste: Etappe ${naechste}`];
@@ -59,6 +99,7 @@ export function stoppTexte(e: SimState["einsatz"], rekord: number): StoppTexte {
     lp,
     naechste: teile.join(" · "),
     rekord: rekordText(rekord, e.gehalten),
+    warnung: warnungFuer(naechste, k),
   };
 }
 
@@ -95,6 +136,7 @@ const CSS = `
 .hdl-bildschirm__zeile { margin-bottom: 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .hdl-bildschirm__zeile--gross { font-size: 17px; color: #e6c66a; }
 .hdl-bildschirm__zeile--leise { opacity: 0.75; }
+.hdl-bildschirm__zeile--warnung { color: #e6c66a; font-weight: 600; }
 .hdl-bildschirm__zeile:empty { display: none; }
 .hdl-bildschirm__knoepfe { display: flex; gap: 10px; margin-top: 14px; }
 .hdl-bildschirm__knopf {
@@ -127,8 +169,8 @@ export function ensureBildschirmStyle(doc: Document): void {
   doc.head.appendChild(style);
 }
 
-/** Zeile der Tafel: `gross` hebt hervor, `leise` dämpft. */
-export type ZeilenArt = "normal" | "gross" | "leise";
+/** Zeile der Tafel: `gross` hebt hervor, `leise` dämpft, `warnung` gelb (leer verborgen). */
+export type ZeilenArt = "normal" | "gross" | "leise" | "warnung";
 
 /**
  * Baut einen Bildschirm mit Titel, Textzeilen und Knöpfen (links → rechts,
@@ -225,6 +267,7 @@ export function createStoppBildschirm(
       { feld: "gesamt" },
       { feld: "lp" },
       { feld: "naechste" },
+      { feld: "warnung", art: "warnung" },
       { feld: "rekord", art: "leise" },
     ],
     knoepfe: [

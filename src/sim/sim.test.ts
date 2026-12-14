@@ -260,6 +260,39 @@ describe("first-person controller — weapon", () => {
     expect(w.reloading).toBe(false);
   });
 
+  it("nachladeFaktor 0,8 über createSim: Ladestreifen nach 1,28 s statt 1,6 s (HL-10)", () => {
+    // Schützt die Verdrahtung Option → WeaponState: gleiches Skript, einmal
+    // ohne und einmal mit Faktor; gezählt wird bis zum Ende des Nachladens.
+    const nachladeTicks = (nachladeFaktor?: number): number => {
+      const sim = createSim(
+        1,
+        testWorld,
+        nachladeFaktor === undefined ? {} : { nachladeFaktor },
+      );
+      for (let k = 0; k < 7; k += 1) {
+        sim.tick(command({ fire: true }), DT);
+        for (let i = 0; i < 100; i += 1) sim.tick(command(), DT);
+      }
+      expect(sim.getState().player.weapon.imLauf).toBe(0);
+      sim.tick(command({ reload: true }), DT);
+      expect(sim.getState().player.weapon.reloading).toBe(true);
+      let ticks = 1;
+      while (sim.getState().player.weapon.reloading && ticks < 1000) {
+        sim.tick(command(), DT);
+        ticks += 1;
+      }
+      expect(sim.getState().player.weapon.imLauf).toBe(5);
+      return ticks;
+    };
+    const ohne = nachladeTicks();
+    const mit = nachladeTicks(0.8);
+    // Start- und Abschluss-Tick kommen bei beiden gleich dazu (≈ 2 Ticks);
+    // der Unterschied ist genau die gesparte Zeit: 0,32 s ≈ 19 Ticks.
+    expect(Math.abs(ohne - 1.6 * 60)).toBeLessThanOrEqual(3);
+    expect(Math.abs(mit - 1.28 * 60)).toBeLessThanOrEqual(3);
+    expect(Math.abs(ohne - mit - 0.32 * 60)).toBeLessThanOrEqual(1);
+  });
+
   it("kein Feuern während eines nicht abgeschlossenen Nachladens", () => {
     const sim = createSim(1, testWorld);
     for (let i = 0; i < 5; i += 1) {

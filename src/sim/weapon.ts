@@ -7,7 +7,7 @@
 import type { Vec3 } from "./math";
 import { raycast, raycastCylinder, type CollisionWorld } from "./collision";
 import type { NachladeArt, WeaponDef } from "../data/schema";
-import { FEUER_PUFFER_S } from "../data/waffen";
+import { FEUER_PUFFER_S, NACHLADE_BLOCK_S } from "../data/waffen";
 
 export interface WeaponState {
   defId: string;
@@ -30,19 +30,29 @@ export interface WeaponState {
    * beim Loslassen zurück — so meldet auch gehaltenes Vollauto nur einmal.
    */
   leerGemeldet: boolean;
+  /**
+   * HL-10 (Ladedrill, Nahkampfdrill an der P08): Faktor auf jede Nachlade-
+   * Block-Dauer. 1 = unverändert.
+   */
+  nachladeFaktor: number;
 }
 
 const STREIFEN = 5;
 
-// Dauer eines Nachlade-Blocks in Sekunden. PLATZHALTER (WAFFEN.md „Nachlade-Arten").
-const BLOCK_DAUER: Record<NachladeArt, number> = {
-  ladestreifen: 1.6, // pro Streifen à 5
-  magazin: 2.2,
-  trommel: 4.0,
-  gurt: 6.0,
-  revolver: 3.0,
-  einzeln: 0.6, // pro Schuss
-};
+/** Dauer eines Nachlade-Blocks ohne Faktor: Waffenwert, sonst die Art-Dauer. */
+export function nachladeBlockS(def: WeaponDef): number {
+  return def.nachladeS ?? NACHLADE_BLOCK_S[def.nachladeArt];
+}
+
+/**
+ * Leeres Magazin voll laden, ohne Faktor: Ladestreifen und Einzeln laden
+ * blockweise (Blöcke × Dauer), alle anderen Arten in einem Block. M98: 1,6 s.
+ */
+export function nachladeVollS(def: WeaponDef): number {
+  const menge = blockMenge(def.nachladeArt);
+  const bloecke = Number.isFinite(menge) ? Math.ceil(def.magazin / menge) : 1;
+  return bloecke * nachladeBlockS(def);
+}
 
 /** Ladestreifen und Einzelladen sind durch Feuern unterbrechbar. */
 function istUnterbrechbar(art: NachladeArt): boolean {
@@ -56,7 +66,10 @@ function blockMenge(art: NachladeArt): number {
   return Number.POSITIVE_INFINITY; // voller Wechsel bis Magazin voll
 }
 
-export function createWeaponState(def: WeaponDef): WeaponState {
+export function createWeaponState(
+  def: WeaponDef,
+  nachladeFaktor = 1,
+): WeaponState {
   return {
     defId: def.id,
     imLauf: def.magazin,
@@ -66,6 +79,7 @@ export function createWeaponState(def: WeaponDef): WeaponState {
     reloading: false,
     vorgemerkt: 0,
     leerGemeldet: false,
+    nachladeFaktor,
   };
 }
 
@@ -210,7 +224,7 @@ export function reload(state: WeaponState, def: WeaponDef): boolean {
     state.imLauf = 0;
   }
   state.reloading = true;
-  state.reloadRest = BLOCK_DAUER[def.nachladeArt];
+  state.reloadRest = nachladeBlockS(def) * state.nachladeFaktor;
   return true;
 }
 
@@ -255,7 +269,7 @@ export function advanceWeapon(
       state.imLauf < def.magazin &&
       state.reserve > 0;
     if (weiter) {
-      state.reloadRest += BLOCK_DAUER[def.nachladeArt];
+      state.reloadRest += nachladeBlockS(def) * state.nachladeFaktor;
     } else {
       state.reloading = false;
       state.reloadRest = 0;

@@ -1,6 +1,7 @@
 // App: verdrahtet Input -> Loop -> Sim -> Renderer + HUD + Debug-Overlay
 // + Audio (AP4-05) + Pause-Menü mit Einstellungen (#38) + Stopp- und
-// Gefallen-Bildschirm (HL-08) + Unterstand und Spielstand (HL-09). Kompass
+// Gefallen-Bildschirm (HL-08) + Unterstand und Spielstand (HL-09) + Upgrades
+// kaufen und „⚠ empfohlen“ am Stopp (HL-10). Kompass
 // und Lagekarte sind geparkt (HL-01). Die Sektor-Daten sind die eine Quelle
 // für Sim-Collider und Render-Meshes. Speicherpunkte und Buchungen stehen in
 // `spielablauf.ts`; hier werden nur die Bildschirme gewechselt.
@@ -12,7 +13,8 @@ import { createRenderer } from "./render";
 import { startEtappe } from "./etappe-start";
 import {
   createSim,
-  langwaffeDef,
+  kampfwerte,
+  simOptionen,
   type SimEreignis,
   type SimState,
 } from "./sim";
@@ -54,13 +56,17 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // baut sie beim Betreten des Unterstands (vorbereiteter nächster Einsatz).
   const ablauf = await starteSpielablauf({
     speicher: createLokalerSpeicher(holeSpeicher()),
-    neueSim: (nr, f) =>
-      createSim(SEED + nr, sektorGreybox, {
+    // Upgrades (HL-10) wirken über `simOptionen`; `?mp18` geht weiter vor.
+    neueSim: (nr, f) => {
+      const o = simOptionen(kampfwerte(f, f.ausruestung));
+      return createSim(SEED + nr, sektorGreybox, {
         waves: true,
         etappe: startEtappe(params),
-        weapon: startwaffe(params, langwaffeDef(f.ausruestung)),
+        ...o,
+        weapon: startwaffe(params, o.weapon),
         abschnitt,
-      }),
+      });
+    },
   });
   const renderer = createRenderer(el, sektorGreybox, sektorGreybox.meta);
   const input = createInput(el);
@@ -130,6 +136,12 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     onEinstellungen: () => {
       menue.zeigen("Zurück");
     },
+    // Der Ablauf bucht, speichert und baut den vorbereiteten Einsatz neu;
+    // `zeigeUnterstand` gibt die Knöpfe frei und springt zur neuen Sim.
+    onKaufen: (id) => {
+      ablauf.kaufe(id);
+      zeigeUnterstand();
+    },
   });
 
   // Phasenwechsel nach `stopp`/`gefallen` → Bildschirm nach kurzer
@@ -145,9 +157,10 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   const oeffneBildschirm = (): void => {
     bildschirmTimer = undefined;
     const e = ablauf.sim().getState().einsatz;
-    const rekord = ablauf.fortschritt().rekord;
+    const f = ablauf.fortschritt();
+    const rekord = f.rekord;
     if (e.phase === "stopp") {
-      stopp.zeigen(stoppTexte(e, rekord));
+      stopp.zeigen(stoppTexte(e, rekord, kampfwerte(f, f.ausruestung)));
     } else if (e.phase === "gefallen") {
       gefallen.zeigen(gefallenTexte(e, rekord));
     } else {

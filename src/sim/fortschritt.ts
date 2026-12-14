@@ -7,6 +7,7 @@ import {
   type Einstellungen,
 } from "../data/einstellungen";
 import type { WeaponDef } from "../data/schema";
+import { UPGRADES, type UpgradeId } from "../data/upgrades";
 import { schusswaffen, standardWaffe } from "../data/waffen";
 import { rekordNach, type EinsatzStand } from "./einsatz";
 import { todesGutschrift } from "./wirtschaft";
@@ -28,7 +29,7 @@ export interface Fortschritt {
   formatVersion: number;
   sold: number;
   rekord: number;
-  upgrades: Record<string, number>;
+  upgrades: Partial<Record<UpgradeId, number>>;
   ausruestung: Ausruestung;
   lager: LagerEintrag[];
   einstellungen: Einstellungen;
@@ -101,14 +102,16 @@ function ganzeZahl(x: unknown, standard: number, min: number): number {
   return Math.max(min, Math.floor(x));
 }
 
-function bereinigeUpgrades(roh: unknown): Record<string, number> {
-  const aus: Record<string, number> = {};
+/** Nur bekannte Ids mit ganzzahligen Stufen ≥ 0, geklemmt auf die Maximalstufe. */
+function bereinigeUpgrades(roh: unknown): Fortschritt["upgrades"] {
+  const aus: Fortschritt["upgrades"] = {};
   if (!istObjekt(roh)) {
     return aus;
   }
-  for (const [name, stufe] of Object.entries(roh)) {
+  for (const def of UPGRADES) {
+    const stufe = roh[def.id];
     if (typeof stufe === "number" && Number.isInteger(stufe) && stufe >= 0) {
-      aus[name] = stufe;
+      aus[def.id] = Math.min(stufe, def.preise.length);
     }
   }
   return aus;

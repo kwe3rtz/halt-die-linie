@@ -519,6 +519,21 @@ und macht den globalen Schnitt (Golden-Rebaseline).
   Material sieht alle Laternen, alle Gegnerklassen mindestens 1,6× so hell wie
   der Niemandsland-Boden.
 
+### Rechenmodell (HL-10) — Weg A, eine Rechnung für Spiel, Test und Werkzeug
+
+`src/sim/rechenmodell.ts` rechnet Druck gegen Leistung (design.md §16.2) mit
+Erwartungswerten, rein und ohne Rng, auf denselben `Kampfwerten`
+(`kampfwerte` in `src/sim/upgrades.ts`), aus denen auch die Sim ihre Optionen
+bekommt; der Sold kommt aus `src/sim/wirtschaft.ts`
+(`etappenSoldModell`, `erwarteterEinsatzSold`). Alle Modellannahmen
+(Trefferquoten, Risiko, Haltezeit-Gewichte, Schwellen, Kaufreihenfolge des
+Referenzspielers) stehen in `src/data/rechenmodell.ts`. Drei Nutzer, keine
+Kopie: der Stopp-Hinweis („⚠ empfohlen: …“ über `bewerteEtappe`), der
+Korridor-Test `src/sim/rechenmodell.test.ts` (§16.4; wird rot, wenn eine
+Preis- oder Sold-Änderung das Tempo bricht) und `npm run modell`
+(`tools/rechenmodell.ts`, `vite-node`, optional mit Können als Argument), das
+die Tabellen aus §16.3 druckt.
+
 ## Bundle-Größe
 
 Produktions-Build (`npm run build`), gemessen 2026-09-02, nur `src/main.ts`

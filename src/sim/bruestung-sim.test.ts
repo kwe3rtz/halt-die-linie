@@ -8,7 +8,7 @@ import {
   type SimEreignis,
   type Vec3,
 } from "./index";
-import { sektorGreybox } from "../data/sektor";
+import { abschnitt, sektorGreybox } from "../data/sektor";
 import { grabenspaten } from "../data/waffen";
 import { ANGRIFF_UEBER_BRUESTUNG_M } from "../data/wirtschaft";
 
@@ -391,5 +391,47 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
     expect(s.bruestung[2]!.hp).toBeCloseTo(240, 6);
     expect(s.player.flicken).toBeNull();
     expect(gegner(sim, 1)?.zustand).toBe("an_bruestung");
+  });
+});
+
+describe("Brüstung verstärken in der Sim (HL-10)", () => {
+  it("bruestungHpFaktor 1,6: alle Segmente 480, nach dem Vorrücken wieder voll mit 480", () => {
+    const sim = createSim(1, sektorGreybox, {
+      waves: true,
+      abschnitt,
+      bruestungHpFaktor: 1.6,
+    });
+    for (const sg of sim.getState().bruestung) {
+      expect(sg.maxHp).toBe(480);
+      expect(sg.hp).toBe(480);
+    }
+    sim._brichWelle();
+    sim.tick(cmd(), DT);
+    expect(sim.getState().einsatz.phase).toBe("stopp");
+    sim._setSegmentHp(1, 0);
+    sim.vorruecken();
+    let s = sim.getState();
+    let ticks = 0;
+    while (s.einsatz.phase !== "etappe" && ticks < 40 * 60) {
+      // Nachzügler fallen per Testeingang, bevor sie den Spieler erreichen.
+      for (const e of s.enemies) {
+        if (e.zustand !== "tot") sim._schadeGegner(e.id, 1e6);
+      }
+      sim.tick(cmd(), DT);
+      ticks += 1;
+      s = sim.getState();
+    }
+    expect(s.einsatz.phase).toBe("etappe");
+    expect(s.einsatz.etappe).toBe(2);
+    for (const sg of s.bruestung) {
+      expect(sg.maxHp).toBe(480);
+      expect(sg.hp).toBe(480);
+      expect(sg.offen).toBe(false);
+    }
+  });
+
+  it("ohne Faktor bleibt es bei 300 je Segment", () => {
+    const sim = createSim(1, sektorGreybox);
+    for (const sg of sim.getState().bruestung) expect(sg.maxHp).toBe(300);
   });
 });

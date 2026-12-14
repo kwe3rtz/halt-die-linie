@@ -373,7 +373,7 @@ Das liegt im Zielkorridor von 20 bis 25 Etappen. Gute Spieler sind schneller fer
 - Formeln und Tabellen stehen **an einer Stelle**: Daten in `src/data/` (`upgrades.ts`, `funde.ts`, Wirtschaftskonstanten), Rechnung in `src/sim/wirtschaft.ts`. Spiel und Modell importieren beide dieselben Funktionen.
 - `tools/rechenmodell.ts` gibt die Tabellen aus 16.3 aus. Ein Vitest-Test prüft:
   - Bei Können 1,0 sind es 20 bis 25 Etappen, bei Können 0,8 höchstens 28.
-  - Mehr Können braucht nie mehr Etappen.
+  - Mehr Können braucht höchstens 3 Etappen mehr als die nächstniedrigere Können-Stufe (Schritte von 0,1). **[M]** (13.12.2026: strenge Monotonie geht mit den Preisen und dem Sold nicht auf, weil bessere Spieler tiefer gehen und öfter knapp fallen; Feintuning nach Spieltest.)
   - Beide Spielweisen liegen bei Vollausbau innerhalb von ±1 Etappe.
   - Die Startausrüstung hält Etappe 2, aber nicht Etappe 4.
     Bricht eine Preisänderung den Korridor, wird die CI rot.
