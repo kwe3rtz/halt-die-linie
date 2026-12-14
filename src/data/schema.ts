@@ -118,6 +118,8 @@ export interface WeaponDef {
   feelTags: FeelTag[];
   /** Darstellungswerte (HL-04): Kamerastoß je Schuss. */
   gefuehl: WaffenGefuehl;
+  /** Gewicht in kg (design.md §7, HL-11). */
+  gewichtKg: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -218,4 +220,6 @@ export interface NahkampfDef {
   reichweite: number;
   /** Rückstoß in m und Betäubung in s für einen überlebenden Gegner. */
   wucht?: { rueckstoss: number; betaeubung: number };
+  /** Gewicht in kg (design.md §7, HL-11). */
+  gewichtKg: number;
 }

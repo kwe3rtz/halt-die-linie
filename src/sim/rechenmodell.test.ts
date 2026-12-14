@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { REFERENZ_KOENNEN } from "../data/rechenmodell";
 import { UPGRADES } from "../data/upgrades";
 import { langgewehrM98 } from "../data/waffen";
-import { neuerFortschritt } from "./fortschritt";
+import { neuerFortschritt, startAusruestung } from "./fortschritt";
 import {
   bewerteEtappe,
   etappenTabelle,
@@ -14,7 +14,10 @@ import {
 } from "./rechenmodell";
 import { kampfwerte, vollausbau } from "./upgrades";
 
-const M98 = { langwaffe: { art: "gekauft" as const, id: langgewehrM98.id } };
+const M98 = {
+  ...startAusruestung(),
+  langwaffe: { art: "gekauft" as const, id: langgewehrM98.id },
+};
 
 function etappen(koennen: number): number {
   return simuliereReferenzspieler(koennen).etappenBisAllesGekauft;
@@ -50,7 +53,7 @@ describe("Rechenmodell: Korridor (design.md §16.4)", () => {
     );
     const graben = kampfwerte(
       { upgrades: { ...voll, spitzgeschoss: 0, ladedrill: 0 } },
-      { langwaffe: null },
+      { ...startAusruestung(), langwaffe: null },
     );
     const s = tiefsteHaltbareEtappe(schuetze, REFERENZ_KOENNEN);
     const g = tiefsteHaltbareEtappe(graben, REFERENZ_KOENNEN);

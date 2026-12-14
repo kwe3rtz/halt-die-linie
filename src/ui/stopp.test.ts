@@ -13,10 +13,21 @@ import {
 /** Startausrüstung: keine Upgrades, Langgewehr M98. */
 const START = kampfwerte(neuerFortschritt(), neuerFortschritt().ausruestung);
 
-/** Alles Kaufbare voll (HL-10: Spitzgeschoss, Ladedrill, Brüstung). */
+/** Alles Kaufbare voll (HL-11: Spitzgeschoss, Ladedrill, Brüstung, Stahlhelm, Ausdauer). */
 const STARK = kampfwerte(
-  { upgrades: { spitzgeschoss: 3, ladedrill: 2, bruestung: 3 } },
-  neuerFortschritt().ausruestung,
+  {
+    upgrades: {
+      spitzgeschoss: 3,
+      ladedrill: 2,
+      bruestung: 3,
+      stahlhelm: 1,
+      ausdauer: 2,
+    },
+  },
+  {
+    ...neuerFortschritt().ausruestung,
+    kopf: { art: "gekauft", id: "stahlhelm" },
+  },
 );
 
 const einsatz = (

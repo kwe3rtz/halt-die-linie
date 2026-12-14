@@ -1,12 +1,26 @@
 // Unterstand (HL-09, design.md §14): Startbildschirm und Ziel jeder Heimkehr.
-// Zeigt Sold, Rekord und die Ausrüstung (vorerst nur die Langwaffe) sowie die
-// Hinweise vom Start (Abbruch, defekter oder flüchtiger Spielstand). HL-10:
-// die drei Upgrade-Stränge mit Stufe, Preis und Kaufknopf; das Lager kommt mit
-// HL-16. Optik wie Stopp/Gefallen, aber fast deckend und eine z-Ebene unter
-// dem Pause-Menü, das „Einstellungen“ öffnet. Gekauft wird im Spielablauf,
-// die Tafel zeigt nur Texte und Knöpfe.
+// Zeigt Sold, Rekord und die Hinweise vom Start (Abbruch, defekter oder
+// flüchtiger Spielstand). HL-10: die drei Upgrade-Stränge mit Stufe, Preis und
+// Kaufknopf. HL-11: die Ausrüstungsspalte mit den vier Plätzen (§9), darunter
+// Gewicht und Tempo-Faktor (§7); Langwaffe ablegen/mitnehmen und Stahlhelm
+// absetzen/aufsetzen, Nebenwaffe und Nahkampf nur zur Ansicht (HL-12). Das
+// Lager kommt mit HL-16. Optik wie Stopp/Gefallen, aber fast deckend und eine
+// z-Ebene unter dem Pause-Menü, das „Einstellungen“ öffnet. Gekauft und
+// umgerüstet wird im Spielablauf, die Tafel zeigt nur Texte und Knöpfe.
+import { stahlhelm, type Platz } from "../data/mann";
 import { UPGRADES, type Strang, type UpgradeId } from "../data/upgrades";
-import { langwaffeDef, naechsterPreis, type Fortschritt } from "../sim";
+import { standardWaffe } from "../data/waffen";
+import {
+  freigeschaltet,
+  gewicht,
+  kopfDef,
+  langwaffeDef,
+  naechsterPreis,
+  nahkampfDef,
+  nebenwaffeDef,
+  tempoFaktor,
+  type Fortschritt,
+} from "../sim";
 import type { StartHinweis } from "../spielablauf";
 import { ensureBildschirmStyle, rekordText, type Bildschirm } from "./stopp";
 
@@ -23,10 +37,25 @@ export interface UpgradeZeile {
   kaufbar: boolean;
 }
 
+/** Ein Ausrüstungsplatz (HL-11): `Titel · Inhalt · Knopf`. */
+export interface AusruestungsZeile {
+  platz: Platz;
+  titel: "Langwaffe" | "Nebenwaffe" | "Nahkampf" | "Kopf";
+  /** „Langgewehr M98 · 4,1 kg“ oder „–“ */
+  inhalt: string;
+  /**
+   * „ablegen“/„mitnehmen“ (Langwaffe), „absetzen“/„aufsetzen“ (Kopf, nur
+   * gekauft), sonst `null`. `ziel` ist die Id für den Platz, `null` leert ihn.
+   */
+  knopf: { text: string; ziel: string | null } | null;
+}
+
 export interface UnterstandTexte {
   titel: string;
   kopf: string;
-  langwaffe: string;
+  ausruestung: AusruestungsZeile[];
+  /** „Gewicht 5,5 kg · Tempo 0,94“ */
+  gewicht: string;
   hinweise: string[];
   upgrades: UpgradeZeile[];
 }
@@ -64,6 +93,68 @@ export function upgradeZeilen(f: Readonly<Fortschritt>): UpgradeZeile[] {
   });
 }
 
+/** Deutsche Zahl mit fester Zahl Nachkommastellen (Komma). */
+function zahl(x: number, stellen: number): string {
+  const f = 10 ** stellen;
+  return (Math.round(x * f) / f).toFixed(stellen).replace(".", ",");
+}
+
+const kg = (x: number): string => `${zahl(x, 1)} kg`;
+
+function inhalt(def: { name: string; gewichtKg: number } | null): string {
+  return def === null ? "–" : `${def.name} · ${kg(def.gewichtKg)}`;
+}
+
+/** Die vier Plätze in fester Reihenfolge (§9). */
+export function ausruestungsZeilen(
+  f: Readonly<Fortschritt>,
+): AusruestungsZeile[] {
+  const a = f.ausruestung;
+  const lang = langwaffeDef(a);
+  const helm = kopfDef(a);
+  const helmGekauft = freigeschaltet(f, stahlhelm.id);
+  return [
+    {
+      platz: "langwaffe",
+      titel: "Langwaffe",
+      inhalt: inhalt(lang),
+      knopf:
+        lang === null
+          ? { text: "mitnehmen", ziel: standardWaffe.id }
+          : { text: "ablegen", ziel: null },
+    },
+    {
+      platz: "nebenwaffe",
+      titel: "Nebenwaffe",
+      inhalt: inhalt(nebenwaffeDef(a)),
+      knopf: null,
+    },
+    {
+      platz: "nahkampf",
+      titel: "Nahkampf",
+      inhalt: inhalt(nahkampfDef(a)),
+      knopf: null,
+    },
+    {
+      platz: "kopf",
+      titel: "Kopf",
+      inhalt: inhalt(helm),
+      knopf:
+        helm !== null
+          ? { text: "absetzen", ziel: null }
+          : helmGekauft
+            ? { text: "aufsetzen", ziel: stahlhelm.id }
+            : null,
+    },
+  ];
+}
+
+/** „Gewicht 5,5 kg · Tempo 0,94“ (Tempo exakt gerechnet, hier gerundet). */
+export function gewichtText(f: Readonly<Fortschritt>): string {
+  const g = gewicht(f.ausruestung);
+  return `Gewicht ${kg(g)} · Tempo ${zahl(tempoFaktor(g), 2)}`;
+}
+
 export function hinweisText(h: StartHinweis): string {
   switch (h.art) {
     case "abbruch":
@@ -82,7 +173,8 @@ export function unterstandTexte(
   return {
     titel: "Unterstand",
     kopf: `Sold ${f.sold} · ${rekordText(f.rekord, 0)}`,
-    langwaffe: `Langwaffe: ${langwaffeDef(f.ausruestung).name}`,
+    ausruestung: ausruestungsZeilen(f),
+    gewicht: gewichtText(f),
     hinweise: hinweise.map(hinweisText),
     upgrades: upgradeZeilen(f),
   };
@@ -164,6 +256,24 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
   text-transform: uppercase;
   opacity: 0.6;
 }
+.hdl-unterstand__platz {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 2px 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.hdl-unterstand__platz-titel { opacity: 0.7; font-size: 12px; }
+.hdl-unterstand__gewicht {
+  margin-top: 6px;
+  padding-top: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  border-top: 1px solid rgba(216, 226, 208, 0.14);
+}
 .hdl-unterstand__hinweise { margin-top: 12px; }
 .hdl-unterstand__hinweise:empty { display: none; }
 .hdl-unterstand__hinweis {
@@ -193,6 +303,7 @@ export function createUnterstand(
     onInDenGraben(): void;
     onEinstellungen(): void;
     onKaufen(id: UpgradeId): void;
+    onUmruesten(platz: Platz, id: string | null): void;
   },
 ): Bildschirm<UnterstandTexte> {
   const doc = parent.ownerDocument;
@@ -223,10 +334,58 @@ export function createUnterstand(
 
   const abschnitt = el("h3", "hdl-unterstand__abschnitt");
   abschnitt.textContent = "Ausrüstung";
-  const langwaffe = el("div", "hdl-bildschirm__zeile");
+  const plaetze = el("div", "hdl-unterstand__plaetze");
+  const gewichtZeile = el("div", "hdl-unterstand__gewicht");
   const hinweise = el("div", "hdl-unterstand__hinweise");
   const links = el("div", "hdl-unterstand__links");
-  links.append(abschnitt, langwaffe, hinweise);
+  links.append(abschnitt, plaetze, gewichtZeile, hinweise);
+
+  // Je Platz eine feste Zeile (wie die Upgrades): Der Knopf bleibt derselbe,
+  // damit der Klick-Schutz bis zum nächsten `zeigen` hält.
+  const platzZeilen = new Map<
+    Platz,
+    {
+      zeile: HTMLElement;
+      titel: HTMLElement;
+      inhalt: HTMLElement;
+      knopf: HTMLButtonElement;
+      ziel: string | null;
+    }
+  >();
+  let platzFolge = "";
+  const bauePlaetze = (liste: readonly AusruestungsZeile[]): void => {
+    platzZeilen.clear();
+    plaetze.replaceChildren(
+      ...liste.map((z) => {
+        const zeile = el("div", "hdl-unterstand__platz");
+        zeile.dataset.platz = z.platz;
+        const t = el("span", "hdl-unterstand__platz-titel");
+        const i = el("span", "hdl-unterstand__platz-inhalt");
+        const k = el("button", "hdl-unterstand__kauf");
+        k.type = "button";
+        const eintrag = { zeile, titel: t, inhalt: i, knopf: k, ziel: null };
+        const platz = z.platz;
+        k.addEventListener("click", (ev) => {
+          // Klick-Schutz wie beim Kaufen: sperren vor dem Aufruf, der zweite
+          // Klick eines Doppelklicks zählt nicht, frei erst beim nächsten
+          // `zeigen`.
+          if (k.disabled || ev.detail > 1) {
+            return;
+          }
+          k.disabled = true;
+          aktionen.onUmruesten(platz, eintrag.ziel);
+        });
+        k.addEventListener("keydown", (ev) => {
+          if (ev.repeat) {
+            ev.preventDefault();
+          }
+        });
+        zeile.append(t, i);
+        platzZeilen.set(z.platz, eintrag);
+        return zeile;
+      }),
+    );
+  };
 
   const upgradeTitel = el("h3", "hdl-unterstand__abschnitt");
   upgradeTitel.textContent = "Upgrades";
@@ -323,7 +482,31 @@ export function createUnterstand(
     zeigen: (t) => {
       titel.textContent = t.titel;
       kopf.textContent = t.kopf;
-      langwaffe.textContent = t.langwaffe;
+      const folge = t.ausruestung.map((z) => z.platz).join("|");
+      if (folge !== platzFolge) {
+        platzFolge = folge;
+        bauePlaetze(t.ausruestung);
+      }
+      for (const z of t.ausruestung) {
+        const p = platzZeilen.get(z.platz);
+        if (p === undefined) {
+          continue;
+        }
+        p.titel.textContent = z.titel;
+        p.inhalt.textContent = z.inhalt;
+        p.ziel = z.knopf?.ziel ?? null;
+        p.knopf.disabled = false;
+        if (z.knopf === null) {
+          p.knopf.remove();
+        } else {
+          p.knopf.textContent = z.knopf.text;
+          p.knopf.setAttribute("aria-label", `${z.titel}: ${z.knopf.text}`);
+          if (p.knopf.parentElement !== p.zeile) {
+            p.zeile.append(p.knopf);
+          }
+        }
+      }
+      gewichtZeile.textContent = t.gewicht;
       hinweise.replaceChildren(
         ...t.hinweise.map((text) => {
           const zeile = el("div", "hdl-unterstand__hinweis");

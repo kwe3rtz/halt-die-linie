@@ -438,6 +438,48 @@ describe("hud", () => {
     expect(hinweis()?.hidden).toBe(true);
   });
 
+  it("ausdauer-balken folgt dem anteil", () => {
+    hud.update({ ...base, ausdauer: { anteil: 0.5, erschoepft: false } });
+    const panel = q(".hdl-hud__ausdauer");
+    expect(panel).toBeTruthy();
+    expect(panel?.hidden).toBe(false);
+    // Der Balken sitzt im LP-Panel, unter dem LP-Balken.
+    expect(panel?.closest(".hdl-hud__hp")).toBeTruthy();
+    const fuellung = panel?.querySelector<HTMLElement>("span");
+    expect(fuellung?.style.width).toBe("50%");
+    expect(panel?.classList).not.toContain("hdl-hud__ausdauer--leer");
+
+    hud.update({ ...base, ausdauer: { anteil: 0, erschoepft: true } });
+    expect(fuellung?.style.width).toBe("0%");
+    expect(panel?.classList).toContain("hdl-hud__ausdauer--leer");
+
+    hud.update({ ...base, ausdauer: { anteil: 0.3, erschoepft: false } });
+    expect(fuellung?.style.width).toBe("30%");
+    expect(panel?.classList).not.toContain("hdl-hud__ausdauer--leer");
+
+    // Ohne Ausdauer-Daten kein Balken.
+    hud.update(base);
+    expect(panel?.hidden).toBe(true);
+  });
+
+  it("hud ohne Waffe verbirgt die Munition", () => {
+    hud.update({
+      ...base,
+      weapon: null,
+      nahkampf: "Grabenspaten",
+      depotInReichweite: null,
+    });
+    expect(q(".hdl-hud__ammo")?.hidden).toBe(true);
+    expect(q(".hdl-hud__nahkampf")?.hidden).toBe(false);
+    expect(q(".hdl-hud__nahkampf")?.textContent).toBe("Grabenspaten");
+
+    // Mit Waffe wieder da, der Nahkampf-Hinweis weg.
+    hud.update({ ...base, nahkampf: "Grabenspaten" });
+    expect(q(".hdl-hud__ammo")?.hidden).toBe(false);
+    expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 / 45");
+    expect(q(".hdl-hud__nahkampf")?.hidden).toBe(true);
+  });
+
   it("dispose entfernt den Knoten", () => {
     hud.dispose();
     expect(root()).toBeNull();

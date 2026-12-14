@@ -63,6 +63,33 @@ describe("lokaler Spielstand", () => {
     expect(await b.laden()).toEqual(stand);
   });
 
+  it("ein vollständiger alter Spielstand (Format 1) lädt mit Sold, Rekord, Upgrades und Langwaffe", async () => {
+    const { daten, storage } = attrappe();
+    daten.set(
+      SPIELSTAND_SCHLUESSEL,
+      JSON.stringify({
+        formatVersion: 1,
+        sold: 340,
+        rekord: 6,
+        upgrades: { spitzgeschoss: 2 },
+        ausruestung: { langwaffe: { art: "gekauft", id: "langgewehr-m98" } },
+        lager: [],
+        einstellungen: STANDARD_EINSTELLUNGEN,
+        laufenderEinsatz: null,
+      }),
+    );
+    const f = await createLokalerSpeicher(storage).laden();
+    expect(f).not.toBeNull();
+    expect(f?.sold).toBe(340);
+    expect(f?.rekord).toBe(6);
+    expect(f?.upgrades).toEqual({ spitzgeschoss: 2 });
+    expect(f?.ausruestung.langwaffe).toEqual({
+      art: "gekauft",
+      id: "langgewehr-m98",
+    });
+    expect(f?.ausruestung.kopf).toBeNull();
+  });
+
   it("leerer Storage → null", async () => {
     const { storage } = attrappe();
     const s = createLokalerSpeicher(storage);

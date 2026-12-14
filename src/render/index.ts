@@ -1040,6 +1040,8 @@ export function createRenderer(
       spatenDreh.position.y = -0.5 + 0.3 * schwung;
       spatenDreh.rotation.set(0.9 - 1.6 * schwung, 0, 0.7 - 1.3 * schwung);
     }
+    // HL-11: Ohne Langwaffe kein Gewehr in der Hand (nur der Spaten schwingt).
+    viewmodel.setEnabled(state.player.weapon !== null);
     viewmodel.position.y = VIEWMODEL_Y - 0.14 * schwung;
     schussEffekt.aktualisieren(now);
     kopfSplitter.aktualisieren(now);

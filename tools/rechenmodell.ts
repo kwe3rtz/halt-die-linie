@@ -9,6 +9,7 @@ import {
   simuliereReferenzspieler,
   tiefsteHaltbareEtappe,
 } from "../src/sim/rechenmodell";
+import { startAusruestung } from "../src/sim/fortschritt";
 import { kampfwerte, vollausbau } from "../src/sim/upgrades";
 
 const arg = process.argv[2];
@@ -64,7 +65,10 @@ if (![0.8, 1, 1.2].includes(koennen)) {
 }
 
 const voll = vollausbau();
-const m98 = { langwaffe: { art: "gekauft" as const, id: langgewehrM98.id } };
+const m98 = {
+  ...startAusruestung(),
+  langwaffe: { art: "gekauft" as const, id: langgewehrM98.id },
+};
 const spielweisen = [
   [
     "Schütze",
@@ -77,7 +81,7 @@ const spielweisen = [
     "Grabenkämpfer",
     kampfwerte(
       { upgrades: { ...voll, spitzgeschoss: 0, ladedrill: 0 } },
-      { langwaffe: null },
+      { ...startAusruestung(), langwaffe: null },
     ),
   ],
 ] as const;

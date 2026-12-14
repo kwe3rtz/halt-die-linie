@@ -6,20 +6,32 @@ import {
   STANDARD_EINSTELLUNGEN,
   type Einstellungen,
 } from "../data/einstellungen";
-import type { WeaponDef } from "../data/schema";
+import {
+  FREI_DURCH,
+  PLATZ_DEFS,
+  PLATZ_IDS,
+  type KopfDef,
+  type Platz,
+  type PlatzDefs,
+} from "../data/mann";
+import type { NahkampfDef, WeaponDef } from "../data/schema";
 import { UPGRADES, type UpgradeId } from "../data/upgrades";
-import { schusswaffen, standardWaffe } from "../data/waffen";
+import { grabenspaten, standardWaffe } from "../data/waffen";
 import { rekordNach, type EinsatzStand } from "./einsatz";
 import { todesGutschrift } from "./wirtschaft";
 
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 
-/** HL-16: | { art: "fund"; lagerIndex: number } */
-export type AusruestungsRef = { art: "gekauft"; id: string };
+/** Gekauft (immer 100 %, §9) oder ein Fund aus dem Lager (HL-16). */
+export type AusruestungsRef =
+  { art: "gekauft"; id: string } | { art: "fund"; lagerIndex: number };
 
-/** HL-11: nebenwaffe, nahkampf, kopf */
+/** Die vier Plätze (§9); jeder darf leer sein. */
 export interface Ausruestung {
   langwaffe: AusruestungsRef | null;
+  nebenwaffe: AusruestungsRef | null;
+  nahkampf: AusruestungsRef | null;
+  kopf: AusruestungsRef | null;
 }
 
 /** HL-16 */
@@ -36,13 +48,23 @@ export interface Fortschritt {
   laufenderEinsatz: EinsatzStand | null;
 }
 
+/** Startausrüstung: M98 und Grabenspaten, Nebenwaffe und Kopf leer. */
+export function startAusruestung(): Ausruestung {
+  return {
+    langwaffe: { art: "gekauft", id: standardWaffe.id },
+    nebenwaffe: null,
+    nahkampf: { art: "gekauft", id: grabenspaten.id },
+    kopf: null,
+  };
+}
+
 export function neuerFortschritt(): Fortschritt {
   return {
     formatVersion: FORMAT_VERSION,
     sold: 0,
     rekord: 0,
     upgrades: {},
-    ausruestung: { langwaffe: { art: "gekauft", id: standardWaffe.id } },
+    ausruestung: startAusruestung(),
     lager: [],
     einstellungen: { ...STANDARD_EINSTELLUNGEN },
     laufenderEinsatz: null,
@@ -117,16 +139,65 @@ function bereinigeUpgrades(roh: unknown): Fortschritt["upgrades"] {
   return aus;
 }
 
-function bereinigeLangwaffe(roh: unknown): AusruestungsRef {
+/** v1: ungültig oder `null` → M98 (wie bisher). */
+function bereinigeLangwaffeV1(roh: unknown): AusruestungsRef {
   if (
     istObjekt(roh) &&
     roh.art === "gekauft" &&
     typeof roh.id === "string" &&
-    schusswaffen.some((w) => w.id === roh.id)
+    PLATZ_IDS.langwaffe.includes(roh.id)
   ) {
     return { art: "gekauft", id: roh.id };
   }
   return { art: "gekauft", id: standardWaffe.id };
+}
+
+/**
+ * v2: ein Platz bleibt nur belegt, wenn die Id dorthin gehört und
+ * freigeschaltet ist. Fund-Verweise werden geleert, solange es kein Lager gibt
+ * (HL-16). Sonst leer.
+ */
+function bereinigePlatz(
+  roh: unknown,
+  platz: Platz,
+  f: Pick<Fortschritt, "upgrades">,
+): AusruestungsRef | null {
+  if (
+    istObjekt(roh) &&
+    roh.art === "gekauft" &&
+    typeof roh.id === "string" &&
+    PLATZ_IDS[platz].includes(roh.id) &&
+    freigeschaltet(f, roh.id)
+  ) {
+    return { art: "gekauft", id: roh.id };
+  }
+  return null;
+}
+
+function bereinigeAusruestung(
+  roh: Record<string, unknown>,
+  version: 1 | 2,
+  f: Pick<Fortschritt, "upgrades">,
+): Ausruestung {
+  if (version === 1) {
+    return {
+      ...startAusruestung(),
+      langwaffe: bereinigeLangwaffeV1(roh.langwaffe),
+    };
+  }
+  const nahkampf =
+    roh.nahkampf === null
+      ? null
+      : (bereinigePlatz(roh.nahkampf, "nahkampf", f) ?? {
+          art: "gekauft" as const,
+          id: grabenspaten.id,
+        });
+  return {
+    langwaffe: bereinigePlatz(roh.langwaffe, "langwaffe", f),
+    nebenwaffe: bereinigePlatz(roh.nebenwaffe, "nebenwaffe", f),
+    nahkampf,
+    kopf: bereinigePlatz(roh.kopf, "kopf", f),
+  };
 }
 
 /** `null` bleibt `null`; alles andere Ungültige wird zum 0-Stand (Abbruch ohne Gutschrift). */
@@ -143,13 +214,18 @@ function bereinigeEinsatz(roh: unknown): EinsatzStand | null {
 }
 
 /**
- * Rohdaten (z. B. aus JSON) → gültiger Fortschritt. `null`, wenn ein Feld
+ * Rohdaten (z. B. aus JSON) → gültiger Fortschritt (Format 1 oder 2, Ergebnis
+ * immer `FORMAT_VERSION`). `null`, wenn ein Feld
  * fehlt oder den falschen Typ hat (alle acht Felder, `sold`/`rekord` Zahlen
  * ≥ 0). Großzügig nur innen: Einstellungen geklemmt, Upgrades/Langwaffe/
  * laufender Einsatz bereinigt.
  */
 export function migriere(roh: unknown): Fortschritt | null {
-  if (!istObjekt(roh) || roh.formatVersion !== FORMAT_VERSION) {
+  if (!istObjekt(roh)) {
+    return null;
+  }
+  const version = roh.formatVersion;
+  if (version !== 1 && version !== 2) {
     return null;
   }
   const { sold, rekord } = roh;
@@ -167,12 +243,13 @@ export function migriere(roh: unknown): Fortschritt | null {
   ) {
     return null;
   }
+  const upgrades = bereinigeUpgrades(roh.upgrades);
   return {
     formatVersion: FORMAT_VERSION,
     sold: Math.floor(sold),
     rekord: Math.floor(rekord),
-    upgrades: bereinigeUpgrades(roh.upgrades),
-    ausruestung: { langwaffe: bereinigeLangwaffe(roh.ausruestung.langwaffe) },
+    upgrades,
+    ausruestung: bereinigeAusruestung(roh.ausruestung, version, { upgrades }),
     lager: [],
     einstellungen: normalisiereEinstellungen(roh.einstellungen),
     laufenderEinsatz: bereinigeEinsatz(roh.laufenderEinsatz),
@@ -206,11 +283,72 @@ export function normalisiereEinstellungen(roh: unknown): Einstellungen {
   };
 }
 
-/** Null/unbekannt → Standardwaffe (Langgewehr M98). */
-export function langwaffeDef(a: Ausruestung): WeaponDef {
-  const ref = a.langwaffe;
-  if (ref === null) {
-    return standardWaffe;
+/** Id eines gekauften Verweises, sonst `null` (leer oder Fund bis HL-16). */
+function gekaufteId(ref: AusruestungsRef | null): string | null {
+  return ref !== null && ref.art === "gekauft" ? ref.id : null;
+}
+
+/** Die gekaufte Def im Platz (aus `PLATZ_DEFS`); leer, Fund oder unbekannt → `null`. */
+function gekaufteDef<P extends Platz>(
+  a: Ausruestung,
+  platz: P,
+): PlatzDefs[P][number] | null {
+  const id = gekaufteId(a[platz]);
+  const defs: readonly PlatzDefs[P][number][] = PLATZ_DEFS[platz];
+  return defs.find((d) => d.id === id) ?? null;
+}
+
+/**
+ * Leer/Fund/unbekannt → `null` (ohne Langwaffe, kein Rückfall auf die
+ * Standardwaffe; Gewicht und Sim sehen dasselbe).
+ */
+export function langwaffeDef(a: Ausruestung): WeaponDef | null {
+  return gekaufteDef(a, "langwaffe");
+}
+
+/** Leer/Fund/unbekannt → `null`. */
+export function nebenwaffeDef(a: Ausruestung): WeaponDef | null {
+  return gekaufteDef(a, "nebenwaffe");
+}
+
+/** Leer/Fund/unbekannt → Grabenspaten (Nahkampf ist immer dabei, §8). */
+export function nahkampfDef(a: Ausruestung): NahkampfDef {
+  return gekaufteDef(a, "nahkampf") ?? grabenspaten;
+}
+
+/** Leer/Fund/unbekannt → `null`. */
+export function kopfDef(a: Ausruestung): KopfDef | null {
+  return gekaufteDef(a, "kopf");
+}
+
+/** Ab Start frei oder das zugehörige Upgrade mit Stufe ≥ 1; unbekannt → nein. */
+export function freigeschaltet(
+  f: Pick<Fortschritt, "upgrades">,
+  id: string,
+): boolean {
+  const upgrade = Object.hasOwn(FREI_DURCH, id) ? FREI_DURCH[id] : undefined;
+  if (upgrade === undefined) {
+    return false;
   }
-  return schusswaffen.find((w) => w.id === ref.id) ?? standardWaffe;
+  return upgrade === null || (f.upgrades[upgrade] ?? 0) >= 1;
+}
+
+/**
+ * Umrüsten im Unterstand: `id` in den Platz legen, `null` leert ihn. Falscher
+ * Platz, unbekannte oder nicht freigeschaltete Id → dieselbe Referenz.
+ */
+export function ruesteUm(
+  f: Fortschritt,
+  platz: Platz,
+  id: string | null,
+): Fortschritt {
+  if (
+    id !== null &&
+    (!PLATZ_IDS[platz].includes(id) || !freigeschaltet(f, id))
+  ) {
+    return f;
+  }
+  const ref: AusruestungsRef | null =
+    id === null ? null : { art: "gekauft", id };
+  return { ...f, ausruestung: { ...f.ausruestung, [platz]: ref } };
 }

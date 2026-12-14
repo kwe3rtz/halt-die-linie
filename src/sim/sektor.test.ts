@@ -453,7 +453,7 @@ describe("Nacht-Sektor — Munitions-Nachschub (AP5-02)", () => {
   }
 
   const reserve = (sim: ReturnType<typeof createSim>) =>
-    sim.getState().player.weapon.reserve;
+    sim.getState().player.weapon!.reserve;
   const depotNah = (sim: ReturnType<typeof createSim>) =>
     sim.getState().player.depotInReichweite;
 

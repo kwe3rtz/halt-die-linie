@@ -1,0 +1,84 @@
+// Der Mann (HL-11, design.md §7): Gehen, Sprint, Ausdauer, Gewicht und
+// Tempo-Faktor, dazu der Stahlhelm und die vier Ausrüstungsplätze (§9).
+// Logik und UI lesen nur; alle Zahlen stehen hier.
+import type { NahkampfDef, WeaponDef } from "./schema";
+import type { UpgradeId } from "./upgrades";
+import {
+  grabendolch,
+  grabenspaten,
+  langgewehrM98,
+  pistoleP08,
+  schusswaffen,
+  sturmMp18,
+} from "./waffen";
+
+/** Gehtempo, m/s (§7). */
+export const GEHEN_M_S = 4.5;
+/** Sprinttempo, m/s (§7). */
+export const SPRINT_M_S = 7.0;
+/** So lange reicht volle Ausdauer im Sprint, s (§7). */
+export const SPRINT_DAUER_S = 6;
+/** In dieser Zeit füllt sich leere Ausdauer wieder, s (§7). */
+export const ERHOLUNG_S = 4;
+/** Nach Erschöpfung erst ab diesem Anteil wieder Sprint (Setzung HL-11). */
+export const SPRINT_WIEDER_AB = 0.25;
+/** Bis zu diesem Gewicht kostet Sprint keinen Aufschlag, kg (§7). */
+export const VERBRAUCH_FREI_KG = 3;
+/** Mehrverbrauch je kg über `VERBRAUCH_FREI_KG` (+4 %, §7). */
+export const VERBRAUCH_JE_KG = 0.04;
+/** Tempo-Faktor = clamp(TEMPO_BASIS − TEMPO_JE_KG × kg, TEMPO_MIN, TEMPO_MAX) (§7). */
+export const TEMPO_BASIS = 1.1;
+export const TEMPO_JE_KG = 0.03;
+export const TEMPO_MIN = 0.8;
+export const TEMPO_MAX = 1.1;
+
+/** Ausrüstung für den Kopf-Platz. */
+export interface KopfDef {
+  id: string;
+  name: string;
+  gewichtKg: number;
+}
+
+/** Stahlhelm (§11): 1,3 kg, Schutz über `STAHLHELM_SCHUTZ` in `upgrades.ts`. */
+export const stahlhelm: KopfDef = {
+  id: "stahlhelm",
+  name: "Stahlhelm",
+  gewichtKg: 1.3,
+};
+
+/** Die vier Ausrüstungsplätze (§9). */
+export type Platz = "langwaffe" | "nebenwaffe" | "nahkampf" | "kopf";
+
+/** Die Defs, die in einen Platz dürfen (eine Liste je Platz). */
+export interface PlatzDefs {
+  langwaffe: readonly WeaponDef[];
+  nebenwaffe: readonly WeaponDef[];
+  nahkampf: readonly NahkampfDef[];
+  kopf: readonly KopfDef[];
+}
+
+/** Was in welchen Platz darf; `PLATZ_IDS` und die `…Def`-Abfragen lesen hier. */
+export const PLATZ_DEFS: Readonly<PlatzDefs> = {
+  langwaffe: schusswaffen,
+  nebenwaffe: [pistoleP08],
+  nahkampf: [grabenspaten, grabendolch],
+  kopf: [stahlhelm],
+};
+
+/** Welche Ids in welchen Platz dürfen (aus `PLATZ_DEFS`). */
+export const PLATZ_IDS: Readonly<Record<Platz, readonly string[]>> = {
+  langwaffe: PLATZ_DEFS.langwaffe.map((d) => d.id),
+  nebenwaffe: PLATZ_DEFS.nebenwaffe.map((d) => d.id),
+  nahkampf: PLATZ_DEFS.nahkampf.map((d) => d.id),
+  kopf: PLATZ_DEFS.kopf.map((d) => d.id),
+};
+
+/** Wodurch eine Ausrüstung freigeschaltet ist (`null` = ab Start). */
+export const FREI_DURCH: Readonly<Record<string, UpgradeId | null>> = {
+  [langgewehrM98.id]: null,
+  [sturmMp18.id]: null,
+  [grabenspaten.id]: null,
+  [pistoleP08.id]: "pistole",
+  [grabendolch.id]: "grabendolch",
+  [stahlhelm.id]: "stahlhelm",
+};

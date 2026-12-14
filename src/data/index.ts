@@ -7,3 +7,4 @@ export * from "./wirtschaft";
 export * from "./module";
 export * from "./sektor";
 export * from "./upgrades";
+export * from "./mann";

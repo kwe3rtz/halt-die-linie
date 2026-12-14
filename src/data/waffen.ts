@@ -55,6 +55,7 @@ export const langgewehrM98: WeaponDef = {
       kletternAbklingMs: 600,
     },
   },
+  gewichtKg: 4.1,
 };
 
 /**
@@ -103,6 +104,7 @@ export const sturmMp18: WeaponDef = {
       kletternAbklingMs: 450,
     },
   },
+  gewichtKg: 4.2, // ohne Spec-Wert (Setzung HL-11, nur Debug)
 };
 
 /**
@@ -147,6 +149,7 @@ export const pistoleP08: WeaponDef = {
       kletternAbklingMs: 400,
     },
   },
+  gewichtKg: 0.9,
 };
 
 /** Standard-Startwaffe des Spielers in AP2. */
@@ -164,6 +167,7 @@ export const grabenspaten: NahkampfDef = {
   intervall: 0.8,
   reichweite: 2.2, // Spieltest 10.12.: 1,8 war zu knapp
   wucht: { rueckstoss: 1.5, betaeubung: 0.4 },
+  gewichtKg: 1.4,
 };
 
 /**
@@ -176,6 +180,7 @@ export const grabendolch: NahkampfDef = {
   schaden: 45,
   intervall: 0.4,
   reichweite: 1.4,
+  gewichtKg: 0.3,
 };
 
 /** Halber Öffnungswinkel des Schlag-Kegels um die Blickrichtung, Grad (Setzung). */

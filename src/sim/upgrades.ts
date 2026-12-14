@@ -4,6 +4,7 @@
 //
 // `kampfwerte` rechnet ALLE Upgrade-Wirkungen an einer Stelle aus (Design §11);
 // Sim (`simOptionen`), Rechenmodell und Stopp-Hinweis lesen nur diese Werte.
+import { stahlhelm } from "../data/mann";
 import type { NahkampfDef, WeaponDef } from "../data/schema";
 import {
   AUSDAUER_ERHOLUNG,
@@ -30,11 +31,14 @@ import {
   pistoleP08,
 } from "../data/waffen";
 import {
+  kopfDef,
   langwaffeDef,
   type Ausruestung,
   type Fortschritt,
 } from "./fortschritt";
 import type { SimOptions } from "./index";
+import { ausdauerWerte } from "./ausdauer";
+import { gewicht, tempoFaktor } from "./gewicht";
 import { nachladeVollS } from "./weapon";
 
 export type UpgradeStufen = Readonly<Record<UpgradeId, number>>;
@@ -76,7 +80,11 @@ export function vollausbau(): UpgradeStufen {
   return aus;
 }
 
-/** Kauft die nächste Stufe. `f` bleibt unverändert; Sold wird nie negativ. */
+/**
+ * Kauft die nächste Stufe. `f` bleibt unverändert; Sold wird nie negativ.
+ * Gekauftes belegt keinen Lagerplatz (§9); der Stahlhelm kommt gleich auf den
+ * Kopf, wenn der Platz leer ist.
+ */
 export function kaufe(
   f: Fortschritt,
   id: UpgradeId,
@@ -90,12 +98,16 @@ export function kaufe(
   if (f.sold < preis) {
     return { ok: false, grund: "zu_wenig_sold" };
   }
+  const aufsetzen = id === "stahlhelm" && f.ausruestung.kopf === null;
   return {
     ok: true,
     f: {
       ...f,
       sold: f.sold - preis,
       upgrades: { ...f.upgrades, [id]: (f.upgrades[id] ?? 0) + 1 },
+      ausruestung: aufsetzen
+        ? { ...f.ausruestung, kopf: { art: "gekauft", id: stahlhelm.id } }
+        : f.ausruestung,
     },
   };
 }
@@ -138,7 +150,11 @@ export interface Kampfwerte {
   drahtSchadenProS: number;
   /** Leuchtraketen je Etappe. */
   leuchtraketen: number;
-  /** Stahlhelm: Faktor auf erlittenen Schaden. */
+  /** Getragenes Gewicht in kg (`gewicht`). */
+  gewichtKg: number;
+  /** Tempo-Faktor aus dem Gewicht (`tempoFaktor`), für Gehen und Sprint. */
+  tempoFaktor: number;
+  /** Stahlhelm: Faktor auf erlittenen Schaden; < 1 nur mit Helm auf dem Kopf. */
   erlittenFaktor: number;
   /** Ausdauer: Faktor auf die Sprintdauer. */
   sprintFaktor: number;
@@ -181,8 +197,8 @@ export function kampfwerte(
 
   // Spitzgeschoss und Ladedrill gelten nur für den Waffentyp M98 (§11).
   let langwaffe: SchussWerte | null = null;
-  if (a.langwaffe !== null) {
-    const def = langwaffeDef(a);
+  const def = langwaffeDef(a);
+  if (def !== null) {
     langwaffe =
       def.id === langgewehrM98.id
         ? schussWerte(
@@ -217,6 +233,10 @@ export function kampfwerte(
             nahDef.intervall / (1 + NAHKAMPFDRILL_TEMPO * s.nahkampfdrill),
         };
 
+  // Gekauftes ist immer 100 % (§9); der Fund-Zustand kommt mit HL-16.
+  const helmAuf = kopfDef(a)?.id === stahlhelm.id && s.stahlhelm >= 1;
+  const gewichtKg = gewicht(a);
+
   return {
     stufen: s,
     ausruestung: a,
@@ -230,25 +250,38 @@ export function kampfwerte(
     drahtTempoFaktor: DRAHT_TEMPO[s.stacheldraht] ?? 1,
     drahtSchadenProS: s.stacheldraht > 0 ? DRAHT_SCHADEN_PRO_S : 0,
     leuchtraketen: LEUCHTRAKETEN_JE_ETAPPE * s.leuchtraketen,
-    erlittenFaktor: 1 - STAHLHELM_SCHUTZ * s.stahlhelm,
+    gewichtKg,
+    tempoFaktor: tempoFaktor(gewichtKg),
+    erlittenFaktor: helmAuf ? 1 - STAHLHELM_SCHUTZ : 1,
     sprintFaktor: 1 + AUSDAUER_SPRINT * s.ausdauer,
     erholungFaktor: 1 - AUSDAUER_ERHOLUNG * s.ausdauer,
   };
 }
 
 /**
- * Die Sim-Optionen aus den Kampfwerten (HL-10: Langwaffe, Ladedrill, Brüstung).
- * Ohne Langwaffe bleibt es vorerst bei der Standardwaffe (`langwaffeDef`), bis
- * HL-12 Spielen ohne Langwaffe bringt.
+ * Die Sim-Optionen aus den Kampfwerten: Langwaffe, Ladedrill, Brüstung (HL-10),
+ * Tempo, Ausdauer und Helm-Schutz (HL-11). Ohne Langwaffe ist `weapon` `null`:
+ * Die Sim spielt dann nur mit dem Spaten (kein Rückfall auf die Standardwaffe).
  */
 export function simOptionen(
   k: Kampfwerte,
 ): Required<
-  Pick<SimOptions, "weapon" | "nachladeFaktor" | "bruestungHpFaktor">
+  Pick<
+    SimOptions,
+    | "weapon"
+    | "nachladeFaktor"
+    | "bruestungHpFaktor"
+    | "tempoFaktor"
+    | "ausdauer"
+    | "erlittenFaktor"
+  >
 > {
   return {
-    weapon: k.langwaffe?.def ?? langwaffeDef(k.ausruestung),
+    weapon: k.langwaffe?.def ?? null,
     nachladeFaktor: k.langwaffe?.nachladeFaktor ?? 1,
     bruestungHpFaktor: k.bruestungHpFaktor,
+    tempoFaktor: k.tempoFaktor,
+    ausdauer: ausdauerWerte(k.gewichtKg, k.sprintFaktor, k.erholungFaktor),
+    erlittenFaktor: k.erlittenFaktor,
   };
 }

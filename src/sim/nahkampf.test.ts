@@ -392,7 +392,7 @@ describe("Regeln Nachladen, Sprint, Schlag (Spieltest 10.12.)", () => {
     s.tick(cmd({ fire: true }), DT);
     s.tick(cmd({}), DT);
     s.tick(cmd({ reload: true }), DT);
-    expect(s.getState().player.weapon.reloading).toBe(true);
+    expect(s.getState().player.weapon!.reloading).toBe(true);
   }
 
   it("kein spatenschlag während des nachladens", () => {
@@ -400,23 +400,23 @@ describe("Regeln Nachladen, Sprint, Schlag (Spieltest 10.12.)", () => {
     imNachladen(s);
     s.tick(SCHLAG, DT);
     expect(arten(s.getState().ereignisse)).not.toContain("schlag");
-    expect(s.getState().player.weapon.reloading).toBe(true);
+    expect(s.getState().player.weapon!.reloading).toBe(true);
   });
 
   it("sprinten bricht das nachladen ab", () => {
     const s = sim([]);
     imNachladen(s);
     s.tick(cmd({ sprint: true, vor: true }), DT);
-    expect(s.getState().player.weapon.reloading).toBe(false);
+    expect(s.getState().player.weapon!.reloading).toBe(false);
     // Der angefangene Streifen ist nicht fertig: Magazin bleibt bei 4.
-    expect(s.getState().player.weapon.imLauf).toBe(4);
+    expect(s.getState().player.weapon!.imLauf).toBe(4);
   });
 
   it("sprint-taste im stand bricht nicht ab", () => {
     const s = sim([]);
     imNachladen(s);
     s.tick(cmd({ sprint: true }), DT);
-    expect(s.getState().player.weapon.reloading).toBe(true);
+    expect(s.getState().player.weapon!.reloading).toBe(true);
   });
 
   it("im sprint startet kein nachladen", () => {
@@ -424,7 +424,7 @@ describe("Regeln Nachladen, Sprint, Schlag (Spieltest 10.12.)", () => {
     s.tick(cmd({ fire: true }), DT);
     s.tick(cmd({ sprint: true, vor: true }), DT);
     s.tick(cmd({ sprint: true, vor: true, reload: true }), DT);
-    expect(s.getState().player.weapon.reloading).toBe(false);
+    expect(s.getState().player.weapon!.reloading).toBe(false);
     expect(arten(s.getState().ereignisse)).not.toContain("nachladen");
   });
 

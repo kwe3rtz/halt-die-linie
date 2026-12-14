@@ -4,18 +4,32 @@ import {
   STANDARD_EINSTELLUNGEN,
   type Einstellungen,
 } from "../data/einstellungen";
-import { sturmMp18, standardWaffe } from "../data/waffen";
+import { PLATZ_DEFS, PLATZ_IDS, stahlhelm, type Platz } from "../data/mann";
 import {
+  grabendolch,
+  grabenspaten,
+  langgewehrM98,
+  pistoleP08,
+  sturmMp18,
+  standardWaffe,
+} from "../data/waffen";
+import {
+  FORMAT_VERSION,
   langwaffeDef,
   migriere,
   mitEinstellungen,
   mitLaufendemEinsatz,
   neuerFortschritt,
   normalisiereEinstellungen,
+  ruesteUm,
+  startAusruestung,
   verbucheAbbruch,
   verbucheHeimkehr,
+  type Ausruestung,
   type Fortschritt,
 } from "./fortschritt";
+
+const gekauft = (id: string) => ({ art: "gekauft" as const, id });
 
 function mit(teil: Partial<Fortschritt>): Fortschritt {
   return { ...neuerFortschritt(), ...teil };
@@ -187,15 +201,159 @@ describe("fortschritt — migriere", () => {
         },
       })?.upgrades,
     ).toEqual({ spitzgeschoss: 1, stahlhelm: 1 });
+    // v1: unbekannte Langwaffe → M98 (wie bisher); v2: Platz wird geleert.
     expect(
       migriere({
         ...roh,
+        formatVersion: 1,
         ausruestung: { langwaffe: { art: "gekauft", id: "gibts-nicht" } },
       })?.ausruestung.langwaffe,
     ).toEqual({ art: "gekauft", id: standardWaffe.id });
     expect(
+      migriere({
+        ...roh,
+        ausruestung: {
+          ...startAusruestung(),
+          langwaffe: { art: "gekauft", id: "gibts-nicht" },
+        },
+      })?.ausruestung.langwaffe,
+    ).toBeNull();
+    expect(
       migriere({ ...roh, laufenderEinsatz: { etappe: "x" } })?.laufenderEinsatz,
     ).toEqual({ etappe: 1, einsatzSold: 0, gehalten: 0 });
+  });
+});
+
+describe("fortschritt — Spielstand v2 (HL-11)", () => {
+  const einstellungen = { ...STANDARD_EINSTELLUNGEN };
+
+  function v2(teil: Record<string, unknown>): Record<string, unknown> {
+    return {
+      ...(JSON.parse(JSON.stringify(neuerFortschritt())) as Record<
+        string,
+        unknown
+      >),
+      ...teil,
+    };
+  }
+
+  it("neuerFortschritt: formatVersion 2, Startausrüstung M98 und Spaten", () => {
+    const f = neuerFortschritt();
+    expect(FORMAT_VERSION).toBe(2);
+    expect(f.formatVersion).toBe(2);
+    expect(f.ausruestung).toEqual({
+      langwaffe: gekauft(langgewehrM98.id),
+      nebenwaffe: null,
+      nahkampf: gekauft(grabenspaten.id),
+      kopf: null,
+    });
+    expect(startAusruestung()).toEqual(f.ausruestung);
+  });
+
+  it("migriere v1 → v2 behält alles, neue Plätze mit Startwert", () => {
+    const v1 = {
+      formatVersion: 1,
+      sold: 340,
+      rekord: 6,
+      upgrades: { spitzgeschoss: 2 },
+      ausruestung: { langwaffe: { art: "gekauft", id: "sturm-mp-18" } },
+      lager: [],
+      einstellungen,
+      laufenderEinsatz: { etappe: 3, einsatzSold: 90, gehalten: 2 },
+    };
+    const f = migriere(JSON.parse(JSON.stringify(v1)));
+    expect(f).not.toBeNull();
+    expect(f?.formatVersion).toBe(2);
+    expect(f?.sold).toBe(340);
+    expect(f?.rekord).toBe(6);
+    expect(f?.upgrades).toEqual({ spitzgeschoss: 2 });
+    expect(f?.einstellungen).toEqual(einstellungen);
+    expect(f?.laufenderEinsatz).toEqual({
+      etappe: 3,
+      einsatzSold: 90,
+      gehalten: 2,
+    });
+    expect(f?.ausruestung).toEqual({
+      langwaffe: gekauft(sturmMp18.id),
+      nebenwaffe: null,
+      nahkampf: gekauft(grabenspaten.id),
+      kopf: null,
+    });
+    expect(
+      migriere({ ...v1, ausruestung: { langwaffe: null } })?.ausruestung
+        .langwaffe,
+    ).toEqual(gekauft(langgewehrM98.id));
+  });
+
+  it("migriere nimmt nicht freigeschaltete Ausrüstung ab", () => {
+    const mitPlatz = (
+      teil: Partial<Record<keyof Ausruestung, unknown>>,
+      upgrades: Record<string, number> = {},
+    ) =>
+      migriere(
+        v2({ upgrades, ausruestung: { ...startAusruestung(), ...teil } }),
+      )?.ausruestung;
+
+    const helm = gekauft(stahlhelm.id);
+    expect(mitPlatz({ kopf: helm })?.kopf).toBeNull();
+    expect(mitPlatz({ kopf: helm }, { stahlhelm: 1 })?.kopf).toEqual(helm);
+    expect(mitPlatz({ nebenwaffe: gekauft(pistoleP08.id) })?.nebenwaffe).toBe(
+      null,
+    );
+    expect(
+      mitPlatz({ nebenwaffe: gekauft(pistoleP08.id) }, { pistole: 1 })
+        ?.nebenwaffe,
+    ).toEqual(gekauft(pistoleP08.id));
+    expect(
+      mitPlatz({ nahkampf: { art: "fund", lagerIndex: 0 } })?.nahkampf,
+    ).toEqual(gekauft(grabenspaten.id));
+    expect(mitPlatz({ nahkampf: gekauft(grabendolch.id) })?.nahkampf).toEqual(
+      gekauft(grabenspaten.id),
+    );
+    expect(mitPlatz({ kopf: gekauft(langgewehrM98.id) })?.kopf).toBeNull();
+    expect(mitPlatz({ kopf: "quatsch" })?.kopf).toBeNull();
+    expect(mitPlatz({ langwaffe: null })?.langwaffe).toBeNull();
+    expect(
+      mitPlatz({ langwaffe: { art: "fund", lagerIndex: 2 } })?.langwaffe,
+    ).toBe(null);
+    // Fehlende Plätze in v2: wie ungültig behandelt.
+    expect(migriere(v2({ ausruestung: {} }))?.ausruestung).toEqual({
+      langwaffe: null,
+      nebenwaffe: null,
+      nahkampf: gekauft(grabenspaten.id),
+      kopf: null,
+    });
+  });
+});
+
+describe("fortschritt — ruesteUm", () => {
+  it("M98 ablegen und wieder mitnehmen", () => {
+    const f = neuerFortschritt();
+    const ohne = ruesteUm(f, "langwaffe", null);
+    expect(ohne.ausruestung.langwaffe).toBeNull();
+    expect(ohne.ausruestung.nahkampf).toEqual(gekauft(grabenspaten.id));
+    const mit = ruesteUm(ohne, "langwaffe", langgewehrM98.id);
+    expect(mit.ausruestung.langwaffe).toEqual(gekauft(langgewehrM98.id));
+  });
+
+  it("Helm nur nach dem Kauf; ungültig → dieselbe Referenz", () => {
+    const f = neuerFortschritt();
+    expect(ruesteUm(f, "kopf", stahlhelm.id)).toBe(f);
+    expect(ruesteUm(f, "kopf", "gibts-nicht")).toBe(f);
+    expect(ruesteUm(f, "kopf", langgewehrM98.id)).toBe(f);
+    expect(ruesteUm(f, "langwaffe", grabenspaten.id)).toBe(f);
+    const gekauftF = { ...f, upgrades: { stahlhelm: 1 } };
+    expect(ruesteUm(gekauftF, "kopf", stahlhelm.id).ausruestung.kopf).toEqual(
+      gekauft(stahlhelm.id),
+    );
+  });
+
+  it("verändert die eingefrorene Eingabe nicht", () => {
+    const f = neuerFortschritt();
+    Object.freeze(f.ausruestung);
+    Object.freeze(f);
+    expect(() => ruesteUm(f, "langwaffe", null)).not.toThrow();
+    expect(f.ausruestung.langwaffe).toEqual(gekauft(langgewehrM98.id));
   });
 });
 
@@ -220,15 +378,26 @@ describe("fortschritt — Zustandswechsel", () => {
 });
 
 describe("fortschritt — langwaffeDef", () => {
-  it("Langgewehr M98 als Standard, Sturm-MP 18 per id, null → Standard", () => {
+  it("Langgewehr M98 als Start, Sturm-MP 18 per id; leer, Fund und unbekannt → null", () => {
+    const mitLang = (langwaffe: Ausruestung["langwaffe"]): Ausruestung => ({
+      ...startAusruestung(),
+      langwaffe,
+    });
     expect(langwaffeDef(neuerFortschritt().ausruestung)).toBe(standardWaffe);
-    expect(
-      langwaffeDef({ langwaffe: { art: "gekauft", id: sturmMp18.id } }),
-    ).toBe(sturmMp18);
-    expect(langwaffeDef({ langwaffe: null })).toBe(standardWaffe);
-    expect(langwaffeDef({ langwaffe: { art: "gekauft", id: "nix" } })).toBe(
-      standardWaffe,
-    );
+    expect(langwaffeDef(mitLang(gekauft(sturmMp18.id)))).toBe(sturmMp18);
+    expect(langwaffeDef(mitLang(null))).toBeNull();
+    expect(langwaffeDef(mitLang(gekauft("nix")))).toBeNull();
+    expect(langwaffeDef(mitLang({ art: "fund", lagerIndex: 0 }))).toBeNull();
+  });
+
+  it("PLATZ_IDS kommt aus den Def-Listen je Platz", () => {
+    for (const platz of Object.keys(PLATZ_DEFS) as Platz[]) {
+      expect(PLATZ_IDS[platz]).toEqual(PLATZ_DEFS[platz].map((d) => d.id));
+    }
+    expect(PLATZ_DEFS.langwaffe).toEqual([langgewehrM98, sturmMp18]);
+    expect(PLATZ_DEFS.nebenwaffe).toEqual([pistoleP08]);
+    expect(PLATZ_DEFS.nahkampf).toEqual([grabenspaten, grabendolch]);
+    expect(PLATZ_DEFS.kopf).toEqual([stahlhelm]);
   });
 });
 

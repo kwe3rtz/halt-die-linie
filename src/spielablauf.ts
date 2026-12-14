@@ -5,9 +5,11 @@
 //
 // Gespeichert wird beim Betreten des Unterstands, beim Start eines Einsatzes,
 // an jedem Stopp, beim Tod (sofort gebucht), bei jedem Kauf (HL-10) und bei
-// geänderten Einstellungen; während einer Etappe und im Übergang nie.
+// geänderten Einstellungen, beim Umrüsten (HL-11); während einer Etappe und
+// im Übergang nie.
 // `speichern` läuft ohne `await`.
 import type { Einstellungen } from "./data/einstellungen";
+import type { Platz } from "./data/mann";
 import type { UpgradeId } from "./data/upgrades";
 import type { SpielstandSpeicher } from "./platform/spielstand";
 import type { EinsatzPhase } from "./sim/einsatz";
@@ -15,6 +17,7 @@ import {
   mitEinstellungen,
   mitLaufendemEinsatz,
   neuerFortschritt,
+  ruesteUm,
   verbucheAbbruch,
   verbucheHeimkehr,
   type Fortschritt,
@@ -51,6 +54,13 @@ export interface Spielablauf<S extends EinsatzSim> {
    * ohne Speichern.
    */
   kaufe(id: UpgradeId): boolean;
+  /**
+   * HL-11, nur im Unterstand: `id` in den Platz legen (`null` leert ihn).
+   * Geändert → vorbereiteten Einsatz neu bauen (gleiche Einsatz-Nummer) und
+   * speichern. Im Einsatz, ungültig oder nicht freigeschaltet → `false` ohne
+   * Speichern.
+   */
+  ruesteUm(platz: Platz, id: string | null): boolean;
 }
 
 export async function starteSpielablauf<S extends EinsatzSim>(t: {
@@ -89,6 +99,13 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
   };
 
   speichern();
+
+  /** Vorbereiteten Einsatz mit dem neuen Stand bauen und speichern. */
+  const bereiteNeuVor = (): void => {
+    sim = t.neueSim(einsatzNr, f);
+    letztePhase = sim.getState().einsatz.phase;
+    speichern();
+  };
 
   return {
     fortschritt: () => f,
@@ -174,9 +191,26 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
       f = r.f;
       // Die Sim wurde beim Betreten des Unterstands schon gebaut (HL-09):
       // neu bauen, sonst wirkte der Kauf erst im übernächsten Einsatz.
-      sim = t.neueSim(einsatzNr, f);
-      letztePhase = sim.getState().einsatz.phase;
-      speichern();
+      bereiteNeuVor();
+      return true;
+    },
+
+    ruesteUm(platz: Platz, id: string | null): boolean {
+      if (ort !== "unterstand") {
+        return false;
+      }
+      // Schon so belegt → nichts zu tun (kein Neubau, kein Speichern).
+      const jetzt = f.ausruestung[platz];
+      const gleich =
+        id === null
+          ? jetzt === null
+          : jetzt?.art === "gekauft" && jetzt.id === id;
+      const neu = gleich ? f : ruesteUm(f, platz, id);
+      if (neu === f) {
+        return false;
+      }
+      f = neu;
+      bereiteNeuVor();
       return true;
     },
   };
