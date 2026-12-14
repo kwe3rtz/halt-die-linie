@@ -4,8 +4,8 @@
 // Deterministisch, kein Babylon/Math.random.
 import type { Vec3 } from "./math";
 import { sichtlinie, type CollisionWorld } from "./collision";
+import { NORMALES_WESEN, type Wesen } from "./wesen";
 import {
-  GERUCH_M,
   LAERM_GEHEN_M,
   LAERM_NAHKAMPF_M,
   LAERM_SCHLEICHEN_M,
@@ -74,7 +74,8 @@ export { LAERM_NAHKAMPF_M };
  * Bemerkt ein Toter (Fußpunkt `pos`, Blickrichtung `blick` waagerecht) den
  * Spieler (Fußpunkt `spieler`)? Geruch wirkt rundum und durch Wände, Lärm
  * ebenso bis zu seinem Radius, Sicht nur im Blickwinkel, bis `SICHT_M` und
- * mit freier Sichtlinie auf Augenhöhe.
+ * mit freier Sichtlinie auf Augenhöhe. Das `wesen` des Toten (HL-27a) setzt
+ * seine Riechweite und schärft oder stumpft Augen und Ohren.
  */
 export function nimmtWahr(
   pos: Vec3,
@@ -82,20 +83,22 @@ export function nimmtWahr(
   spieler: Vec3,
   world: CollisionWorld,
   k: WahrnehmungsKontext,
+  wesen: Readonly<Wesen> = NORMALES_WESEN,
 ): boolean {
   const f = k.faktor;
+  const fs = f * wesen.sinne;
   const dx = spieler.x - pos.x;
   const dz = spieler.z - pos.z;
   const d = Math.hypot(dx, dz);
-  if (d <= GERUCH_M * f) {
+  if (d <= wesen.geruchM * f) {
     return true;
   }
   for (const l of k.laerm) {
-    if (Math.hypot(l.pos.x - pos.x, l.pos.z - pos.z) <= l.radius * f) {
+    if (Math.hypot(l.pos.x - pos.x, l.pos.z - pos.z) <= l.radius * fs) {
       return true;
     }
   }
-  if (d > SICHT_M * f) {
+  if (d > SICHT_M * fs) {
     return false;
   }
   const bl = Math.hypot(blick.x, blick.z);
