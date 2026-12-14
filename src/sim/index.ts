@@ -26,6 +26,17 @@ import {
   type NahkampfState,
 } from "./nahkampf";
 import { KOPFTREFFER_FAKTOR } from "../data/treffer";
+import {
+  LAERM_NAHKAMPF_M,
+  schrittLaerm,
+  schussLaerm,
+  sinnesFaktor,
+  type Laerm,
+  type WahrnehmungsKontext,
+} from "./wahrnehmung";
+import { waehleNische, type TruppZustand } from "./druck";
+import { naechsterKnoten as naechsterNavKnoten } from "./navgraph";
+import { SCHLEICH_TEMPO } from "../data/wahrnehmung";
 import { istKopftreffer, type SimEreignis } from "./ereignisse";
 import type { NahkampfDef, WeaponDef } from "../data/schema";
 import {
@@ -218,6 +229,8 @@ export interface SimState {
     } | null;
     /** Ausdauer (HL-11): `anteil` 0…1, `erschoepft` bis wieder 25 %. */
     ausdauer: { anteil: number; erschoepft: boolean };
+    /** Schleicht gerade (HL-25): langsam und fast lautlos. */
+    schleicht: boolean;
     /** Was gerade in der Hand ist (HL-12). */
     hand: Hand;
     /**
@@ -333,6 +346,8 @@ export interface InputCommand {
     fire: boolean;
     aim: boolean;
     sprint: boolean;
+    /** Schleichen (HL-25): langsam und fast lautlos. Fehlt = nein. */
+    schleichen?: boolean;
     interact: boolean;
     ability: boolean;
     jump: boolean;
@@ -598,6 +613,12 @@ export function createSim(
   // Nischen-Zuteilung (HL-06) aus einem eigenen Strom: die übrigen Ströme
   // bleiben unverschoben.
   const nischenRng = createRng((seed ^ 0x3c3c3c3c) >>> 0);
+  // HL-25: Streif-Ziele der Toten im Graben aus einem eigenen Strom.
+  const streifRng = createRng((seed ^ 0x4e4e4e4e) >>> 0);
+  // HL-25: Lärm des Spielers im laufenden Tick, Trupp der Druck-Steuerung.
+  let tickLaerm: Laerm[] = [];
+  const trupp: TruppZustand = { rest: 0 };
+  let schleicht = false;
   // HL-08: Übergang (Dauer, Nachzügler-Zahl und -Platz) und Abschnitts-Wurf
   // aus eigenen Strömen — die übrigen bleiben unverschoben.
   const einsatzRng = createRng((seed ^ 0x1d1d1d1d) >>> 0);
@@ -679,6 +700,28 @@ export function createSim(
         }
       : undefined;
 
+  // Wahrnehmung der Toten im Graben (HL-25). Streif-Ziele: ein zufälliger
+  // Knoten im Graben (Zone `frontlinie`), nicht der, an dem er gerade steht.
+  const grabenKnoten: readonly string[] = navGraph
+    ? navGraph.knoten.filter((k) => k.zone === "frontlinie").map((k) => k.id)
+    : [];
+  const wahrnehmung: WahrnehmungsKontext | undefined =
+    navGraph && grabenKnoten.length > 1
+      ? {
+          get laerm() {
+            return tickLaerm;
+          },
+          get faktor() {
+            return sinnesFaktor(einsatzState.etappe);
+          },
+          neuesStreifZiel: (e) => {
+            const hier = naechsterNavKnoten(navGraph, e.pos);
+            const andere = grabenKnoten.filter((id) => id !== hier);
+            return andere[streifRng.int(0, andere.length - 1)] ?? hier;
+          },
+        }
+      : undefined;
+
   const setKanteOffen = (von: string, nach: string, offen: boolean): void => {
     if (!navGraph) {
       return;
@@ -703,11 +746,19 @@ export function createSim(
     if (!def) {
       return;
     }
-    // Nische vorgegeben oder gleichverteilt gewürfelt (nur mit Nischen, damit
-    // der Strom ohne Sektor unberührt bleibt).
+    // Nische vorgegeben oder von der Druck-Steuerung gewählt (HL-25: unbewachte
+    // und beschädigte Segmente ziehen an, ab und zu ein Trupp in den Rücken).
+    // Nur mit Nischen, damit der Strom ohne Sektor unberührt bleibt.
     const n =
       nische ??
-      (nischen.length > 0 ? nischenRng.int(0, nischen.length - 1) : -1);
+      waehleNische(
+        nischen,
+        segmente,
+        player.pos,
+        nischenRng,
+        trupp,
+        einsatzState.etappe,
+      );
     enemies.push(
       spawnEnemy(def, nextEnemyId, pos, hpFaktor, n, {
         tempo: gegnerRng.next(),
@@ -817,13 +868,19 @@ export function createSim(
     }
     // Sprinten = Sprinttaste, Bewegung und Ausdauer übrig (HL-11). Nur dieses
     // echte Sprinten verbraucht Ausdauer und bricht das Nachladen ab.
+    // Schleichen (HL-25) geht vor dem Sprint: langsam und fast lautlos.
+    const bewegtSich = cmd.move.x !== 0 || cmd.move.y !== 0;
+    schleicht = alive && cmd.buttons.schleichen === true;
     const sprintet = advanceAusdauer(
       ausdauer,
       ausdauerTakt,
-      alive && cmd.buttons.sprint && (cmd.move.x !== 0 || cmd.move.y !== 0),
+      alive && cmd.buttons.sprint && !schleicht && bewegtSich,
       dt,
     );
-    const speed = (sprintet ? SPRINT_SPEED : WALK_SPEED) * tempoFaktor;
+    const speed =
+      (sprintet ? SPRINT_SPEED : WALK_SPEED) *
+      (schleicht ? SCHLEICH_TEMPO : 1) *
+      tempoFaktor;
     player.vel.x = wishX * speed;
     player.vel.z = wishZ * speed;
 
@@ -839,6 +896,16 @@ export function createSim(
     player.pos = moved.pos;
     player.vel = moved.vel;
     player.onGround = moved.onGround;
+    // Schritte machen Lärm (HL-25): Sprinten 8 m, Gehen 4 m, Schleichen 1 m.
+    tickLaerm = [];
+    const schritt = schrittLaerm(
+      alive && bewegtSich && player.onGround,
+      sprintet,
+      schleicht,
+    );
+    if (schritt > 0) {
+      tickLaerm.push({ pos: { ...player.pos }, radius: schritt });
+    }
 
     if (player.pos.y < FALL_LIMIT) {
       player.pos = { x: spawn.x, y: spawn.y, z: spawn.z };
@@ -932,6 +999,11 @@ export function createSim(
               y: eye.y + dir.y * reichweite,
               z: eye.z + dir.z * reichweite,
             };
+        // Der Schuss lockt an, je nach Waffe (HL-25).
+        tickLaerm.push({
+          pos: { ...player.pos },
+          radius: schussLaerm(weaponDef.id),
+        });
         neu({
           art: "schuss",
           waffe: weaponDef.id,
@@ -992,6 +1064,8 @@ export function createSim(
       )
     ) {
       neu({ art: "schlag", waffe: nahDef.id });
+      // Nahkampf ist leise, aber nicht stumm (HL-25).
+      tickLaerm.push({ pos: { ...player.pos }, radius: LAERM_NAHKAMPF_M });
       const auge: Vec3 = {
         x: player.pos.x,
         y: player.pos.y + PLAYER_EYE,
@@ -1078,6 +1152,7 @@ export function createSim(
       dt,
       navKontext,
       bruestungKontext,
+      wahrnehmung,
     );
     // Segment in diesem Tick durchbrochen (HL-06): einmal melden.
     segmente.forEach((sg, i) => {
@@ -1242,6 +1317,7 @@ export function createSim(
           anteil: ausdauer.anteil,
           erschoepft: ausdauer.erschoepft,
         }),
+        schleicht,
         hand,
         haende,
       }),

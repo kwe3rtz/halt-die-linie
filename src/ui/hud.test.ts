@@ -478,6 +478,15 @@ describe("hud", () => {
     expect(panel?.hidden).toBe(true);
   });
 
+  it("zeigt „schleicht“, solange der Spieler schleicht (HL-25)", () => {
+    hud.update({ ...base, schleicht: true });
+    const hinweis = q(".hdl-hud__schleichen");
+    expect(hinweis?.hidden).toBe(false);
+    expect(hinweis?.textContent).toBe("schleicht");
+    hud.update({ ...base, schleicht: false });
+    expect(hinweis?.hidden).toBe(true);
+  });
+
   it("hud zeigt die hände, ohne schusswaffe keine munition", () => {
     hud.update({
       ...base,

@@ -15,6 +15,7 @@ export type InputAction =
   | "moveLeft"
   | "moveRight"
   | "sprint"
+  | "schleichen"
   | "interact"
   | "ability"
   | "jump"
@@ -33,6 +34,8 @@ export const defaultBindings: KeyBindings = {
   moveLeft: "KeyA",
   moveRight: "KeyD",
   sprint: "ShiftLeft",
+  // Schleichen (HL-25): langsam und fast lautlos.
+  schleichen: "KeyC",
   interact: "KeyE",
   ability: "KeyQ",
   jump: "Space",
@@ -264,6 +267,7 @@ export function createInput(target: HTMLElement): Input {
           // Zielen gibt es vorerst nicht (Setzung HL-04).
           aim: false,
           sprint: pressedKeys.has(bindings.sprint),
+          schleichen: pressedKeys.has(bindings.schleichen),
           interact: pressedKeys.has(bindings.interact),
           ability: pressedKeys.has(bindings.ability),
           jump: pressedKeys.has(bindings.jump),
