@@ -11,9 +11,9 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** –
-- **Wartet auf Test durch Maximilian:** HL-20 Cheat-Menü (#54), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-54/
+- **Wartet auf Test durch Maximilian:** HL-20 Cheat-Menü, Taste Ü (#54), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-54/
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer` auf GitHub löschen (Seite „Branches“).
-- **Offene Fragen an Maximilian:** Konzept Zombie-KI (HL-25) besprechen; offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
+- **Offene Fragen an Maximilian:** Größere Welt mit Dörfern, Händler, Gasthaus (Vorschlag: Version 2, design.md §21); offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
 - **Als Nächstes:** HL-21 Hardcore-Nachladen, HL-22 Nahkampf zahlt besser, HL-23 Pistole und Dolch zugleich, HL-24 Waffen bekommen Gestalt; HL-25 Die Toten jagen nach dem Gespräch. HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
 
 ## Version 1 – Pakete
@@ -43,7 +43,9 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 | HL-22 | Nahkampf zahlt besser (Wunsch 14.12.) | offen (#50) |
 | HL-23 | Pistole und Dolch zugleich (Wunsch 14.12.) | offen (#51) |
 | HL-24 | Waffen bekommen Gestalt (Wunsch 14.12.) | offen (#52) |
-| HL-25 | Die Toten jagen – Zombie-KI (Wunsch 14.12.) | Konzept besprechen (#53) |
+| HL-25 | Die Toten jagen – Zombie-KI (Wunsch 14.12.) | offen, Konzept in design.md §6 (#53) |
+| HL-26 | Durchschlag und Trefferzonen, Tankgewehr (Wunsch 14.12.) | offen (#55) |
+| HL-27 | Neue Arten von Toten, Panzerung (Wunsch 14.12.) | offen (#56) |
 | HL-19 | Abnahme Version 1 | offen |
 | #38 | Einstellungen-Menü (Wunsch 10.12.) | auf `main` (#40) |
 
