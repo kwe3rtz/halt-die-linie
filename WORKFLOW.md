@@ -206,6 +206,16 @@ mitbauen. Anleitung für Menschen: `MITBAUEN.md`. Für jede Claude-Sitzung gilt:
   Reservierung. Ein Issue, das einem anderen Konto zugewiesen ist, wird nicht
   angefasst – weder gebaut noch fortgesetzt noch nachgebessert. Ohne Zuweisung
   ist es frei. Wer anfängt, weist sich das Issue zu, bevor er baut (Schritt 5).
+- **So arbeiten alle parallel:** Jedes Paket hat seinen eigenen Zweig
+  (`hl-<nr>-…`), gebaut vom Claude des Zugewiesenen. Fertig heißt: Pull Request
+  mit Vorschau, der Tester gibt frei, dann Squash-Merge auf `main`. Wer danach
+  einen Pull Request offen hat, holt sich den neuen `main` in seinen Zweig
+  (`git merge main`, kein Rebase) und löst Konflikte selbst. Es gibt keinen
+  Dauer-Zweig je Person.
+- **Neue Mitbauer** (der dritte, vierte …): Schritte aus `MITBAUEN.md`, dazu
+  bekommt jeder einen eigenen Bereich in `STATUS.md` „Arbeitsteilung“. Bereiche
+  nach Spielteilen schneiden (Waffen, Gegner, Unterstand …), damit sich die
+  Zweige selten in denselben Dateien treffen.
 - **Mitbauer bauen nur Zugewiesenes:** Maximilian verteilt die Pakete der
   Mitbauer per Zuweisung (Übersicht in `STATUS.md` „Arbeitsteilung“). Ihre Läufe
   nehmen keine freien Issues; nur Maximilians Läufe nehmen freie.
