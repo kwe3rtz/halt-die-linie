@@ -21,6 +21,8 @@ import {
 } from "./sim";
 import { createLokalerSpeicher } from "./platform/spielstand";
 import { starteSpielablauf } from "./spielablauf";
+import { allesFreigeschaltet, mitCheatSold } from "./cheats";
+import { createCheatPanel, istCheatTaste, type CheatPanel } from "./ui/cheats";
 import { createDebugOverlay } from "./ui/debug";
 import { createHud, haendeZeile } from "./ui/hud";
 import { createMenue } from "./ui/einstellungen";
@@ -53,6 +55,9 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // über `?mp18` (Testwaffe, AP6-06) geht vor. `standardWaffe` bleibt
   // Sim-Default → Golden-Anker unberührt.
   const params = new URLSearchParams(window.location.search);
+  // HL-20 (nur zum Testen): gilt für jede Sim, auch für neu gebaute; muss vor
+  // `starteSpielablauf` stehen, weil `neueSim` dort schon läuft.
+  let unverwundbar = false;
   // Jeder Einsatz ist eine frische Sim (HL-08) mit eigenem Seed; der Ablauf
   // baut sie beim Betreten des Unterstands (vorbereiteter nächster Einsatz).
   const ablauf = await starteSpielablauf({
@@ -62,13 +67,15 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     // `o.weapon` `null`: nur der Spaten.
     neueSim: (nr, f) => {
       const o = simOptionen(kampfwerte(f, f.ausruestung));
-      return createSim(SEED + nr, sektorGreybox, {
+      const sim = createSim(SEED + nr, sektorGreybox, {
         waves: true,
         etappe: startEtappe(params),
         ...o,
         weapon: startwaffe(params, o.weapon),
         abschnitt,
       });
+      sim._setUnverwundbar(unverwundbar);
+      return sim;
     },
   });
   const renderer = createRenderer(el, sektorGreybox, sektorGreybox.meta);
@@ -87,6 +94,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   const einstellungen = ablauf.fortschritt().einstellungen;
   anwenden(einstellungen);
   let pause: PauseSteuerung | null = null;
+  let cheats: CheatPanel | null = null;
   const menue = createMenue(document.body, einstellungen, {
     onAendern: (e) => {
       anwenden(e);
@@ -114,6 +122,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     stopp.verbergen();
     gefallen.verbergen();
     zeigeUnterstand();
+    frischeCheats();
     // Kein `pause.weiter()`: Im Unterstand bleibt die Maus frei.
     pause?.abgleichen();
   };
@@ -133,6 +142,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   const unterstand = createUnterstand(document.body, {
     onInDenGraben: () => {
       ablauf.inDenGraben();
+      frischeCheats();
       unterstand.verbergen();
       pause?.weiter();
     },
@@ -154,6 +164,12 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
 
   // Phasenwechsel nach `stopp`/`gefallen` → Bildschirm nach kurzer
   // Verzögerung (Banner bzw. Tod-Overlay bleiben so lange sichtbar).
+  // HL-20: offenes Cheat-Panel folgt Ort und Phase (`cheats` entsteht später).
+  const frischeCheats = (): void => {
+    if (cheats?.offen()) {
+      cheats.zeigen();
+    }
+  };
   let letztePhase: SimState["einsatz"]["phase"] = "etappe";
   let bildschirmTimer: ReturnType<typeof setTimeout> | undefined;
   const brichBildschirmTimerAb = (): void => {
@@ -183,6 +199,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       return;
     }
     letztePhase = phase;
+    frischeCheats();
     brichBildschirmTimerAb();
     if (phase === "stopp" || phase === "gefallen") {
       bildschirmTimer = setTimeout(
@@ -225,6 +242,43 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     beobachtePhase(state.einsatz.phase);
     zeigeHud(state, []);
   }
+
+  // HL-20: Cheat-Menü mit der Taste Ü (nur zum Testen). Sold und Freischalten wirken nur
+  // im Unterstand (`ablauf.cheat`), danach neu zeichnen.
+  cheats = createCheatPanel(
+    document.body,
+    {
+      sold: () => {
+        if (ablauf.cheat(mitCheatSold)) {
+          zeigeUnterstand();
+        }
+      },
+      freischalten: () => {
+        if (ablauf.cheat(allesFreigeschaltet)) {
+          zeigeUnterstand();
+        }
+      },
+      munition: () => ablauf.sim()._fuelleMunition(),
+      unverwundbar: (an) => {
+        unverwundbar = an;
+        ablauf.sim()._setUnverwundbar(an);
+      },
+      etappeBeenden: () => ablauf.sim()._brichWelle(),
+    },
+    () => ({
+      ort: ablauf.ort(),
+      phase: ablauf.sim().getState().einsatz.phase,
+      unverwundbar,
+    }),
+    () => document.pointerLockElement === el,
+  );
+  // Ü im Einsatz: Maus frei, das Pause-Menü folgt wie bei Esc.
+  const onCheatTaste = (e: KeyboardEvent): void => {
+    if (istCheatTaste(e) && ablauf.ort() === "einsatz") {
+      document.exitPointerLock();
+    }
+  };
+  window.addEventListener("keydown", onCheatTaste);
 
   // Der Loop sieht immer den Einsatz des Ablaufs (Sim-Halter).
   const loop = createLoop({
@@ -282,6 +336,8 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // gesicherte laufende Einsatz ist die Abbruch-Grundlage (§4).
   window.addEventListener("beforeunload", () => {
     brichBildschirmTimerAb();
+    window.removeEventListener("keydown", onCheatTaste);
+    cheats?.dispose();
     pause?.dispose();
     stopp.dispose();
     gefallen.dispose();

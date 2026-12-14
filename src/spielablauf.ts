@@ -55,6 +55,12 @@ export interface Spielablauf<S extends EinsatzSim> {
    */
   kaufe(id: UpgradeId): boolean;
   /**
+   * HL-20 (Cheat, nur zum Testen), nur im Unterstand: ersetzt den Fortschritt
+   * durch `fn(f)`, baut den vorbereiteten Einsatz neu und speichert. Im
+   * Einsatz `false` ohne Speichern.
+   */
+  cheat(fn: (f: Readonly<Fortschritt>) => Fortschritt): boolean;
+  /**
    * HL-11, nur im Unterstand: `id` in den Platz legen (`null` leert ihn).
    * Geändert → vorbereiteten Einsatz neu bauen (gleiche Einsatz-Nummer) und
    * speichern. Im Einsatz, ungültig oder nicht freigeschaltet → `false` ohne
@@ -191,6 +197,15 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
       f = r.f;
       // Die Sim wurde beim Betreten des Unterstands schon gebaut (HL-09):
       // neu bauen, sonst wirkte der Kauf erst im übernächsten Einsatz.
+      bereiteNeuVor();
+      return true;
+    },
+
+    cheat(fn: (f: Readonly<Fortschritt>) => Fortschritt): boolean {
+      if (ort !== "unterstand") {
+        return false;
+      }
+      f = fn(f);
       bereiteNeuVor();
       return true;
     },

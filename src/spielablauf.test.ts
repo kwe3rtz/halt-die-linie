@@ -13,6 +13,7 @@ import {
 import { neuerFortschritt, type Fortschritt } from "./sim/fortschritt";
 import { createSim, type InputCommand, type Sim } from "./sim/index";
 import { kampfwerte, simOptionen } from "./sim/upgrades";
+import { mitCheatSold } from "./cheats";
 import { starteSpielablauf, type Spielablauf } from "./spielablauf";
 
 const DT = 1 / 60;
@@ -573,5 +574,33 @@ describe("Spielablauf: Grabenkämpfer (HL-12)", () => {
         sim.getState().ereignisse.find((e) => e.art === "schlag") ?? null;
     }
     expect(schlag).toEqual({ art: "schlag", waffe: "grabendolch" });
+  });
+});
+
+describe("Spielablauf: Cheat (HL-20)", () => {
+  const sold = (n: number) => () =>
+    Promise.resolve<Fortschritt>({ ...neuerFortschritt(), sold: n });
+
+  it("im Unterstand: ersetzt den Fortschritt, speichert, baut die Sim neu", async () => {
+    const { z, speicher } = zaehlSpeicher(sold(10));
+    const a = await starteSpielablauf({ speicher, neueSim });
+    const alt = a.sim();
+    const vorher = z.anzahl;
+    expect(a.cheat(mitCheatSold)).toBe(true);
+    expect(a.fortschritt().sold).toBe(510);
+    expect(z.anzahl).toBe(vorher + 1);
+    expect(z.letzter?.sold).toBe(510);
+    expect(a.sim()).not.toBe(alt);
+  });
+
+  it("im Einsatz: false, kein Speichern, Sold bleibt", async () => {
+    const { z, speicher } = zaehlSpeicher(sold(10));
+    const a = await starteSpielablauf({ speicher, neueSim });
+    const sim = a.inDenGraben();
+    const vorher = z.anzahl;
+    expect(a.cheat(mitCheatSold)).toBe(false);
+    expect(a.fortschritt().sold).toBe(10);
+    expect(z.anzahl).toBe(vorher);
+    expect(a.sim()).toBe(sim);
   });
 });
