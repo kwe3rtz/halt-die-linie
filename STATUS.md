@@ -14,7 +14,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Wartet auf Test durch Maximilian:** –
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold` auf GitHub löschen (Seite „Branches“).
-- **Offene Fragen an Maximilian:** offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
+- **Offene Fragen an Maximilian:** offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen? · HL-27 (#56) hängt an HL-26 (#55): teilen (Eigenschaften jetzt, Panzerung nach HL-26) oder HL-26 vorziehen?
 - **Als Nächstes:** für @kwe3rtz HL-28 Magazine → HL-26 Durchschlag → HL-23 → HL-24; für @S4MW HL-27 Neue Arten von Toten (#56). HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
 
 ## Arbeitsteilung (ab 14.12.2026)
@@ -64,6 +64,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-14 | Bau-Lauf S4MW (geplant): nichts gebaut – HL-27 (#56) hängt an HL-26 (#55, nicht auf `main`), keine Fehler, Teilung in #56 vorgeschlagen |
 | 2026-12-14 | Chat S4MW: Freigabe → #60 (HL-25) gemergt; Zweig `claude/cool-dirac-py3fe6` muss von Hand gelöscht werden (Proxy erlaubt kein Löschen) |
 | 2026-12-14 | Bau-Lauf S4MW (von Hand): HL-25 gebaut (Sicht/Gehör/Geruch, Jagen und Streifen im Graben, Schleichen auf C, Druck auf unbewachte/beschädigte Segmente mit Trupps, Nachdrücken; Nav-Golden-Anker neu), PR #60 zum Testen |
 | 2026-12-14 | Chat: HL-22 gebaut (Kill-Sold Schuss 1, Kopf 2, Nahkampf 3; Modell 20 %/10 %), PR #59 zum Testen |
