@@ -156,13 +156,13 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 
 ## 8. Waffen
 
-| Waffe                                          | Platz      | Schaden | Takt                              | Magazin / Nachladen    | Reserve | Besonderes                                                                                                 |
-| ---------------------------------------------- | ---------- | ------- | --------------------------------- | ---------------------- | ------- | ---------------------------------------------------------------------------------------------------------- |
-| **Langgewehr M98** (Start)                     | Langwaffe  | 85      | 50 Schuss/min inkl. Kammerstängel | 5 / Ladestreifen 1,6 s | 45      | sehr präzise; bewusst langsam als Lernkurve **[M]**                                                        |
-| **Pistole P08** (Kauf)                         | Nebenwaffe | 34      | Halbauto, höchstens 3 Schuss/s    | 8 / Magazin 1,6 s      | 48      | schnell ziehen                                                                                             |
-| **Tankgewehr M1918** (Testwaffe `?tankgewehr`) | Langwaffe  | 200     | 8 Schuss/min                      | 1 / einzeln 2,5 s      | 20      | Durchschlagskraft 300: durch zwei Rümpfe zum dritten Toten; 15,9 kg, starker Rückstoß; Kauf später **[C]** |
-| **Grabenspaten** (Start)                       | Nahkampf   | 70      | 1 Schlag / 0,8 s, 2,2 m           | –                      | –       | **Wucht:** stößt den Gegner 1,5 m zurück und betäubt ihn kurz (0,4 s) **[M]**/**[C]**                      |
-| **Grabendolch** (Kauf)                         | Nahkampf   | 45      | 1 Stich / 0,4 s, 1,4 m            | –                      | –       | schnell, leicht                                                                                            |
+| Waffe                                          | Platz      | Schaden | Takt                              | Magazin / Nachladen    | Reserve | Besonderes                                                                                                               |
+| ---------------------------------------------- | ---------- | ------- | --------------------------------- | ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **Langgewehr M98** (Start)                     | Langwaffe  | 85      | 50 Schuss/min inkl. Kammerstängel | 5 / Ladestreifen 1,6 s | 45      | sehr präzise; bewusst langsam als Lernkurve **[M]**                                                                      |
+| **Pistole P08** (Kauf)                         | Nebenwaffe | 34      | Halbauto, höchstens 3 Schuss/s    | 8 / Magazin 1,6 s      | 48      | schnell ziehen                                                                                                           |
+| **Tankgewehr M1918** (Testwaffe `?tankgewehr`) | Langwaffe  | 200     | 1 Schuss, dann nachladen          | 1 / einzeln 4 s        | 20      | Durchschlagskraft 300: durch zwei Rümpfe zum dritten Toten (höchstens 3); 15,9 kg, starker Rückstoß; Kauf später **[C]** |
+| **Grabenspaten** (Start)                       | Nahkampf   | 70      | 1 Schlag / 0,8 s, 2,2 m           | –                      | –       | **Wucht:** stößt den Gegner 1,5 m zurück und betäubt ihn kurz (0,4 s) **[M]**/**[C]**                                    |
+| **Grabendolch** (Kauf)                         | Nahkampf   | 45      | 1 Stich / 0,4 s, 1,4 m            | –                      | –       | schnell, leicht                                                                                                          |
 
 - Werte des M98 wie in `data/waffen.ts`. Andere Zahlen sind Startwerte. **[C]**
 - Die Sturm-MP 18 bleibt als Testwaffe nur im Debug-Pfad. Als Wandwaffe kommt sie in Version 2. **[C]**

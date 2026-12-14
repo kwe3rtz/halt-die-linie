@@ -326,6 +326,9 @@ export function advanceWeapon(
     } else {
       state.reloading = false;
       state.reloadRest = 0;
+      // Spieltest 14.12.: Was die Anzeige als geladen zeigt, schießt auch.
+      // Ein fertiges Nachladen schließt den Verschluss mit.
+      state.cooldown = 0;
     }
   }
 }

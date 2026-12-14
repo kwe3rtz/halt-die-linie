@@ -499,6 +499,34 @@ describe("weapon — Pistole P08 (HL-12)", () => {
   });
 });
 
+describe("Nachladen und Schussbereitschaft (Spieltest 14.12.)", () => {
+  it("Tankgewehr: nach fertigem Nachladen sofort schussbereit, auch bei langsamem Verschluss", () => {
+    const def = tankgewehrM1918;
+    const state = createWeaponState(def);
+    const r = fire(
+      state,
+      emptyWorld,
+      { x: 0, y: 1, z: 0 },
+      { x: 0, y: 0, z: 1 },
+      def,
+      {
+        gedrueckt: true,
+        flanke: true,
+      },
+    );
+    expect(r.schuss).toBe(true);
+    expect(reload(state, def)).toBe(true);
+    let t = 0;
+    while (state.reloading) {
+      advanceWeapon(state, def, DT);
+      t += DT;
+    }
+    expect(state.imLauf).toBe(1);
+    expect(state.cooldown).toBe(0);
+    expect(t).toBeCloseTo(nachladeBlockS(def), 1);
+  });
+});
+
 describe("Hardcore-Nachladen (HL-21)", () => {
   function bisFertig(
     state: ReturnType<typeof createWeaponState>,
@@ -694,10 +722,10 @@ describe("weapon — Tankgewehr M1918 (HL-26)", () => {
     const d = tankgewehrM1918;
     expect(d.basisSchaden).toBe(200);
     expect(d.durchschlag).toBe(300);
-    expect(d.kadenz).toBe(8);
+    expect(d.kadenz).toBe(12);
     expect(d.magazin).toBe(1);
     expect(d.nachladeArt).toBe("einzeln");
-    expect(d.nachladeS).toBe(2.5);
+    expect(d.nachladeS).toBe(4);
     expect(d.reserve).toBe(20);
     expect(d.handling.reichweiteOptimal).toBe(80);
     expect(d.handling.reichweiteMax).toBe(160);

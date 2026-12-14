@@ -127,11 +127,11 @@ export const tankgewehrM1918: WeaponDef = {
   basisSchaden: 200,
   durchschlag: 300,
   durchschlagZiele: 3,
-  kadenz: 8,
+  kadenz: 12, // Verschluss 5 s; praktisch begrenzt das Nachladen (4 s)
   magazin: 1,
   reserve: 20,
   nachladeArt: "einzeln",
-  nachladeS: 2.5,
+  nachladeS: 4, // Spieltest 14.12.: lang nachladen ist gewollt
   handling: {
     reichweiteOptimal: 80,
     reichweiteMax: 160,
