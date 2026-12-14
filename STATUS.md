@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 14. Dezember 2026 · HL-21 (#57) auf `main`, HL-22 (#59) zum Testen, HL-25 (#60) auf `main`.
+**Stand:** 14. Dezember 2026 · HL-22 (#59) und HL-25 (#60) auf `main`.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
