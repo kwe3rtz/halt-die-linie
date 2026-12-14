@@ -2,7 +2,10 @@
 // Tempo, wird die CI rot. Gerechnet wird mit Erwartungswerten, also
 // deterministisch.
 import { describe, expect, it } from "vitest";
-import { REFERENZ_KOENNEN } from "../data/rechenmodell";
+import {
+  NACHLADE_VERLUST_ANTEIL,
+  REFERENZ_KOENNEN,
+} from "../data/rechenmodell";
 import { UPGRADES } from "../data/upgrades";
 import { stahlhelm } from "../data/mann";
 import { grabendolch, langgewehrM98, pistoleP08 } from "../data/waffen";
@@ -10,6 +13,7 @@ import { neuerFortschritt, startAusruestung } from "./fortschritt";
 import {
   bewerteEtappe,
   etappenTabelle,
+  schussProS,
   simuliereReferenzspieler,
   tiefsteHaltbareEtappe,
 } from "./rechenmodell";
@@ -135,5 +139,20 @@ describe("Rechenmodell: Etappen-Tabelle (design.md §16.3)", () => {
       expect(z.start.dauerS === null).toBe(z.start.ld < 1);
       expect(z.voll.dauerS === null).toBe(z.voll.ld < 1);
     }
+  });
+});
+
+describe("Rechenmodell: Nachladeverlust (HL-21)", () => {
+  it("Verlustanteil 0,1 senkt die Schuss/s des M98 gegenüber 0", () => {
+    expect(NACHLADE_VERLUST_ANTEIL).toBe(0.05);
+    const ohne = schussProS(langgewehrM98, 1.6, 0);
+    const mit = schussProS(langgewehrM98, 1.6, NACHLADE_VERLUST_ANTEIL);
+    expect(mit).toBeLessThan(ohne);
+  });
+
+  it("folgt der Formel: Schuss je Zyklus = Magazin x (1 - Anteil)", () => {
+    const je = langgewehrM98.magazin * 0.95;
+    const zyklus = je / (langgewehrM98.kadenz / 60) + 1.6;
+    expect(schussProS(langgewehrM98, 1.6, 0.05)).toBeCloseTo(je / zyklus, 10);
   });
 });

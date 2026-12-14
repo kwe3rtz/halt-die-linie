@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDebugOverlay } from "./debug";
-import { createHud, haendeZeile, type Hud, type HudData } from "./hud";
+import {
+  createHud,
+  haendeZeile,
+  munitionText,
+  type Hud,
+  type HudData,
+} from "./hud";
 import type { SimEreignis } from "../sim";
 
 const base: HudData = {
@@ -9,7 +15,12 @@ const base: HudData = {
   maxHp: 100,
   tot: false,
   respawnRest: 0,
-  weapon: { imLauf: 5, reserve: 45, reloading: false },
+  weapon: {
+    imLauf: 5,
+    reservePackungen: 9,
+    einheit: "streifen",
+    reloading: false,
+  },
   wave: {
     etappe: 1,
     welle: 1,
@@ -75,7 +86,7 @@ describe("hud", () => {
       wave: { ...base.wave, welle: 2 },
     });
     expect(q(".hdl-hud__hp")?.textContent).toContain("60 / 100");
-    expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 / 45");
+    expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 / 9 Streifen");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Etappe 1");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Welle 2/4");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Sold 15");
@@ -87,7 +98,12 @@ describe("hud", () => {
     expect(q(".hdl-hud__reload")?.hidden).toBe(true);
     hud.update({
       ...base,
-      weapon: { imLauf: 0, reserve: 40, reloading: true },
+      weapon: {
+        imLauf: 0,
+        reservePackungen: 8,
+        einheit: "streifen",
+        reloading: true,
+      },
     });
     expect(q(".hdl-hud__reload")?.hidden).toBe(false);
   });
@@ -492,7 +508,7 @@ describe("hud", () => {
       }),
     });
     expect(q(".hdl-hud__ammo")?.hidden).toBe(false);
-    expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 / 45");
+    expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 / 9 Streifen");
     expect(
       [...(zeile?.querySelectorAll(".hdl-hud__hand") ?? [])].map(
         (n) => n.textContent,
@@ -551,5 +567,16 @@ describe("haendeZeile", () => {
       { taste: "2", name: "Pistole P08", aktiv: true },
       { taste: "3", name: "Grabendolch", aktiv: false },
     ]);
+  });
+});
+
+describe("munitionText (HL-21)", () => {
+  it("zählt Streifen und Magazine, Einzahl bei 1", () => {
+    expect(munitionText(5, 9, "streifen")).toBe("5 / 9 Streifen");
+    expect(munitionText(5, 1, "streifen")).toBe("5 / 1 Streifen");
+    expect(munitionText(8, 1, "magazin")).toBe("8 / 1 Magazin");
+    expect(munitionText(8, 6, "magazin")).toBe("8 / 6 Magazine");
+    expect(munitionText(1, 1, "schuss")).toBe("1 / 1 Schuss");
+    expect(munitionText(1, 4, "schuss")).toBe("1 / 4 Schuss");
   });
 });

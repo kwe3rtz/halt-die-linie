@@ -8,6 +8,7 @@
 import type { Hand } from "../data/mann";
 import { waffenName } from "../data/waffen";
 import type { SimEreignis, SimState } from "../sim";
+import type { ReserveEinheit } from "../sim/weapon";
 
 type HandEintrag = { taste: "1" | "2" | "3"; name: string; aktiv: boolean };
 
@@ -29,6 +30,23 @@ export function haendeZeile(
   }));
 }
 
+/** Munitionsanzeige (HL-21): Reserve in Streifen, Magazinen bzw. Schuss. */
+export function munitionText(
+  imLauf: number,
+  packungen: number,
+  einheit: ReserveEinheit,
+): string {
+  const name =
+    einheit === "streifen"
+      ? "Streifen"
+      : einheit === "magazin"
+        ? packungen === 1
+          ? "Magazin"
+          : "Magazine"
+        : "Schuss";
+  return `${imLauf} / ${packungen} ${name}`;
+}
+
 export interface HudData {
   hp: number;
   maxHp: number;
@@ -36,7 +54,12 @@ export interface HudData {
   /** Seit HL-05 immer 0 (kein Respawn); bleibt für die Schnittstelle. */
   respawnRest: number;
   /** Schusswaffe in der Hand; `null` (Nahkampf in der Hand): Munitions-Panel verborgen. */
-  weapon: { imLauf: number; reserve: number; reloading: boolean } | null;
+  weapon: {
+    imLauf: number;
+    reservePackungen: number;
+    einheit: ReserveEinheit;
+    reloading: boolean;
+  } | null;
   /** Ausdauer (HL-11): Balken unter den LP; erschöpft = gedimmt. Fehlt: kein Balken. */
   ausdauer?: { anteil: number; erschoepft: boolean };
   /** Belegte Hände (HL-12, `haendeZeile`). Fehlt/leer: keine Zeile. */
@@ -440,7 +463,11 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       const waffe = data.weapon;
       ammoPanel.hidden = waffe === null;
       if (waffe !== null) {
-        ammoCount.textContent = `${waffe.imLauf} / ${waffe.reserve}`;
+        ammoCount.textContent = munitionText(
+          waffe.imLauf,
+          waffe.reservePackungen,
+          waffe.einheit,
+        );
         ammoReload.hidden = !waffe.reloading;
       }
       zeigeHaende(data.haende ?? []);
