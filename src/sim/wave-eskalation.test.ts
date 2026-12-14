@@ -248,7 +248,7 @@ describe("Etappe 1 headless mit idealisiertem Schützen (Seed 1, HL-05)", () => 
       let look = { dx: 0, dy: 0 };
       let fire = false;
       let reload = false;
-      const w = s.player.weapon;
+      const w = s.player.weapon!;
       if (w.imLauf === 0 && !w.reloading) reload = true;
       if (ziel) {
         const dx = ziel.pos.x - eye.x;

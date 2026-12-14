@@ -85,7 +85,7 @@ describe("player combat — über die Sim", () => {
     // ein paar Schuss abgeben, dann sterben
     sim.tick(command({ fire: true }), DT);
     for (let i = 0; i < 80; i += 1) sim.tick(command(), DT);
-    const ammoNachSchuss = sim.getState().player.weapon.imLauf;
+    const ammoNachSchuss = sim.getState().player.weapon!.imLauf;
     expect(ammoNachSchuss).toBeLessThan(5);
 
     sim.applyDamage(999);
@@ -102,7 +102,7 @@ describe("player combat — über die Sim", () => {
     expect(s.player.pos.x).toBeCloseTo(posTot.x, 4);
     expect(s.player.pos.z).toBeCloseTo(posTot.z, 4);
     expect(ereignisseImTod).toBe(0);
-    expect(s.player.weapon.imLauf).toBe(ammoNachSchuss);
+    expect(s.player.weapon!.imLauf).toBe(ammoNachSchuss);
 
     // Kein Respawn mehr: auch nach 10 s tot, ohne Countdown, Einsatz gefallen.
     for (let i = 0; i < 10 * 60; i += 1) sim.tick(command(), DT);
@@ -110,7 +110,7 @@ describe("player combat — über die Sim", () => {
     expect(r.player.tot).toBe(true);
     expect(r.player.hp).toBe(0);
     expect(r.player.respawnRest).toBe(0);
-    expect(r.player.weapon.imLauf).toBe(ammoNachSchuss);
+    expect(r.player.weapon!.imLauf).toBe(ammoNachSchuss);
     expect(r.einsatz.phase).toBe("gefallen");
   });
 });

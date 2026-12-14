@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createSim, type InputCommand, type LevelData } from "./index";
+import {
+  createSim,
+  WALK_SPEED,
+  type InputCommand,
+  type LevelData,
+} from "./index";
 import { add, dirFromYawPitch, length, scale, vec3 } from "./math";
 import { createRng } from "./rng";
 import { sektorGreybox } from "../data/sektor";
@@ -183,7 +188,7 @@ describe("first-person controller", () => {
 describe("first-person controller — weapon", () => {
   it("linksklick feuert einen Schuss (Repetierer: nur Flanke) und meldet ein schuss-Ereignis", () => {
     const sim = createSim(1, testWorld);
-    const startAmmo = sim.getState().player.weapon.imLauf;
+    const startAmmo = sim.getState().player.weapon!.imLauf;
 
     // Taste halten: erster Tick = Flanke -> ein Schuss, danach kein weiterer.
     const schussTicks: number[] = [];
@@ -197,7 +202,7 @@ describe("first-person controller — weapon", () => {
       }
     }
     const s = sim.getState();
-    expect(s.player.weapon.imLauf).toBe(startAmmo - 1);
+    expect(s.player.weapon!.imLauf).toBe(startAmmo - 1);
     expect(schussTicks).toEqual([1]);
     // die Wand bei z ~ 4.5 wird getroffen (Endpunkt vor der Reichweite)
     expect(ersterSchuss?.nach.z).toBeCloseTo(4.5, 3);
@@ -240,7 +245,7 @@ describe("first-person controller — weapon", () => {
 
   it("leert das Magazin über einzelne Klicks und lädt mit R nach", () => {
     const sim = createSim(1, testWorld);
-    const def = sim.getState().player.weapon;
+    const def = sim.getState().player.weapon!;
     // 5 Klicks (Loslassen dazwischen für die Flanke), Cooldown auslaufen lassen.
     for (let k = 0; k < def.imLauf + 2; k += 1) {
       sim.tick(command({ fire: true }), DT);
@@ -248,13 +253,13 @@ describe("first-person controller — weapon", () => {
         sim.tick(command(), DT);
       }
     }
-    expect(sim.getState().player.weapon.imLauf).toBe(0);
+    expect(sim.getState().player.weapon!.imLauf).toBe(0);
 
-    const reserveVor = sim.getState().player.weapon.reserve;
+    const reserveVor = sim.getState().player.weapon!.reserve;
     for (let i = 0; i < 200; i += 1) {
       sim.tick(command({ reload: true }), DT);
     }
-    const w = sim.getState().player.weapon;
+    const w = sim.getState().player.weapon!;
     expect(w.imLauf).toBeGreaterThan(0);
     expect(w.reserve).toBeLessThan(reserveVor);
     expect(w.reloading).toBe(false);
@@ -273,15 +278,15 @@ describe("first-person controller — weapon", () => {
         sim.tick(command({ fire: true }), DT);
         for (let i = 0; i < 100; i += 1) sim.tick(command(), DT);
       }
-      expect(sim.getState().player.weapon.imLauf).toBe(0);
+      expect(sim.getState().player.weapon!.imLauf).toBe(0);
       sim.tick(command({ reload: true }), DT);
-      expect(sim.getState().player.weapon.reloading).toBe(true);
+      expect(sim.getState().player.weapon!.reloading).toBe(true);
       let ticks = 1;
-      while (sim.getState().player.weapon.reloading && ticks < 1000) {
+      while (sim.getState().player.weapon!.reloading && ticks < 1000) {
         sim.tick(command(), DT);
         ticks += 1;
       }
-      expect(sim.getState().player.weapon.imLauf).toBe(5);
+      expect(sim.getState().player.weapon!.imLauf).toBe(5);
       return ticks;
     };
     const ohne = nachladeTicks();
@@ -299,12 +304,12 @@ describe("first-person controller — weapon", () => {
       sim.tick(command({ fire: true }), DT);
       for (let j = 0; j < 100; j += 1) sim.tick(command(), DT);
     }
-    expect(sim.getState().player.weapon.imLauf).toBe(0);
+    expect(sim.getState().player.weapon!.imLauf).toBe(0);
 
     sim.tick(command({ reload: true }), DT); // Nachladen startet
     sim.tick(command({ fire: true }), DT); // bricht Ladestreifen ab, kein Schuss
     expect(schussIm(sim)).toBeUndefined();
-    expect(sim.getState().player.weapon.reloading).toBe(false);
+    expect(sim.getState().player.weapon!.reloading).toBe(false);
   });
 
   it("kurzer klick während des repetierens schießt, sobald die waffe bereit ist", () => {
@@ -478,8 +483,8 @@ describe("golden replay", () => {
     expect(s.player.yaw).toBeCloseTo(1.584, 3);
     expect(s.player.pitch).toBeCloseTo(0.396, 3);
     expect(s.player.hp).toBe(100);
-    expect(s.player.weapon.imLauf).toBe(0);
-    expect(s.player.weapon.reserve).toBe(45);
+    expect(s.player.weapon!.imLauf).toBe(0);
+    expect(s.player.weapon!.reserve).toBe(45);
     expect(s.wave.phase).toBe("welle");
     expect(s.wave.welle).toBe(1);
     // AP5-04: Start-Angriffskraft 150 (vorher 60) und gestreuter Spawn-Takt.
@@ -850,5 +855,122 @@ describe("Einsatz in der Sim (HL-08)", () => {
       einsatzSold: 0,
       gehalten: 0,
     });
+  });
+});
+
+describe("Ausdauer, Tempo, Schutz und Spielen ohne Langwaffe (HL-11)", () => {
+  // Weite Ebene ohne Wand: Sprint über 6 s braucht mehr als 40 m.
+  const ebene: LevelData = {
+    boxes: [
+      { center: { x: 0, y: -0.5, z: 0 }, size: { x: 400, y: 1, z: 400 } },
+    ],
+    spawnPoints: [{ x: 0, y: 0, z: 0 }],
+  };
+  const ZURUECK = { x: 0, y: -1 };
+
+  function strecke(
+    sim: ReturnType<typeof createSim>,
+    cmd: InputCommand,
+    ticks: number,
+  ): number {
+    const z0 = sim.getState().player.pos.z;
+    for (let i = 0; i < ticks; i += 1) sim.tick(cmd, DT);
+    return Math.abs(sim.getState().player.pos.z - z0);
+  }
+
+  it("tempoFaktor 0,9: Gehen und Sprint 10 % langsamer", () => {
+    for (const sprint of [false, true]) {
+      const cmd = command({ move: ZURUECK, sprint });
+      const normal = strecke(createSim(1, ebene), cmd, 60);
+      const langsam = strecke(
+        createSim(1, ebene, { tempoFaktor: 0.9 }),
+        cmd,
+        60,
+      );
+      expect(langsam).toBeCloseTo(0.9 * normal, 3);
+    }
+  });
+
+  it("sprint endet nach 6 s Ausdauer", () => {
+    const sim = createSim(1, ebene);
+    expect(sim.getState().player.ausdauer).toEqual({
+      anteil: 1,
+      erschoepft: false,
+    });
+    const cmd = command({ move: ZURUECK, sprint: true });
+    strecke(sim, cmd, 419);
+    const letzte = strecke(sim, cmd, 1);
+    expect(letzte).toBeCloseTo(WALK_SPEED * DT, 6);
+    expect(sim.getState().player.ausdauer.erschoepft).toBe(true);
+  });
+
+  it("erschöpft mit Sprinttaste: Nachladen läuft", () => {
+    // Ladestreifen in 0,8 s: fertig, bevor die Ausdauer 25 % erreicht.
+    const sim = createSim(1, ebene, { nachladeFaktor: 0.5 });
+    sim.tick(command({ fire: true }), DT);
+    for (let i = 0; i < 100; i += 1) sim.tick(command(), DT);
+    expect(sim.getState().player.weapon?.imLauf).toBe(4);
+    // 6,1 s sprinten: leer.
+    strecke(sim, command({ move: ZURUECK, sprint: true }), 366);
+    expect(sim.getState().player.ausdauer.erschoepft).toBe(true);
+    const alles = command({ move: ZURUECK, sprint: true, reload: true });
+    sim.tick(alles, DT);
+    expect(sim.getState().player.weapon?.reloading).toBe(true);
+    expect(sim.getState().ereignisse.some((e) => e.art === "nachladen")).toBe(
+      true,
+    );
+    for (let i = 0; i < 54; i += 1) sim.tick(alles, DT);
+    const w = sim.getState().player.weapon!;
+    expect(w?.reloading).toBe(false);
+    expect(w?.imLauf).toBe(5);
+  });
+
+  it("stahlhelm: −25 % erlittener Schaden", () => {
+    const sim = createSim(1, testWorld, { erlittenFaktor: 0.75 });
+    sim.applyDamage(20);
+    expect(sim.getState().player.hp).toBe(85);
+
+    const schlag = createSim(1, testWorld, {
+      erlittenFaktor: 0.75,
+      enemies: [{ defId: "schlurfer", pos: { x: 0, y: 0, z: 2 } }],
+    });
+    for (let i = 0; i < 600 && schlag.getState().player.hp === 100; i += 1) {
+      schlag.tick(command(), DT);
+    }
+    expect(schlag.getState().player.hp).toBe(92.5);
+  });
+
+  it("ohne Langwaffe: Feuer, Nachladen und Depot sind No-ops, Spaten schlägt", () => {
+    const sim = createSim(1, testWorld, { weapon: null });
+    expect(sim.getState().player.weapon).toBeNull();
+    for (let i = 0; i < 60; i += 1) {
+      sim.tick(command({ fire: i % 2 === 0, reload: true }), DT);
+      const arten = sim.getState().ereignisse.map((e) => e.art);
+      expect(arten).not.toContain("schuss");
+      expect(arten).not.toContain("nachladen");
+      expect(arten).not.toContain("leer");
+    }
+    sim._setReserve(10);
+    expect(sim.getState().player.weapon).toBeNull();
+
+    const schlagCmd = command();
+    sim.tick(
+      { ...schlagCmd, buttons: { ...schlagCmd.buttons, nahkampf: true } },
+      DT,
+    );
+    expect(sim.getState().ereignisse.map((e) => e.art)).toContain("schlag");
+
+    // Am Depot des Sektors: mit Waffe in Reichweite, ohne Waffe `null`.
+    const depot = sektorGreybox.meta.frontLinie.depot;
+    const mit = createSim(1, sektorGreybox);
+    const ohne = createSim(1, sektorGreybox, { weapon: null });
+    const e = command();
+    for (const s of [mit, ohne]) {
+      s._setSpielerPos(depot);
+      s.tick({ ...e, buttons: { ...e.buttons, interact: true } }, DT);
+    }
+    expect(mit.getState().player.depotInReichweite).toBe("front");
+    expect(ohne.getState().player.depotInReichweite).toBeNull();
+    expect(ohne.getState().player.weapon).toBeNull();
   });
 });

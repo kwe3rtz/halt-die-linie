@@ -11,6 +11,13 @@ import {
 import { grabenspaten, standardWaffe } from "../data/waffen";
 import { GEHEN_M_S, SPRINT_M_S } from "../data/mann";
 import {
+  advanceAusdauer,
+  ausdauerWerte,
+  createAusdauer,
+  type AusdauerState,
+  type AusdauerWerte,
+} from "./ausdauer";
+import {
   advanceNahkampf,
   createNahkampfState,
   schlage,
@@ -152,6 +159,8 @@ export {
 } from "./upgrades";
 export type { Kampfwerte, UpgradeStufen } from "./upgrades";
 export { gewicht, tempoFaktor } from "./gewicht";
+export { ausdauerWerte } from "./ausdauer";
+export type { AusdauerState, AusdauerWerte } from "./ausdauer";
 // Stopp-Hinweis „⚠ empfohlen: …“ (HL-10).
 export { bewerteEtappe } from "./rechenmodell";
 export { etappenSoldModell, todesGutschrift, todesVerlust } from "./wirtschaft";
@@ -185,13 +194,15 @@ export interface SimState {
      * nichts.
      */
     flicken: { segment: string; anteil: number; unterDruck: boolean } | null;
-    /** Waffenzustand für HUD/Render. */
+    /** Waffenzustand für HUD/Render; `null` ohne Langwaffe (HL-11). */
     weapon: {
       defId: string;
       imLauf: number;
       reserve: number;
       reloading: boolean;
-    };
+    } | null;
+    /** Ausdauer (HL-11): `anteil` 0…1, `erschoepft` bis wieder 25 %. */
+    ausdauer: { anteil: number; erschoepft: boolean };
   };
   /** Gegner, eingefroren nach außen (wie `player`). */
   enemies: readonly EnemyView[];
@@ -425,8 +436,11 @@ function pickSpawn(level: LevelData, seed: number): Vec3 {
 }
 
 export interface SimOptions {
-  /** Startwaffe des Spielers. Default: `standardWaffe` aus `src/data`. */
-  weapon?: WeaponDef;
+  /**
+   * Startwaffe des Spielers. Default (`undefined`): `standardWaffe` aus
+   * `src/data`. `null` (HL-11): keine Schusswaffe, nur der Spaten.
+   */
+  weapon?: WeaponDef | null;
   /** Gegner, die beim Start schon stehen (für Tests / gezieltes Debugging). */
   enemies?: ReadonlyArray<{ defId: string; pos: Vec3; nische?: number }>;
   /** Wellen aktivieren (im echten Spiel an; Tests opten ein). */
@@ -442,6 +456,12 @@ export interface SimOptions {
   nachladeFaktor?: number;
   /** HL-10 (Brüstung verstärken): Faktor auf die Segment-HP. Standard 1. */
   bruestungHpFaktor?: number;
+  /** HL-11 (Gewicht): Faktor auf Geh- und Sprinttempo. Standard 1. */
+  tempoFaktor?: number;
+  /** HL-11: Takt der Ausdauer. Standard `ausdauerWerte(0)` (6 s / 4 s / ×1). */
+  ausdauer?: AusdauerWerte;
+  /** HL-11 (Stahlhelm): Faktor auf jeden erlittenen Schaden. Standard 1. */
+  erlittenFaktor?: number;
 }
 
 export function createSim(
@@ -451,7 +471,12 @@ export function createSim(
 ): Sim {
   const world: CollisionWorld = createCollisionWorld(level);
   const spawn = pickSpawn(level, seed);
-  const weaponDef = options.weapon ?? standardWaffe;
+  // `undefined` → Standardwaffe (Golden-Anker), `null` → ohne Langwaffe.
+  const weaponDef: WeaponDef | null =
+    options.weapon === undefined ? standardWaffe : options.weapon;
+  const tempoFaktor = options.tempoFaktor ?? 1;
+  const ausdauerTakt: AusdauerWerte = options.ausdauer ?? ausdauerWerte(0);
+  const erlittenFaktor = options.erlittenFaktor ?? 1;
 
   let tickCount = 0;
   let firePrev = false;
@@ -462,12 +487,17 @@ export function createSim(
   let depotInReichweite: string | null = null;
   let nextEnemyId = 1;
   let enemies: EnemyEntity[] = [];
-  const weapon: WeaponState = createWeaponState(
-    weaponDef,
-    options.nachladeFaktor ?? 1,
-  );
+  const weapon: WeaponState | null =
+    weaponDef === null
+      ? null
+      : createWeaponState(weaponDef, options.nachladeFaktor ?? 1);
   const nahkampf: NahkampfState = createNahkampfState();
   const combat: PlayerCombat = createPlayerCombat();
+  // Ausdauer gehört zur Sim und beginnt jeden Einsatz voll (HL-11).
+  const ausdauer: AusdauerState = createAusdauer();
+  // Jeder Schaden am Spieler läuft hier durch: Gegner und `sim.applyDamage`.
+  const erleide = (menge: number, quelle?: string): void =>
+    applyDamage(combat, menge * erlittenFaktor, quelle);
   const wave: WaveState = createEtappenWellen(options.etappe ?? 1);
   // Ids der von den Wellen gespawnten Gegner (für `wave.verbleibend`).
   const wellenGegner = new Set<number>();
@@ -695,7 +725,15 @@ export function createSim(
         player.vel.y = JUMP_SPEED;
       }
     }
-    const speed = cmd.buttons.sprint ? SPRINT_SPEED : WALK_SPEED;
+    // Sprinten = Sprinttaste, Bewegung und Ausdauer übrig (HL-11). Nur dieses
+    // echte Sprinten verbraucht Ausdauer und bricht das Nachladen ab.
+    const sprintet = advanceAusdauer(
+      ausdauer,
+      ausdauerTakt,
+      alive && cmd.buttons.sprint && (cmd.move.x !== 0 || cmd.move.y !== 0),
+      dt,
+    );
+    const speed = (sprintet ? SPRINT_SPEED : WALK_SPEED) * tempoFaktor;
     player.vel.x = wishX * speed;
     player.vel.z = wishZ * speed;
 
@@ -717,13 +755,14 @@ export function createSim(
       player.vel = { x: 0, y: 0, z: 0 };
     }
 
-    // Waffen-Timer laufen immer; Nachladen/Feuern nur lebendig.
-    advanceWeapon(weapon, weaponDef, dt);
-    // Sprinten = Sprinttaste und Bewegung (Spieltest 10.12.): bricht ein
-    // laufendes Nachladen ab und lässt keins beginnen.
-    const sprintet =
-      cmd.buttons.sprint && (cmd.move.x !== 0 || cmd.move.y !== 0);
-    if (alive) {
+    // Waffen-Timer laufen immer; Nachladen/Feuern nur lebendig. Ohne
+    // Langwaffe (HL-11) entfällt der ganze Block.
+    if (weapon !== null && weaponDef !== null) {
+      advanceWeapon(weapon, weaponDef, dt);
+    }
+    // Echtes Sprinten (Spieltest 10.12., HL-11) bricht ein laufendes
+    // Nachladen ab und lässt keins beginnen.
+    if (alive && weapon !== null && weaponDef !== null) {
       if (sprintet && weapon.reloading) {
         brichNachladenAb(weapon);
       }
@@ -817,7 +856,11 @@ export function createSim(
     advanceNahkampf(nahkampf, dt);
     if (
       alive &&
-      schlage(nahkampf, grabenspaten, cmd.buttons.nahkampf && !weapon.reloading)
+      schlage(
+        nahkampf,
+        grabenspaten,
+        cmd.buttons.nahkampf && !(weapon?.reloading ?? false),
+      )
     ) {
       neu({ art: "schlag", waffe: grabenspaten.id });
       const auge: Vec3 = {
@@ -902,7 +945,7 @@ export function createSim(
       world,
       player.pos,
       !combat.tot,
-      (menge) => applyDamage(combat, menge, "nahkampf"),
+      (menge) => erleide(menge, "nahkampf"),
       dt,
       navKontext,
       bruestungKontext,
@@ -985,15 +1028,22 @@ export function createSim(
     // Munitionsdepot in Reichweite (AP5-02)? Nur lebendig — nach den Gegner-
     // Treffern dieses Ticks geprüft, damit HUD-Hinweis und Tod nie zusammen
     // stehen. Die Kiste ist die einzige Munitionsquelle.
-    depotInReichweite = combat.tot
-      ? null
-      : naechstesDepot(linien, player.pos, DEPOT_REICHWEITE);
+    // Ohne Langwaffe gibt es nichts aufzufüllen (HL-11).
+    depotInReichweite =
+      combat.tot || weapon === null
+        ? null
+        : naechstesDepot(linien, player.pos, DEPOT_REICHWEITE);
 
     // E am Munitionsdepot (Flanke, damit ein gehaltener Knopf nicht mehrfach
     // zündet).
     const interactFlanke = cmd.buttons.interact && !interactPrev;
     interactPrev = cmd.buttons.interact;
-    if (interactFlanke && depotInReichweite !== null) {
+    if (
+      interactFlanke &&
+      depotInReichweite !== null &&
+      weapon !== null &&
+      weaponDef !== null
+    ) {
       // Munition auffüllen (AP5-02): volle Reserve, keine Kosten — die
       // Nachschub-Ökonomie (KONZEPT.md §9.6) kommt als eigenes Paket. Ein
       // laufendes Nachladen läuft weiter und liest die Reserve beim nächsten
@@ -1045,11 +1095,18 @@ export function createSim(
         respawnRest: combat.respawnRest,
         depotInReichweite,
         flicken: flicken === null ? null : Object.freeze({ ...flicken }),
-        weapon: Object.freeze({
-          defId: weapon.defId,
-          imLauf: weapon.imLauf,
-          reserve: weapon.reserve,
-          reloading: weapon.reloading,
+        weapon:
+          weapon === null
+            ? null
+            : Object.freeze({
+                defId: weapon.defId,
+                imLauf: weapon.imLauf,
+                reserve: weapon.reserve,
+                reloading: weapon.reloading,
+              }),
+        ausdauer: Object.freeze({
+          anteil: ausdauer.anteil,
+          erschoepft: ausdauer.erschoepft,
         }),
       }),
       enemies: Object.freeze(
@@ -1109,7 +1166,7 @@ export function createSim(
   return {
     tick: step,
     getState: snapshot,
-    applyDamage: (menge, quelle) => applyDamage(combat, menge, quelle),
+    applyDamage: (menge, quelle) => erleide(menge, quelle),
     spawnEnemy: (defId, pos, nische) => spawnEnemyById(defId, pos, 1, nische),
     _setKanteOffen: setKanteOffen,
     _setSegmentHp: (index, hp) => {
@@ -1139,7 +1196,9 @@ export function createSim(
     heimkehren: () => heimkehren(einsatzState),
     vorruecken: rueckeVor,
     _setReserve: (menge) => {
-      weapon.reserve = Math.max(0, Math.floor(menge));
+      if (weapon !== null) {
+        weapon.reserve = Math.max(0, Math.floor(menge));
+      }
     },
     _setSpielerPos: (pos) => {
       player.pos = { x: pos.x, y: pos.y, z: pos.z };

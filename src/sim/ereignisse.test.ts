@@ -243,7 +243,7 @@ describe("Sim-Ereignisse", () => {
       const a = arten(s.getState().ereignisse);
       schuesse += a.filter((x) => x === "schuss").length;
       leer += a.filter((x) => x === "leer").length;
-      if (s.getState().player.weapon.imLauf === 0) break;
+      if (s.getState().player.weapon!.imLauf === 0) break;
     }
     expect(schuesse).toBe(20);
     expect(leer).toBe(0);

@@ -63,7 +63,9 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
         waves: true,
         etappe: startEtappe(params),
         ...o,
-        weapon: startwaffe(params, o.weapon),
+        // Brücke bis HL-11 Task 4 (`startwaffe` mit `null`): `simOptionen`
+        // liefert bis Task 3 nie `null`.
+        weapon: startwaffe(params, o.weapon ?? undefined),
         abschnitt,
       });
     },
@@ -193,7 +195,12 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       maxHp: state.player.maxHp,
       tot: state.player.tot,
       respawnRest: state.player.respawnRest,
-      weapon: state.player.weapon,
+      // Brücke bis HL-11 Task 4 (HUD ohne Waffe): ohne Langwaffe „0 / 0“.
+      weapon: state.player.weapon ?? {
+        imLauf: 0,
+        reserve: 0,
+        reloading: false,
+      },
       wave: state.wave,
       sold: state.einsatz.einsatzSold,
       einsatz: state.einsatz,

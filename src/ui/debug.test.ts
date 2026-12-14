@@ -23,6 +23,7 @@ const sampleData: DebugData = {
       reserve: 45,
       reloading: false,
     },
+    ausdauer: { anteil: 1, erschoepft: false },
   },
   command: {
     move: { x: 0, y: 1 },
