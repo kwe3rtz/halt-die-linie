@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 14. Dezember 2026 · HL-11 (#46) auf `main`, HL-12 in Arbeit.
+**Stand:** 14. Dezember 2026 · HL-11 (#46) auf `main`, HL-12 zum Testen (#47).
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,8 +10,8 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Läuft:** HL-12 Der Grabenkämpfer (#25), Chat-Sitzung
-- **Wartet auf Test durch Maximilian:** –
+- **Läuft:** –
+- **Wartet auf Test durch Maximilian:** HL-12 Der Grabenkämpfer (#47), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-47/
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe` und `hl-11-gewicht` auf GitHub löschen (Seite „Branches“).
 - **Offene Fragen an Maximilian:** Offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
 - **Als Nächstes:** HL-13 Klettern, Zucken, Fallen.
@@ -31,7 +31,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 | HL-09 | Der Unterstand und der Spielstand | auf `main` (#44) |
 | HL-10 | Erste Upgrades kaufen | auf `main` (#45) |
 | HL-11 | Gewicht, Ausdauer, Stahlhelm | auf `main` (#46) |
-| HL-12 | Der Grabenkämpfer | in Arbeit |
+| HL-12 | Der Grabenkämpfer | zum Testen (#47) |
 | HL-13 | Klettern, Zucken, Fallen | offen |
 | HL-14 | Stacheldraht und Leuchtraketen | offen |
 | HL-15 | Plündern und Brotbeutel | offen |
