@@ -46,6 +46,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 | HL-25 | Die Toten jagen – Zombie-KI (Wunsch 14.12.) | offen, Konzept in design.md §6 (#53) |
 | HL-26 | Durchschlag und Trefferzonen, Tankgewehr (Wunsch 14.12.) | offen (#55) |
 | HL-27 | Neue Arten von Toten, Panzerung (Wunsch 14.12.) | offen (#56) |
+| HL-28 | Magazine fallen lassen und aufheben (Wunsch 14.12.) | offen (#58) |
 | HL-19 | Abnahme Version 1 | offen |
 | #38 | Einstellungen-Menü (Wunsch 10.12.) | auf `main` (#40) |
 
@@ -53,6 +54,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-14 | Chat: HL-28 Magazine fallen lassen angelegt (#58, [M] in design.md §8); Kleiner Lauf Mi/Fr nur für S-Pakete (WORKFLOW.md) |
 | 2026-12-14 | Chat: Freigabe → #57 (HL-21) gemergt |
 | 2026-12-14 | Bau-Lauf (geplant): HL-21 gebaut (5er-Streifen, Rest geht beim Nachladen verloren, Reserve in Streifen/Magazinen, Rechenmodell mit 5 % Verlust), PR #57 zum Testen |
 | 2026-12-14 | Chat: Freigabe → #54 (HL-20, Cheat-Menü auf Ü) gemergt; größere Welt kommt in Version 2 (Entscheidung Maximilian); HL-25 bis HL-27 aus dem Gespräch |

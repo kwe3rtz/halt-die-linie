@@ -46,6 +46,13 @@ Ein Lauf ist eine Cloud-Sitzung, gestartet von der geplanten Aufgabe
 Vorschau-Link am Abend steht). Maximilian kann einen Lauf auch jederzeit von
 Hand anstoßen.
 
+**Kleiner Lauf** (Mi und Fr, Wunsch von Maximilian 14.12.2026): eigene geplante
+Aufgabe „Halt die Linie – Kleiner Lauf“, damit übriges Kontingent nicht
+verfällt. Gleicher Ablauf, aber nur Freigaben, Rückmeldungen, Fehler und Pakete
+der Größe S (zwei S-Pakete dürfen gebündelt werden). Ein angefangenes oder neues
+Paket der Größe M oder L fasst der kleine Lauf nicht an. Gibt es nichts Kleines,
+endet er gleich mit „Nichts Kleines bereit“.
+
 **1. Lage lesen.** `STATUS.md`, offene Pull Requests mit ihren Kommentaren,
 Issues mit `bereit`, `in-arbeit`, `frage`.
 
