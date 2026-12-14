@@ -109,7 +109,15 @@ Version 1 ist ein **Einzelspieler-Spiel, das man von vorn bis hinten spielen kan
 
 ## 6. Gegner
 
-**Verhalten (Ziel)** **[M]** (Gespräch 14.12.2026): Die Toten sind keine Bots, die zur Brüstung laufen. Sie sollen (1) **im Graben jagen**: Wer drin ist, verfolgt den Spieler durch den ganzen Graben, um Traversen herum; (2) **hören und reagieren**: Schüsse locken an, wer den Spieler sieht, rennt los, Nahkampf ist leise; (3) **Druck verteilen**: schwache oder unbewachte Segmente suchen, mehrere Nischen zugleich angreifen, in den Rücken kommen; (4) **Gedränge**: schubsen, stauen sich in engen Gängen, Masse fühlt sich nach Masse an. Das Konzept dazu wird vor dem Bau besprochen und hier ergänzt. **[C]**
+**Verhalten** **[M]** (Gespräch 14.12.2026): Die Toten sind keine Bots, die zur Brüstung laufen. Vorbild ist **CoD Zombies**: dynamische Wellen, die übers Schlachtfeld anrennen, nicht herumstehende Tote wie in DayZ. Es soll **schon relativ schwer** sein und in höheren Etappen mit vielen Toten wirklich drücken.
+
+- **Im Graben jagen oder streifen:** Wer drin ist, jagt den Spieler, solange er ihn wahrnimmt, über den ganzen Graben und um die Traversen herum. Verliert er ihn, streift er den Graben entlang, bis er ihn wieder sieht, hört oder riecht. Tote im Graben reißen die Brüstung nicht von innen auf. **[M]**
+- **Wahrnehmung:** Sicht (mit Licht), Gehör und Geruch. Schüsse locken an, die Reichweite hängt von der Waffe ab. Nahkampf ist leise, aber nicht stumm. **[M]** Startwerte **[C]**: M98 etwa 40 m, P08 25 m, Sprinten 8 m, Gehen 4 m, Nahkampf 3 m.
+- **Schleichen** **[M]**: Eine Schleichtaste macht langsam und fast lautlos, für Spieler, die auf Stealth gehen wollen.
+- **Druck verteilen:** Eine Steuerung im Hintergrund verteilt die Toten auf die Nischen. Unbewachte und beschädigte Segmente ziehen mehr an. Ab und zu kommt ein Trupp gezielt weit weg vom Spieler über die Brüstung, damit ihm jemand in den Rücken fällt. **[M]**
+- **Gedränge:** Die Toten schieben sich gegenseitig, stauen sich in engen Gängen und an offenen Segmenten, und die hinteren drücken nach. **[M]**
+- **Arten mit eigenem Wesen** **[M]**: Neben dem Typ (Schlurfer, Läufer, Brocken) bekommt jeder Tote gewürfelte Eigenschaften: mehr oder weniger aggressiv, feinere Sinne (manche riechen den Spieler schon auf 30 m) und Panzerung (siehe unten). So fühlt sich jede Welle anders an.
+- **Gepanzerte Tote** **[M]**: Manche tragen, was damals da war, zum Beispiel Metallstücke aus einem zerschossenen Tank, Stahlhelm, Grabenpanzer oder Brustplatten. Panzerung schluckt Schaden je Trefferzone und bremst den Durchschlag (§8). Sie wird dynamisch gewürfelt und nimmt mit der Etappe zu. **[C]**
 
 Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehenden Varianten in `data/gegner.ts` und bekommen nur Nacht-Namen und -Verhalten (Nahkampf, kein Fernkampf). **[C]**
 
@@ -158,6 +166,7 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 - Die Sturm-MP 18 bleibt als Testwaffe nur im Debug-Pfad. Als Wandwaffe kommt sie in Version 2. **[C]**
 - Nahkampf ist immer dabei. Ist kein Nahkampf-Platz belegt, gilt der Spaten. **[C]**
 - **Hardcore-Nachladen** **[M]** (Gespräch 14.12.2026): Das M98 lädt mit **5er-Ladestreifen**. Wer nachlädt, solange noch Patronen im Gewehr sind, verliert sie (sie müssen erst heraus). Pistole und MP: Das alte Magazin fällt weg, samt den Patronen darin. Die Reserve zählt in Ladestreifen bzw. Magazinen. **[C]** Einzelheiten (Anzeige, Dauer) legt das Paket fest.
+- **Durchschlag** **[M]** (Gespräch 14.12.2026): Ein Geschoss kann durch einen Toten hindurch den nächsten treffen. Wie weit, hängt von der Waffe ab. Das M98 schießt durch einen Kopf und trifft den Toten dahinter. Die P08 kommt höchstens durch einen Arm. Ein schweres, langsames **Tankgewehr** trifft auch 2 bis 3 Tote hintereinander. Dazu kommen Trefferzonen (Kopf, Rumpf, Arme, Beine) mit eigener Dicke, und Panzerung bremst. **[C]** Das Modell ist eine Durchschlagskraft je Waffe, die jede durchschlagene Zone verbraucht. Der Schaden nimmt mit der Restkraft ab.
 - **Pistole und Dolch zugleich** **[M]** (Gespräch 14.12.2026): Mit P08 im Nebenwaffen-Platz und Dolch im Nahkampf-Platz nimmt Taste 2 beides: Pistole rechts, Dolch links, beide im Bild. Linksklick schießt, Rechtsklick sticht sofort ohne Ziehen, auch im Sprint.
 - **Regeln** **[M]** (Spieltest 10.12.2026): Während des Nachladens kann man nicht schlagen. Sprinten (Sprinttaste und Bewegung) bricht das Nachladen ab, bereits geladene Patronen bleiben; im Sprint beginnt kein Nachladen. Spatenreichweite 1,8 → 2,2 m.
 
@@ -439,6 +448,8 @@ Die Sortierung wurde am 8. Dezember freigegeben. **[M]**
 - Referenz-Laptop festlegen. Bis dahin gilt ein Laptop mit integrierter Intel- oder AMD-Grafik aus den Jahren 2020 bis 2022, in Chrome. **[C]**
 - Konto-Dienst endgültig wählen (Supabase oder Alternative) mit Datenschutz und Impressum, vor dem ersten öffentlichen Link.
 - Schreibzugriff für Claude auf das Repo und `WORKFLOW.md` für den Cloud-Ablauf (Fahrplan Schritt 4).
+
+- **Größere Welt?** (Frage Maximilian, 14.12.2026): Statt eines Abschnitts eine größere Karte mit prozedural erzeugten Gräben und Gebieten, etwa Dörfer oder eine Stadt mit Händler, Gasthaus und Gebieten zum Plündern, durch die man weiter vorrückt. Vorschlag von Claude: Version 1 bleibt kompakt und wird fertig. Die größere Welt wird der Kern von Version 2, und das Vorrücken aus §5 ist schon ihr Gerüst. **[M]** offen
 
 ## 22. Später (Version 2 und danach)
 
