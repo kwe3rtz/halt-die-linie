@@ -443,3 +443,44 @@ describe("weapon — Nachladezeit und Faktor (HL-10)", () => {
     expect(state.reserve).toBe(40);
   });
 });
+
+describe("weapon — Pistole P08 (HL-12)", () => {
+  it("P08: 34 Schaden, höchstens 3 Schuss/s, Magazin 8, Nachladen 1,6 s, Reserve 48, 0,9 kg", () => {
+    expect(pistoleP08).toMatchObject({
+      basisSchaden: 34,
+      feuerModus: "halbauto",
+      magazin: 8,
+      reserve: 48,
+      gewichtKg: 0.9,
+    });
+    expect(nachladeVollS(pistoleP08)).toBe(1.6);
+
+    // Reihenfolge wie in der Sim: erst die Timer, dann der Abzug.
+    function schussTicks(knopf: (i: number) => FireButtons): number[] {
+      const state = createWeaponState(pistoleP08);
+      const ticks: number[] = [];
+      for (let i = 0; i < 60; i += 1) {
+        advanceWeapon(state, pistoleP08, DT);
+        if (shoot(state, pistoleP08, knopf(i)).schuss) ticks.push(i);
+      }
+      return ticks;
+    }
+    // Flanke in jedem zweiten Tick: höchstens 3 Schuss in der Sekunde.
+    expect(schussTicks((i) => (i % 2 === 0 ? PRESS : NICHTS))).toEqual([
+      0, 20, 40,
+    ]);
+    // Halbauto: dauerhaft gehalten ist nur ein Schuss.
+    expect(schussTicks((i) => (i === 0 ? PRESS : HOLD))).toEqual([0]);
+
+    // Nach 3 Schüssen nachladen: voller Wechsel, der Rest verfällt.
+    const state = createWeaponState(pistoleP08);
+    state.imLauf = 5;
+    expect(reload(state, pistoleP08)).toBe(true);
+    for (let i = 0; i < 95; i += 1) advanceWeapon(state, pistoleP08, DT);
+    expect(state.reloading).toBe(true);
+    for (let i = 0; i < 2; i += 1) advanceWeapon(state, pistoleP08, DT);
+    expect(state.reloading).toBe(false);
+    expect(state.imLauf).toBe(8);
+    expect(state.reserve).toBe(40);
+  });
+});

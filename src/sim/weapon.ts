@@ -39,6 +39,9 @@ export interface WeaponState {
 
 const STREIFEN = 5;
 
+/** Kleinere Restzeiten gelten als abgelaufen (Gleitkomma-Rest, keine Spielzahl). */
+const ZEIT_EPS_S = 1e-9;
+
 /** Dauer eines Nachlade-Blocks ohne Faktor: Waffenwert, sonst die Art-Dauer. */
 export function nachladeBlockS(def: WeaponDef): number {
   return def.nachladeS ?? NACHLADE_BLOCK_S[def.nachladeArt];
@@ -244,7 +247,12 @@ export function advanceWeapon(
   dt: number,
 ): void {
   if (state.cooldown > 0) {
-    state.cooldown = Math.max(0, state.cooldown - dt);
+    state.cooldown = state.cooldown - dt;
+    // Rundungsrest (HL-12): 60/180 s minus 20 × 1/60 s bleibt sonst bei
+    // ~5e-17 hängen, und die P08 schösse erst einen Tick später.
+    if (state.cooldown < ZEIT_EPS_S) {
+      state.cooldown = 0;
+    }
   }
   // Vormerkung (#34) verfällt — auch während des Nachladens.
   if (state.vorgemerkt > 0) {

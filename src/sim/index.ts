@@ -9,7 +9,7 @@ import {
   type LevelData,
 } from "./collision";
 import { grabenspaten, standardWaffe } from "../data/waffen";
-import { GEHEN_M_S, SPRINT_M_S } from "../data/mann";
+import { GEHEN_M_S, SPRINT_M_S, type Hand } from "../data/mann";
 import {
   advanceAusdauer,
   ausdauerWerte,
@@ -26,7 +26,7 @@ import {
 } from "./nahkampf";
 import { KOPFTREFFER_FAKTOR } from "../data/treffer";
 import { istKopftreffer, type SimEreignis } from "./ereignisse";
-import type { WeaponDef } from "../data/schema";
+import type { NahkampfDef, WeaponDef } from "../data/schema";
 import {
   advanceWeapon,
   brichNachladenAb,
@@ -95,6 +95,7 @@ import {
 } from "./wave";
 
 export type { Vec3 } from "./math";
+export type { Hand } from "../data/mann";
 export type {
   LevelBox,
   LevelData,
@@ -194,7 +195,10 @@ export interface SimState {
      * nichts.
      */
     flicken: { segment: string; anteil: number; unterDruck: boolean } | null;
-    /** Waffenzustand für HUD/Render; `null` ohne Langwaffe (HL-11). */
+    /**
+     * Die Schusswaffe in der Hand für HUD/Render (HL-12); `null`, wenn der
+     * Nahkampf in der Hand ist (auch ohne jede Schusswaffe).
+     */
     weapon: {
       defId: string;
       imLauf: number;
@@ -203,6 +207,13 @@ export interface SimState {
     } | null;
     /** Ausdauer (HL-11): `anteil` 0…1, `erschoepft` bis wieder 25 %. */
     ausdauer: { anteil: number; erschoepft: boolean };
+    /** Was gerade in der Hand ist (HL-12). */
+    hand: Hand;
+    /**
+     * Die belegten Hände mit Def-Id (HL-12), Reihenfolge Lang → Neben →
+     * Nahkampf. Der Nahkampf ist immer belegt.
+     */
+    haende: readonly { hand: Hand; defId: string }[];
   };
   /** Gegner, eingefroren nach außen (wie `player`). */
   enemies: readonly EnemyView[];
@@ -267,9 +278,10 @@ export interface SimState {
    * Ereignisse des letzten Ticks (HL-03), eingefroren; leer, wenn in diesem
    * Tick nichts passiert ist. Reihenfolge: zuerst ein vorgemerktes
    * `uebergangStart` (HL-08, im Tick nach dem Vorrücken), dann
-   * `nachladen`/`leer`/`schuss`, dann
-   * `treffer`, dann `kill`; danach der Spaten (HL-04): `schlag`, `treffer`,
-   * `wucht` (Gegner überlebt) bzw. `kill`; dann `segmentOffen`, danach
+   * `nachladen`/`leer`/`schuss` der Schusswaffe in der Hand, dann
+   * `treffer`, dann `kill`; danach der Nahkampf (HL-04, ab HL-12 Spaten oder
+   * Dolch): `schlag`, `treffer`, `wucht` (nur mit Wucht, Gegner überlebt)
+   * bzw. `kill`; dann `segmentOffen`, danach
    * `segmentGeflickt` (HL-06); zuletzt
    * `welleStart`/`welleBricht` (HL-05). Dieselbe Referenz, bis der nächste Tick läuft.
    */
@@ -314,7 +326,10 @@ export interface InputCommand {
     ability: boolean;
     jump: boolean;
     reload: boolean;
-    /** Grabenspaten (HL-04): gehalten = Schlag, sobald der Spaten bereit ist. */
+    /**
+     * Schneller Schlag (HL-04) mit der Waffe im Nahkampf-Platz (ab HL-12
+     * Spaten oder Dolch): gehalten = Schlag, sobald sie bereit ist.
+     */
     nahkampf: boolean;
   };
 }
@@ -365,7 +380,10 @@ export interface Sim {
    * steht am Südende des Stummels; im nächsten Tick kommt `uebergangStart`.
    */
   vorruecken: () => void;
-  /** AP5-02-Testeingang: Reservemunition direkt setzen (≥ 0, ganzzahlig). */
+  /**
+   * AP5-02-Testeingang: Reservemunition der Schusswaffe in der Hand direkt
+   * setzen (≥ 0, ganzzahlig); mit dem Nahkampf in der Hand ein No-op.
+   */
   _setReserve: (menge: number) => void;
   /** HL-06-Testeingang: setzt den Spieler auf `pos` (Fußpunkt), vel 0. */
   _setSpielerPos: (pos: Vec3) => void;
@@ -437,10 +455,16 @@ function pickSpawn(level: LevelData, seed: number): Vec3 {
 
 export interface SimOptions {
   /**
-   * Startwaffe des Spielers. Default (`undefined`): `standardWaffe` aus
-   * `src/data`. `null` (HL-11): keine Schusswaffe, nur der Spaten.
+   * Langwaffe des Spielers. Default (`undefined`): `standardWaffe` aus
+   * `src/data`. `null` (HL-11): keine Langwaffe.
    */
   weapon?: WeaponDef | null;
+  /** HL-12: Nebenwaffe (die P08). Standard `null`: keine. */
+  nebenwaffe?: WeaponDef | null;
+  /** HL-12 (Nahkampfdrill an der P08): Faktor auf ihre Nachladezeit. Standard 1. */
+  nebenNachladeFaktor?: number;
+  /** HL-12: Waffe im Nahkampf-Platz. Standard `grabenspaten`. */
+  nahkampf?: NahkampfDef;
   /** Gegner, die beim Start schon stehen (für Tests / gezieltes Debugging). */
   enemies?: ReadonlyArray<{ defId: string; pos: Vec3; nische?: number }>;
   /** Wellen aktivieren (im echten Spiel an; Tests opten ein). */
@@ -452,7 +476,7 @@ export interface SimOptions {
    * und keine Nachzügler-Plätze.
    */
   abschnitt?: AbschnittDef;
-  /** HL-10 (Ladedrill): Faktor auf die Nachladezeit der Waffe. Standard 1. */
+  /** HL-10 (Ladedrill): Faktor auf die Nachladezeit der Langwaffe. Standard 1. */
   nachladeFaktor?: number;
   /** HL-10 (Brüstung verstärken): Faktor auf die Segment-HP. Standard 1. */
   bruestungHpFaktor?: number;
@@ -472,8 +496,11 @@ export function createSim(
   const world: CollisionWorld = createCollisionWorld(level);
   const spawn = pickSpawn(level, seed);
   // `undefined` → Standardwaffe (Golden-Anker), `null` → ohne Langwaffe.
-  const weaponDef: WeaponDef | null =
+  const langDef: WeaponDef | null =
     options.weapon === undefined ? standardWaffe : options.weapon;
+  // HL-12: Nebenwaffe (Standard keine) und Nahkampf (Standard Spaten).
+  const nebenDef: WeaponDef | null = options.nebenwaffe ?? null;
+  const nahDef: NahkampfDef = options.nahkampf ?? grabenspaten;
   const tempoFaktor = options.tempoFaktor ?? 1;
   const ausdauerTakt: AusdauerWerte = options.ausdauer ?? ausdauerWerte(0);
   const erlittenFaktor = options.erlittenFaktor ?? 1;
@@ -487,10 +514,40 @@ export function createSim(
   let depotInReichweite: string | null = null;
   let nextEnemyId = 1;
   let enemies: EnemyEntity[] = [];
-  const weapon: WeaponState | null =
-    weaponDef === null
+  // Jede Schusswaffe hat ihren eigenen Zustand und ihre eigene Munition.
+  const lang: WeaponState | null =
+    langDef === null
       ? null
-      : createWeaponState(weaponDef, options.nachladeFaktor ?? 1);
+      : createWeaponState(langDef, options.nachladeFaktor ?? 1);
+  const neben: WeaponState | null =
+    nebenDef === null
+      ? null
+      : createWeaponState(nebenDef, options.nebenNachladeFaktor ?? 1);
+  // Die belegten Hände (HL-12), Reihenfolge Lang → Neben → Nahkampf; der
+  // Nahkampf ist immer belegt.
+  const haende: readonly { hand: Hand; defId: string }[] = Object.freeze(
+    [
+      ...(langDef === null
+        ? []
+        : [{ hand: "langwaffe" as const, defId: langDef.id }]),
+      ...(nebenDef === null
+        ? []
+        : [{ hand: "nebenwaffe" as const, defId: nebenDef.id }]),
+      { hand: "nahkampf" as const, defId: nahDef.id },
+    ].map((h) => Object.freeze(h)),
+  );
+  // Start-Hand: die erste belegte (mit Standardoptionen das M98).
+  const hand: Hand = haende[0]?.hand ?? "nahkampf";
+  /** Die Schusswaffe in der Hand samt Def; `null` mit dem Nahkampf in der Hand. */
+  const aktiv = (): { state: WeaponState; def: WeaponDef } | null => {
+    if (hand === "langwaffe" && lang !== null && langDef !== null) {
+      return { state: lang, def: langDef };
+    }
+    if (hand === "nebenwaffe" && neben !== null && nebenDef !== null) {
+      return { state: neben, def: nebenDef };
+    }
+    return null;
+  };
   const nahkampf: NahkampfState = createNahkampfState();
   const combat: PlayerCombat = createPlayerCombat();
   // Ausdauer gehört zur Sim und beginnt jeden Einsatz voll (HL-11).
@@ -755,14 +812,21 @@ export function createSim(
       player.vel = { x: 0, y: 0, z: 0 };
     }
 
-    // Waffen-Timer laufen immer; Nachladen/Feuern nur lebendig. Ohne
-    // Langwaffe (HL-11) entfällt der ganze Block.
-    if (weapon !== null && weaponDef !== null) {
-      advanceWeapon(weapon, weaponDef, dt);
+    // Waffen-Timer laufen immer, für jede getragene Schusswaffe; Nachladen und
+    // Feuern nur lebendig und nur mit der Waffe in der Hand. Mit dem Nahkampf
+    // in der Hand (HL-12) entfällt der Schusswaffen-Block.
+    if (lang !== null && langDef !== null) {
+      advanceWeapon(lang, langDef, dt);
     }
+    if (neben !== null && nebenDef !== null) {
+      advanceWeapon(neben, nebenDef, dt);
+    }
+    const inHand = aktiv();
     // Echtes Sprinten (Spieltest 10.12., HL-11) bricht ein laufendes
     // Nachladen ab und lässt keins beginnen.
-    if (alive && weapon !== null && weaponDef !== null) {
+    if (alive && inHand !== null) {
+      const weapon = inHand.state;
+      const weaponDef = inHand.def;
       if (sprintet && weapon.reloading) {
         brichNachladenAb(weapon);
       }
@@ -851,18 +915,21 @@ export function createSim(
     // Flanke nie über den Tod hinweg aufstauen.
     firePrev = cmd.buttons.fire;
 
-    // Grabenspaten (HL-04): unabhängig vom Schuss, aber nicht während des
-    // Nachladens (Spieltest 10.12.).
+    // Nahkampf (HL-04, ab HL-12 Spaten oder Dolch): V schlägt immer, der
+    // Linksklick nur mit dem Nahkampf in der Hand. Unabhängig vom Schuss, aber
+    // nicht, während die Waffe in der Hand nachlädt (Spieltest 10.12.).
     advanceNahkampf(nahkampf, dt);
+    const schlagWunsch =
+      cmd.buttons.nahkampf || (hand === "nahkampf" && cmd.buttons.fire);
     if (
       alive &&
       schlage(
         nahkampf,
-        grabenspaten,
-        cmd.buttons.nahkampf && !(weapon?.reloading ?? false),
+        nahDef,
+        schlagWunsch && !(inHand?.state.reloading ?? false),
       )
     ) {
-      neu({ art: "schlag", waffe: grabenspaten.id });
+      neu({ art: "schlag", waffe: nahDef.id });
       const auge: Vec3 = {
         x: player.pos.x,
         y: player.pos.y + PLAYER_EYE,
@@ -872,7 +939,7 @@ export function createSim(
         player.pos,
         player.yaw,
         enemies.filter((e) => e.zustand !== "tot"),
-        grabenspaten,
+        nahDef,
         (z) =>
           sichtlinie(world, auge, {
             x: z.pos.x,
@@ -883,7 +950,7 @@ export function createSim(
       const getroffen =
         ziel !== null ? enemies.find((e) => e.id === ziel.id) : undefined;
       if (getroffen) {
-        const schaden = grabenspaten.schaden;
+        const schaden = nahDef.schaden;
         const trefferPos: Vec3 = {
           x: getroffen.pos.x,
           y: getroffen.pos.y + ENEMY_HEIGHT / 2,
@@ -907,7 +974,7 @@ export function createSim(
             nahkampf: true,
             pos: { ...getroffen.pos },
           });
-        } else if (grabenspaten.wucht) {
+        } else if (nahDef.wucht) {
           // Stoßrichtung waagerecht vom Spieler weg; steht der Gegner exakt
           // auf dem Spieler, in Blickrichtung.
           const rx = getroffen.pos.x - player.pos.x;
@@ -919,7 +986,7 @@ export function createSim(
               : { x: Math.sin(player.yaw), y: 0, z: Math.cos(player.yaw) };
           // Ein Kletterer (HL-06) nimmt Schaden, wird aber nicht gestoßen.
           if (getroffen.zustand !== "klettern") {
-            stosseZurueck(getroffen, richtung, grabenspaten.wucht);
+            stosseZurueck(getroffen, richtung, nahDef.wucht);
             neu({
               art: "wucht",
               gegnerId: getroffen.id,
@@ -1028,9 +1095,9 @@ export function createSim(
     // Munitionsdepot in Reichweite (AP5-02)? Nur lebendig — nach den Gegner-
     // Treffern dieses Ticks geprüft, damit HUD-Hinweis und Tod nie zusammen
     // stehen. Die Kiste ist die einzige Munitionsquelle.
-    // Ohne Langwaffe gibt es nichts aufzufüllen (HL-11).
+    // Ohne jede Schusswaffe gibt es nichts aufzufüllen (HL-11, HL-12).
     depotInReichweite =
-      combat.tot || weapon === null
+      combat.tot || (lang === null && neben === null)
         ? null
         : naechstesDepot(linien, player.pos, DEPOT_REICHWEITE);
 
@@ -1038,17 +1105,18 @@ export function createSim(
     // zündet).
     const interactFlanke = cmd.buttons.interact && !interactPrev;
     interactPrev = cmd.buttons.interact;
-    if (
-      interactFlanke &&
-      depotInReichweite !== null &&
-      weapon !== null &&
-      weaponDef !== null
-    ) {
-      // Munition auffüllen (AP5-02): volle Reserve, keine Kosten — die
-      // Nachschub-Ökonomie (KONZEPT.md §9.6) kommt als eigenes Paket. Ein
-      // laufendes Nachladen läuft weiter und liest die Reserve beim nächsten
-      // Block; das Magazin bleibt, wie es ist.
-      weapon.reserve = weaponDef.reserve;
+    if (interactFlanke && depotInReichweite !== null) {
+      // Munition auffüllen (AP5-02): volle Reserve jeder getragenen
+      // Schusswaffe (HL-12), keine Kosten — die Nachschub-Ökonomie
+      // (KONZEPT.md §9.6) kommt als eigenes Paket. Ein laufendes Nachladen
+      // läuft weiter und liest die Reserve beim nächsten Block; das Magazin
+      // bleibt, wie es ist.
+      if (lang !== null && langDef !== null) {
+        lang.reserve = langDef.reserve;
+      }
+      if (neben !== null && nebenDef !== null) {
+        neben.reserve = nebenDef.reserve;
+      }
     }
 
     // Einsatz (HL-08): Welle gebrochen → stopp (Grundsold); Tod → gefallen.
@@ -1080,8 +1148,9 @@ export function createSim(
     );
   };
 
-  const snapshot = (): Readonly<SimState> =>
-    Object.freeze({
+  const snapshot = (): Readonly<SimState> => {
+    const weapon = aktiv()?.state ?? null;
+    return Object.freeze({
       tick: tickCount,
       player: Object.freeze({
         pos: Object.freeze({ ...player.pos }),
@@ -1108,6 +1177,8 @@ export function createSim(
           anteil: ausdauer.anteil,
           erschoepft: ausdauer.erschoepft,
         }),
+        hand,
+        haende,
       }),
       enemies: Object.freeze(
         enemies.map((e) =>
@@ -1162,6 +1233,7 @@ export function createSim(
       abschnitt: abschnittWurf,
       ereignisse,
     });
+  };
 
   return {
     tick: step,
@@ -1195,9 +1267,11 @@ export function createSim(
     },
     heimkehren: () => heimkehren(einsatzState),
     vorruecken: rueckeVor,
+    // Wirkt auf die Schusswaffe in der Hand (HL-12), sonst ein No-op.
     _setReserve: (menge) => {
-      if (weapon !== null) {
-        weapon.reserve = Math.max(0, Math.floor(menge));
+      const inHand = aktiv();
+      if (inHand !== null) {
+        inHand.state.reserve = Math.max(0, Math.floor(menge));
       }
     },
     _setSpielerPos: (pos) => {

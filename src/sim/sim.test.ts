@@ -9,7 +9,7 @@ import { add, dirFromYawPitch, length, scale, vec3 } from "./math";
 import { createRng } from "./rng";
 import { sektorGreybox } from "../data/sektor";
 import { ETAPPE_AUFBAU_S } from "../data/wirtschaft";
-import { langgewehrM98 } from "../data/waffen";
+import { langgewehrM98, pistoleP08 } from "../data/waffen";
 
 const DT = 1 / 60;
 
@@ -953,6 +953,9 @@ describe("Ausdauer, Tempo, Schutz und Spielen ohne Langwaffe (HL-11)", () => {
     sim._setReserve(10);
     expect(sim.getState().player.weapon).toBeNull();
 
+    // Seit HL-12 schlägt der Linksklick mit dem Nahkampf in der Hand: erst
+    // den Spaten wieder bereit werden lassen.
+    for (let i = 0; i < 60; i += 1) sim.tick(command(), DT);
     const schlagCmd = command();
     sim.tick(
       { ...schlagCmd, buttons: { ...schlagCmd.buttons, nahkampf: true } },
@@ -972,5 +975,87 @@ describe("Ausdauer, Tempo, Schutz und Spielen ohne Langwaffe (HL-11)", () => {
     expect(mit.getState().player.depotInReichweite).toBe("front");
     expect(ohne.getState().player.depotInReichweite).toBeNull();
     expect(ohne.getState().player.weapon).toBeNull();
+  });
+});
+
+describe("Hände: Langwaffe, Nebenwaffe, Nahkampf (HL-12)", () => {
+  it("start-hand: erste belegte", () => {
+    const standard = createSim(1, testWorld).getState().player;
+    expect(standard.hand).toBe("langwaffe");
+    expect(standard.haende).toEqual([
+      { hand: "langwaffe", defId: langgewehrM98.id },
+      { hand: "nahkampf", defId: "grabenspaten" },
+    ]);
+
+    const sim = createSim(1, testWorld, {
+      weapon: null,
+      nebenwaffe: pistoleP08,
+      enemies: [{ defId: "schlurfer", pos: { x: 0, y: 0, z: 4 } }],
+    });
+    const p = sim.getState().player;
+    expect(p.hand).toBe("nebenwaffe");
+    expect(p.haende).toEqual([
+      { hand: "nebenwaffe", defId: pistoleP08.id },
+      { hand: "nahkampf", defId: "grabenspaten" },
+    ]);
+    expect(p.weapon?.defId).toBe(pistoleP08.id);
+    expect(p.weapon?.imLauf).toBe(8);
+
+    // Landen, dann etwas tiefer zielen (Rumpf statt Kopf) und abdrücken.
+    for (let i = 0; i < 40; i += 1) sim.tick(command(), DT);
+    sim.tick(command({ look: { dx: 0, dy: 50 } }), DT);
+    sim.tick(command({ fire: true }), DT);
+    const e = sim.getState().ereignisse;
+    expect(schussIm(sim)?.waffe).toBe("pistole-p08");
+    expect(e.find((x) => x.art === "treffer")).toMatchObject({
+      kopf: false,
+      schaden: 34,
+    });
+    expect(sim.getState().player.weapon?.imLauf).toBe(7);
+  });
+
+  it("nur nahkampf: hand nahkampf, linksklick schlägt", () => {
+    const sim = createSim(1, testWorld, { weapon: null });
+    const p = sim.getState().player;
+    expect(p.hand).toBe("nahkampf");
+    expect(p.weapon).toBeNull();
+    expect(p.haende).toEqual([{ hand: "nahkampf", defId: "grabenspaten" }]);
+
+    const alle: string[] = [];
+    const schlagTicks: number[] = [];
+    for (let i = 0; i < 60; i += 1) {
+      sim.tick(command({ fire: true, reload: true }), DT);
+      const arten = sim.getState().ereignisse.map((x) => x.art);
+      alle.push(...arten);
+      if (arten.includes("schlag")) schlagTicks.push(i);
+    }
+    // Gehalten = Schlag, sobald der Spaten bereit ist (0,8 s = 48 Ticks).
+    expect(schlagTicks).toEqual([0, 48]);
+    expect(alle).not.toContain("schuss");
+    expect(alle).not.toContain("nachladen");
+    expect(alle).not.toContain("leer");
+    expect(sim.getState().player.weapon).toBeNull();
+    expect(sim.getState().player.hand).toBe("nahkampf");
+  });
+
+  it("nebenNachladeFaktor 0,6: P08 lädt in 0,96 s", () => {
+    const sim = createSim(1, testWorld, {
+      weapon: null,
+      nebenwaffe: pistoleP08,
+      nebenNachladeFaktor: 0.6,
+    });
+    sim.tick(command({ fire: true }), DT);
+    sim.tick(command(), DT);
+    sim.tick(command({ reload: true }), DT);
+    expect(sim.getState().player.weapon?.reloading).toBe(true);
+    // 0,96 s = 57,6 Ticks.
+    for (let i = 0; i < 57; i += 1) sim.tick(command(), DT);
+    expect(sim.getState().player.weapon?.reloading).toBe(true);
+    sim.tick(command(), DT);
+    expect(sim.getState().player.weapon).toMatchObject({
+      reloading: false,
+      imLauf: 8,
+      reserve: 40,
+    });
   });
 });
