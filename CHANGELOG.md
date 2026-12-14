@@ -6,6 +6,8 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-20** · #54 · **Cheat-Menü zum Testen.** Taste Ü: +500 Sold, alles
+  freischalten, Munition, unverwundbar, Etappe beenden. Fliegt in HL-19 raus.
 - **HL-12** · #47 · **Der Grabenkämpfer.** Pistole P08 (halbautomatisch,
   höchstens 3 Schuss/s) als Nebenwaffe, Grabendolch (schnell, 1,4 m),
   Nahkampfdrill; Waffenwechsel mit 1/2/3 und Mausrad, Ziehen bricht das

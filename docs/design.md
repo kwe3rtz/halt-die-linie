@@ -449,8 +449,8 @@ Die Sortierung wurde am 8. Dezember freigegeben. **[M]**
 - Konto-Dienst endgültig wählen (Supabase oder Alternative) mit Datenschutz und Impressum, vor dem ersten öffentlichen Link.
 - Schreibzugriff für Claude auf das Repo und `WORKFLOW.md` für den Cloud-Ablauf (Fahrplan Schritt 4).
 
-- **Größere Welt?** (Frage Maximilian, 14.12.2026): Statt eines Abschnitts eine größere Karte mit prozedural erzeugten Gräben und Gebieten, etwa Dörfer oder eine Stadt mit Händler, Gasthaus und Gebieten zum Plündern, durch die man weiter vorrückt. Vorschlag von Claude: Version 1 bleibt kompakt und wird fertig. Die größere Welt wird der Kern von Version 2, und das Vorrücken aus §5 ist schon ihr Gerüst. **[M]** offen
-
 ## 22. Später (Version 2 und danach)
+
+**Kern von Version 2: die größere Welt** **[M]** (Entscheidung 14.12.2026): Statt eines Abschnitts eine größere Karte mit prozedural erzeugten Gräben und Gebieten, durch die man weiter vorrückt, mit Dörfern oder einer Stadt, Händler, Gasthaus und Gebieten zum Plündern. Das Vorrücken aus §5 ist das Gerüst. Version 1 bleibt kompakt.
 
 Koop · weitere Abschnitte mit eigener Geometrie und Sprungpunkten · feindliche Soldaten · Gas-Tote, Gasgranate und Gasmaske · Grabenpanzer (Platz „Körper“) · Wandwaffen (Sturm-MP 18 u. a.) · Schrotflinte und Granaten als weitere Spielweisen · Skins als Rekord-Belohnung · begehbarer Unterstand · Bot-Simulation fürs Balancing · Konzept v0.3 als eigener Modus.
