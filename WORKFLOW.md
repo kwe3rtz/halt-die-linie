@@ -68,11 +68,15 @@ Issues mit `bereit`, `in-arbeit`, `frage`.
 2. **Rückmeldung einarbeiten.** Hat Maximilian in einem offenen Pull Request
    etwas bemängelt, wird das zuerst behoben. Spieltest-Rückmeldung geht vor
    neuem Code.
-3. **Angefangenes Paket fortsetzen** (`in-arbeit`).
+3. **Angefangenes Paket fortsetzen** (`in-arbeit`, nur die eigenen, also die
+   dem eigenen Konto zugewiesenen).
 4. **Fehler mit `bug` und `bereit`** vor neuen Paketen beheben (eigener
    Zweig `fix-<nr>-<kurzname>`, eigener Pull Request, gleicher Ablauf).
 5. **Nächstes Paket beginnen:** das niedrigste Issue mit `bereit`, dessen
-   „Abhängig von“-Pakete alle auf `main` gemergt sind.
+   „Abhängig von“-Pakete alle auf `main` gemergt sind und das **niemand
+   anderem zugewiesen** ist (siehe „Mitbauen“). Vor dem ersten Commit das
+   Issue dem eigenen GitHub-Konto zuweisen und kommentieren
+   („Übernommen von Claude für @konto, Lauf vom <Datum>“).
 6. Nichts davon möglich → nur `STATUS.md` aktualisieren und beenden. Das ist
    kein Fehler.
 
@@ -192,6 +196,31 @@ bleibt unter `https://kwe3rtz.github.io/halt-die-linie/`.
     Antwort teurer. `STATUS.md` trägt den Stand von Sitzung zu Sitzung.
   - **Nicht doppelt lesen:** Große Dateien nur ausschnittsweise lesen. Pläne
     knapp halten, mit Schnittstellen und Tests statt ausgeschriebenem Code.
+
+## Mitbauen (mehrere Claudes)
+
+Seit dem 14.12.2026 dürfen Freunde von Maximilian mit ihrem eigenen Claude
+mitbauen. Anleitung für Menschen: `MITBAUEN.md`. Für jede Claude-Sitzung gilt:
+
+- **Wer baut was, steht am Issue:** Das GitHub-Feld „Assignees“ ist die
+  Reservierung. Ein Issue, das einem anderen Konto zugewiesen ist, wird nicht
+  angefasst – weder gebaut noch fortgesetzt noch nachgebessert. Ohne Zuweisung
+  ist es frei. Wer anfängt, weist sich das Issue zu, bevor er baut (Schritt 5).
+- **Doppelt prüfen:** Direkt vor dem Zuweisen das Issue frisch von GitHub laden.
+  Ist es inzwischen vergeben, das nächste nehmen.
+- **Wer freigibt:** Einen Pull Request gibt frei, wer ihn testet: Maximilian
+  (`kwe3rtz`) oder der Mitbauer, dem das Issue zugewiesen ist. Freigabe wie
+  oben (Kommentar nach dem letzten Commit). Ein Einwand von `kwe3rtz` geht
+  immer vor.
+- **Grenze je Tester:** höchstens zwei offene Pull Requests mit `zum-testen`
+  je Tester.
+- **Was nur Maximilian entscheidet:** [M]-Regeln in `docs/design.md`, das Label
+  `bereit`, neue Pakete im Plan. Ideen des Mitbauers kommen als Issue mit dem
+  Label `idee`; Maximilian macht daraus ein Paket.
+- **`main`:** vor jedem Push auf `main` (`STATUS.md`, `CHANGELOG.md`) erst
+  `git pull --rebase`, weil mehrere Läufe schreiben.
+- **`STATUS.md`:** Unter „Jetzt“ steht bei „Läuft“ und „Wartet auf Test“, wer
+  dran ist (z. B. „HL-23 (#60) – Claude für @konto“).
 
 ## Für frische Sitzungen
 

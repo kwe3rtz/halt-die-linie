@@ -54,6 +54,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-14 | Chat: Mitbauen eingeführt (`MITBAUEN.md`, WORKFLOW.md „Mitbauen“: Zuweisung am Issue = Reservierung, Label `idee`) |
 | 2026-12-14 | Chat: HL-28 Magazine fallen lassen angelegt (#58, [M] in design.md §8); Kleiner Lauf Mi/Fr nur für S-Pakete (WORKFLOW.md) |
 | 2026-12-14 | Chat: Freigabe → #57 (HL-21) gemergt |
 | 2026-12-14 | Bau-Lauf (geplant): HL-21 gebaut (5er-Streifen, Rest geht beim Nachladen verloren, Reserve in Streifen/Magazinen, Rechenmodell mit 5 % Verlust), PR #57 zum Testen |
