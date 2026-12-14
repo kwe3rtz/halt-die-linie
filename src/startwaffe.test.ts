@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { standardWaffe, sturmMp18 } from "./data/waffen";
+import { standardWaffe, sturmMp18, tankgewehrM1918 } from "./data/waffen";
 import { startwaffe } from "./startwaffe";
 
 describe("startwaffe", () => {
@@ -26,5 +26,15 @@ describe("startwaffe", () => {
   it("ohne Langwaffe (null): ohne ?mp18 null, mit ?mp18 die Sturm-MP 18", () => {
     expect(startwaffe(new URLSearchParams(""), null)).toBeNull();
     expect(startwaffe(new URLSearchParams("?mp18"), null)).toBe(sturmMp18);
+  });
+
+  it("startwaffe mit tankgewehr ist das Tankgewehr M1918, ?mp18 geht vor", () => {
+    expect(startwaffe(new URLSearchParams("?tankgewehr"))).toBe(
+      tankgewehrM1918,
+    );
+    expect(startwaffe(new URLSearchParams("?tankgewehr"), null)).toBe(
+      tankgewehrM1918,
+    );
+    expect(startwaffe(new URLSearchParams("?mp18&tankgewehr"))).toBe(sturmMp18);
   });
 });

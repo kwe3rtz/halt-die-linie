@@ -11,6 +11,7 @@ import {
   pistoleP08,
   schusswaffen,
   sturmMp18,
+  tankgewehrM1918,
 } from "./waffen";
 
 /** Gehtempo, m/s (§7). */
@@ -95,6 +96,7 @@ export const PLATZ_IDS: Readonly<Record<Platz, readonly string[]>> = {
 export const FREI_DURCH: Readonly<Record<string, UpgradeId | null>> = {
   [langgewehrM98.id]: null,
   [sturmMp18.id]: null,
+  [tankgewehrM1918.id]: null,
   [grabenspaten.id]: null,
   [pistoleP08.id]: "pistole",
   [grabendolch.id]: "grabendolch",

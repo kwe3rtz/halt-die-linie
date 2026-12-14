@@ -110,10 +110,60 @@ export const sturmMp18: WeaponDef = {
 };
 
 /**
+ * Tankgewehr M1918 (HL-26): schwere Testwaffe, nur über `?tankgewehr` (wie die
+ * Sturm-MP 18 nicht in `PLATZ_DEFS`-Käufen; Kauf kommt später). Ein Schuss,
+ * einzeln laden, enorme Durchschlagskraft: durch zwei Rümpfe zum dritten Toten.
+ * Zahlen sind Platzhalter fürs Feel, kein Balancing.
+ */
+export const tankgewehrM1918: WeaponDef = {
+  id: "tankgewehr-m1918",
+  name: "Tankgewehr M1918",
+  category: "repetiergewehr",
+  feuerModus: "repetierer",
+  basisSchaden: 200,
+  durchschlag: 300,
+  kadenz: 8,
+  magazin: 1,
+  reserve: 20,
+  nachladeArt: "einzeln",
+  nachladeS: 2.5,
+  handling: {
+    reichweiteOptimal: 80,
+    reichweiteMax: 160,
+    streuung: 0.02,
+    rueckstoss: 2, // ALT/UNGENUTZT – maßgeblich ist gefuehl.rueckstoss
+  },
+  nation: "kaiserreich",
+  wandwaffe: false,
+  feelTags: [
+    "hoher-schaden",
+    "langsam",
+    "hoher-rueckstoss",
+    "lange-reichweite",
+  ],
+  // Deutlich härter als das M98: großer, langer Stoß, kräftiges Klettern.
+  gefuehl: {
+    rueckstoss: {
+      rad: 0.08,
+      dauerMs: 420,
+      seit: 0.6,
+      streuung: 0.25,
+      klettern: 0.02,
+      kletternAbklingMs: 700,
+    },
+  },
+  gewichtKg: 15.9,
+};
+
+/**
  * Die Langwaffen mit Id (`PLATZ_DEFS.langwaffe`). Neue Langwaffen hier
  * eintragen; die P08 steht in `alleSchusswaffen` (HL-12).
  */
-export const schusswaffen: readonly WeaponDef[] = [langgewehrM98, sturmMp18];
+export const schusswaffen: readonly WeaponDef[] = [
+  langgewehrM98,
+  sturmMp18,
+  tankgewehrM1918,
+];
 
 /**
  * Pistole P08 (design.md §8): Nebenwaffe, Kauf ab Pistole I (HL-10), im Spiel

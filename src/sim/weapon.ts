@@ -140,6 +140,12 @@ export interface FireResult {
   schuss: boolean;
   treffer?: WeaponHit;
   /**
+   * HL-26: alle Gegner-Treffer entlang des Strahls vor der Level-Geometrie,
+   * nach Entfernung sortiert (für die Durchschlagskette). `treffer` bleibt der
+   * nächste Treffer.
+   */
+  gegnerTreffer?: WeaponHit[];
+  /**
    * HL-03: echter Tastenwunsch auf leeres Magazin (nicht beim Nachladen) —
    * einmal je Tastendruck, die Vormerkung allein zählt nicht.
    */
@@ -211,11 +217,12 @@ export function fire(
 
   const maxD = def.handling.reichweiteMax;
   const levelHit = raycast(world, origin, richtung, maxD);
-  let bestDist = levelHit ? levelHit.distanz : maxD;
+  const bestDist = levelHit ? levelHit.distanz : maxD;
   let treffer: WeaponHit | undefined = levelHit
     ? { punkt: levelHit.punkt, distanz: levelHit.distanz }
     : undefined;
 
+  const gegnerTreffer: WeaponHit[] = [];
   for (const z of ziele) {
     const t = raycastCylinder(
       origin,
@@ -226,8 +233,7 @@ export function fire(
       bestDist,
     );
     if (t !== undefined && t < bestDist) {
-      bestDist = t;
-      treffer = {
+      gegnerTreffer.push({
         punkt: {
           x: origin.x + richtung.x * t,
           y: origin.y + richtung.y * t,
@@ -235,11 +241,20 @@ export function fire(
         },
         distanz: t,
         enemyId: z.id,
-      };
+      });
     }
   }
+  // Stabil nach Entfernung; der nächste Gegner ersetzt den Level-Treffer.
+  gegnerTreffer.sort((a, b) => a.distanz - b.distanz);
+  const naechster = gegnerTreffer[0];
+  if (naechster) {
+    treffer = naechster;
+  }
 
-  return treffer ? { schuss: true, treffer } : { schuss: true };
+  if (!treffer) return { schuss: true };
+  return gegnerTreffer.length > 0
+    ? { schuss: true, treffer, gegnerTreffer }
+    : { schuss: true, treffer };
 }
 
 /**

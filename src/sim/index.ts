@@ -25,7 +25,12 @@ import {
   waehleZiel,
   type NahkampfState,
 } from "./nahkampf";
-import { KOPFTREFFER_FAKTOR } from "../data/treffer";
+import type { Zone } from "../data/treffer";
+import {
+  durchschlagsKette,
+  seitlicherAbstand,
+  zoneDesTreffers,
+} from "./durchschlag";
 import {
   LAERM_NAHKAMPF_M,
   schrittLaerm,
@@ -37,7 +42,7 @@ import {
 import { waehleNische, type TruppZustand } from "./druck";
 import { naechsterKnoten as naechsterNavKnoten } from "./navgraph";
 import { SCHLEICH_TEMPO } from "../data/wahrnehmung";
-import { istKopftreffer, type SimEreignis } from "./ereignisse";
+import type { SimEreignis } from "./ereignisse";
 import type { NahkampfDef, WeaponDef } from "../data/schema";
 import {
   advanceWeapon,
@@ -1015,28 +1020,38 @@ export function createSim(
           richtung: { ...dir },
           nach: { ...nach },
         });
-        const treffer = shot.treffer;
-        const getroffen =
-          treffer?.enemyId !== undefined
-            ? enemies.find((e) => e.id === treffer.enemyId)
-            : undefined;
-        if (treffer && getroffen) {
-          // Kopftreffer (HL-03): obere `KOPF_ZONE_M` der Gegnerhöhe → ×2.
-          const kopf = istKopftreffer(
-            treffer.punkt.y,
-            getroffen.pos.y,
-            ENEMY_HEIGHT,
-          );
-          const schaden = kopf
-            ? weaponDef.basisSchaden * KOPFTREFFER_FAKTOR
-            : weaponDef.basisSchaden;
-          const toedlich = damageEnemy(getroffen, schaden, tickCount);
+        // HL-26: Durchschlagskette. Die Treffer (nach Entfernung sortiert, bis
+        // zur Level-Geometrie, Leichen sind kein Ziel) verbrauchen die
+        // Durchschlagskraft der Waffe zonenweise; der Schaden sinkt mit der
+        // Restkraft.
+        const kandidaten: { enemyId: number; punkt: Vec3; zone: Zone }[] = [];
+        for (const t of shot.gegnerTreffer ?? []) {
+          const g =
+            t.enemyId !== undefined
+              ? enemies.find((e) => e.id === t.enemyId)
+              : undefined;
+          if (!g) continue;
+          kandidaten.push({
+            enemyId: g.id,
+            punkt: t.punkt,
+            zone: zoneDesTreffers(
+              t.punkt.y,
+              g.pos.y,
+              seitlicherAbstand(eye, dir, g.pos),
+            ),
+          });
+        }
+        for (const k of durchschlagsKette(weaponDef, kandidaten)) {
+          const getroffen = enemies.find((e) => e.id === k.enemyId);
+          if (!getroffen) continue;
+          const kopf = k.zone === "kopf";
+          const toedlich = damageEnemy(getroffen, k.schaden, tickCount);
           neu({
             art: "treffer",
             gegnerId: getroffen.id,
             kopf,
-            pos: { ...treffer.punkt },
-            schaden,
+            pos: { ...k.punkt },
+            schaden: k.schaden,
           });
           if (toedlich) {
             schreibeKillGut(einsatzState, kopf ? "kopf" : "koerper");

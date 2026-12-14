@@ -12,6 +12,7 @@ import {
   pistoleP08,
   sturmMp18,
   standardWaffe,
+  tankgewehrM1918,
 } from "../data/waffen";
 import {
   FORMAT_VERSION,
@@ -394,7 +395,11 @@ describe("fortschritt — langwaffeDef", () => {
     for (const platz of Object.keys(PLATZ_DEFS) as Platz[]) {
       expect(PLATZ_IDS[platz]).toEqual(PLATZ_DEFS[platz].map((d) => d.id));
     }
-    expect(PLATZ_DEFS.langwaffe).toEqual([langgewehrM98, sturmMp18]);
+    expect(PLATZ_DEFS.langwaffe).toEqual([
+      langgewehrM98,
+      sturmMp18,
+      tankgewehrM1918,
+    ]);
     expect(PLATZ_DEFS.nebenwaffe).toEqual([pistoleP08]);
     expect(PLATZ_DEFS.nahkampf).toEqual([grabenspaten, grabendolch]);
     expect(PLATZ_DEFS.kopf).toEqual([stahlhelm]);
