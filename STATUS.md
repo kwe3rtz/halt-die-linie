@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 14. Dezember 2026 · HL-21 (#57) auf `main`.
+**Stand:** 14. Dezember 2026 · HL-21 (#57) auf `main`, HL-22 (#59) zum Testen.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -11,10 +11,10 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** –
-- **Wartet auf Test durch Maximilian:** –
+- **Wartet auf Test durch Maximilian:** HL-22 Nahkampf zahlt besser (#59) – https://kwe3rtz.github.io/halt-die-linie/pr-59/
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen` auf GitHub löschen (Seite „Branches“).
 - **Offene Fragen an Maximilian:** offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
-- **Als Nächstes:** HL-22 Nahkampf zahlt besser, HL-23 Pistole und Dolch zugleich, HL-24 Waffen bekommen Gestalt; HL-25 Die Toten jagen nach dem Gespräch. HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
+- **Als Nächstes:** HL-23 Pistole und Dolch zugleich, HL-24 Waffen bekommen Gestalt; HL-25 Die Toten jagen nach dem Gespräch. HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -49,7 +49,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-18 | Konto | offen |
 | HL-20 | Cheat-Menü zum Testen (Wunsch 14.12., fliegt in HL-19 raus) | auf `main` (#54) |
 | HL-21 | Hardcore-Nachladen (Wunsch 14.12.) | auf `main` (#57) |
-| HL-22 | Nahkampf zahlt besser (Wunsch 14.12.) | offen (#50) |
+| HL-22 | Nahkampf zahlt besser (Wunsch 14.12.) | zum Testen (#59) |
 | HL-23 | Pistole und Dolch zugleich (Wunsch 14.12.) | offen (#51) |
 | HL-24 | Waffen bekommen Gestalt (Wunsch 14.12.) | offen (#52) |
 | HL-25 | Die Toten jagen – Zombie-KI (Wunsch 14.12.) | offen, Konzept in design.md §6 (#53) |
@@ -63,6 +63,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-14 | Chat: HL-22 gebaut (Kill-Sold Schuss 1, Kopf 2, Nahkampf 3; Modell 20 %/10 %), PR #59 zum Testen |
 | 2026-12-14 | Chat: S4MW als Mitbauer; Arbeitsteilung Gegner (S4MW) / Waffen (kwe3rtz), Issues zugewiesen |
 | 2026-12-14 | Chat: Mitbauen eingeführt (`MITBAUEN.md`, WORKFLOW.md „Mitbauen“: Zuweisung am Issue = Reservierung, Label `idee`) |
 | 2026-12-14 | Chat: HL-28 Magazine fallen lassen angelegt (#58, [M] in design.md §8); Kleiner Lauf Mi/Fr nur für S-Pakete (WORKFLOW.md) |
