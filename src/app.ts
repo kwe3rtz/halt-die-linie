@@ -22,7 +22,7 @@ import {
 import { createLokalerSpeicher } from "./platform/spielstand";
 import { starteSpielablauf } from "./spielablauf";
 import { allesFreigeschaltet, mitCheatSold } from "./cheats";
-import { createCheatPanel, type CheatPanel } from "./ui/cheats";
+import { createCheatPanel, istCheatTaste, type CheatPanel } from "./ui/cheats";
 import { createDebugOverlay } from "./ui/debug";
 import { createHud, haendeZeile } from "./ui/hud";
 import { createMenue } from "./ui/einstellungen";
@@ -243,7 +243,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     zeigeHud(state, []);
   }
 
-  // HL-20: Cheat-Menü mit F9 (nur zum Testen). Sold und Freischalten wirken nur
+  // HL-20: Cheat-Menü mit der Taste Ü (nur zum Testen). Sold und Freischalten wirken nur
   // im Unterstand (`ablauf.cheat`), danach neu zeichnen.
   cheats = createCheatPanel(
     document.body,
@@ -272,9 +272,9 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     }),
     () => document.pointerLockElement === el,
   );
-  // F9 im Einsatz: Maus frei, das Pause-Menü folgt wie bei Esc.
+  // Ü im Einsatz: Maus frei, das Pause-Menü folgt wie bei Esc.
   const onCheatTaste = (e: KeyboardEvent): void => {
-    if (e.code === "F9" && ablauf.ort() === "einsatz") {
+    if (istCheatTaste(e) && ablauf.ort() === "einsatz") {
       document.exitPointerLock();
     }
   };

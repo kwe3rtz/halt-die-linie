@@ -1,12 +1,34 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createCheatPanel, type CheatAktionen, type CheatOrt } from "./cheats";
+import {
+  createCheatPanel,
+  istCheatTaste,
+  type CheatAktionen,
+  type CheatOrt,
+} from "./cheats";
 
-function f9(): KeyboardEvent {
-  const e = new KeyboardEvent("keydown", { code: "F9", cancelable: true });
+function cheatTaste(): KeyboardEvent {
+  // Cheat-Taste Ü (deutsche Belegung).
+  const e = new KeyboardEvent("keydown", {
+    key: "ü",
+    code: "BracketLeft",
+    cancelable: true,
+  });
   window.dispatchEvent(e);
   return e;
 }
+
+describe("Cheat-Taste", () => {
+  it("Ü auf deutscher Belegung, BracketLeft anderswo, F9 nicht mehr", () => {
+    const k = (init: KeyboardEventInit): boolean =>
+      istCheatTaste(new KeyboardEvent("keydown", init));
+    expect(k({ key: "ü", code: "BracketLeft" })).toBe(true);
+    expect(k({ key: "Ü", code: "BracketLeft" })).toBe(true);
+    expect(k({ key: "[", code: "BracketLeft" })).toBe(true);
+    expect(k({ key: "F9", code: "F9" })).toBe(false);
+    expect(k({ key: "u", code: "KeyU" })).toBe(false);
+  });
+});
 
 describe("Cheat-Panel", () => {
   let root: HTMLElement;
@@ -39,12 +61,12 @@ describe("Cheat-Panel", () => {
     return b;
   };
 
-  it("F9 schaltet um und ruft preventDefault", () => {
+  it("Ü schaltet um und ruft preventDefault", () => {
     const p = createCheatPanel(root, a, () => ort);
     expect(p.offen()).toBe(false);
-    expect(f9().defaultPrevented).toBe(true);
+    expect(cheatTaste().defaultPrevented).toBe(true);
     expect(p.offen()).toBe(true);
-    f9();
+    cheatTaste();
     expect(p.offen()).toBe(false);
     p.dispose();
   });
@@ -102,10 +124,10 @@ describe("Cheat-Panel", () => {
     p.dispose();
   });
 
-  it("nach dispose reagiert F9 nicht mehr", () => {
+  it("nach dispose reagiert Ü nicht mehr", () => {
     const p = createCheatPanel(root, a, () => ort);
     p.dispose();
-    f9();
+    cheatTaste();
     expect(p.offen()).toBe(false);
     expect(root.textContent).toBe("");
   });

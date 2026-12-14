@@ -1,5 +1,5 @@
 // HL-20: Cheat-Panel nur zum Testen (fliegt in HL-19 wieder raus). Reines DOM
-// + CSS, Stil wie das Debug-Overlay, aber klickbar. F9 schaltet es um.
+// + CSS, Stil wie das Debug-Overlay, aber klickbar. Die Taste Ü schaltet es um.
 import type { EinsatzPhase } from "../sim/einsatz";
 
 export interface CheatOrt {
@@ -72,11 +72,19 @@ function ensureStyle(doc: Document): void {
   doc.head.appendChild(style);
 }
 
+/**
+ * Die Cheat-Taste: Ü (deutsche Belegung, auch am Mac). Auf anderen Belegungen
+ * liegt an derselben Stelle `BracketLeft`.
+ */
+export function istCheatTaste(event: KeyboardEvent): boolean {
+  return event.key.toLowerCase() === "ü" || event.code === "BracketLeft";
+}
+
 export function createCheatPanel(
   root: HTMLElement,
   a: CheatAktionen,
   ort: () => CheatOrt,
-  /** Ist die Maus gefangen, öffnet F9 immer (Pause-Menü folgt), statt umzuschalten. */
+  /** Ist die Maus gefangen, öffnet Ü immer (Pause-Menü folgt), statt umzuschalten. */
   sollOeffnen: () => boolean = () => false,
 ): CheatPanel {
   const doc = root.ownerDocument;
@@ -148,7 +156,7 @@ export function createCheatPanel(
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.code === "F9") {
+    if (istCheatTaste(event)) {
       event.preventDefault();
       if (event.repeat) {
         return;
