@@ -64,6 +64,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-14 | Bau-Lauf S4MW (geplant): nichts gebaut – HL-27b (#62) hängt an HL-26 (#63, wartet auf Test durch Maximilian), kein eigener PR offen, keine Fehler |
 | 2026-12-14 | Chat S4MW: Freigabe („Passt Chef“) → #64 (HL-27a) gemergt, Issue #61 geschlossen; Zweig `claude/cool-dirac-ruaq2w` muss von Hand gelöscht werden |
 | 2026-12-14 | Bau-Lauf S4MW (geplant): HL-27a gebaut (Aggression 0,7–1,4 für Gedächtnis und Jagdtempo, Sinne 0,8–1,25, 8 % feine Nase mit 30 m; eigener Zufallsstrom), PR #64 zum Testen; Zweig `claude/cool-dirac-ruaq2w` |
 | 2026-12-14 | Chat: HL-26 gebaut (Trefferzonen, Durchschlag, höchstens 2 bzw. 3 Tote je Schuss, Tankgewehr über `?tankgewehr`), PR #63 zum Testen; HL-27 geteilt in HL-27a (#61) und HL-27b (#62), beide S4MW; Ideen von Mitbauern erst nach Bewertung durch Maximilian |
