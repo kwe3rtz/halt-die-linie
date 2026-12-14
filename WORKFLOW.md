@@ -169,6 +169,22 @@ bleibt unter `https://kwe3rtz.github.io/halt-die-linie/`.
   nur Maximilian.
 - **Kontingent:** Ein Lauf hört auf, bevor er ausfranst. Lieber ein sauberer
   Zwischenstand mit Checkliste im PR als ein halbes Paket ohne Notiz.
+- **Sparsam arbeiten** (Wunsch von Maximilian, 14.12.2026):
+  - **Umsetzer:** günstiges Modell (Sonnet). Steht der vollständige Code im
+    Plan, das günstigste.
+  - **Reviews:** Für Pakete der Größe S gibt es nur eine Gesamtprüfung am Ende,
+    auf Sonnet. Für M und L prüft je Aufgabe Sonnet, die Gesamtprüfung macht
+    Opus. Danach höchstens eine Nachbesserungswelle.
+  - **Kleine Pakete bündeln:** Zwei S-Pakete, die dieselben Dateien berühren,
+    dürfen in einen gemeinsamen Pull Request („Closes #a, closes #b“).
+  - **Keine PR-Abos:** Die Sitzung abonniert keine GitHub-Ereignisse. CI wird
+    einmal vor dem Abschlussbericht geprüft. Jede Benachrichtigung kostet
+    einen ganzen Durchgang.
+  - **Frische Sitzungen:** Pro Paket bzw. Bündel eine neue Sitzung, sei es ein
+    Chat mit „weiter“ oder ein geplanter Lauf. Lange Chats werden mit jeder
+    Antwort teurer. `STATUS.md` trägt den Stand von Sitzung zu Sitzung.
+  - **Nicht doppelt lesen:** Große Dateien nur ausschnittsweise lesen. Pläne
+    knapp halten, mit Schnittstellen und Tests statt ausgeschriebenem Code.
 
 ## Für frische Sitzungen
 
