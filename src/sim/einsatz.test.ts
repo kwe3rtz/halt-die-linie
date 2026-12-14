@@ -85,7 +85,7 @@ describe("einsatz — etappe / stopp / uebergang / gefallen (HL-08)", () => {
       expect(e.phase).toBe("etappe");
     }
     for (let i = 0; i < 10; i++) {
-      schreibeKillGut(e, false);
+      schreibeKillGut(e, "koerper");
     }
     halte(e);
     expect(e.phase).toBe("stopp");
@@ -95,7 +95,7 @@ describe("einsatz — etappe / stopp / uebergang / gefallen (HL-08)", () => {
 
     const e4 = createEinsatzState(4);
     for (let i = 0; i < 10; i++) {
-      schreibeKillGut(e4, false);
+      schreibeKillGut(e4, "koerper");
     }
     halte(e4);
     expect(e4.einsatzSold).toBe(10 + 78);
@@ -108,7 +108,7 @@ describe("einsatz — etappe / stopp / uebergang / gefallen (HL-08)", () => {
 
   it("Tod geht vor: Tod und Bruch im selben Tick → gefallen, kein Grundsold", () => {
     const e = createEinsatzState(2);
-    schreibeKillGut(e, true);
+    schreibeKillGut(e, "kopf");
     updateEinsatz(e, ctx({ wavePhase: "gebrochen", spielerTot: true }));
     expect(e.phase).toBe("gefallen");
     expect(e.einsatzSold).toBe(2);
@@ -154,7 +154,7 @@ describe("einsatz — etappe / stopp / uebergang / gefallen (HL-08)", () => {
     const anzahlen = new Set<number>();
     for (let seed = 1; seed <= 200; seed++) {
       const e = createEinsatzState(2);
-      schreibeKillGut(e, false);
+      schreibeKillGut(e, "koerper");
       halte(e);
       e.atempause = { vorher: 64, nachher: 94 };
       vorruecken(e, createRng(seed));
@@ -199,24 +199,31 @@ describe("einsatz — etappe / stopp / uebergang / gefallen (HL-08)", () => {
     expect(gerufen).toBe(0);
   });
 
+  it("Nahkampf-Kill schreibt 3 gut (HL-22)", () => {
+    const e = createEinsatzState();
+    schreibeKillGut(e, "nahkampf");
+    expect(e.einsatzSold).toBe(3);
+    expect(e.etappenSold).toBe(3);
+  });
+
   it("kill-Sold zählt in etappe und uebergang, nicht in stopp/gefallen", () => {
     const e = createEinsatzState();
-    schreibeKillGut(e, false);
-    schreibeKillGut(e, true);
+    schreibeKillGut(e, "koerper");
+    schreibeKillGut(e, "kopf");
     expect(e.einsatzSold).toBe(3);
     expect(e.etappenSold).toBe(3);
     halte(e); // +40
-    schreibeKillGut(e, true);
+    schreibeKillGut(e, "kopf");
     expect(e.einsatzSold).toBe(43);
     expect(e.etappenSold).toBe(43);
     vorruecken(e, createRng(7));
-    schreibeKillGut(e, true);
+    schreibeKillGut(e, "kopf");
     expect(e.einsatzSold).toBe(45);
     // Kills im Übergang zählen zur folgenden Etappe.
     expect(e.etappenSold).toBe(2);
     updateEinsatz(e, ctx({ spielerTot: true }));
     expect(e.phase).toBe("gefallen");
-    schreibeKillGut(e, false);
+    schreibeKillGut(e, "koerper");
     expect(e.einsatzSold).toBe(45);
     expect(e.etappenSold).toBe(2);
   });
@@ -254,7 +261,7 @@ describe("einsatz — etappe / stopp / uebergang / gefallen (HL-08)", () => {
     const e = createEinsatzState();
     expect(() => heimkehren(e)).toThrow();
     for (let i = 0; i < 7; i++) {
-      schreibeKillGut(e, false);
+      schreibeKillGut(e, "koerper");
     }
     halte(e);
     expect(heimkehren(e)).toEqual({ etappe: 1, einsatzSold: 47, gehalten: 1 });

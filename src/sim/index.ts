@@ -963,7 +963,7 @@ export function createSim(
             schaden,
           });
           if (toedlich) {
-            schreibeKillGut(einsatzState, kopf);
+            schreibeKillGut(einsatzState, kopf ? "kopf" : "koerper");
             neu({
               art: "kill",
               gegnerId: getroffen.id,
@@ -1027,8 +1027,8 @@ export function createSim(
           schaden,
         });
         if (toedlich) {
-          // Nahkampf-Kill: Sold wie Kopftreffer (design.md §16.1).
-          schreibeKillGut(einsatzState, true);
+          // Nahkampf-Kill zahlt am besten (design.md §16.1, HL-22).
+          schreibeKillGut(einsatzState, "nahkampf");
           neu({
             art: "kill",
             gegnerId: getroffen.id,
