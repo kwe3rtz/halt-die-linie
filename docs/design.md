@@ -165,7 +165,7 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 - Werte des M98 wie in `data/waffen.ts`. Andere Zahlen sind Startwerte. **[C]**
 - Die Sturm-MP 18 bleibt als Testwaffe nur im Debug-Pfad. Als Wandwaffe kommt sie in Version 2. **[C]**
 - Nahkampf ist immer dabei. Ist kein Nahkampf-Platz belegt, gilt der Spaten. **[C]**
-- **Hardcore-Nachladen** **[M]** (Gespräch 14.12.2026): Das M98 lädt mit **5er-Ladestreifen**. Wer nachlädt, solange noch Patronen im Gewehr sind, verliert sie (sie müssen erst heraus). Pistole und MP: Das alte Magazin fällt weg, samt den Patronen darin. Die Reserve zählt in Ladestreifen bzw. Magazinen. **[C]** Einzelheiten (Anzeige, Dauer) legt das Paket fest.
+- **Hardcore-Nachladen** **[M]** (Gespräch 14.12.2026): Das M98 lädt mit **5er-Ladestreifen**. Wer nachlädt, solange noch Patronen im Gewehr sind, verliert sie (sie müssen erst heraus). Pistole und MP: Das alte Magazin fällt weg, samt den Patronen darin. Die Reserve zählt in Ladestreifen bzw. Magazinen. **[C]** Der Verlust fällt am Ende des Nachlade-Blocks an (Patronen heraus, Streifen bzw. Magazin hinein); wer vorher abbricht (Sprint, Klick), verliert nichts. Dauer unverändert (M98-Streifen 1,6 s, P08-Magazin 1,6 s, MP 2,2 s). Die Anzeige zeigt Streifen bzw. Magazine („5 / 9 Streifen“, „8 / 6 Magazine“). Das Rechenmodell nimmt an, dass der Durchschnittsspieler mit 5 % Rest im Magazin nachlädt und ihn verliert.
 - **Durchschlag** **[M]** (Gespräch 14.12.2026): Ein Geschoss kann durch einen Toten hindurch den nächsten treffen. Wie weit, hängt von der Waffe ab. Das M98 schießt durch einen Kopf und trifft den Toten dahinter. Die P08 kommt höchstens durch einen Arm. Ein schweres, langsames **Tankgewehr** trifft auch 2 bis 3 Tote hintereinander. Dazu kommen Trefferzonen (Kopf, Rumpf, Arme, Beine) mit eigener Dicke, und Panzerung bremst. **[C]** Das Modell ist eine Durchschlagskraft je Waffe, die jede durchschlagene Zone verbraucht. Der Schaden nimmt mit der Restkraft ab.
 - **Pistole und Dolch zugleich** **[M]** (Gespräch 14.12.2026): Mit P08 im Nebenwaffen-Platz und Dolch im Nahkampf-Platz nimmt Taste 2 beides: Pistole rechts, Dolch links, beide im Bild. Linksklick schießt, Rechtsklick sticht sofort ohne Ziehen, auch im Sprint.
 - **Regeln** **[M]** (Spieltest 10.12.2026): Während des Nachladens kann man nicht schlagen. Sprinten (Sprinttaste und Bewegung) bricht das Nachladen ab, bereits geladene Patronen bleiben; im Sprint beginnt kein Nachladen. Spatenreichweite 1,8 → 2,2 m.
@@ -346,16 +346,16 @@ Annahmen für einen Durchschnittsspieler (Können 1,0): Trefferquote M98 70 % mi
 
 | Etappe | Gegner | HP-Faktor | Sold | Start: L/D | Dauer Start | Vollausbau: L/D | Dauer voll |
 | ------ | ------ | --------- | ---- | ---------- | ----------- | --------------- | ---------- |
-| 1      | 24     | 1,0       | 77   | 1,68       | 2:26        | 7,5             | 2:15       |
-| 2      | 30     | 1,2       | 96   | 1,58       | 2:31        | 6,0             | 2:30       |
-| 3      | 36     | 1,4       | 118  | 1,31       | 2:46        | 3,7             | 2:45       |
-| 4      | 42     | 1,6       | 143  | 0,85       | 3:37        | 2,9             | 3:00       |
-| 5      | 48     | 1,8       | 173  | 0,62       | –           | 2,5             | 3:15       |
+| 1      | 24     | 1,0       | 77   | 1,67       | 2:27        | 7,4             | 2:15       |
+| 2      | 30     | 1,2       | 96   | 1,56       | 2:32        | 5,9             | 2:30       |
+| 3      | 36     | 1,4       | 118  | 1,30       | 2:47        | 3,6             | 2:45       |
+| 4      | 42     | 1,6       | 143  | 0,84       | 3:37        | 2,9             | 3:00       |
+| 5      | 48     | 1,8       | 173  | 0,61       | –           | 2,5             | 3:15       |
 | 6      | 54     | 2,0       | 209  | –          | –           | 2,1             | 3:30       |
 | 7      | 60     | 2,2       | 251  | –          | –           | 1,6             | 3:45       |
 | 8      | 66     | 2,4       | 302  | –          | –           | 1,4             | 4:00       |
-| 9      | 72     | 2,6       | 364  | –          | –           | 1,07            | 4:31       |
-| 10     | 78     | 2,8       | 440  | –          | –           | 0,97            | 4:51       |
+| 9      | 72     | 2,6       | 364  | –          | –           | 1,06            | 4:32       |
+| 10     | 78     | 2,8       | 440  | –          | –           | 0,96            | 4:51       |
 
 - **Start** (M98 und Spaten) hält Etappe 1 bis 3. Der Repetierer bleibt zäh, so wie gewollt. **[M]**
 - **Vollausbau** hält etwa Etappe 8 bis 9, das ist der erwartbare Rekord in Version 1.
@@ -371,7 +371,7 @@ Annahmen für einen Durchschnittsspieler (Können 1,0): Trefferquote M98 70 % mi
 
 | Können          | Etappen bis alles gekauft | Spielzeit   | Einsätze | Rekord |
 | --------------- | ------------------------- | ----------- | -------- | ------ |
-| 0,8 (schwächer) | 24                        | ~74 min     | 5        | 7      |
+| 0,8 (schwächer) | 23                        | ~70 min     | 5        | 7      |
 | **1,0**         | **21**                    | **~63 min** | **4**    | **8**  |
 | 1,2 (stärker)   | 17                        | ~51 min     | 3        | 8      |
 

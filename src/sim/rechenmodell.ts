@@ -12,6 +12,7 @@ import {
   LICHT_BONUS,
   MAX_EINSAETZE,
   MODELL_SCHUSS,
+  NACHLADE_VERLUST_ANTEIL,
   NAHKAMPF_RISIKO,
   NAHKAMPF_TREFFER,
   REFERENZ_REIHENFOLGE,
@@ -117,6 +118,20 @@ function modellSchuss(id: string): ModellSchuss {
   return MODELL_SCHUSS[id] ?? (MODELL_SCHUSS[langgewehrM98.id] as ModellSchuss);
 }
 
+/**
+ * Schuss/s inkl. Nachladen. Je Zyklus gehen `verlustAnteil` des Magazins
+ * beim Nachladen verloren (Hardcore-Nachladen, HL-21).
+ */
+export function schussProS(
+  def: { magazin: number; kadenz: number },
+  nachladeS: number,
+  verlustAnteil: number,
+): number {
+  const schussJeZyklus = def.magazin * (1 - verlustAnteil);
+  const zyklus = schussJeZyklus / (def.kadenz / 60) + nachladeS;
+  return schussJeZyklus / zyklus;
+}
+
 /** Kills/s einer Schusswaffe gegen die Mischung (Schuss/s inkl. Nachladen). */
 function killsProSSchuss(
   w: SchussWerte,
@@ -124,12 +139,11 @@ function killsProSSchuss(
 ): number {
   const { def } = w;
   const m = modellSchuss(def.id);
-  const zyklus = def.magazin / (def.kadenz / 60) + w.nachladeS;
-  const schussProS = def.magazin / zyklus;
+  const schussRate = schussProS(def, w.nachladeS, NACHLADE_VERLUST_ANTEIL);
   return mix.reduce(
     (s, g) =>
       s +
-      (g.anteil * schussProS * m.treffer) /
+      (g.anteil * schussRate * m.treffer) /
         trefferBisKill(g.hp, def.basisSchaden, m.kopf, KOPFTREFFER_FAKTOR),
     0,
   );

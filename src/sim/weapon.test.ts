@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import { createCollisionWorld, type CollisionWorld } from "./collision";
 import {
   advanceWeapon,
+  brichNachladenAb,
   createWeaponState,
   fire,
   nachladeBlockS,
   nachladeVollS,
+  packungGroesse,
   reload,
+  reserveEinheit,
+  reservePackungen,
   type FireButtons,
 } from "./weapon";
 import type { WeaponDef } from "../data/schema";
@@ -110,9 +114,9 @@ describe("weapon — feuern & cooldown", () => {
     advanceWeapon(state, sturmMp18, 60 / 450);
     expect(shoot(state, sturmMp18, HOLD).schuss).toBe(true);
     expect(state.imLauf).toBe(18);
-    // Magazin-Nachladen: Restmunition verfällt, ein Block bis voll.
+    // Magazin-Nachladen (HL-21): Restmunition verfällt erst am Blockende.
     reload(state, sturmMp18);
-    expect(state.imLauf).toBe(0);
+    expect(state.imLauf).toBe(18);
     advanceWeapon(state, sturmMp18, 2.2);
     expect(state.imLauf).toBe(20);
     expect(state.reserve).toBe(100);
@@ -164,20 +168,21 @@ describe("weapon — nachladen", () => {
     expect(state.reloading).toBe(false);
     expect(state.imLauf).toBe(5);
 
-    // Erneut nachladen bis voll.
+    // HL-21: Erneutes Nachladen wirft die 5 im Gewehr am Ende des ersten
+    // Streifens weg; der zweite Streifen (Magazin 10) füllt wieder auf.
     reload(state, def);
     advanceUntilDone(state, def);
     expect(state.imLauf).toBe(10);
-    expect(state.reserve).toBe(10);
+    expect(state.reserve).toBe(5);
   });
 
-  it("magazin: ein Block, Restmunition im alten Magazin verfällt", () => {
+  it("magazin (HL-21): ein Block, Restmunition im alten Magazin verfällt am Blockende", () => {
     const def = makeDef({ nachladeArt: "magazin", magazin: 8, reserve: 20 });
     const state = createWeaponState(def);
     state.imLauf = 3;
 
     reload(state, def);
-    expect(state.imLauf).toBe(0); // Rest verfällt sofort
+    expect(state.imLauf).toBe(3); // Rest bleibt bis zum Blockende
 
     advanceWeapon(state, def, 2.2);
     expect(state.imLauf).toBe(8);
@@ -367,7 +372,7 @@ describe("weapon — leer und nachladen-rückgabe (HL-03)", () => {
     const state = createWeaponState(sturmMp18);
     state.imLauf = 3;
     expect(reload(state, sturmMp18)).toBe(true);
-    expect(state.imLauf).toBe(0);
+    expect(state.imLauf).toBe(3); // HL-21: Verlust erst am Blockende
     expect(shoot(state, sturmMp18, PRESS).leer).toBeUndefined();
   });
 
@@ -482,5 +487,140 @@ describe("weapon — Pistole P08 (HL-12)", () => {
     expect(state.reloading).toBe(false);
     expect(state.imLauf).toBe(8);
     expect(state.reserve).toBe(40);
+  });
+});
+
+describe("Hardcore-Nachladen (HL-21)", () => {
+  function bisFertig(
+    state: ReturnType<typeof createWeaponState>,
+    def: WeaponDef,
+  ): void {
+    for (let i = 0; i < 20000 && state.reloading; i += 1) {
+      advanceWeapon(state, def, DT);
+    }
+  }
+
+  it("M98 mit 1 Patrone: nach 1,6 s 5 im Gewehr, Reserve 45→40, 1 Patrone verloren", () => {
+    const state = createWeaponState(langgewehrM98);
+    state.imLauf = 1;
+    state.reserve = 45;
+    expect(reload(state, langgewehrM98)).toBe(true);
+    bisFertig(state, langgewehrM98);
+    expect(state.imLauf).toBe(5);
+    expect(state.reserve).toBe(40);
+    expect(reservePackungen(state, langgewehrM98)).toBe(8);
+  });
+
+  it("P08 mit 3 Schuss: volles Magazin, 3 weg, Reserve −1 Magazin", () => {
+    const state = createWeaponState(pistoleP08);
+    state.imLauf = 3;
+    state.reserve = 48;
+    reload(state, pistoleP08);
+    bisFertig(state, pistoleP08);
+    expect(state.imLauf).toBe(8);
+    expect(state.reserve).toBe(40);
+    expect(reservePackungen(state, pistoleP08)).toBe(5);
+  });
+
+  it("Abbruch vor Blockende verliert nichts (M98)", () => {
+    const state = createWeaponState(langgewehrM98);
+    state.imLauf = 2;
+    state.reserve = 45;
+    reload(state, langgewehrM98);
+    advanceWeapon(state, langgewehrM98, 1.0);
+    brichNachladenAb(state);
+    expect(state.imLauf).toBe(2);
+    expect(state.reserve).toBe(45);
+    expect(state.verwerfen).toBe(false);
+  });
+
+  it("Abbruch vor Blockende verliert nichts (P08)", () => {
+    const state = createWeaponState(pistoleP08);
+    state.imLauf = 3;
+    reload(state, pistoleP08);
+    advanceWeapon(state, pistoleP08, 1.0);
+    brichNachladenAb(state);
+    expect(state.imLauf).toBe(3);
+    expect(state.reserve).toBe(48);
+  });
+
+  it("Klick bricht M98-Nachladen ab, Rest bleibt", () => {
+    const state = createWeaponState(langgewehrM98);
+    state.imLauf = 2;
+    reload(state, langgewehrM98);
+    advanceWeapon(state, langgewehrM98, 0.5);
+    shoot(state, langgewehrM98, PRESS);
+    expect(state.reloading).toBe(false);
+    expect(state.verwerfen).toBe(false);
+    expect(state.imLauf).toBe(2);
+    expect(state.reserve).toBe(langgewehrM98.reserve);
+    // Ein späteres Nachladen verwirft wieder erst am Ende.
+    reload(state, langgewehrM98);
+    advanceWeapon(state, langgewehrM98, 1.5);
+    expect(state.imLauf).toBe(2);
+    advanceWeapon(state, langgewehrM98, 0.2);
+    expect(state.imLauf).toBe(5);
+    expect(state.reserve).toBe(langgewehrM98.reserve - 5);
+  });
+
+  it("P08-Magazinwechsel ist per Klick nicht unterbrechbar", () => {
+    const state = createWeaponState(pistoleP08);
+    state.imLauf = 3;
+    reload(state, pistoleP08);
+    shoot(state, pistoleP08, PRESS);
+    expect(state.reloading).toBe(true);
+  });
+
+  it("voll oder ohne Reserve startet kein Nachladen", () => {
+    const voll = createWeaponState(langgewehrM98);
+    expect(reload(voll, langgewehrM98)).toBe(false);
+    expect(voll.verwerfen).toBe(false);
+    expect(voll.imLauf).toBe(langgewehrM98.magazin);
+
+    const leer = createWeaponState(langgewehrM98);
+    leer.imLauf = 2;
+    leer.reserve = 0;
+    expect(reload(leer, langgewehrM98)).toBe(false);
+    expect(leer.imLauf).toBe(2);
+    expect(leer.reloading).toBe(false);
+  });
+
+  it("Reserve unter einer Packung lädt den Rest", () => {
+    const state = createWeaponState(langgewehrM98);
+    state.imLauf = 0;
+    state.reserve = 3;
+    reload(state, langgewehrM98);
+    bisFertig(state, langgewehrM98);
+    expect(state.imLauf).toBe(3);
+    expect(state.reserve).toBe(0);
+  });
+
+  it("Depot-Auffüllen während des Nachladens: der Block nimmt eine volle Packung", () => {
+    const state = createWeaponState(langgewehrM98);
+    state.imLauf = 1;
+    state.reserve = 3;
+    reload(state, langgewehrM98);
+    state.reserve = 45;
+    bisFertig(state, langgewehrM98);
+    expect(state.imLauf).toBe(5);
+    expect(state.reserve).toBe(40);
+  });
+
+  it("packungGroesse/reserveEinheit: M98 5/streifen, P08 8/magazin, MP18 20/magazin", () => {
+    expect(packungGroesse(langgewehrM98)).toBe(5);
+    expect(reserveEinheit(langgewehrM98)).toBe("streifen");
+    expect(packungGroesse(pistoleP08)).toBe(8);
+    expect(reserveEinheit(pistoleP08)).toBe("magazin");
+    expect(packungGroesse(sturmMp18)).toBe(20);
+    expect(reserveEinheit(sturmMp18)).toBe("magazin");
+    const einzeln = makeDef({ nachladeArt: "einzeln" });
+    expect(packungGroesse(einzeln)).toBe(1);
+    expect(reserveEinheit(einzeln)).toBe("schuss");
+  });
+
+  it("reservePackungen rundet auf", () => {
+    const state = createWeaponState(langgewehrM98);
+    state.reserve = 11;
+    expect(reservePackungen(state, langgewehrM98)).toBe(3);
   });
 });

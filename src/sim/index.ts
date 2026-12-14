@@ -34,6 +34,9 @@ import {
   createWeaponState,
   fire,
   reload,
+  reserveEinheit,
+  reservePackungen,
+  type ReserveEinheit,
   type WeaponState,
 } from "./weapon";
 import {
@@ -207,6 +210,10 @@ export interface SimState {
       defId: string;
       imLauf: number;
       reserve: number;
+      /** Reserve in Packungen (HL-21), aufgerundet. */
+      reservePackungen: number;
+      /** Einheit der Packungen für das HUD (HL-21). */
+      einheit: ReserveEinheit;
       reloading: boolean;
     } | null;
     /** Ausdauer (HL-11): `anteil` 0…1, `erschoepft` bis wieder 25 %. */
@@ -1204,7 +1211,8 @@ export function createSim(
   };
 
   const snapshot = (): Readonly<SimState> => {
-    const weapon = aktiv()?.state ?? null;
+    const waffeAktiv = aktiv();
+    const weapon = waffeAktiv?.state ?? null;
     return Object.freeze({
       tick: tickCount,
       player: Object.freeze({
@@ -1220,12 +1228,14 @@ export function createSim(
         depotInReichweite,
         flicken: flicken === null ? null : Object.freeze({ ...flicken }),
         weapon:
-          weapon === null
+          weapon === null || waffeAktiv === null
             ? null
             : Object.freeze({
                 defId: weapon.defId,
                 imLauf: weapon.imLauf,
                 reserve: weapon.reserve,
+                reservePackungen: reservePackungen(weapon, waffeAktiv.def),
+                einheit: reserveEinheit(waffeAktiv.def),
                 reloading: weapon.reloading,
               }),
         ausdauer: Object.freeze({

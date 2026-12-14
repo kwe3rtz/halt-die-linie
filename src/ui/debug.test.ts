@@ -21,6 +21,8 @@ const sampleData: DebugData = {
       defId: "langgewehr-m98",
       imLauf: 5,
       reserve: 45,
+      reservePackungen: 9,
+      einheit: "streifen",
       reloading: false,
     },
     ausdauer: { anteil: 1, erschoepft: false },

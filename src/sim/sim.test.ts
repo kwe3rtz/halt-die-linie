@@ -1160,6 +1160,27 @@ describe("Waffenwechsel (HL-12)", () => {
     expect(sim.getState().player.weapon?.imLauf).toBe(7);
   });
 
+  it("snapshot: reservePackungen und einheit je Waffe in der Hand", () => {
+    const sim = mitP08();
+    const w0 = sim.getState().player.weapon!;
+    expect(w0.reservePackungen).toBe(9);
+    expect(w0.einheit).toBe("streifen");
+
+    // Zwei Schuss, dann nachladen: ein Streifen weniger in der Reserve.
+    sim.tick(command({ fire: true }), DT);
+    for (let i = 0; i < 80; i += 1) sim.tick(command(), DT);
+    sim.tick(command({ fire: true }), DT);
+    sim.tick(command({ reload: true }), DT);
+    for (let i = 0; i < 300; i += 1) sim.tick(command(), DT);
+    const w1 = sim.getState().player.weapon!;
+    expect(w1.reloading).toBe(false);
+    expect(w1.imLauf).toBe(langgewehrM98.magazin);
+    expect(w1.reservePackungen).toBe(8);
+
+    sim.tick(mitWechsel("nebenwaffe"), DT);
+    expect(sim.getState().player.weapon?.einheit).toBe("magazin");
+  });
+
   it("leere plätze werden übersprungen, taste für leeren platz ist ein no-op", () => {
     const sim = gelandet(createSim(1, testWorld));
     sim.tick(mitWechsel("nebenwaffe"), DT);

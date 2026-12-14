@@ -78,3 +78,9 @@ export const REFERENZ_REIHENFOLGE: readonly UpgradeId[] = [
   "bruestung",
   "ladedrill",
 ];
+
+/**
+ * Hardcore-Nachladen (HL-21): Der Durchschnittsspieler lädt im Mittel mit
+ * diesem Anteil Rest im Magazin nach und verliert ihn.
+ */
+export const NACHLADE_VERLUST_ANTEIL = 0.05;
