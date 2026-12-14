@@ -65,7 +65,7 @@ export function durchschlagsKette(
   const ergebnis: KettenTreffer[] = [];
   let rest = def.durchschlag;
   for (const t of treffer) {
-    if (rest <= 0) break;
+    if (rest <= 0 || ergebnis.length >= def.durchschlagZiele) break;
     const z = ZONEN[t.zone];
     ergebnis.push({
       enemyId: t.enemyId,

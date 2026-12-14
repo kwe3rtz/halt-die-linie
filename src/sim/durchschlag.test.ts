@@ -14,6 +14,7 @@ const tank: WeaponDef = {
   id: "tank-test",
   basisSchaden: 200,
   durchschlag: 300,
+  durchschlagZiele: 3,
 };
 
 function ziele(...zonen: Zone[]) {
@@ -102,6 +103,20 @@ describe("durchschlagsKette", () => {
     expect(k.map((t) => t.enemyId)).toEqual([1, 2, 3]);
     expect(k[1]?.schaden).toBeCloseTo(200 * 0.6);
     expect(k[2]?.schaden).toBeCloseTo(200 * 0.2);
+  });
+  it("Obergrenze: Tankgewehr trifft höchstens 3 Köpfe hintereinander", () => {
+    const k = durchschlagsKette(
+      tank,
+      ziele("kopf", "kopf", "kopf", "kopf", "kopf"),
+    );
+    expect(k).toHaveLength(3);
+  });
+  it("Obergrenze: M98 trifft höchstens 2 Tote, auch durch Arme", () => {
+    const k = durchschlagsKette(
+      langgewehrM98,
+      ziele("arm", "arm", "arm", "arm"),
+    );
+    expect(k).toHaveLength(2);
   });
   it("behält Punkt und Zone", () => {
     const k = durchschlagsKette(langgewehrM98, ziele("kopf"));

@@ -32,6 +32,7 @@ function makeDef(over: Partial<WeaponDef> = {}): WeaponDef {
     feuerModus: "repetierer",
     basisSchaden: 50,
     durchschlag: 100,
+    durchschlagZiele: 2,
     kadenz: 60, // cooldown = 1 s
     magazin: 5,
     reserve: 20,

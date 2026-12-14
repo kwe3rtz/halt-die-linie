@@ -11,6 +11,7 @@ export const langgewehrM98Stub: WeaponDef = {
   feuerModus: "repetierer",
   basisSchaden: 85,
   durchschlag: 100,
+  durchschlagZiele: 2,
   kadenz: 40,
   magazin: 5,
   reserve: 45,

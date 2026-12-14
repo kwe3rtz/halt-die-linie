@@ -32,6 +32,7 @@ export const langgewehrM98: WeaponDef = {
   feuerModus: "repetierer",
   basisSchaden: 85,
   durchschlag: 100,
+  durchschlagZiele: 2,
   kadenz: 50, // effektive Schuss/Minute inkl. Kammerstängel (Platzhalter)
   magazin: 5,
   reserve: 45,
@@ -74,6 +75,7 @@ export const sturmMp18: WeaponDef = {
   feuerModus: "vollauto",
   basisSchaden: 28,
   durchschlag: 30,
+  durchschlagZiele: 2,
   kadenz: 450,
   magazin: 20,
   reserve: 120,
@@ -110,8 +112,10 @@ export const sturmMp18: WeaponDef = {
 };
 
 /**
- * Tankgewehr M1918 (HL-26): schwere Testwaffe, nur über `?tankgewehr` (wie die
- * Sturm-MP 18 nicht in `PLATZ_DEFS`-Käufen; Kauf kommt später). Ein Schuss,
+ * Tankgewehr M1918 (HL-26): schwere Testwaffe. Wie die Sturm-MP 18
+ * steht es über `schusswaffen` in `PLATZ_DEFS.langwaffe` und ist ab Start frei
+ * (`FREI_DURCH` null), der Unterstand bietet aber nur das M98 an – spielbar
+ * also über `?tankgewehr`; Kauf kommt später. Ein Schuss,
  * einzeln laden, enorme Durchschlagskraft: durch zwei Rümpfe zum dritten Toten.
  * Zahlen sind Platzhalter fürs Feel, kein Balancing.
  */
@@ -122,6 +126,7 @@ export const tankgewehrM1918: WeaponDef = {
   feuerModus: "repetierer",
   basisSchaden: 200,
   durchschlag: 300,
+  durchschlagZiele: 3,
   kadenz: 8,
   magazin: 1,
   reserve: 20,
@@ -178,6 +183,7 @@ export const pistoleP08: WeaponDef = {
   feuerModus: "halbauto",
   basisSchaden: 34,
   durchschlag: 35,
+  durchschlagZiele: 2,
   kadenz: 180,
   magazin: 8,
   reserve: 48,
