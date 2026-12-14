@@ -38,6 +38,8 @@ anstoßen oder Nachrichten weiterreichen.
 | `frage` | Claude braucht eine Entscheidung von Maximilian | Claude |
 | `aufgabe-maximilian` | Im Paket muss Maximilian selbst etwas tun | Claude |
 | `größe-S/M/L` | Schätzung: ein, zwei oder drei und mehr Läufe | Claude |
+| `idee` | Idee eines Mitbauers, Maximilian entscheidet | Mitbauer |
+| `teilen` | Paket auf die eingetragenen Assignees aufteilen | Maximilian, ausgeführt vom Verwalter |
 
 ## Ein Lauf
 
@@ -234,6 +236,45 @@ mitbauen. Anleitung für Menschen: `MITBAUEN.md`. Für jede Claude-Sitzung gilt:
   `git pull --rebase`, weil mehrere Läufe schreiben.
 - **`STATUS.md`:** Unter „Jetzt“ steht bei „Läuft“ und „Wartet auf Test“, wer
   dran ist (z. B. „HL-23 (#60) – Claude für @konto“).
+
+## Verwalter (GitHub-Admin)
+
+Eigene geplante Aufgabe „Halt die Linie – Verwalter“, täglich früh, vor allen
+Bau-Läufen (Wunsch von Maximilian 14.12.2026). Der Verwalter baut nie Code. Er
+ändert nur Issues (Assignees, Labels, Kommentare, neue Teil-Issues) und
+`STATUS.md`. Jede Änderung bekommt einen Kommentar „Verwalter: …“ mit Grund.
+
+**Jeden Morgen prüft er:**
+
+1. **Doppelt zugewiesen:** Ein offenes Issue mit mehreren Assignees ohne Label
+   `teilen` ist ein Versehen. Es behält, wer es zuerst übernommen hat (erster
+   Kommentar „Übernommen von …“, sonst wer zuerst eingetragen wurde, sonst
+   `kwe3rtz`). Den anderen nimmt er heraus und meldet es.
+2. **Teilen:** Hat Maximilian ein Issue mit `teilen` markiert und mehrere
+   Personen eingetragen, schneidet der Verwalter es in Teil-Issues, eines je
+   Person (`HL-25a`, `HL-25b` …): je eigener „Sprung“, eigene Tests, eigene
+   Dateien so weit möglich, „Abhängig von“ zwischen den Teilen, wo nötig, Label
+   `paket` und `bereit`, Größe neu geschätzt, Meilenstein wie das Original. Das
+   Original wird Sammel-Issue: Assignees und `bereit` entfernen, Liste der
+   Teile als Kommentar, Label `teilen` weg. Geschlossen wird es, wenn alle Teile
+   gemergt sind. Das gilt auch, wenn Maximilian das im Chat sagt.
+3. **Verteilen:** Ein freies Issue mit `bereit` bekommt nach „Arbeitsteilung“ in
+   `STATUS.md` den Assignee, dem der Bereich gehört. Passt es in keinen Bereich,
+   bleibt es frei (dann nimmt es Maximilians Lauf).
+4. **Liegengeblieben:** Zugewiesen oder `in-arbeit` seit drei Tagen ohne Zweig,
+   Commit oder Pull Request → Kommentar und Meldung. `zum-testen` seit drei Tagen
+   ohne Rückmeldung → Erinnerung an den Tester im Pull Request. Zurückgenommen
+   wird nichts, das entscheidet Maximilian.
+5. **Stimmigkeit:** `in-arbeit` ohne Assignee, `bereit` mit offenen
+   Abhängigkeiten, mehr als zwei `zum-testen` je Tester, PRs ohne
+   „Closes #…“ → beheben, wenn es eindeutig ist, sonst melden. Abschnitt
+   „Arbeitsteilung“ in `STATUS.md` an die Zuweisungen anpassen.
+6. **Ideen:** Neue Issues mit `idee` bekommen einen Vorschlag als Kommentar
+   (Größe, Bereich, Abhängigkeiten, ob es geteilt werden sollte). Das Label
+   `bereit` setzt weiterhin nur Maximilian.
+
+**Meldung:** Nur wenn er etwas geändert hat oder Maximilian etwas tun muss,
+eine Push-Nachricht mit den Punkten. Sonst still beenden.
 
 ## Für frische Sitzungen
 
