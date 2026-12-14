@@ -9,7 +9,8 @@ import {
   type LevelData,
 } from "./collision";
 import { grabenspaten, standardWaffe } from "../data/waffen";
-import { GEHEN_M_S, SPRINT_M_S, type Hand } from "../data/mann";
+import { GEHEN_M_S, SPRINT_M_S, ZIEHEN_S, type Hand } from "../data/mann";
+import { startHand, waehleHand, type Wechsel } from "./hand";
 import {
   advanceAusdauer,
   ausdauerWerte,
@@ -96,6 +97,7 @@ import {
 
 export type { Vec3 } from "./math";
 export type { Hand } from "../data/mann";
+export type { Wechsel } from "./hand";
 export type {
   LevelBox,
   LevelData,
@@ -277,8 +279,8 @@ export interface SimState {
   /**
    * Ereignisse des letzten Ticks (HL-03), eingefroren; leer, wenn in diesem
    * Tick nichts passiert ist. Reihenfolge: zuerst ein vorgemerktes
-   * `uebergangStart` (HL-08, im Tick nach dem Vorrücken), dann
-   * `nachladen`/`leer`/`schuss` der Schusswaffe in der Hand, dann
+   * `uebergangStart` (HL-08, im Tick nach dem Vorrücken), dann `ziehen`
+   * (HL-12), dann `nachladen`/`leer`/`schuss` der Schusswaffe in der Hand, dann
    * `treffer`, dann `kill`; danach der Nahkampf (HL-04, ab HL-12 Spaten oder
    * Dolch): `schlag`, `treffer`, `wucht` (nur mit Wucht, Gegner überlebt)
    * bzw. `kill`; dann `segmentOffen`, danach
@@ -332,6 +334,11 @@ export interface InputCommand {
      */
     nahkampf: boolean;
   };
+  /**
+   * Waffenwechsel (HL-12): Tasten 1/2/3 bzw. ein Schritt mit dem Mausrad.
+   * Fehlt oder `null`: kein Wechsel.
+   */
+  wechsel?: Wechsel | null;
 }
 
 export interface Sim {
@@ -536,8 +543,9 @@ export function createSim(
       { hand: "nahkampf" as const, defId: nahDef.id },
     ].map((h) => Object.freeze(h)),
   );
+  const belegt: readonly Hand[] = haende.map((h) => h.hand);
   // Start-Hand: die erste belegte (mit Standardoptionen das M98).
-  const hand: Hand = haende[0]?.hand ?? "nahkampf";
+  let hand: Hand = startHand(belegt);
   /** Die Schusswaffe in der Hand samt Def; `null` mit dem Nahkampf in der Hand. */
   const aktiv = (): { state: WeaponState; def: WeaponDef } | null => {
     if (hand === "langwaffe" && lang !== null && langDef !== null) {
@@ -812,15 +820,45 @@ export function createSim(
       player.vel = { x: 0, y: 0, z: 0 };
     }
 
-    // Waffen-Timer laufen immer, für jede getragene Schusswaffe; Nachladen und
-    // Feuern nur lebendig und nur mit der Waffe in der Hand. Mit dem Nahkampf
-    // in der Hand (HL-12) entfällt der Schusswaffen-Block.
+    // Waffen-Timer laufen immer, für jede getragene Schusswaffe und den
+    // Nahkampf; Nachladen und Feuern nur lebendig und nur mit der Waffe in der
+    // Hand. Mit dem Nahkampf in der Hand (HL-12) entfällt der
+    // Schusswaffen-Block. Die Timer laufen vor dem Wechsel, damit das Ziehen
+    // volle `ZIEHEN_S` dauert.
     if (lang !== null && langDef !== null) {
       advanceWeapon(lang, langDef, dt);
     }
     if (neben !== null && nebenDef !== null) {
       advanceWeapon(neben, nebenDef, dt);
     }
+    advanceNahkampf(nahkampf, dt);
+
+    // Waffenwechsel (HL-12): auch im Sprint, nicht im Tod. Die weggesteckte
+    // Schusswaffe hört auf nachzuladen (geladene Blöcke bleiben), die
+    // gezogene ist erst nach `ZIEHEN_S` bereit.
+    if (alive && cmd.wechsel) {
+      const neueHand = waehleHand(hand, belegt, cmd.wechsel);
+      if (neueHand !== hand) {
+        const alt = aktiv();
+        if (alt !== null) {
+          brichNachladenAb(alt.state);
+        }
+        hand = neueHand;
+        const ziehen = ZIEHEN_S[hand];
+        const neuInHand = aktiv();
+        if (neuInHand !== null) {
+          neuInHand.state.cooldown = Math.max(neuInHand.state.cooldown, ziehen);
+        } else {
+          nahkampf.cooldown = Math.max(nahkampf.cooldown, ziehen);
+        }
+        neu({
+          art: "ziehen",
+          hand,
+          waffe: neuInHand?.def.id ?? nahDef.id,
+        });
+      }
+    }
+
     const inHand = aktiv();
     // Echtes Sprinten (Spieltest 10.12., HL-11) bricht ein laufendes
     // Nachladen ab und lässt keins beginnen.
@@ -918,7 +956,6 @@ export function createSim(
     // Nahkampf (HL-04, ab HL-12 Spaten oder Dolch): V schlägt immer, der
     // Linksklick nur mit dem Nahkampf in der Hand. Unabhängig vom Schuss, aber
     // nicht, während die Waffe in der Hand nachlädt (Spieltest 10.12.).
-    advanceNahkampf(nahkampf, dt);
     const schlagWunsch =
       cmd.buttons.nahkampf || (hand === "nahkampf" && cmd.buttons.fire);
     if (

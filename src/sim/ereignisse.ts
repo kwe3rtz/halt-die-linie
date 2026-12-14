@@ -3,6 +3,7 @@
 // (eingefroren) im Zustand aus. Reine Daten, deterministisch (goldene Regel).
 import type { Vec3 } from "./math";
 import { KOPF_ZONE_M } from "../data/treffer";
+import type { Hand } from "../data/mann";
 
 export type SimEreignis =
   | {
@@ -33,6 +34,11 @@ export type SimEreignis =
       /** Fußpunkt des Gegners. */
       pos: Vec3;
     }
+  /**
+   * Waffenwechsel (HL-12): `hand` ist jetzt in der Hand, `waffe` deren Def-Id.
+   * Kommt nach `uebergangStart` und vor `nachladen`/`leer`/`schuss`.
+   */
+  | { art: "ziehen"; hand: Hand; waffe: string }
   | { art: "nachladen" | "leer"; waffe: string }
   /** Jeder Spatenschwung, auch ins Leere (HL-04). */
   | { art: "schlag"; waffe: string }

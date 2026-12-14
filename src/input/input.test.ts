@@ -261,4 +261,82 @@ describe("input layer", () => {
     input.setBlick(2, true);
     expect(input.poll().look).toEqual({ dx: 0, dy: 0 });
   });
+  // Mausrad: `WheelEvent` mit deltaY, abbrechbar (für preventDefault).
+  const rad = (deltaY: number): WheelEvent => {
+    const event = new WheelEvent("wheel", { deltaY, cancelable: true });
+    canvas.dispatchEvent(event);
+    return event;
+  };
+
+  it("tasten 1/2/3 wählen die hände (HL-12)", () => {
+    expect(defaultBindings.waffe1).toBe("Digit1");
+    expect(defaultBindings.waffe2).toBe("Digit2");
+    expect(defaultBindings.waffe3).toBe("Digit3");
+    press("Digit2");
+    expect(input.poll().wechsel).toBe("nebenwaffe");
+    release("Digit2");
+    expect(input.poll().wechsel ?? null).toBeNull();
+    // Mehrere Ziffern im selben Poll: die kleinste gewinnt.
+    press("Digit3");
+    press("Digit1");
+    release("Digit3");
+    release("Digit1");
+    expect(input.poll().wechsel).toBe("langwaffe");
+    // Gehalten wechselt nicht in jedem Poll neu.
+    press("Digit3");
+    expect(input.poll().wechsel).toBe("nahkampf");
+    expect(input.poll().wechsel ?? null).toBeNull();
+    release("Digit3");
+  });
+
+  it("mausrad: ein schritt je poll in richtung der summe (HL-12)", () => {
+    sperre();
+    const e = rad(100);
+    rad(100);
+    expect(e.defaultPrevented).toBe(true);
+    expect(input.poll().wechsel).toBe("weiter");
+    expect(input.poll().wechsel ?? null).toBeNull();
+    rad(-50);
+    expect(input.poll().wechsel).toBe("zurueck");
+    // Summe 0: kein Schritt.
+    rad(40);
+    rad(-40);
+    expect(input.poll().wechsel ?? null).toBeNull();
+    // Zifferntasten gehen vor dem Rad.
+    rad(100);
+    press("Digit3");
+    release("Digit3");
+    expect(input.poll().wechsel).toBe("nahkampf");
+  });
+
+  it("mausrad ohne pointer-lock zählt nicht (HL-12)", () => {
+    const e = rad(100);
+    // Die Seite scrollt über dem Canvas trotzdem nicht.
+    expect(e.defaultPrevented).toBe(true);
+    expect(input.poll().wechsel ?? null).toBeNull();
+    // Lock-Verlust verwirft aufgelaufenes Rad.
+    sperre();
+    rad(100);
+    locked = null;
+    document.dispatchEvent(new Event("pointerlockchange"));
+    expect(input.poll().wechsel ?? null).toBeNull();
+  });
+
+  it("verwerfeMerker verwirft auch das mausrad und die ziffern (HL-12)", () => {
+    sperre();
+    rad(100);
+    input.verwerfeMerker();
+    expect(input.poll().wechsel ?? null).toBeNull();
+    press("Digit2");
+    input.verwerfeMerker();
+    expect(input.poll().wechsel ?? null).toBeNull();
+    release("Digit2");
+    // Blur und dispose verwerfen das Rad ebenso.
+    rad(100);
+    window.dispatchEvent(new Event("blur"));
+    expect(input.poll().wechsel ?? null).toBeNull();
+    rad(100);
+    input.dispose();
+    expect(input.poll().wechsel ?? null).toBeNull();
+  });
 });

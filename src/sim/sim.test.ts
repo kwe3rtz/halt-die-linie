@@ -1059,3 +1059,160 @@ describe("Hände: Langwaffe, Nebenwaffe, Nahkampf (HL-12)", () => {
     });
   });
 });
+
+describe("Waffenwechsel (HL-12)", () => {
+  type Wechsel = NonNullable<InputCommand["wechsel"]>;
+  const mitWechsel = (w: Wechsel, cmd = command()): InputCommand => ({
+    ...cmd,
+    wechsel: w,
+  });
+  const arten = (sim: ReturnType<typeof createSim>) =>
+    sim.getState().ereignisse.map((e) => e.art);
+  /** Landet die Sim (40 Ticks ohne Eingabe). */
+  const gelandet = (sim: ReturnType<typeof createSim>) => {
+    for (let i = 0; i < 40; i += 1) sim.tick(command(), DT);
+    return sim;
+  };
+  const mitP08 = () =>
+    gelandet(createSim(1, testWorld, { nebenwaffe: pistoleP08 }));
+
+  /**
+   * Wechselt in Tick 0 auf `w` und klickt (Flanke) in Tick `klick`; liefert
+   * die Ticks mit Schuss bis Tick `bis`.
+   */
+  function schussTicks(
+    sim: ReturnType<typeof createSim>,
+    w: Wechsel,
+    klickTicks: readonly number[],
+    bis: number,
+  ): number[] {
+    const ticks: number[] = [];
+    for (let i = 0; i <= bis; i += 1) {
+      const fire = klickTicks.includes(i);
+      sim.tick(
+        i === 0 ? mitWechsel(w, command({ fire })) : command({ fire }),
+        DT,
+      );
+      if (schussIm(sim)) ticks.push(i);
+    }
+    return ticks;
+  }
+
+  it("wechsel auf die nebenwaffe: 0,3 s ziehen, vormerkung greift", () => {
+    const sim = mitP08();
+    sim.tick(mitWechsel("nebenwaffe"), DT);
+    expect(sim.getState().ereignisse).toEqual([
+      { art: "ziehen", hand: "nebenwaffe", waffe: "pistole-p08" },
+    ]);
+    expect(sim.getState().player.hand).toBe("nebenwaffe");
+    expect(sim.getState().player.weapon?.defId).toBe(pistoleP08.id);
+
+    // Klick in Tick 1: die Vormerkung (0,2 s) verfällt vor dem Ende des
+    // Ziehens (0,3 s = 18 Ticks) — kein Schuss, auch danach nicht.
+    expect(schussTicks(mitP08(), "nebenwaffe", [1], 60)).toEqual([]);
+    // Klick in Tick 9: die Vormerkung trägt bis zum Ende des Ziehens.
+    const spaet = schussTicks(mitP08(), "nebenwaffe", [9], 60);
+    expect(spaet).toHaveLength(1);
+    expect(spaet[0]).toBeGreaterThanOrEqual(17);
+    expect(spaet[0]).toBeLessThanOrEqual(19);
+
+    // Zurück auf die Langwaffe: 0,6 s ziehen (36 Ticks), Dauerklicken.
+    const klicks = Array.from({ length: 40 }, (_, i) => i * 2);
+    const lang = schussTicks(sim, "langwaffe", klicks, 80);
+    expect(sim.getState().player.hand).toBe("langwaffe");
+    expect(lang[0]).toBeGreaterThanOrEqual(36);
+    expect(lang[0]).toBeLessThanOrEqual(37);
+  });
+
+  it("wechsel bricht das nachladen ab, munition bleibt je waffe", () => {
+    const sim = mitP08();
+    // Zwei Schuss aus dem M98 (Kadenz 50 → 1,2 s Abstand).
+    sim.tick(command({ fire: true }), DT);
+    for (let i = 0; i < 80; i += 1) sim.tick(command(), DT);
+    sim.tick(command({ fire: true }), DT);
+    sim.tick(command(), DT);
+    expect(sim.getState().player.weapon?.imLauf).toBe(3);
+    sim.tick(command({ reload: true }), DT);
+    expect(sim.getState().player.weapon?.reloading).toBe(true);
+    for (let i = 0; i < 30; i += 1) sim.tick(command(), DT);
+
+    sim.tick(mitWechsel("nebenwaffe"), DT);
+    expect(sim.getState().player.hand).toBe("nebenwaffe");
+    // Ziehen abwarten, dann die P08 abfeuern.
+    for (let i = 0; i < 20; i += 1) sim.tick(command(), DT);
+    sim.tick(command({ fire: true }), DT);
+    expect(schussIm(sim)?.waffe).toBe("pistole-p08");
+    expect(sim.getState().player.weapon?.imLauf).toBe(7);
+
+    sim.tick(mitWechsel("langwaffe"), DT);
+    expect(sim.getState().player.weapon).toMatchObject({
+      defId: langgewehrM98.id,
+      imLauf: 3,
+      reloading: false,
+    });
+    for (let i = 0; i < 120; i += 1) sim.tick(command(), DT);
+    expect(sim.getState().player.weapon).toMatchObject({
+      imLauf: 3,
+      reloading: false,
+    });
+    // Und die P08 hat ihre eigene Munition behalten.
+    sim.tick(mitWechsel("nebenwaffe"), DT);
+    expect(sim.getState().player.weapon?.imLauf).toBe(7);
+  });
+
+  it("leere plätze werden übersprungen, taste für leeren platz ist ein no-op", () => {
+    const sim = gelandet(createSim(1, testWorld));
+    sim.tick(mitWechsel("nebenwaffe"), DT);
+    expect(sim.getState().ereignisse).toEqual([]);
+    expect(sim.getState().player.hand).toBe("langwaffe");
+    // Kein Zieh-Block: der nächste Klick schießt sofort.
+    sim.tick(command({ fire: true }), DT);
+    expect(schussIm(sim)?.waffe).toBe(langgewehrM98.id);
+
+    sim.tick(mitWechsel("weiter"), DT);
+    expect(sim.getState().player.hand).toBe("nahkampf");
+    expect(sim.getState().ereignisse).toEqual([
+      { art: "ziehen", hand: "nahkampf", waffe: "grabenspaten" },
+    ]);
+    // Dieselbe Hand noch einmal: No-op.
+    sim.tick(mitWechsel("nahkampf"), DT);
+    expect(sim.getState().ereignisse).toEqual([]);
+
+    const nur = gelandet(createSim(1, testWorld, { weapon: null }));
+    for (const w of ["weiter", "zurueck", "langwaffe", "nebenwaffe"] as const) {
+      nur.tick(mitWechsel(w), DT);
+      expect(nur.getState().player.hand).toBe("nahkampf");
+      expect(nur.getState().ereignisse).toEqual([]);
+    }
+  });
+
+  it("wechsel im sprint geht, im tod nicht", () => {
+    const sim = mitP08();
+    sim.tick(
+      mitWechsel(
+        "nebenwaffe",
+        command({ move: { x: 0, y: -1 }, sprint: true }),
+      ),
+      DT,
+    );
+    expect(sim.getState().player.hand).toBe("nebenwaffe");
+    expect(arten(sim)).toContain("ziehen");
+
+    // Auf den Nahkampf, Linksklick gehalten: Schlag frühestens nach 0,3 s.
+    const schlagTicks: number[] = [];
+    for (let i = 0; i < 30; i += 1) {
+      const cmd = command({ fire: true });
+      sim.tick(i === 0 ? mitWechsel("nahkampf", cmd) : cmd, DT);
+      if (arten(sim).includes("schlag")) schlagTicks.push(i);
+    }
+    expect(sim.getState().player.hand).toBe("nahkampf");
+    expect(schlagTicks).toEqual([18]);
+
+    sim.applyDamage(1000);
+    sim.tick(command(), DT);
+    expect(sim.getState().player.tot).toBe(true);
+    sim.tick(mitWechsel("langwaffe"), DT);
+    expect(sim.getState().player.hand).toBe("nahkampf");
+    expect(arten(sim)).not.toContain("ziehen");
+  });
+});

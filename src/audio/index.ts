@@ -65,6 +65,10 @@ export function klangFuer(
       return { klang: "pfiff" };
     case "kill":
       return null;
+    // Waffenwechsel (HL-12): der Zieh-Klick kommt mit dem Ton je Waffe
+    // (HL-12, Task 5); bis dahin still.
+    case "ziehen":
+      return null;
     // Brüstung (HL-06): ein Segment bricht ein, eine Lage Sandsäcke liegt.
     case "segmentOffen":
       return { klang: "einbruch" };
