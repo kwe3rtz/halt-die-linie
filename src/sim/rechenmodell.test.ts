@@ -143,7 +143,7 @@ describe("Rechenmodell: Etappen-Tabelle (design.md §16.3)", () => {
 });
 
 describe("Rechenmodell: Nachladeverlust (HL-21)", () => {
-  it("Verlustanteil 0,1 senkt die Schuss/s des M98 gegenüber 0", () => {
+  it("Verlustanteil 0,05 senkt die Schuss/s des M98 gegenüber 0", () => {
     expect(NACHLADE_VERLUST_ANTEIL).toBe(0.05);
     const ohne = schussProS(langgewehrM98, 1.6, 0);
     const mit = schussProS(langgewehrM98, 1.6, NACHLADE_VERLUST_ANTEIL);

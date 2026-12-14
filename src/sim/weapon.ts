@@ -292,6 +292,7 @@ export function advanceWeapon(
 
   state.reloadRest -= dt;
   while (state.reloading && state.reloadRest <= 0) {
+    // Bei Ladestreifen-Waffen mit Magazin > 5 verwirft nur der erste Block (M98: 5).
     if (state.verwerfen) {
       state.imLauf = 0;
       state.verwerfen = false;

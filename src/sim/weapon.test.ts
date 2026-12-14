@@ -551,11 +551,16 @@ describe("Hardcore-Nachladen (HL-21)", () => {
     advanceWeapon(state, langgewehrM98, 0.5);
     shoot(state, langgewehrM98, PRESS);
     expect(state.reloading).toBe(false);
+    expect(state.verwerfen).toBe(false);
     expect(state.imLauf).toBe(2);
     expect(state.reserve).toBe(langgewehrM98.reserve);
     // Ein späteres Nachladen verwirft wieder erst am Ende.
-    advanceWeapon(state, langgewehrM98, 1);
+    reload(state, langgewehrM98);
+    advanceWeapon(state, langgewehrM98, 1.5);
     expect(state.imLauf).toBe(2);
+    advanceWeapon(state, langgewehrM98, 0.2);
+    expect(state.imLauf).toBe(5);
+    expect(state.reserve).toBe(langgewehrM98.reserve - 5);
   });
 
   it("P08-Magazinwechsel ist per Klick nicht unterbrechbar", () => {
