@@ -6,11 +6,12 @@ import {
   GRUNDSOLD_BASIS,
   GRUNDSOLD_WACHSTUM,
   KILL_SOLD,
-  KILL_SOLD_BONUS,
-  MODELL_KOPF_NAHKAMPF_ANTEIL,
+  MODELL_KOPF_ANTEIL,
+  MODELL_NAHKAMPF_ANTEIL,
   MODELL_WERTSACHEN_ANTEIL,
   MODELL_WERTSACHEN_WERT,
   TOD_GUTSCHRIFT_ANTEIL,
+  type KillArt,
 } from "../data/wirtschaft";
 import { gegnerAnzahl } from "./wave";
 
@@ -28,9 +29,9 @@ export function etappenGrundsold(etappe: number): number {
   return Math.round(grundsoldRoh(etappe));
 }
 
-/** Sold für einen Kill: 1, bei Kopftreffer oder Nahkampf 2. */
-export function killSold(kopfOderNahkampf: boolean): number {
-  return KILL_SOLD + (kopfOderNahkampf ? KILL_SOLD_BONUS : 0);
+/** Sold für einen Kill: Schuss 1, Kopfschuss 2, Nahkampf 3 (HL-22). */
+export function killSold(art: KillArt): number {
+  return KILL_SOLD[art];
 }
 
 /** Gutschrift ins Lager beim Tod: die Hälfte des Einsatz-Solds, abgerundet. */
@@ -63,7 +64,11 @@ export function erwarteterEinsatzSold(
  */
 export function etappenSoldModell(etappe: number): number {
   const s = grundsoldRoh(etappe);
-  const kills = gegnerAnzahl(etappe) * (1 + MODELL_KOPF_NAHKAMPF_ANTEIL);
+  const kills =
+    gegnerAnzahl(etappe) *
+    (KILL_SOLD.koerper +
+      MODELL_KOPF_ANTEIL * (KILL_SOLD.kopf - KILL_SOLD.koerper) +
+      MODELL_NAHKAMPF_ANTEIL * (KILL_SOLD.nahkampf - KILL_SOLD.koerper));
   const wertsachen =
     FUNDSTELLEN_JE_ETAPPE *
     MODELL_WERTSACHEN_ANTEIL *

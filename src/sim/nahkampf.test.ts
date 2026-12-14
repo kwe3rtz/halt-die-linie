@@ -256,8 +256,8 @@ describe("Grabenspaten in der Sim", () => {
       kopf: false,
       nahkampf: true,
     });
-    // Kill-Sold (HL-08): Spaten 2.
-    expect(st.einsatz.einsatzSold).toBe(2);
+    // Kill-Sold (HL-22): Nahkampf 3.
+    expect(st.einsatz.einsatzSold).toBe(3);
   });
 
   it("kein treffer durch eine wand", () => {

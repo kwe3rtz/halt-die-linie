@@ -12,6 +12,7 @@ import {
 } from "../data/wirtschaft";
 import type { Rng } from "./rng";
 import type { WavePhase } from "./wave";
+import type { KillArt } from "../data/wirtschaft";
 import { etappenGrundsold, killSold, todesGutschrift } from "./wirtschaft";
 
 export type EinsatzPhase = "etappe" | "stopp" | "uebergang" | "gefallen";
@@ -116,17 +117,15 @@ export function updateEinsatz(e: EinsatzState, ctx: EinsatzKontext): void {
 }
 
 /**
- * Kill-Sold gutschreiben: 1, bei Kopftreffer oder Nahkampf 2. Zählt nur in
- * `etappe` und `uebergang` (Kills im Übergang gehören zur folgenden Etappe).
+ * Kill-Sold gutschreiben: Schuss 1, Kopfschuss 2, Nahkampf 3 (HL-22). Zählt
+ * nur in `etappe` und `uebergang` (Kills im Übergang gehören zur folgenden
+ * Etappe).
  */
-export function schreibeKillGut(
-  e: EinsatzState,
-  kopfOderNahkampf: boolean,
-): void {
+export function schreibeKillGut(e: EinsatzState, art: KillArt): void {
   if (e.phase !== "etappe" && e.phase !== "uebergang") {
     return;
   }
-  const sold = killSold(kopfOderNahkampf);
+  const sold = killSold(art);
   e.einsatzSold += sold;
   e.etappenSold += sold;
 }

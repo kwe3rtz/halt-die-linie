@@ -20,21 +20,22 @@ describe("Sold-Rechnung (design.md §16.1)", () => {
     expect(etappenGrundsold(-3)).toBe(40);
   });
 
-  it("killSold: Körper 1, Kopf oder Nahkampf 2", () => {
-    expect(killSold(false)).toBe(1);
-    expect(killSold(true)).toBe(2);
+  it("killSold (HL-22): Schuss 1, Kopfschuss 2, Nahkampf 3", () => {
+    expect(killSold("koerper")).toBe(1);
+    expect(killSold("kopf")).toBe(2);
+    expect(killSold("nahkampf")).toBe(3);
   });
 
-  it("etappen-Sold Etappe 1 = 77 ±1 mit Modellannahmen", () => {
+  it("etappen-Sold Etappe 1 = 79 ±1 mit Modellannahmen (HL-22)", () => {
     const s = etappenSoldModell(1);
-    expect(s).toBeGreaterThanOrEqual(76);
-    expect(s).toBeLessThanOrEqual(78);
+    expect(s).toBeGreaterThanOrEqual(78);
+    expect(s).toBeLessThanOrEqual(80);
   });
 
-  it("etappen-Sold: Tabelle §16.3 (3 → 118, 4 → 143, 6 → 209)", () => {
-    expect(etappenSoldModell(3)).toBe(118);
-    expect(etappenSoldModell(4)).toBe(143);
-    expect(etappenSoldModell(6)).toBe(209);
+  it("etappen-Sold: Tabelle §16.3 (3 → 121, 4 → 147, 6 → 214)", () => {
+    expect(etappenSoldModell(3)).toBe(121);
+    expect(etappenSoldModell(4)).toBe(147);
+    expect(etappenSoldModell(6)).toBe(214);
   });
 
   it("todesVerlust: 291 → 146, Gutschrift 145", () => {

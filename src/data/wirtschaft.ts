@@ -70,16 +70,22 @@ export const ANGRIFF_UEBER_BRUESTUNG_M = 2.2;
 export const GRUNDSOLD_BASIS = 40;
 /** Wachstum des Grundsolds je weiterer Etappe. */
 export const GRUNDSOLD_WACHSTUM = 1.25;
-/** Sold je Kill. */
-export const KILL_SOLD = 1;
-/** Zusatz-Sold bei Kopftreffer- oder Nahkampf-Kill. */
-export const KILL_SOLD_BONUS = 1;
+/** Art eines Kills für den Sold (HL-22). */
+export type KillArt = "koerper" | "kopf" | "nahkampf";
+/** Sold je Kill nach Art: Schuss 1, Kopfschuss 2, Nahkampf 3 (design.md §16.1, [M]). */
+export const KILL_SOLD: Readonly<Record<KillArt, number>> = {
+  koerper: 1,
+  kopf: 2,
+  nahkampf: 3,
+};
 /** Anteil des Einsatz-Solds, der beim Tod ins Lager gutgeschrieben wird. */
 export const TOD_GUTSCHRIFT_ANTEIL = 0.5;
 /** Lebenspunkte, die die Atempause am Stopp-Bildschirm zurückgibt. */
 export const ATEMPAUSE_LP = 30;
-/** Modellannahme: Anteil der Kills mit Kopftreffer oder Nahkampf. */
-export const MODELL_KOPF_NAHKAMPF_ANTEIL = 0.3;
+/** Modellannahme: Anteil der Kills mit Kopfschuss (HL-22, Setzung). */
+export const MODELL_KOPF_ANTEIL = 0.2;
+/** Modellannahme: Anteil der Kills im Nahkampf (HL-22, Setzung). */
+export const MODELL_NAHKAMPF_ANTEIL = 0.1;
 
 // --- Übergang (design.md §5) -------------------------------------------------
 

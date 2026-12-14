@@ -317,7 +317,7 @@ Etappen-Sold       S(n) + Kill-Sold + Wertsachen     (gerundet; Tabelle 16.3)
 Tod                −50 % des im Einsatz verdienten Solds, Funde weg
 ```
 
-Weil der Sold mit der Tiefe wächst, lohnt sich das Vorrücken (Push your luck). Etappe 6 zahlt fast das Dreifache von Etappe 1.
+Weil der Sold mit der Tiefe wächst, lohnt sich das Vorrücken (Push your luck). Etappe 6 zahlt fast das Dreifache von Etappe 1. **[C]** Modell (HL-22): 20 % der Kills sind Kopfschüsse, 10 % Nahkampf.
 
 **Wofür Sold, wenn alles gekauft ist?** In Version 1 bleibt nur das Instandsetzen von Funden. Danach geht es um den Rekord. Was übrig bleibt, wird in Version 2 für neue Inhalte gebraucht. Das ist gewollt und keine Lücke. **[C]**
 
@@ -347,16 +347,16 @@ Annahmen für einen Durchschnittsspieler (Können 1,0): Trefferquote M98 70 % mi
 
 | Etappe | Gegner | HP-Faktor | Sold | Start: L/D | Dauer Start | Vollausbau: L/D | Dauer voll |
 | ------ | ------ | --------- | ---- | ---------- | ----------- | --------------- | ---------- |
-| 1      | 24     | 1,0       | 77   | 1,67       | 2:27        | 7,4             | 2:15       |
-| 2      | 30     | 1,2       | 96   | 1,56       | 2:32        | 5,9             | 2:30       |
-| 3      | 36     | 1,4       | 118  | 1,30       | 2:47        | 3,6             | 2:45       |
-| 4      | 42     | 1,6       | 143  | 0,84       | 3:37        | 2,9             | 3:00       |
-| 5      | 48     | 1,8       | 173  | 0,61       | –           | 2,5             | 3:15       |
-| 6      | 54     | 2,0       | 209  | –          | –           | 2,1             | 3:30       |
-| 7      | 60     | 2,2       | 251  | –          | –           | 1,6             | 3:45       |
-| 8      | 66     | 2,4       | 302  | –          | –           | 1,4             | 4:00       |
-| 9      | 72     | 2,6       | 364  | –          | –           | 1,06            | 4:32       |
-| 10     | 78     | 2,8       | 440  | –          | –           | 0,96            | 4:51       |
+| 1      | 24     | 1,0       | 79   | 1,67       | 2:27        | 7,4             | 2:15       |
+| 2      | 30     | 1,2       | 99   | 1,56       | 2:32        | 5,9             | 2:30       |
+| 3      | 36     | 1,4       | 121  | 1,30       | 2:47        | 3,6             | 2:45       |
+| 4      | 42     | 1,6       | 147  | 0,84       | 3:37        | 2,9             | 3:00       |
+| 5      | 48     | 1,8       | 178  | 0,61       | –           | 2,5             | 3:15       |
+| 6      | 54     | 2,0       | 214  | –          | –           | 2,1             | 3:30       |
+| 7      | 60     | 2,2       | 257  | –          | –           | 1,6             | 3:45       |
+| 8      | 66     | 2,4       | 309  | –          | –           | 1,4             | 4:00       |
+| 9      | 72     | 2,6       | 371  | –          | –           | 1,06            | 4:32       |
+| 10     | 78     | 2,8       | 447  | –          | –           | 0,96            | 4:51       |
 
 - **Start** (M98 und Spaten) hält Etappe 1 bis 3. Der Repetierer bleibt zäh, so wie gewollt. **[M]**
 - **Vollausbau** hält etwa Etappe 8 bis 9, das ist der erwartbare Rekord in Version 1.

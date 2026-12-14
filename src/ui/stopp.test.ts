@@ -46,14 +46,14 @@ const einsatz = (
 });
 
 describe("stoppTexte", () => {
-  it("Etappe 3 gehalten, +118, 291, LP 64 → 94, Nächste Etappe 4 · neu: Brocken · ~143 Sold, Rekord Etappe 3", () => {
+  it("Etappe 3 gehalten, +118, 291, LP 64 → 94, Nächste Etappe 4 · neu: Brocken · ~147 Sold, Rekord Etappe 3", () => {
     // Mit dem kaufbaren Vollausbau ist Etappe 4 haltbar: kein Hinweis.
     expect(stoppTexte(einsatz(), 0, STARK)).toEqual({
       titel: "Etappe 3 gehalten",
       sold: "Sold dieser Etappe +118",
       gesamt: "Einsatz gesamt 291",
       lp: "LP 64 → 94 (Atempause)",
-      naechste: "Nächste: Etappe 4 · neu: Brocken · ~143 Sold",
+      naechste: "Nächste: Etappe 4 · neu: Brocken · ~147 Sold",
       rekord: "Rekord: Etappe 3",
       warnung: "",
     });
@@ -61,11 +61,11 @@ describe("stoppTexte", () => {
 
   it("ohne neue Klasse keine „neu:“-Angabe", () => {
     const t = stoppTexte(einsatz({ etappe: 2, gehalten: 2 }), 0, START);
-    expect(t.naechste).toBe("Nächste: Etappe 3 · ~118 Sold");
+    expect(t.naechste).toBe("Nächste: Etappe 3 · ~121 Sold");
     // Etappe 1 → 2 bringt den Läufer.
     expect(
       stoppTexte(einsatz({ etappe: 1, gehalten: 1 }), 0, START).naechste,
-    ).toBe("Nächste: Etappe 2 · neu: Läufer · ~96 Sold");
+    ).toBe("Nächste: Etappe 2 · neu: Läufer · ~99 Sold");
   });
 
   it("rekord = tiefste gehaltene Etappe: bisher 5, gehalten 3 → „Rekord: Etappe 5“", () => {

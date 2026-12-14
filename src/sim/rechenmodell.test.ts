@@ -123,11 +123,11 @@ describe("Rechenmodell: Empfehlung (design.md §11)", () => {
 });
 
 describe("Rechenmodell: Etappen-Tabelle (design.md §16.3)", () => {
-  it("etappenTabelle Etappe 1: 24 Gegner, Sold 77, Start-L/D 1,68 ±0,02", () => {
+  it("etappenTabelle Etappe 1: 24 Gegner, Sold 79, Start-L/D 1,68 ±0,02", () => {
     const [z] = etappenTabelle(REFERENZ_KOENNEN, 1);
     expect(z?.etappe).toBe(1);
     expect(z?.gegner).toBe(24);
-    expect(z?.sold).toBe(77);
+    expect(z?.sold).toBe(79);
     expect(z?.start.ld).toBeGreaterThanOrEqual(1.66);
     expect(z?.start.ld).toBeLessThanOrEqual(1.7);
   });
