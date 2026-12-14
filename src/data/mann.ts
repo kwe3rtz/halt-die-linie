@@ -1,6 +1,7 @@
 // Der Mann (HL-11, design.md §7): Gehen, Sprint, Ausdauer, Gewicht und
 // Tempo-Faktor, dazu der Stahlhelm und die vier Ausrüstungsplätze (§9).
 // Logik und UI lesen nur; alle Zahlen stehen hier.
+import type { NahkampfDef, WeaponDef } from "./schema";
 import type { UpgradeId } from "./upgrades";
 import {
   grabendolch,
@@ -48,12 +49,28 @@ export const stahlhelm: KopfDef = {
 /** Die vier Ausrüstungsplätze (§9). */
 export type Platz = "langwaffe" | "nebenwaffe" | "nahkampf" | "kopf";
 
-/** Welche Ids in welchen Platz dürfen. */
+/** Die Defs, die in einen Platz dürfen (eine Liste je Platz). */
+export interface PlatzDefs {
+  langwaffe: readonly WeaponDef[];
+  nebenwaffe: readonly WeaponDef[];
+  nahkampf: readonly NahkampfDef[];
+  kopf: readonly KopfDef[];
+}
+
+/** Was in welchen Platz darf; `PLATZ_IDS` und die `…Def`-Abfragen lesen hier. */
+export const PLATZ_DEFS: Readonly<PlatzDefs> = {
+  langwaffe: schusswaffen,
+  nebenwaffe: [pistoleP08],
+  nahkampf: [grabenspaten, grabendolch],
+  kopf: [stahlhelm],
+};
+
+/** Welche Ids in welchen Platz dürfen (aus `PLATZ_DEFS`). */
 export const PLATZ_IDS: Readonly<Record<Platz, readonly string[]>> = {
-  langwaffe: schusswaffen.map((w) => w.id),
-  nebenwaffe: [pistoleP08.id],
-  nahkampf: [grabenspaten.id, grabendolch.id],
-  kopf: [stahlhelm.id],
+  langwaffe: PLATZ_DEFS.langwaffe.map((d) => d.id),
+  nebenwaffe: PLATZ_DEFS.nebenwaffe.map((d) => d.id),
+  nahkampf: PLATZ_DEFS.nahkampf.map((d) => d.id),
+  kopf: PLATZ_DEFS.kopf.map((d) => d.id),
 };
 
 /** Wodurch eine Ausrüstung freigeschaltet ist (`null` = ab Start). */

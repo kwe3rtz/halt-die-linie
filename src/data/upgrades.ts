@@ -103,7 +103,7 @@ export const UPGRADES: readonly UpgradeDef[] = [
     strang: "mann",
     name: "Stahlhelm",
     kurz: "Stahlhelm",
-    imSpiel: false,
+    imSpiel: true,
     preise: [100],
   },
   {
@@ -111,7 +111,7 @@ export const UPGRADES: readonly UpgradeDef[] = [
     strang: "mann",
     name: "Ausdauer",
     kurz: "Ausdauer",
-    imSpiel: false,
+    imSpiel: true,
     preise: [50, 120],
   },
 ];

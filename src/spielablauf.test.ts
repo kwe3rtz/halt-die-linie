@@ -385,9 +385,9 @@ describe("Spielablauf: Kaufen (HL-10)", () => {
 
     const vorher = z.anzahl;
     const sim = a.sim();
-    expect(a.kaufe("stahlhelm")).toBe(false);
+    expect(a.kaufe("stacheldraht")).toBe(false);
     expect(a.fortschritt().sold).toBe(500);
-    expect(a.fortschritt().upgrades.stahlhelm).toBeUndefined();
+    expect(a.fortschritt().upgrades.stacheldraht).toBeUndefined();
     expect(a.sim()).toBe(sim);
     expect(z.anzahl).toBe(vorher);
 

@@ -82,7 +82,7 @@ export function unterstandTexte(
   return {
     titel: "Unterstand",
     kopf: `Sold ${f.sold} · ${rekordText(f.rekord, 0)}`,
-    langwaffe: `Langwaffe: ${langwaffeDef(f.ausruestung).name}`,
+    langwaffe: `Langwaffe: ${langwaffeDef(f.ausruestung)?.name ?? "keine"}`,
     hinweise: hinweise.map(hinweisText),
     upgrades: upgradeZeilen(f),
   };

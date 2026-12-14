@@ -8,20 +8,15 @@ import {
 } from "../data/einstellungen";
 import {
   FREI_DURCH,
+  PLATZ_DEFS,
   PLATZ_IDS,
-  stahlhelm,
   type KopfDef,
   type Platz,
+  type PlatzDefs,
 } from "../data/mann";
 import type { NahkampfDef, WeaponDef } from "../data/schema";
 import { UPGRADES, type UpgradeId } from "../data/upgrades";
-import {
-  grabendolch,
-  grabenspaten,
-  pistoleP08,
-  schusswaffen,
-  standardWaffe,
-} from "../data/waffen";
+import { grabenspaten, standardWaffe } from "../data/waffen";
 import { rekordNach, type EinsatzStand } from "./einsatz";
 import { todesGutschrift } from "./wirtschaft";
 
@@ -150,7 +145,7 @@ function bereinigeLangwaffeV1(roh: unknown): AusruestungsRef {
     istObjekt(roh) &&
     roh.art === "gekauft" &&
     typeof roh.id === "string" &&
-    schusswaffen.some((w) => w.id === roh.id)
+    PLATZ_IDS.langwaffe.includes(roh.id)
   ) {
     return { art: "gekauft", id: roh.id };
   }
@@ -293,32 +288,37 @@ function gekaufteId(ref: AusruestungsRef | null): string | null {
   return ref !== null && ref.art === "gekauft" ? ref.id : null;
 }
 
-/** Null/Fund/unbekannt → Standardwaffe (Langgewehr M98). */
-export function langwaffeDef(a: Ausruestung): WeaponDef {
-  const id = gekaufteId(a.langwaffe);
-  return schusswaffen.find((w) => w.id === id) ?? standardWaffe;
+/** Die gekaufte Def im Platz (aus `PLATZ_DEFS`); leer, Fund oder unbekannt → `null`. */
+function gekaufteDef<P extends Platz>(
+  a: Ausruestung,
+  platz: P,
+): PlatzDefs[P][number] | null {
+  const id = gekaufteId(a[platz]);
+  const defs: readonly PlatzDefs[P][number][] = PLATZ_DEFS[platz];
+  return defs.find((d) => d.id === id) ?? null;
 }
 
-const NEBENWAFFEN: readonly WeaponDef[] = [pistoleP08];
-const NAHKAMPFWAFFEN: readonly NahkampfDef[] = [grabenspaten, grabendolch];
-const KOPF: readonly KopfDef[] = [stahlhelm];
+/**
+ * Leer/Fund/unbekannt → `null` (ohne Langwaffe, kein Rückfall auf die
+ * Standardwaffe; Gewicht und Sim sehen dasselbe).
+ */
+export function langwaffeDef(a: Ausruestung): WeaponDef | null {
+  return gekaufteDef(a, "langwaffe");
+}
 
-/** Null/Fund/unbekannt → `null`. */
+/** Leer/Fund/unbekannt → `null`. */
 export function nebenwaffeDef(a: Ausruestung): WeaponDef | null {
-  const id = gekaufteId(a.nebenwaffe);
-  return NEBENWAFFEN.find((w) => w.id === id) ?? null;
+  return gekaufteDef(a, "nebenwaffe");
 }
 
-/** Null/Fund/unbekannt → Grabenspaten (Nahkampf ist immer dabei, §8). */
+/** Leer/Fund/unbekannt → Grabenspaten (Nahkampf ist immer dabei, §8). */
 export function nahkampfDef(a: Ausruestung): NahkampfDef {
-  const id = gekaufteId(a.nahkampf);
-  return NAHKAMPFWAFFEN.find((w) => w.id === id) ?? grabenspaten;
+  return gekaufteDef(a, "nahkampf") ?? grabenspaten;
 }
 
-/** Null/Fund/unbekannt → `null`. */
+/** Leer/Fund/unbekannt → `null`. */
 export function kopfDef(a: Ausruestung): KopfDef | null {
-  const id = gekaufteId(a.kopf);
-  return KOPF.find((k) => k.id === id) ?? null;
+  return gekaufteDef(a, "kopf");
 }
 
 /** Ab Start frei oder das zugehörige Upgrade mit Stufe ≥ 1; unbekannt → nein. */

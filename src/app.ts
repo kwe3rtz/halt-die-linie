@@ -63,8 +63,8 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
         waves: true,
         etappe: startEtappe(params),
         ...o,
-        // Brücke bis HL-11 Task 4 (`startwaffe` mit `null`): `simOptionen`
-        // liefert bis Task 3 nie `null`.
+        // Brücke bis HL-11 Task 4 (`startwaffe` mit `null`): Ohne Langwaffe
+        // liefert `simOptionen` jetzt `null`; hier fällt das noch auf M98 zurück.
         weapon: startwaffe(params, o.weapon ?? undefined),
         abschnitt,
       });

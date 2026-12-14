@@ -4,7 +4,7 @@ import {
   STANDARD_EINSTELLUNGEN,
   type Einstellungen,
 } from "../data/einstellungen";
-import { stahlhelm } from "../data/mann";
+import { PLATZ_DEFS, PLATZ_IDS, stahlhelm, type Platz } from "../data/mann";
 import {
   grabendolch,
   grabenspaten,
@@ -378,15 +378,26 @@ describe("fortschritt — Zustandswechsel", () => {
 });
 
 describe("fortschritt — langwaffeDef", () => {
-  it("Langgewehr M98 als Standard, Sturm-MP 18 per id, null → Standard", () => {
+  it("Langgewehr M98 als Start, Sturm-MP 18 per id; leer, Fund und unbekannt → null", () => {
     const mitLang = (langwaffe: Ausruestung["langwaffe"]): Ausruestung => ({
       ...startAusruestung(),
       langwaffe,
     });
     expect(langwaffeDef(neuerFortschritt().ausruestung)).toBe(standardWaffe);
     expect(langwaffeDef(mitLang(gekauft(sturmMp18.id)))).toBe(sturmMp18);
-    expect(langwaffeDef(mitLang(null))).toBe(standardWaffe);
-    expect(langwaffeDef(mitLang(gekauft("nix")))).toBe(standardWaffe);
+    expect(langwaffeDef(mitLang(null))).toBeNull();
+    expect(langwaffeDef(mitLang(gekauft("nix")))).toBeNull();
+    expect(langwaffeDef(mitLang({ art: "fund", lagerIndex: 0 }))).toBeNull();
+  });
+
+  it("PLATZ_IDS kommt aus den Def-Listen je Platz", () => {
+    for (const platz of Object.keys(PLATZ_DEFS) as Platz[]) {
+      expect(PLATZ_IDS[platz]).toEqual(PLATZ_DEFS[platz].map((d) => d.id));
+    }
+    expect(PLATZ_DEFS.langwaffe).toEqual([langgewehrM98, sturmMp18]);
+    expect(PLATZ_DEFS.nebenwaffe).toEqual([pistoleP08]);
+    expect(PLATZ_DEFS.nahkampf).toEqual([grabenspaten, grabendolch]);
+    expect(PLATZ_DEFS.kopf).toEqual([stahlhelm]);
   });
 });
 

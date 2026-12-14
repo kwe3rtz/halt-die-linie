@@ -54,9 +54,9 @@ describe("unterstandTexte", () => {
       knopf: "40 Sold",
       kaufbar: true,
     });
-    expect(zeile("stahlhelm")).toMatchObject({
-      strang: "Mann",
-      stufe: "Stufe 0/1",
+    expect(zeile("stacheldraht")).toMatchObject({
+      strang: "Stellung",
+      stufe: "Stufe 0/2",
       knopf: "kommt bald",
       kaufbar: false,
     });
@@ -295,13 +295,13 @@ describe("createUnterstand", () => {
         [],
       ),
     );
-    for (const id of ["ladedrill", "stahlhelm", "bruestung"]) {
+    for (const id of ["ladedrill", "stacheldraht", "bruestung"]) {
       const k = kaufKnopf(id);
       expect(k.disabled).toBe(true);
       k.click();
       k.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     }
-    expect(kaufKnopf("stahlhelm").textContent).toBe("kommt bald");
+    expect(kaufKnopf("stacheldraht").textContent).toBe("kommt bald");
     expect(kaufKnopf("bruestung").textContent).toBe("voll");
     expect(onKaufen).not.toHaveBeenCalled();
   });

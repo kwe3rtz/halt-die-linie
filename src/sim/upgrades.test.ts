@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stahlhelm } from "../data/mann";
 import { UPGRADES } from "../data/upgrades";
 import { langgewehrM98, standardWaffe, sturmMp18 } from "../data/waffen";
 import {
@@ -33,11 +34,13 @@ describe("Upgrade-Daten", () => {
     );
   });
 
-  it("nur Spitzgeschoss, Ladedrill und Brüstung sind imSpiel", () => {
+  it("nur Spitzgeschoss, Ladedrill, Brüstung, Stahlhelm und Ausdauer sind imSpiel", () => {
     expect(UPGRADES.filter((u) => u.imSpiel).map((u) => u.id)).toEqual([
       "spitzgeschoss",
       "ladedrill",
       "bruestung",
+      "stahlhelm",
+      "ausdauer",
     ]);
   });
 
@@ -117,6 +120,10 @@ const MP18: Ausruestung = {
   langwaffe: { art: "gekauft", id: sturmMp18.id },
 };
 const OHNE_LANGWAFFE: Ausruestung = { ...startAusruestung(), langwaffe: null };
+const MIT_HELM: Ausruestung = {
+  ...M98,
+  kopf: { art: "gekauft", id: stahlhelm.id },
+};
 
 describe("Kampfwerte (HL-10)", () => {
   it("spitzgeschoss: M98 85 → 98 → 110 → 123", () => {
@@ -173,9 +180,6 @@ describe("Kampfwerte (HL-10)", () => {
     expect(start.nahkampf.def.schaden).toBe(70);
     expect(start.nahkampf.risikoArt).toBe("spaten");
 
-    expect(
-      kampfwerte({ upgrades: { stahlhelm: 1 } }, M98).erlittenFaktor,
-    ).toBeCloseTo(0.75, 9);
     const draht = kampfwerte({ upgrades: { stacheldraht: 2 } }, M98);
     expect(draht.drahtTempoFaktor).toBeCloseTo(0.55, 9);
     expect(draht.drahtSchadenProS).toBe(5);
@@ -211,6 +215,80 @@ describe("Kampfwerte (HL-10)", () => {
     expect(k.langwaffe).toBeNull();
     expect(k.stufen).toEqual(stufen({ bruestung: 2 }));
     expect(k.ausruestung).toEqual(OHNE_LANGWAFFE);
+  });
+
+  it("stahlhelm: −25 % erlittener Schaden nur auf dem Kopf", () => {
+    expect(
+      kampfwerte({ upgrades: { stahlhelm: 1 } }, MIT_HELM).erlittenFaktor,
+    ).toBeCloseTo(0.75, 9);
+    expect(kampfwerte({ upgrades: { stahlhelm: 1 } }, M98).erlittenFaktor).toBe(
+      1,
+    );
+    expect(
+      kampfwerte({ upgrades: { stahlhelm: 0 } }, MIT_HELM).erlittenFaktor,
+    ).toBe(1);
+  });
+
+  it("gekaufte Ausrüstung belegt keinen Lagerplatz und ist immer 100 %", () => {
+    const r = kaufe(mitSold(100), "stahlhelm");
+    if (!r.ok) throw new Error("Kauf fehlgeschlagen");
+    expect(r.f.sold).toBe(0);
+    expect(r.f.lager).toEqual([]);
+    expect(r.f.ausruestung.kopf).toEqual({ art: "gekauft", id: "stahlhelm" });
+    expect(kampfwerte(r.f, r.f.ausruestung).erlittenFaktor).toBe(0.75);
+
+    // Ist der Kopf schon belegt, bleibt er.
+    const belegt: Fortschritt = {
+      ...mitSold(100),
+      ausruestung: {
+        ...startAusruestung(),
+        kopf: { art: "gekauft", id: "anderer-hut" },
+      },
+    };
+    const r2 = kaufe(belegt, "stahlhelm");
+    if (!r2.ok) throw new Error("Kauf fehlgeschlagen");
+    expect(r2.f.ausruestung.kopf).toEqual({
+      art: "gekauft",
+      id: "anderer-hut",
+    });
+    // Andere Käufe lassen die Ausrüstung in Ruhe.
+    const r3 = kaufe(mitSold(100), "ausdauer");
+    if (!r3.ok) throw new Error("Kauf fehlgeschlagen");
+    expect(r3.f.ausruestung).toEqual(startAusruestung());
+  });
+
+  it("kampfwerte: Gewicht und Tempo aus der Ausrüstung", () => {
+    const start = kampfwerte({ upgrades: {} }, startAusruestung());
+    expect(start.gewichtKg).toBeCloseTo(5.5, 6);
+    expect(start.tempoFaktor).toBeCloseTo(0.935, 6);
+    const ohne = kampfwerte({ upgrades: {} }, OHNE_LANGWAFFE);
+    expect(ohne.gewichtKg).toBeCloseTo(1.4, 6);
+    expect(ohne.tempoFaktor).toBeCloseTo(1.058, 6);
+    const helm = kampfwerte({ upgrades: { stahlhelm: 1 } }, MIT_HELM);
+    expect(helm.gewichtKg).toBeCloseTo(6.8, 6);
+    expect(helm.tempoFaktor).toBeCloseTo(0.896, 6);
+  });
+
+  it("simOptionen: Tempo, Ausdauer und Schutz; ohne Langwaffe weapon null", () => {
+    const start = simOptionen(kampfwerte(neuerFortschritt(), M98));
+    expect(start.weapon).toBe(standardWaffe);
+    expect(start.tempoFaktor).toBeCloseTo(0.935, 6);
+    expect(start.ausdauer.sprintS).toBeCloseTo(6, 9);
+    expect(start.ausdauer.erholungS).toBeCloseTo(4, 9);
+    expect(start.ausdauer.verbrauchFaktor).toBeCloseTo(1.1, 9);
+    expect(start.erlittenFaktor).toBe(1);
+
+    const ohne = simOptionen(kampfwerte(neuerFortschritt(), OHNE_LANGWAFFE));
+    expect(ohne.weapon).toBeNull();
+    expect(ohne.nachladeFaktor).toBe(1);
+
+    const voll = simOptionen(
+      kampfwerte({ upgrades: { ausdauer: 2, stahlhelm: 1 } }, MIT_HELM),
+    );
+    expect(voll.ausdauer.sprintS).toBeCloseTo(10.8, 9);
+    expect(voll.ausdauer.erholungS).toBeCloseTo(2.4, 9);
+    expect(voll.ausdauer.verbrauchFaktor).toBeCloseTo(1.152, 9);
+    expect(voll.erlittenFaktor).toBeCloseTo(0.75, 9);
   });
 
   it("simOptionen: Startstand → M98 unverändert, Faktoren 1", () => {
