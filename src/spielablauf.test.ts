@@ -506,3 +506,72 @@ describe("Spielablauf: Umrüsten (HL-11)", () => {
     expect(b.fortschritt().ausruestung.kopf).not.toBeNull();
   });
 });
+
+describe("Spielablauf: Grabenkämpfer (HL-12)", () => {
+  it("kauf der P08 wirkt im vorbereiteten einsatz", async () => {
+    const storage = storageAttrappe();
+    storage.setItem(
+      SPIELSTAND_SCHLUESSEL,
+      JSON.stringify({ ...neuerFortschritt(), sold: 40 }),
+    );
+    const a = await lokal(storage);
+    expect(a.kaufe("pistole")).toBe(true);
+    expect(a.fortschritt().ausruestung.nebenwaffe).toEqual({
+      art: "gekauft",
+      id: "pistole-p08",
+    });
+    expect(a.sim().getState().player.haende).toContainEqual({
+      hand: "nebenwaffe",
+      defId: "pistole-p08",
+    });
+
+    // Neuer Ablauf auf demselben Storage: die P08 bleibt im Platz.
+    const b = await lokal(storage);
+    expect(b.fortschritt().ausruestung.nebenwaffe).toEqual({
+      art: "gekauft",
+      id: "pistole-p08",
+    });
+    expect(b.sim().getState().player.haende).toContainEqual({
+      hand: "nebenwaffe",
+      defId: "pistole-p08",
+    });
+  });
+
+  it("laden rüstet nicht um", async () => {
+    const storage = storageAttrappe();
+    storage.setItem(
+      SPIELSTAND_SCHLUESSEL,
+      JSON.stringify({
+        ...neuerFortschritt(),
+        upgrades: { pistole: 1 },
+        ausruestung: { ...neuerFortschritt().ausruestung, nebenwaffe: null },
+      }),
+    );
+    const a = await lokal(storage);
+    expect(a.fortschritt().ausruestung.nebenwaffe).toBeNull();
+    expect(
+      a
+        .sim()
+        .getState()
+        .player.haende.map((h) => h.hand),
+    ).not.toContain("nebenwaffe");
+  });
+
+  it("umrüsten auf den dolch wirkt im einsatz", async () => {
+    const storage = storageAttrappe();
+    storage.setItem(
+      SPIELSTAND_SCHLUESSEL,
+      JSON.stringify({ ...neuerFortschritt(), upgrades: { grabendolch: 1 } }),
+    );
+    const a = await lokal(storage);
+    expect(a.ruesteUm("nahkampf", "grabendolch")).toBe(true);
+    const sim = a.sim();
+    let schlag: unknown = null;
+    for (let i = 0; i < 60 && schlag === null; i += 1) {
+      sim.tick(SCHLAG, DT);
+      schlag =
+        sim.getState().ereignisse.find((e) => e.art === "schlag") ?? null;
+    }
+    expect(schlag).toEqual({ art: "schlag", waffe: "grabendolch" });
+  });
+});

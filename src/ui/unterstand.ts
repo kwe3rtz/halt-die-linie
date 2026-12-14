@@ -3,13 +3,19 @@
 // flüchtiger Spielstand). HL-10: die drei Upgrade-Stränge mit Stufe, Preis und
 // Kaufknopf. HL-11: die Ausrüstungsspalte mit den vier Plätzen (§9), darunter
 // Gewicht und Tempo-Faktor (§7); Langwaffe ablegen/mitnehmen und Stahlhelm
-// absetzen/aufsetzen, Nebenwaffe und Nahkampf nur zur Ansicht (HL-12). Das
-// Lager kommt mit HL-16. Optik wie Stopp/Gefallen, aber fast deckend und eine
+// absetzen/aufsetzen. HL-12: P08 ablegen/mitnehmen und Dolch bzw. Spaten
+// nehmen, sobald Pistole bzw. Grabendolch gekauft sind. Das Lager kommt mit
+// HL-16. Optik wie Stopp/Gefallen, aber fast deckend und eine
 // z-Ebene unter dem Pause-Menü, das „Einstellungen“ öffnet. Gekauft und
 // umgerüstet wird im Spielablauf, die Tafel zeigt nur Texte und Knöpfe.
 import { stahlhelm, type Platz } from "../data/mann";
 import { UPGRADES, type Strang, type UpgradeId } from "../data/upgrades";
-import { standardWaffe } from "../data/waffen";
+import {
+  grabendolch,
+  grabenspaten,
+  pistoleP08,
+  standardWaffe,
+} from "../data/waffen";
 import {
   freigeschaltet,
   gewicht,
@@ -44,8 +50,10 @@ export interface AusruestungsZeile {
   /** „Langgewehr M98 · 4,1 kg“ oder „–“ */
   inhalt: string;
   /**
-   * „ablegen“/„mitnehmen“ (Langwaffe), „absetzen“/„aufsetzen“ (Kopf, nur
-   * gekauft), sonst `null`. `ziel` ist die Id für den Platz, `null` leert ihn.
+   * „ablegen“/„mitnehmen“ (Langwaffe; Nebenwaffe nur mit gekaufter P08),
+   * „Dolch nehmen“/„Spaten nehmen“ (Nahkampf, nur mit gekauftem Dolch),
+   * „absetzen“/„aufsetzen“ (Kopf, nur gekauft), sonst `null`. `ziel` ist
+   * die Id für den Platz, `null` leert ihn.
    */
   knopf: { text: string; ziel: string | null } | null;
 }
@@ -113,6 +121,8 @@ export function ausruestungsZeilen(
   const lang = langwaffeDef(a);
   const helm = kopfDef(a);
   const helmGekauft = freigeschaltet(f, stahlhelm.id);
+  const neben = nebenwaffeDef(a);
+  const nah = nahkampfDef(a);
   return [
     {
       platz: "langwaffe",
@@ -126,14 +136,23 @@ export function ausruestungsZeilen(
     {
       platz: "nebenwaffe",
       titel: "Nebenwaffe",
-      inhalt: inhalt(nebenwaffeDef(a)),
-      knopf: null,
+      inhalt: inhalt(neben),
+      knopf: !freigeschaltet(f, pistoleP08.id)
+        ? null
+        : neben === null
+          ? { text: "mitnehmen", ziel: pistoleP08.id }
+          : { text: "ablegen", ziel: null },
     },
     {
       platz: "nahkampf",
       titel: "Nahkampf",
-      inhalt: inhalt(nahkampfDef(a)),
-      knopf: null,
+      inhalt: inhalt(nah),
+      // Leer gilt als Spaten (`nahkampfDef`).
+      knopf: !freigeschaltet(f, grabendolch.id)
+        ? null
+        : nah.id === grabendolch.id
+          ? { text: "Spaten nehmen", ziel: grabenspaten.id }
+          : { text: "Dolch nehmen", ziel: grabendolch.id },
     },
     {
       platz: "kopf",

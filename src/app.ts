@@ -2,7 +2,7 @@
 // + Audio (AP4-05) + Pause-Menü mit Einstellungen (#38) + Stopp- und
 // Gefallen-Bildschirm (HL-08) + Unterstand und Spielstand (HL-09) + Upgrades
 // kaufen und „⚠ empfohlen“ am Stopp (HL-10) + Umrüsten, Gewicht und
-// Ausdauer-Balken (HL-11). Kompass
+// Ausdauer-Balken (HL-11) + Hände-Zeile im HUD (HL-12). Kompass
 // und Lagekarte sind geparkt (HL-01). Die Sektor-Daten sind die eine Quelle
 // für Sim-Collider und Render-Meshes. Speicherpunkte und Buchungen stehen in
 // `spielablauf.ts`; hier werden nur die Bildschirme gewechselt.
@@ -15,7 +15,6 @@ import { startEtappe } from "./etappe-start";
 import {
   createSim,
   kampfwerte,
-  nahkampfDef,
   simOptionen,
   type SimEreignis,
   type SimState,
@@ -23,7 +22,7 @@ import {
 import { createLokalerSpeicher } from "./platform/spielstand";
 import { starteSpielablauf } from "./spielablauf";
 import { createDebugOverlay } from "./ui/debug";
-import { createHud } from "./ui/hud";
+import { createHud, haendeZeile } from "./ui/hud";
 import { createMenue } from "./ui/einstellungen";
 import { verbindePause, type PauseSteuerung } from "./ui/pause";
 import {
@@ -202,9 +201,9 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       maxHp: state.player.maxHp,
       tot: state.player.tot,
       respawnRest: state.player.respawnRest,
-      // Ohne Langwaffe `null`: keine Munition, dafür der Nahkampf (HL-11).
+      // Schusswaffe in der Hand; `null` mit Nahkampf in der Hand (HL-12).
       weapon: state.player.weapon,
-      nahkampf: nahkampfDef(ablauf.fortschritt().ausruestung).name,
+      haende: haendeZeile(state.player),
       ausdauer: state.player.ausdauer,
       wave: state.wave,
       sold: state.einsatz.einsatzSold,
