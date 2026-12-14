@@ -1,6 +1,8 @@
 // Minimales HUD: reines DOM + CSS über dem Canvas (kein Babylon-GUI), getrennt
 // vom F3-Debug-Overlay. Bekommt den Sim-State pro Frame übergeben (`update`),
-// pollt nichts selbst. Sichtbar auch bei aktivem Pointer-Lock.
+// pollt nichts selbst. Sichtbar auch bei aktivem Pointer-Lock. HL-11:
+// Ausdauer-Balken unter den LP; ohne Langwaffe keine Munitionsanzeige, dafür
+// der Nahkampf.
 import type { SimEreignis, SimState } from "../sim";
 
 export interface HudData {
@@ -9,7 +11,12 @@ export interface HudData {
   tot: boolean;
   /** Seit HL-05 immer 0 (kein Respawn); bleibt für die Schnittstelle. */
   respawnRest: number;
-  weapon: { imLauf: number; reserve: number; reloading: boolean };
+  /** `null` = ohne Langwaffe (HL-11): Munitions-Panel verborgen. */
+  weapon: { imLauf: number; reserve: number; reloading: boolean } | null;
+  /** Ausdauer (HL-11): Balken unter den LP; erschöpft = gedimmt. Fehlt: kein Balken. */
+  ausdauer?: { anteil: number; erschoepft: boolean };
+  /** Name des Nahkampfs; ohne Langwaffe an der Stelle der Munition. Optional. */
+  nahkampf?: string;
   wave: SimState["wave"];
   /** Sold des Einsatzes (HL-08, design.md §14). */
   sold: number;
@@ -61,6 +68,11 @@ const CSS = `
 .hdl-hud__ammo { right: 14px; bottom: 14px; text-align: right; min-width: 96px; }
 .hdl-hud__wave { left: 50%; top: 12px; transform: translateX(-50%); text-align: center; min-width: 180px; }
 .hdl-hud__row { display: flex; justify-content: space-between; gap: 12px; }
+.hdl-hud__ausdauer { height: 4px; margin-top: 4px; }
+.hdl-hud__ausdauer > span { background: #c9d6a8; }
+.hdl-hud__ausdauer--leer > span { background: #8a8f80; }
+.hdl-hud__ausdauer--leer { opacity: 0.5; }
+.hdl-hud__nahkampf { right: 14px; bottom: 14px; text-align: right; min-width: 96px; font-size: 15px; }
 .hdl-hud__ammo-count { font-size: 20px; font-variant-numeric: tabular-nums; }
 .hdl-hud__reload { color: #e6c66a; font-size: 12px; }
 .hdl-hud__depot { color: #b8dc8c; font-size: 12px; font-weight: 600; }
@@ -204,7 +216,12 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const hpBar = el("div", "hdl-hud__bar");
   const hpFill = el("span");
   hpBar.append(hpFill);
-  hpPanel.append(hpRow, hpBar);
+  // Ausdauer (HL-11): schmaler Balken unter den LP.
+  const ausdauerBar = el("div", "hdl-hud__bar hdl-hud__ausdauer");
+  ausdauerBar.hidden = true;
+  const ausdauerFill = el("span");
+  ausdauerBar.append(ausdauerFill);
+  hpPanel.append(hpRow, hpBar, ausdauerBar);
 
   // Munition
   const ammoPanel = el("div", "hdl-hud__panel hdl-hud__ammo");
@@ -215,6 +232,10 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const ammoDepot = el("div", "hdl-hud__depot");
   ammoDepot.hidden = true;
   ammoPanel.append(ammoCount, ammoReload, ammoDepot);
+
+  // Ohne Langwaffe (HL-11): an der Stelle der Munition nur der Nahkampf.
+  const nahkampfPanel = el("div", "hdl-hud__panel hdl-hud__nahkampf");
+  nahkampfPanel.hidden = true;
 
   // Welle + Sold
   const wavePanel = el("div", "hdl-hud__panel hdl-hud__wave");
@@ -267,6 +288,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   root.append(
     hpPanel,
     ammoPanel,
+    nahkampfPanel,
     wavePanel,
     bruestungPanel,
     flickenPanel,
@@ -342,8 +364,22 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       hpFill.style.width = `${hpRatio * 100}%`;
       hpFill.style.background = `rgb(${Math.round(200 - hpRatio * 130)}, ${Math.round(60 + hpRatio * 110)}, 70)`;
 
-      ammoCount.textContent = `${data.weapon.imLauf} / ${data.weapon.reserve}`;
-      ammoReload.hidden = !data.weapon.reloading;
+      const a = data.ausdauer;
+      ausdauerBar.hidden = a === undefined;
+      if (a !== undefined) {
+        ausdauerFill.style.width = `${clamp01(a.anteil) * 100}%`;
+        ausdauerBar.classList.toggle("hdl-hud__ausdauer--leer", a.erschoepft);
+      }
+
+      const waffe = data.weapon;
+      ammoPanel.hidden = waffe === null;
+      const nahkampf = waffe === null ? (data.nahkampf ?? "") : "";
+      nahkampfPanel.hidden = nahkampf === "";
+      nahkampfPanel.textContent = nahkampf;
+      if (waffe !== null) {
+        ammoCount.textContent = `${waffe.imLauf} / ${waffe.reserve}`;
+        ammoReload.hidden = !waffe.reloading;
+      }
       const depot = data.depotInReichweite ?? null;
       ammoDepot.hidden = depot === null;
       if (depot !== null) {

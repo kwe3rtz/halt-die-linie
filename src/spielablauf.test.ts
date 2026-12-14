@@ -415,3 +415,94 @@ describe("Spielablauf: Kaufen (HL-10)", () => {
     expect(z.anzahl).toBe(vorher);
   });
 });
+
+describe("Spielablauf: Umrüsten (HL-11)", () => {
+  const mitSold = (sold: number) => () =>
+    Promise.resolve<Fortschritt>({ ...neuerFortschritt(), sold });
+
+  it("umrüsten speichert und baut den Einsatz neu", async () => {
+    const storage = storageAttrappe();
+    let anzahl = 0;
+    const basis = createLokalerSpeicher(storage);
+    const speicher: SpielstandSpeicher = {
+      ...basis,
+      speichern(f) {
+        anzahl += 1;
+        return basis.speichern(f);
+      },
+    };
+    const a = await starteSpielablauf({ speicher, neueSim });
+    const alt = a.sim();
+    expect(alt.getState().player.weapon).not.toBeNull();
+    const vorher = anzahl;
+    expect(a.ruesteUm("langwaffe", null)).toBe(true);
+    expect(anzahl).toBe(vorher + 1);
+    expect(a.sim()).not.toBe(alt);
+    expect(a.sim().getState().player.weapon).toBeNull();
+    expect(a.fortschritt().ausruestung.langwaffe).toBeNull();
+
+    const b = await lokal(storage);
+    expect(b.fortschritt().ausruestung.langwaffe).toBeNull();
+    expect(b.sim().getState().player.weapon).toBeNull();
+  });
+
+  it("umrüsten im Einsatz oder ungültig ist ein No-op", async () => {
+    const { z, speicher } = zaehlSpeicher(mitSold(500));
+    const a = await starteSpielablauf({ speicher, neueSim });
+    const sim = a.sim();
+    const vorher = z.anzahl;
+    // Stahlhelm nicht gekauft → nicht freigeschaltet.
+    expect(a.ruesteUm("kopf", "stahlhelm")).toBe(false);
+    expect(a.fortschritt().ausruestung.kopf).toBeNull();
+    expect(a.sim()).toBe(sim);
+    expect(z.anzahl).toBe(vorher);
+
+    // Schon so belegt: kein Neubau, kein Speichern.
+    expect(a.ruesteUm("langwaffe", "langgewehr-m98")).toBe(false);
+    expect(a.ruesteUm("kopf", null)).toBe(false);
+    // Falscher Platz für die Id.
+    expect(a.ruesteUm("kopf", "langgewehr-m98")).toBe(false);
+    expect(a.sim()).toBe(sim);
+    expect(z.anzahl).toBe(vorher);
+
+    a.inDenGraben();
+    const imEinsatz = z.anzahl;
+    expect(a.ruesteUm("langwaffe", null)).toBe(false);
+    expect(a.fortschritt().ausruestung.langwaffe).not.toBeNull();
+    expect(a.sim()).toBe(sim);
+    expect(z.anzahl).toBe(imEinsatz);
+  });
+
+  it("kauf des Stahlhelms setzt ihn auf und wirkt im vorbereiteten Einsatz", async () => {
+    const storage = storageAttrappe();
+    storage.setItem(
+      SPIELSTAND_SCHLUESSEL,
+      JSON.stringify({ ...neuerFortschritt(), sold: 100 }),
+    );
+    const a = await lokal(storage);
+    expect(a.kaufe("stahlhelm")).toBe(true);
+    expect(a.fortschritt().ausruestung.kopf).toEqual({
+      art: "gekauft",
+      id: "stahlhelm",
+    });
+    a.sim().applyDamage(20);
+    expect(a.sim().getState().player.hp).toBe(85);
+
+    // Gespeichert: Neuladen bringt Helm und Schutz 0,75 mit.
+    const b = await lokal(storage);
+    expect(b.fortschritt().upgrades.stahlhelm).toBe(1);
+    expect(b.fortschritt().ausruestung.kopf).toEqual({
+      art: "gekauft",
+      id: "stahlhelm",
+    });
+    b.sim().applyDamage(20);
+    expect(b.sim().getState().player.hp).toBe(85);
+
+    // Abgesetzt: wieder voller Schaden.
+    expect(b.ruesteUm("kopf", null)).toBe(true);
+    b.sim().applyDamage(20);
+    expect(b.sim().getState().player.hp).toBe(80);
+    expect(b.ruesteUm("kopf", "stahlhelm")).toBe(true);
+    expect(b.fortschritt().ausruestung.kopf).not.toBeNull();
+  });
+});

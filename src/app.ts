@@ -1,7 +1,8 @@
 // App: verdrahtet Input -> Loop -> Sim -> Renderer + HUD + Debug-Overlay
 // + Audio (AP4-05) + Pause-Menü mit Einstellungen (#38) + Stopp- und
 // Gefallen-Bildschirm (HL-08) + Unterstand und Spielstand (HL-09) + Upgrades
-// kaufen und „⚠ empfohlen“ am Stopp (HL-10). Kompass
+// kaufen und „⚠ empfohlen“ am Stopp (HL-10) + Umrüsten, Gewicht und
+// Ausdauer-Balken (HL-11). Kompass
 // und Lagekarte sind geparkt (HL-01). Die Sektor-Daten sind die eine Quelle
 // für Sim-Collider und Render-Meshes. Speicherpunkte und Buchungen stehen in
 // `spielablauf.ts`; hier werden nur die Bildschirme gewechselt.
@@ -14,6 +15,7 @@ import { startEtappe } from "./etappe-start";
 import {
   createSim,
   kampfwerte,
+  nahkampfDef,
   simOptionen,
   type SimEreignis,
   type SimState,
@@ -56,16 +58,16 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // baut sie beim Betreten des Unterstands (vorbereiteter nächster Einsatz).
   const ablauf = await starteSpielablauf({
     speicher: createLokalerSpeicher(holeSpeicher()),
-    // Upgrades (HL-10) wirken über `simOptionen`; `?mp18` geht weiter vor.
+    // Upgrades (HL-10) und Ausrüstung (HL-11: Tempo, Ausdauer, Helm) wirken
+    // über `simOptionen`; `?mp18` geht weiter vor. Ohne Langwaffe ist
+    // `o.weapon` `null`: nur der Spaten.
     neueSim: (nr, f) => {
       const o = simOptionen(kampfwerte(f, f.ausruestung));
       return createSim(SEED + nr, sektorGreybox, {
         waves: true,
         etappe: startEtappe(params),
         ...o,
-        // Brücke bis HL-11 Task 4 (`startwaffe` mit `null`): Ohne Langwaffe
-        // liefert `simOptionen` jetzt `null`; hier fällt das noch auf M98 zurück.
-        weapon: startwaffe(params, o.weapon ?? undefined),
+        weapon: startwaffe(params, o.weapon),
         abschnitt,
       });
     },
@@ -144,6 +146,11 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       ablauf.kaufe(id);
       zeigeUnterstand();
     },
+    // Wie Kaufen (HL-11): speichern, vorbereiteten Einsatz neu bauen.
+    onUmruesten: (p, id) => {
+      ablauf.ruesteUm(p, id);
+      zeigeUnterstand();
+    },
   });
 
   // Phasenwechsel nach `stopp`/`gefallen` → Bildschirm nach kurzer
@@ -195,12 +202,10 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       maxHp: state.player.maxHp,
       tot: state.player.tot,
       respawnRest: state.player.respawnRest,
-      // Brücke bis HL-11 Task 4 (HUD ohne Waffe): ohne Langwaffe „0 / 0“.
-      weapon: state.player.weapon ?? {
-        imLauf: 0,
-        reserve: 0,
-        reloading: false,
-      },
+      // Ohne Langwaffe `null`: keine Munition, dafür der Nahkampf (HL-11).
+      weapon: state.player.weapon,
+      nahkampf: nahkampfDef(ablauf.fortschritt().ausruestung).name,
+      ausdauer: state.player.ausdauer,
       wave: state.wave,
       sold: state.einsatz.einsatzSold,
       einsatz: state.einsatz,
