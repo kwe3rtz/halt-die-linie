@@ -6,6 +6,10 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-21** · #57 · **Hardcore-Nachladen.** Das M98 lädt ganze 5er-Streifen,
+  Restpatronen im Gewehr gehen dabei verloren; P08 und MP werfen das alte
+  Magazin samt Rest weg. Abbruch vor Ende kostet nichts. HUD zählt Streifen
+  bzw. Magazine, Rechenmodell mit 5 % Nachladeverlust.
 - **HL-20** · #54 · **Cheat-Menü zum Testen.** Taste Ü: +500 Sold, alles
   freischalten, Munition, unverwundbar, Etappe beenden. Fliegt in HL-19 raus.
 - **HL-12** · #47 · **Der Grabenkämpfer.** Pistole P08 (halbautomatisch,

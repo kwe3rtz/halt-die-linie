@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 14. Dezember 2026 · HL-20 (#54) auf `main`, HL-21 (#57) zum Testen.
+**Stand:** 14. Dezember 2026 · HL-21 (#57) auf `main`.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -11,8 +11,8 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** –
-- **Wartet auf Test durch Maximilian:** HL-21 Hardcore-Nachladen (#57) – https://kwe3rtz.github.io/halt-die-linie/pr-57/
-- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats` auf GitHub löschen (Seite „Branches“).
+- **Wartet auf Test durch Maximilian:** –
+- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen` auf GitHub löschen (Seite „Branches“).
 - **Offene Fragen an Maximilian:** offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
 - **Als Nächstes:** HL-22 Nahkampf zahlt besser, HL-23 Pistole und Dolch zugleich, HL-24 Waffen bekommen Gestalt; HL-25 Die Toten jagen nach dem Gespräch. HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
 
@@ -39,7 +39,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 | HL-17 | Atmosphäre | offen |
 | HL-18 | Konto | offen |
 | HL-20 | Cheat-Menü zum Testen (Wunsch 14.12., fliegt in HL-19 raus) | auf `main` (#54) |
-| HL-21 | Hardcore-Nachladen (Wunsch 14.12.) | zum Testen (#57) |
+| HL-21 | Hardcore-Nachladen (Wunsch 14.12.) | auf `main` (#57) |
 | HL-22 | Nahkampf zahlt besser (Wunsch 14.12.) | offen (#50) |
 | HL-23 | Pistole und Dolch zugleich (Wunsch 14.12.) | offen (#51) |
 | HL-24 | Waffen bekommen Gestalt (Wunsch 14.12.) | offen (#52) |
@@ -53,6 +53,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-14 | Chat: Freigabe → #57 (HL-21) gemergt |
 | 2026-12-14 | Bau-Lauf (geplant): HL-21 gebaut (5er-Streifen, Rest geht beim Nachladen verloren, Reserve in Streifen/Magazinen, Rechenmodell mit 5 % Verlust), PR #57 zum Testen |
 | 2026-12-14 | Chat: Freigabe → #54 (HL-20, Cheat-Menü auf Ü) gemergt; größere Welt kommt in Version 2 (Entscheidung Maximilian); HL-25 bis HL-27 aus dem Gespräch |
 | 2026-12-14 | Chat: Freigabe → #47 (HL-12) gemergt; Wünsche von Maximilian als [M] in design.md und als HL-20 bis HL-25 angelegt; HL-20 Cheat-Menü gebaut, PR #54 zum Testen |
