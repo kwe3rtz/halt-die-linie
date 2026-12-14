@@ -14,7 +14,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Wartet auf Test durch Maximilian:** HL-22 Nahkampf zahlt besser (#59) – https://kwe3rtz.github.io/halt-die-linie/pr-59/
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen` auf GitHub löschen (Seite „Branches“).
 - **Offene Fragen an Maximilian:** offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
-- **Als Nächstes:** HL-23 Pistole und Dolch zugleich, HL-24 Waffen bekommen Gestalt; HL-25 Die Toten jagen nach dem Gespräch. HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
+- **Als Nächstes:** für @kwe3rtz HL-28 Magazine → HL-26 Durchschlag → HL-23 → HL-24; für @S4MW HL-25 Die Toten jagen, dann HL-27. HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
