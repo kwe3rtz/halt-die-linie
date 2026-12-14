@@ -25,6 +25,7 @@ function makeDef(over: Partial<WeaponDef> = {}): WeaponDef {
     category: "repetiergewehr",
     feuerModus: "repetierer",
     basisSchaden: 50,
+    durchschlag: 100,
     kadenz: 60, // cooldown = 1 s
     magazin: 5,
     reserve: 20,
@@ -453,6 +454,7 @@ describe("weapon — Pistole P08 (HL-12)", () => {
   it("P08: 34 Schaden, höchstens 3 Schuss/s, Magazin 8, Nachladen 1,6 s, Reserve 48, 0,9 kg", () => {
     expect(pistoleP08).toMatchObject({
       basisSchaden: 34,
+      durchschlag: 35,
       feuerModus: "halbauto",
       magazin: 8,
       reserve: 48,

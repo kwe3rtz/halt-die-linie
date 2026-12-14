@@ -31,6 +31,7 @@ export const langgewehrM98: WeaponDef = {
   category: "repetiergewehr",
   feuerModus: "repetierer",
   basisSchaden: 85,
+  durchschlag: 100,
   kadenz: 50, // effektive Schuss/Minute inkl. Kammerstängel (Platzhalter)
   magazin: 5,
   reserve: 45,
@@ -72,6 +73,7 @@ export const sturmMp18: WeaponDef = {
   category: "maschinenpistole",
   feuerModus: "vollauto",
   basisSchaden: 28,
+  durchschlag: 30,
   kadenz: 450,
   magazin: 20,
   reserve: 120,
@@ -125,6 +127,7 @@ export const pistoleP08: WeaponDef = {
   category: "pistole",
   feuerModus: "halbauto",
   basisSchaden: 34,
+  durchschlag: 35,
   kadenz: 180,
   magazin: 8,
   reserve: 48,
