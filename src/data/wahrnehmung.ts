@@ -64,3 +64,27 @@ export const TRUPP_GROESSE = 3;
  * wenn sie sich berühren („die hinteren drücken nach“). **[C]**
  */
 export const NACHDRUECKEN = 0.5;
+
+// --- Eigenschaften der Toten (HL-27a, src/sim/wesen.ts) ------------------------
+
+/**
+ * Jeder Tote bekommt beim Spawn ein eigenes Wesen (§6 „Arten mit eigenem
+ * Wesen“). Spannweiten der gleichverteilten Würfe. **[C]**
+ *
+ * Aggression wirkt im Graben: so viel länger (oder kürzer) jagt er der Fährte
+ * nach (`GEDAECHTNIS_S` × Aggression), und so viel schneller (oder langsamer)
+ * läuft er, solange er jagt (`JAGD_TEMPO_JE_AGGRESSION`).
+ */
+export const AGGRESSION_MIN = 0.7;
+export const AGGRESSION_MAX = 1.4;
+/** Tempo beim Jagen: `1 + JAGD_TEMPO_JE_AGGRESSION × (Aggression − 1)`. **[C]** */
+export const JAGD_TEMPO_JE_AGGRESSION = 0.25;
+/** Schärfe von Augen und Ohren, Faktor auf Sicht- und Lärm-Reichweite. **[C]** */
+export const SINNE_MIN = 0.8;
+export const SINNE_MAX = 1.25;
+/**
+ * Manche Tote haben eine feine Nase und riechen den Spieler schon auf 30 m
+ * (§6 [M]: „manche riechen den Spieler schon auf 30 m“). Chance je Toter. **[C]**
+ */
+export const FEINE_NASE_CHANCE = 0.08;
+export const FEINE_NASE_M = 30;

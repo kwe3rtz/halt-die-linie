@@ -34,6 +34,7 @@ import {
   type Laerm,
   type WahrnehmungsKontext,
 } from "./wahrnehmung";
+import { wuerfleWesen, type Wesen } from "./wesen";
 import { waehleNische, type TruppZustand } from "./druck";
 import { naechsterKnoten as naechsterNavKnoten } from "./navgraph";
 import { SCHLEICH_TEMPO } from "../data/wahrnehmung";
@@ -331,6 +332,8 @@ export interface EnemyView {
   drinnen: boolean;
   /** Nachzügler aus dem Übergang (HL-08); zählt nicht in `wave.verbleibend`. */
   nachzuegler: boolean;
+  /** Gewürfelte Eigenschaften (HL-27a). */
+  wesen: Readonly<Wesen>;
 }
 
 /**
@@ -615,6 +618,8 @@ export function createSim(
   const nischenRng = createRng((seed ^ 0x3c3c3c3c) >>> 0);
   // HL-25: Streif-Ziele der Toten im Graben aus einem eigenen Strom.
   const streifRng = createRng((seed ^ 0x4e4e4e4e) >>> 0);
+  // HL-27a: Eigenschaften der Toten aus einem eigenen Strom.
+  const wesenRng = createRng((seed ^ 0x6f6f6f6f) >>> 0);
   // HL-25: Lärm des Spielers im laufenden Tick, Trupp der Druck-Steuerung.
   let tickLaerm: Laerm[] = [];
   const trupp: TruppZustand = { rest: 0 };
@@ -763,10 +768,18 @@ export function createSim(
         einsatzState.etappe,
       );
     enemies.push(
-      spawnEnemy(def, nextEnemyId, pos, hpFaktor, n, {
-        tempo: gegnerRng.next(),
-        spur: gegnerRng.next(),
-      }),
+      spawnEnemy(
+        def,
+        nextEnemyId,
+        pos,
+        hpFaktor,
+        n,
+        {
+          tempo: gegnerRng.next(),
+          spur: gegnerRng.next(),
+        },
+        wuerfleWesen(wesenRng),
+      ),
     );
     nextEnemyId += 1;
   };
@@ -1337,6 +1350,7 @@ export function createSim(
             letzterTreffer: e.letzterTreffer,
             nische: e.nische,
             zielKnoten: e.ziel,
+            wesen: Object.freeze({ ...e.wesen }),
             betaeubt: e.betaeubtRest > 0,
             drinnen: e.drinnen,
             nachzuegler: e.nachzuegler,

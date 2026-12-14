@@ -23,6 +23,7 @@ import { LEICHE_LIEGEZEIT_S } from "../data/treffer";
 import { WUCHT_DAUER_S } from "../data/waffen";
 import { GEDAECHTNIS_S, NACHDRUECKEN } from "../data/wahrnehmung";
 import { nimmtWahr, type WahrnehmungsKontext } from "./wahrnehmung";
+import { jagdTempo, NORMALES_WESEN, type Wesen } from "./wesen";
 import {
   ANGRIFF_UEBER_BRUESTUNG_M,
   BRUESTUNG_SCHADEN_PRO_S,
@@ -103,6 +104,11 @@ export interface EnemyEntity {
   gedaechtnis: number;
   /** Knoten, zu dem er beim Streifen im Graben läuft ("" = neu wählen). */
   streifZiel: string;
+  /**
+   * Gewürfelte Eigenschaften (HL-27a): Aggression, Schärfe der Sinne,
+   * Riechweite. Ohne Wurf normal.
+   */
+  wesen: Wesen;
 }
 
 /**
@@ -219,6 +225,7 @@ export function spawnEnemy(
   hpFaktor = 1,
   nische = -1,
   streuung?: GegnerStreuung,
+  wesen: Readonly<Wesen> = NORMALES_WESEN,
 ): EnemyEntity {
   const hp = Math.round(def.hp * hpFaktor);
   const tempoFaktor =
@@ -260,6 +267,7 @@ export function spawnEnemy(
     faehrte: null,
     gedaechtnis: 0,
     streifZiel: "",
+    wesen: { ...wesen },
   };
 }
 
@@ -663,9 +671,12 @@ export function updateEnemies(
         : undefined;
     let jagt = true;
     if (sinne) {
-      if (spielerLebt && nimmtWahr(e.pos, e.blick, playerPos, world, sinne)) {
+      if (
+        spielerLebt &&
+        nimmtWahr(e.pos, e.blick, playerPos, world, sinne, e.wesen)
+      ) {
         e.faehrte = { x: playerPos.x, y: playerPos.y, z: playerPos.z };
-        e.gedaechtnis = GEDAECHTNIS_S;
+        e.gedaechtnis = GEDAECHTNIS_S * e.wesen.aggression;
       } else {
         e.gedaechtnis = Math.max(0, e.gedaechtnis - dt);
         // An der Fährte angekommen und nichts mehr zu bemerken: verloren.
@@ -855,7 +866,12 @@ export function updateEnemies(
       const zdx = zielX - e.pos.x;
       const zdz = zielZ - e.pos.z;
       const zd = Math.hypot(zdx, zdz);
-      const speed = BASIS_TEMPO * e.def.tempo * e.tempoFaktor;
+      // HL-27a: Wer jagt, läuft je nach Aggression schneller oder langsamer.
+      const speed =
+        BASIS_TEMPO *
+        e.def.tempo *
+        e.tempoFaktor *
+        (sinne && jagt ? jagdTempo(e.wesen) : 1);
       if (zd > 1e-6) {
         e.vel.x = (zdx / zd) * speed;
         e.vel.z = (zdz / zd) * speed;
