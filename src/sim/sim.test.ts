@@ -1216,3 +1216,44 @@ describe("Waffenwechsel (HL-12)", () => {
     expect(arten(sim)).not.toContain("ziehen");
   });
 });
+
+describe("HL-20: Testeingänge der Cheats", () => {
+  it("_setUnverwundbar: applyDamage und Gegner richten keinen Schaden an", () => {
+    const sim = createSim(1, testWorld, {
+      enemies: [{ defId: "schlurfer", pos: { x: 0, y: 0, z: 2 } }],
+    });
+    sim._setUnverwundbar(true);
+    sim.applyDamage(1000);
+    expect(sim.getState().player.hp).toBe(100);
+    for (let i = 0; i < 600; i += 1) sim.tick(command(), DT);
+    expect(sim.getState().player.hp).toBe(100);
+    expect(sim.getState().player.tot).toBe(false);
+
+    sim._setUnverwundbar(false);
+    sim.applyDamage(10);
+    expect(sim.getState().player.hp).toBe(90);
+  });
+
+  it("_fuelleMunition: Magazin und Reserve jeder getragenen Schusswaffe voll", () => {
+    const sim = createSim(1, testWorld, { nebenwaffe: pistoleP08 });
+    for (let i = 0; i < 120; i += 1) {
+      sim.tick(command({ fire: i % 2 === 0 }), DT);
+    }
+    sim._setReserve(1);
+    const leer = sim.getState().player.weapon!;
+    expect(leer.imLauf + leer.reserve).toBeLessThan(
+      langgewehrM98.magazin + langgewehrM98.reserve,
+    );
+    sim._fuelleMunition();
+    const w = sim.getState().player.weapon!;
+    expect(w.imLauf).toBe(langgewehrM98.magazin);
+    expect(w.reserve).toBe(langgewehrM98.reserve);
+    // Auch die Nebenwaffe ist voll.
+    sim.tick({ ...command(), wechsel: "nebenwaffe" }, DT);
+    for (let i = 0; i < 60; i += 1) sim.tick(command(), DT);
+    const n = sim.getState().player.weapon!;
+    expect(n.defId).toBe(pistoleP08.id);
+    expect(n.imLauf).toBe(pistoleP08.magazin);
+    expect(n.reserve).toBe(pistoleP08.reserve);
+  });
+});

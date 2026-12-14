@@ -394,6 +394,16 @@ export interface Sim {
    * setzen (≥ 0, ganzzahlig); mit dem Nahkampf in der Hand ein No-op.
    */
   _setReserve: (menge: number) => void;
+  /**
+   * HL-20-Testeingang (Cheat): an → jeder Schaden am Spieler wird ignoriert
+   * (Gegner und `applyDamage`); aus → Schaden wirkt wieder.
+   */
+  _setUnverwundbar: (an: boolean) => void;
+  /**
+   * HL-20-Testeingang (Cheat): Magazin und Reserve jeder getragenen
+   * Schusswaffe voll.
+   */
+  _fuelleMunition: () => void;
   /** HL-06-Testeingang: setzt den Spieler auf `pos` (Fußpunkt), vel 0. */
   _setSpielerPos: (pos: Vec3) => void;
 }
@@ -563,8 +573,14 @@ export function createSim(
   // Ausdauer gehört zur Sim und beginnt jeden Einsatz voll (HL-11).
   const ausdauer: AusdauerState = createAusdauer();
   // Jeder Schaden am Spieler läuft hier durch: Gegner und `sim.applyDamage`.
-  const erleide = (menge: number, quelle?: string): void =>
+  // HL-20: der Cheat „unverwundbar“ lässt jeden Schaden hier verpuffen.
+  let unverwundbar = false;
+  const erleide = (menge: number, quelle?: string): void => {
+    if (unverwundbar) {
+      return;
+    }
     applyDamage(combat, menge * erlittenFaktor, quelle);
+  };
   const wave: WaveState = createEtappenWellen(options.etappe ?? 1);
   // Ids der von den Wellen gespawnten Gegner (für `wave.verbleibend`).
   const wellenGegner = new Set<number>();
@@ -1311,6 +1327,19 @@ export function createSim(
       const inHand = aktiv();
       if (inHand !== null) {
         inHand.state.reserve = Math.max(0, Math.floor(menge));
+      }
+    },
+    _setUnverwundbar: (an) => {
+      unverwundbar = an;
+    },
+    _fuelleMunition: () => {
+      if (lang !== null && langDef !== null) {
+        lang.imLauf = langDef.magazin;
+        lang.reserve = langDef.reserve;
+      }
+      if (neben !== null && nebenDef !== null) {
+        neben.imLauf = nebenDef.magazin;
+        neben.reserve = nebenDef.reserve;
       }
     },
     _setSpielerPos: (pos) => {
