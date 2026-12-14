@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 14. Dezember 2026 · HL-10 (#45) auf `main`, HL-11 wartet auf Test (#46).
+**Stand:** 14. Dezember 2026 · HL-11 (#46) auf `main`, HL-12 in Arbeit.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,12 +10,11 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Läuft:** –
-- **Wartet auf Test durch Maximilian:**
-  - HL-11 Gewicht, Ausdauer, Stahlhelm – [PR #46](https://github.com/kwe3rtz/halt-die-linie/pull/46), Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-46/
-- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue` und `hl-05-etappe` auf GitHub löschen (Seite „Branches“).
-- **Offene Fragen an Maximilian:** In #46: Unterschied mit/ohne M98 spürbar? Helm spürbar? 6 s Sprint passend? Offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
-- **Als Nächstes:** HL-12 Der Grabenkämpfer (hängt an HL-11).
+- **Läuft:** HL-12 Der Grabenkämpfer (#25), Chat-Sitzung
+- **Wartet auf Test durch Maximilian:** –
+- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe` und `hl-11-gewicht` auf GitHub löschen (Seite „Branches“).
+- **Offene Fragen an Maximilian:** Offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
+- **Als Nächstes:** HL-13 Klettern, Zucken, Fallen.
 
 ## Version 1 – Pakete
 
@@ -31,8 +30,8 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 | HL-08 | Stopp-Bildschirm und Vorrücken | auf `main` (#43) |
 | HL-09 | Der Unterstand und der Spielstand | auf `main` (#44) |
 | HL-10 | Erste Upgrades kaufen | auf `main` (#45) |
-| HL-11 | Gewicht, Ausdauer, Stahlhelm | zum Testen (#46) |
-| HL-12 | Der Grabenkämpfer | offen |
+| HL-11 | Gewicht, Ausdauer, Stahlhelm | auf `main` (#46) |
+| HL-12 | Der Grabenkämpfer | in Arbeit |
 | HL-13 | Klettern, Zucken, Fallen | offen |
 | HL-14 | Stacheldraht und Leuchtraketen | offen |
 | HL-15 | Plündern und Brotbeutel | offen |
@@ -46,6 +45,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-14 | Chat: Freigabe → #46 (HL-11) gemergt; HL-12 begonnen |
 | 2026-12-14 | Chat: HL-11 gebaut (Ausdauer, Gewicht/Tempo, vier Ausrüstungsplätze, Langwaffe ablegen, Stahlhelm und Ausdauer kaufbar, Spielstand v2), geprüft und nachgebessert, PR #46 zum Testen |
 | 2026-12-14 | Chat: Freigabe → #45 (HL-10) gemergt; HL-11 begonnen |
 | 2026-12-13 | Chat: HL-10 gebaut (10 Upgrades im Unterstand, Spitzgeschoss/Ladedrill/Brüstung kaufbar, Rechenmodell mit Korridor-Test und `npm run modell`, „empfohlen“ am Stopp); Monotonie als Toleranz (Entscheidung Maximilian); PR #45 zum Testen |

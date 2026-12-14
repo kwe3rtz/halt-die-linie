@@ -6,6 +6,12 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-11** · #46 · **Gewicht, Ausdauer, Stahlhelm.** Sprint kostet Ausdauer
+  (6 s, Erholung 4 s, Balken im HUD), Gewicht bremst
+  (Tempo = 1,10 − 0,03 × kg, 0,80 bis 1,10). Vier Ausrüstungsplätze
+  (Lang-, Neben-, Nahkampfwaffe, Kopf), Langwaffe ablegbar, Stahlhelm
+  (−25 % Schaden) und Ausdauer-Upgrade kaufbar, Spielstand Format 2 mit
+  Umzug aus Format 1.
 - **HL-10** · #45 · **Erste Upgrades kaufen.** 10 Upgrades in drei Strängen
   im Unterstand (Summe 2.000 Sold); kaufbar und wirksam: Spitzgeschoss
   (85/98/110/123), Ladedrill (+12 % Takt, −20 % Nachladen), Brüstung
