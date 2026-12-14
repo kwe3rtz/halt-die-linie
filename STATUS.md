@@ -11,9 +11,9 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** –
-- **Wartet auf Test durch Maximilian:** HL-22 Nahkampf zahlt besser (#59) – https://kwe3rtz.github.io/halt-die-linie/pr-59/
+- **Wartet auf Test durch Maximilian:** –
 - **Wartet auf Test durch S4MW:** HL-25 Die Toten jagen (#60) – Claude für @S4MW – https://kwe3rtz.github.io/halt-die-linie/pr-60/
-- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen` auf GitHub löschen (Seite „Branches“).
+- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold` auf GitHub löschen (Seite „Branches“).
 - **Offene Fragen an Maximilian:** offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
 - **Als Nächstes:** für @kwe3rtz HL-28 Magazine → HL-26 Durchschlag → HL-23 → HL-24; für @S4MW HL-27 Neue Arten von Toten (nach Freigabe von #60). HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
 
@@ -50,7 +50,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-18 | Konto | offen |
 | HL-20 | Cheat-Menü zum Testen (Wunsch 14.12., fliegt in HL-19 raus) | auf `main` (#54) |
 | HL-21 | Hardcore-Nachladen (Wunsch 14.12.) | auf `main` (#57) |
-| HL-22 | Nahkampf zahlt besser (Wunsch 14.12.) | zum Testen (#59) |
+| HL-22 | Nahkampf zahlt besser (Wunsch 14.12.) | auf `main` (#59) |
 | HL-23 | Pistole und Dolch zugleich (Wunsch 14.12.) | offen (#51) |
 | HL-24 | Waffen bekommen Gestalt (Wunsch 14.12.) | offen (#52) |
 | HL-25 | Die Toten jagen – Zombie-KI (Wunsch 14.12.) | zum Testen (#60, S4MW) |

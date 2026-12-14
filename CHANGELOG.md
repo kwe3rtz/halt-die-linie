@@ -6,6 +6,8 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-22** · #59 · **Nahkampf zahlt besser.** Kill-Sold nach Art: Schuss 1,
+  Kopfschuss 2, Nahkampf 3. Rechenmodell mit 20 % Kopfschuss, 10 % Nahkampf.
 - **HL-21** · #57 · **Hardcore-Nachladen.** Das M98 lädt ganze 5er-Streifen,
   Restpatronen im Gewehr gehen dabei verloren; P08 und MP werfen das alte
   Magazin samt Rest weg. Abbruch vor Ende kostet nichts. HUD zählt Streifen
