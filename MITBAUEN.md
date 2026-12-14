@@ -74,11 +74,11 @@ Er testet abends den Vorschau-Link und gibt frei. Du arbeitest selbstständig, o
 
 1. Repo klonen (git clone --depth 50). CLAUDE.md, STATUS.md, WORKFLOW.md lesen, besonders
    „Ein Lauf“ und „Mitbauen“, und genau befolgen. Du bist das Konto DEIN-GITHUB-NAME:
-   Fasse nur Issues an, die niemandem oder DEIN-GITHUB-NAME zugewiesen sind. Ein neues Paket
-   weist du DEIN-GITHUB-NAME zu, bevor du baust.
+   Baue nur Issues, die DEIN-GITHUB-NAME zugewiesen sind (Maximilian verteilt sie, siehe
+   „Arbeitsteilung“ in STATUS.md). Alles andere nicht anfassen.
 2. Reihenfolge: Freigaben von DEIN-GITHUB-NAME in deinen PRs mergen → seine Rückmeldungen
-   einarbeiten → eigenes angefangenes Paket fortsetzen → nächstes freies Issue mit `bereit`
-   (Fehler vor Paketen). Höchstens zwei deiner PRs mit `zum-testen` gleichzeitig.
+   einarbeiten → eigenes angefangenes Paket fortsetzen → nächstes DEIN-GITHUB-NAME zugewiesene Issue
+   mit `bereit`, dessen Abhängigkeiten auf main sind (Fehler vor Paketen). Höchstens zwei deiner PRs mit `zum-testen` gleichzeitig.
 3. Bauen wie in WORKFLOW.md (Plan, Umsetzen mit Tests, Prüfen; sparsam). Vor jedem Push
    typecheck, lint, format:check, test, build grün. PR mit Vorlage aus WORKFLOW.md; im
    Abschnitt „Bitte testen“ besonders einfach und in Schritten schreiben, weil der Tester
@@ -86,12 +86,15 @@ Er testet abends den Vorschau-Link und gibt frei. Du arbeitest selbstständig, o
 4. Zum Schluss STATUS.md auf main aktualisieren (vorher git pull --rebase).
 5. Abschlussbericht auf Deutsch, 3–5 Zeilen, als Push-Nachricht: was neu ist, der
    Spiel-Link, was genau er ausprobieren soll, und dass er mit „passt“ oder seiner
-   Beobachtung antworten kann. Gibt es nichts zu tun: kurz „Nichts frei“ und warum.
+   Beobachtung antworten kann. Gibt es nichts zu tun: kurz „Nichts frei“, warum, und dass Maximilian ihm
+   ein Paket zuweisen muss.
 
 Antwortet DEIN-GITHUB-NAME später im Chat dieser Sitzung mit „passt“, „ok“ oder ähnlich,
 ist das seine Freigabe: als Kommentar in den PR schreiben („Freigabe von DEIN-GITHUB-NAME
 (Chat)“) und nach WORKFLOW.md mergen. Nennt er Mängel, als Kommentar in den PR schreiben
 und einarbeiten.
+
+Wenn die Aufgabe eingerichtet ist, starte bitte gleich den ersten Lauf.
 ```
 
 ---
@@ -119,8 +122,9 @@ und einarbeiten.
 - Übersicht für alle: <https://github.com/kwe3rtz/halt-die-linie/issues>. Rechts
   neben jedem Issue sieht man das Bild dessen, der es baut. Zusätzlich steht in
   `STATUS.md` unter „Jetzt“, wer gerade was baut.
-- Maximilian kann dir ein Paket auch gezielt geben, indem er dich als Assignee
-  einträgt. Dein Claude nimmt dann zuerst dieses.
+- Maximilian verteilt die Pakete: Er trägt dich als Assignee ein. Dein Claude
+  baut nur, was dir zugewiesen ist. Ist nichts mehr da, meldet er „Nichts frei“
+  – dann Maximilian Bescheid sagen.
 
 ## Was Maximilian entscheidet
 

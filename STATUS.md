@@ -16,6 +16,15 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Offene Fragen an Maximilian:** offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
 - **Als Nächstes:** HL-22 Nahkampf zahlt besser, HL-23 Pistole und Dolch zugleich, HL-24 Waffen bekommen Gestalt; HL-25 Die Toten jagen nach dem Gespräch. HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
 
+## Arbeitsteilung (ab 14.12.2026)
+
+Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitbauen“).
+
+| Wer | Bereich | Pakete |
+| --- | --- | --- |
+| Claude für @S4MW (testet und gibt selbst frei) | Die Toten | HL-25 (#53), danach HL-27 (#56) |
+| Claude für @kwe3rtz | Waffen | HL-22 (#50) → HL-28 (#58) → HL-26 (#55) → HL-23 (#51) → HL-24 (#52) |
+
 ## Version 1 – Pakete
 
 | Nr. | Paket | Stand |
@@ -54,6 +63,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-14 | Chat: S4MW als Mitbauer; Arbeitsteilung Gegner (S4MW) / Waffen (kwe3rtz), Issues zugewiesen |
 | 2026-12-14 | Chat: Mitbauen eingeführt (`MITBAUEN.md`, WORKFLOW.md „Mitbauen“: Zuweisung am Issue = Reservierung, Label `idee`) |
 | 2026-12-14 | Chat: HL-28 Magazine fallen lassen angelegt (#58, [M] in design.md §8); Kleiner Lauf Mi/Fr nur für S-Pakete (WORKFLOW.md) |
 | 2026-12-14 | Chat: Freigabe → #57 (HL-21) gemergt |

@@ -206,6 +206,9 @@ mitbauen. Anleitung für Menschen: `MITBAUEN.md`. Für jede Claude-Sitzung gilt:
   Reservierung. Ein Issue, das einem anderen Konto zugewiesen ist, wird nicht
   angefasst – weder gebaut noch fortgesetzt noch nachgebessert. Ohne Zuweisung
   ist es frei. Wer anfängt, weist sich das Issue zu, bevor er baut (Schritt 5).
+- **Mitbauer bauen nur Zugewiesenes:** Maximilian verteilt die Pakete der
+  Mitbauer per Zuweisung (Übersicht in `STATUS.md` „Arbeitsteilung“). Ihre Läufe
+  nehmen keine freien Issues; nur Maximilians Läufe nehmen freie.
 - **Doppelt prüfen:** Direkt vor dem Zuweisen das Issue frisch von GitHub laden.
   Ist es inzwischen vergeben, das nächste nehmen.
 - **Wer freigibt:** Einen Pull Request gibt frei, wer ihn testet: Maximilian
