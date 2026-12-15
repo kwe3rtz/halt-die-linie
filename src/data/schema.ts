@@ -103,6 +103,13 @@ export interface WeaponDef {
   feuerModus: FeuerModus;
   /** Basisschaden pro Treffer (Platzhalter-Einheit). */
   basisSchaden: number;
+  /**
+   * Durchschlagskraft (HL-26): wird je getroffener Zone um deren Dicke
+   * (`ZONEN`) aufgebraucht; solange > 0, geht die Kugel zum nächsten Toten.
+   */
+  durchschlag: number;
+  /** Höchstens so viele Tote trifft ein Schuss (HL-26, design.md §8 „2 bis 3“). */
+  durchschlagZiele: number;
   /** Kadenz in Schuss/Minute. */
   kadenz: number;
   /** Kapazität geladen (Magazin/Streifen/Trommel/Gurt). */

@@ -31,6 +31,8 @@ export const langgewehrM98: WeaponDef = {
   category: "repetiergewehr",
   feuerModus: "repetierer",
   basisSchaden: 85,
+  durchschlag: 100,
+  durchschlagZiele: 2,
   kadenz: 50, // effektive Schuss/Minute inkl. Kammerstängel (Platzhalter)
   magazin: 5,
   reserve: 45,
@@ -72,6 +74,8 @@ export const sturmMp18: WeaponDef = {
   category: "maschinenpistole",
   feuerModus: "vollauto",
   basisSchaden: 28,
+  durchschlag: 30,
+  durchschlagZiele: 2,
   kadenz: 450,
   magazin: 20,
   reserve: 120,
@@ -108,10 +112,63 @@ export const sturmMp18: WeaponDef = {
 };
 
 /**
+ * Tankgewehr M1918 (HL-26): schwere Testwaffe. Wie die Sturm-MP 18
+ * steht es über `schusswaffen` in `PLATZ_DEFS.langwaffe` und ist ab Start frei
+ * (`FREI_DURCH` null), der Unterstand bietet aber nur das M98 an – spielbar
+ * also über `?tankgewehr`; Kauf kommt später. Ein Schuss,
+ * einzeln laden, enorme Durchschlagskraft: durch zwei Rümpfe zum dritten Toten.
+ * Zahlen sind Platzhalter fürs Feel, kein Balancing.
+ */
+export const tankgewehrM1918: WeaponDef = {
+  id: "tankgewehr-m1918",
+  name: "Tankgewehr M1918",
+  category: "repetiergewehr",
+  feuerModus: "repetierer",
+  basisSchaden: 200,
+  durchschlag: 300,
+  durchschlagZiele: 3,
+  kadenz: 12, // Verschluss 5 s; praktisch begrenzt das Nachladen (4 s)
+  magazin: 1,
+  reserve: 20,
+  nachladeArt: "einzeln",
+  nachladeS: 4, // Spieltest 14.12.: lang nachladen ist gewollt
+  handling: {
+    reichweiteOptimal: 80,
+    reichweiteMax: 160,
+    streuung: 0.02,
+    rueckstoss: 2, // ALT/UNGENUTZT – maßgeblich ist gefuehl.rueckstoss
+  },
+  nation: "kaiserreich",
+  wandwaffe: false,
+  feelTags: [
+    "hoher-schaden",
+    "langsam",
+    "hoher-rueckstoss",
+    "lange-reichweite",
+  ],
+  // Deutlich härter als das M98: großer, langer Stoß, kräftiges Klettern.
+  gefuehl: {
+    rueckstoss: {
+      rad: 0.15, // Spieltest 14.12.: 0,08 war zu brav – jetzt 3× M98
+      dauerMs: 520,
+      seit: 0.6,
+      streuung: 0.25,
+      klettern: 0.035,
+      kletternAbklingMs: 700,
+    },
+  },
+  gewichtKg: 15.9,
+};
+
+/**
  * Die Langwaffen mit Id (`PLATZ_DEFS.langwaffe`). Neue Langwaffen hier
  * eintragen; die P08 steht in `alleSchusswaffen` (HL-12).
  */
-export const schusswaffen: readonly WeaponDef[] = [langgewehrM98, sturmMp18];
+export const schusswaffen: readonly WeaponDef[] = [
+  langgewehrM98,
+  sturmMp18,
+  tankgewehrM1918,
+];
 
 /**
  * Pistole P08 (design.md §8): Nebenwaffe, Kauf ab Pistole I (HL-10), im Spiel
@@ -125,6 +182,8 @@ export const pistoleP08: WeaponDef = {
   category: "pistole",
   feuerModus: "halbauto",
   basisSchaden: 34,
+  durchschlag: 35,
+  durchschlagZiele: 2,
   kadenz: 180,
   magazin: 8,
   reserve: 48,

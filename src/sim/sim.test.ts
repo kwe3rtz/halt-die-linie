@@ -9,7 +9,7 @@ import { add, dirFromYawPitch, length, scale, vec3 } from "./math";
 import { createRng } from "./rng";
 import { sektorGreybox } from "../data/sektor";
 import { ETAPPE_AUFBAU_S } from "../data/wirtschaft";
-import { langgewehrM98, pistoleP08 } from "../data/waffen";
+import { langgewehrM98, pistoleP08, tankgewehrM1918 } from "../data/waffen";
 
 const DT = 1 / 60;
 
@@ -1294,5 +1294,114 @@ describe("HL-20: Testeingänge der Cheats", () => {
     expect(sim.getState().player.weapon!.reloading).toBe(true);
     sim._fuelleMunition();
     expect(sim.getState().player.weapon!.reloading).toBe(false);
+  });
+});
+
+describe("Durchschlag in der Sim (HL-26)", () => {
+  // Große Halle, damit Gegner vor der Wand stehen; Boden Oberkante y = 0.
+  const halle: LevelData = {
+    boxes: [
+      { center: { x: 0, y: -0.5, z: 0 }, size: { x: 60, y: 1, z: 60 } },
+      { center: { x: 0, y: 2, z: 30 }, size: { x: 60, y: 4, z: 1 } },
+    ],
+    spawnPoints: [{ x: 0, y: 1, z: 0 }],
+  };
+
+  /**
+   * Landen, optional tiefer zielen, dann ein Schuss. dy 34 ≈ 0,075 rad: auf
+   * 8–10 m Entfernung Rumpfhöhe (Augenhöhe 1,6 m), auf 12 m Kopfhöhe ohne dy.
+   */
+  function schussAuf(
+    waffe: typeof langgewehrM98,
+    gegnerZ: (number | [number, number])[],
+    tiefer = 0,
+  ) {
+    const sim = createSim(1, halle, {
+      weapon: waffe,
+      enemies: gegnerZ.map((p) => ({
+        defId: "schlurfer",
+        pos: Array.isArray(p)
+          ? { x: p[0], y: 0, z: p[1] }
+          : { x: 0, y: 0, z: p },
+      })),
+    });
+    for (let i = 0; i < 40; i += 1) sim.tick(command(), DT);
+    if (tiefer !== 0) sim.tick(command({ look: { dx: 0, dy: tiefer } }), DT);
+    sim.tick(command({ fire: true }), DT);
+    return sim;
+  }
+
+  const treffer = (sim: ReturnType<typeof createSim>) =>
+    sim.getState().ereignisse.filter((x) => x.art === "treffer");
+  const kills = (sim: ReturnType<typeof createSim>) =>
+    sim.getState().ereignisse.filter((x) => x.art === "kill");
+
+  it("M98 durch den Kopf: vorne tot, der Tote dahinter mit 60 % Schaden, Sold 2 + 2", () => {
+    const sim = schussAuf(langgewehrM98, [12, 14]);
+    const t = treffer(sim);
+    expect(t).toHaveLength(2);
+    expect(t[0]).toMatchObject({ kopf: true, schaden: 170 });
+    expect(t[1]).toMatchObject({ kopf: true });
+    // Restkraft 100 − 40 = 60 → 60 % von 170.
+    expect((t[1] as { schaden: number }).schaden).toBeCloseTo(102, 6);
+    expect(kills(sim)).toHaveLength(2);
+    // Kill-Sold je Toter: Kopf → 2.
+    expect(sim.getState().einsatz.einsatzSold).toBe(4);
+  });
+
+  it("tote Gegner sind kein Ziel: der Schuss geht an der Leiche vorbei", () => {
+    const sim = schussAuf(langgewehrM98, [12, 14]);
+    // Beide liegen; nach dem Nachladen trifft der nächste Schuss niemanden.
+    for (let i = 0; i < 120; i += 1) sim.tick(command(), DT);
+    sim.tick(command({ fire: true }), DT);
+    expect(treffer(sim)).toHaveLength(0);
+  });
+
+  it("M98 durch den Rumpf: Stopp, nur der vordere wird getroffen", () => {
+    const sim = schussAuf(langgewehrM98, [8, 9], 34);
+    const t = treffer(sim);
+    expect(t).toHaveLength(1);
+    expect(t[0]).toMatchObject({ kopf: false, schaden: 85 });
+  });
+
+  it("P08 durch den Rumpf: nur der vordere", () => {
+    const sim = schussAuf(pistoleP08, [8, 9], 34);
+    expect(treffer(sim)).toHaveLength(1);
+  });
+
+  it("P08 durch den Kopf: Stopp (Kopf 40 > 35 Restkraft)", () => {
+    const sim = schussAuf(pistoleP08, [12, 14]);
+    expect(treffer(sim)).toHaveLength(1);
+  });
+
+  it("P08 streift den vorderen seitlich (Arm): der hintere wird getroffen", () => {
+    const sim = schussAuf(pistoleP08, [[0.3, 8], 9], 34);
+    const t = treffer(sim) as { schaden: number }[];
+    expect(t).toHaveLength(2);
+    // Arm: Restkraft 35 − 30 = 5 → 5/35 des Schadens.
+    expect(t[1]?.schaden).toBeCloseTo((34 * 5) / 35, 6);
+  });
+
+  it("Tankgewehr durch zwei Rümpfe trifft den dritten Toten (300 → 180 → 60)", () => {
+    const sim = schussAuf(tankgewehrM1918, [8, 9, 10], 34);
+    const t = treffer(sim) as { schaden: number; kopf: boolean }[];
+    expect(t).toHaveLength(3);
+    expect(t.map((x) => x.kopf)).toEqual([false, false, false]);
+    expect(t[0]?.schaden).toBeCloseTo(200, 6);
+    expect(t[1]?.schaden).toBeCloseTo(120, 6);
+    expect(t[2]?.schaden).toBeCloseTo(40, 6);
+  });
+
+  it("Treffer hinter einer Wand: die Kette endet an der Level-Geometrie", () => {
+    // Gegner hinter der Wand bei z = 30 wird nie getroffen.
+    const sim = schussAuf(tankgewehrM1918, [12, 33]);
+    const t = treffer(sim);
+    expect(t).toHaveLength(1);
+  });
+
+  it("deterministisch: gleiche Eingabe, gleiche Kette", () => {
+    const a = treffer(schussAuf(tankgewehrM1918, [8, 9, 10], 34));
+    const b = treffer(schussAuf(tankgewehrM1918, [8, 9, 10], 34));
+    expect(a).toEqual(b);
   });
 });

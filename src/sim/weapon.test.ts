@@ -14,7 +14,13 @@ import {
   type FireButtons,
 } from "./weapon";
 import type { WeaponDef } from "../data/schema";
-import { langgewehrM98, pistoleP08, sturmMp18 } from "../data/waffen";
+import {
+  alleSchusswaffen,
+  langgewehrM98,
+  pistoleP08,
+  sturmMp18,
+  tankgewehrM1918,
+} from "../data/waffen";
 
 const DT = 1 / 60;
 
@@ -25,6 +31,8 @@ function makeDef(over: Partial<WeaponDef> = {}): WeaponDef {
     category: "repetiergewehr",
     feuerModus: "repetierer",
     basisSchaden: 50,
+    durchschlag: 100,
+    durchschlagZiele: 2,
     kadenz: 60, // cooldown = 1 s
     magazin: 5,
     reserve: 20,
@@ -453,6 +461,7 @@ describe("weapon — Pistole P08 (HL-12)", () => {
   it("P08: 34 Schaden, höchstens 3 Schuss/s, Magazin 8, Nachladen 1,6 s, Reserve 48, 0,9 kg", () => {
     expect(pistoleP08).toMatchObject({
       basisSchaden: 34,
+      durchschlag: 35,
       feuerModus: "halbauto",
       magazin: 8,
       reserve: 48,
@@ -487,6 +496,34 @@ describe("weapon — Pistole P08 (HL-12)", () => {
     expect(state.reloading).toBe(false);
     expect(state.imLauf).toBe(8);
     expect(state.reserve).toBe(40);
+  });
+});
+
+describe("Nachladen und Schussbereitschaft (Spieltest 14.12.)", () => {
+  it("Tankgewehr: nach fertigem Nachladen sofort schussbereit, auch bei langsamem Verschluss", () => {
+    const def = tankgewehrM1918;
+    const state = createWeaponState(def);
+    const r = fire(
+      state,
+      emptyWorld,
+      { x: 0, y: 1, z: 0 },
+      { x: 0, y: 0, z: 1 },
+      def,
+      {
+        gedrueckt: true,
+        flanke: true,
+      },
+    );
+    expect(r.schuss).toBe(true);
+    expect(reload(state, def)).toBe(true);
+    let t = 0;
+    while (state.reloading) {
+      advanceWeapon(state, def, DT);
+      t += DT;
+    }
+    expect(state.imLauf).toBe(1);
+    expect(state.cooldown).toBe(0);
+    expect(t).toBeCloseTo(nachladeBlockS(def), 1);
   });
 });
 
@@ -622,5 +659,81 @@ describe("Hardcore-Nachladen (HL-21)", () => {
     const state = createWeaponState(langgewehrM98);
     state.reserve = 11;
     expect(reservePackungen(state, langgewehrM98)).toBe(3);
+  });
+});
+
+describe("weapon — Gegner-Treffer entlang des Strahls (HL-26)", () => {
+  const ziel = (id: number, z: number) => ({
+    id,
+    pos: { x: 0, y: -1.6, z },
+    radius: 0.35,
+    height: 1.8,
+  });
+  // Strahl aus (0,0,0) nach +z; Fuß bei y = −1,6 → Treffer auf Höhe 1,6 (Kopf).
+  const schiesse = (
+    ziele: ReturnType<typeof ziel>[],
+    world: CollisionWorld = emptyWorld,
+  ) => {
+    const def = makeDef();
+    return fire(
+      createWeaponState(def),
+      world,
+      origin,
+      forward,
+      def,
+      PRESS,
+      ziele,
+    );
+  };
+
+  it("liefert zwei hintereinander stehende Ziele nach Entfernung sortiert", () => {
+    // Absichtlich in falscher Reihenfolge übergeben.
+    const r = schiesse([ziel(2, 8), ziel(1, 4)]);
+    expect(r.gegnerTreffer?.map((t) => t.enemyId)).toEqual([1, 2]);
+    expect(r.gegnerTreffer?.[0]?.distanz).toBeLessThan(
+      r.gegnerTreffer?.[1]?.distanz ?? 0,
+    );
+    expect(r.treffer?.enemyId).toBe(1);
+  });
+
+  it("ein Ziel hinter einer Wand wird nicht getroffen", () => {
+    const wand = createCollisionWorld({
+      boxes: [{ center: { x: 0, y: 0, z: 6 }, size: { x: 10, y: 10, z: 1 } }],
+      spawnPoints: [],
+    });
+    const r = schiesse([ziel(1, 4), ziel(2, 9)], wand);
+    expect(r.gegnerTreffer?.map((t) => t.enemyId)).toEqual([1]);
+  });
+
+  it("ohne Gegner-Treffer kein gegnerTreffer, treffer bleibt der Level-Treffer", () => {
+    const wand = createCollisionWorld({
+      boxes: [{ center: { x: 0, y: 0, z: 6 }, size: { x: 10, y: 10, z: 1 } }],
+      spawnPoints: [],
+    });
+    const r = schiesse([ziel(2, 9)], wand);
+    expect(r.gegnerTreffer).toBeUndefined();
+    expect(r.treffer?.enemyId).toBeUndefined();
+    expect(r.treffer?.distanz).toBeCloseTo(5.5, 5);
+  });
+});
+
+describe("weapon — Tankgewehr M1918 (HL-26)", () => {
+  it("hat die Setzungen und steht in alleSchusswaffen", () => {
+    const d = tankgewehrM1918;
+    expect(d.basisSchaden).toBe(200);
+    expect(d.durchschlag).toBe(300);
+    expect(d.kadenz).toBe(12);
+    expect(d.magazin).toBe(1);
+    expect(d.nachladeArt).toBe("einzeln");
+    expect(d.nachladeS).toBe(4);
+    expect(d.reserve).toBe(20);
+    expect(d.handling.reichweiteOptimal).toBe(80);
+    expect(d.handling.reichweiteMax).toBe(160);
+    expect(d.handling.streuung).toBe(0.02);
+    expect(d.gewichtKg).toBe(15.9);
+    expect(d.gefuehl.rueckstoss.rad).toBeGreaterThan(
+      langgewehrM98.gefuehl.rueckstoss.rad,
+    );
+    expect(alleSchusswaffen).toContain(tankgewehrM1918);
   });
 });
