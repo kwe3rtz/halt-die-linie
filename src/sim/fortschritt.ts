@@ -18,6 +18,7 @@ import type { NahkampfDef, WeaponDef } from "../data/schema";
 import { UPGRADES, type UpgradeId } from "../data/upgrades";
 import { grabenspaten, standardWaffe } from "../data/waffen";
 import { rekordNach, type EinsatzStand } from "./einsatz";
+import { BROTBEUTEL_PLAETZE } from "../data/funde";
 import { wertsachenSold, type Fund } from "./funde";
 import { todesGutschrift } from "./wirtschaft";
 
@@ -253,7 +254,7 @@ function bereinigeBrotbeutel(roh: unknown): Fund[] {
       aus.push({ art, name, zustand: z, wertSold: null });
     }
   }
-  return aus;
+  return aus.slice(0, BROTBEUTEL_PLAETZE);
 }
 
 /** `null` bleibt `null`; alles andere Ungültige wird zum 0-Stand (Abbruch ohne Gutschrift). */

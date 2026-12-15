@@ -908,6 +908,7 @@ export function createRenderer(
   const fundGlimmen = new Color3(0.16, 0.13, 0.05);
   const fundNah = new Color3(0.5, 0.42, 0.16);
   const fundLeer = new Color3(0, 0, 0);
+  let fundNr = 0;
   const baueFundstelle = (
     f: Readonly<SimState>["fundstellen"][number],
   ): { mesh: Mesh; mat: StandardMaterial } => {
@@ -944,7 +945,8 @@ export function createRenderer(
         farbe = [0.36, 0.3, 0.2];
         break;
     }
-    const mat = flachMat(`fund_${f.id}`, farbe[0], farbe[1], farbe[2]);
+    fundNr += 1;
+    const mat = flachMat(`fund_${fundNr}`, farbe[0], farbe[1], farbe[2]);
     mesh.material = mat;
     mesh.position.set(f.pos.x, boden + hoehe / 2, f.pos.z);
     // Feste, nur optische Drehung aus der Position — kein Zufall im Renderer.
@@ -957,11 +959,13 @@ export function createRenderer(
     const da = new Set<string>();
     const nah = state.player.pluendern?.stelle ?? null;
     for (const f of state.fundstellen) {
-      da.add(f.id);
-      let v = fundVisuals.get(f.id);
+      // Schlüssel mit Art und Ort: Jede neue Sim fängt wieder bei `f1-0` an.
+      const schluessel = `${f.id}|${f.art}|${f.pos.x}|${f.pos.y}|${f.pos.z}`;
+      da.add(schluessel);
+      let v = fundVisuals.get(schluessel);
       if (!v) {
         v = baueFundstelle(f);
-        fundVisuals.set(f.id, v);
+        fundVisuals.set(schluessel, v);
       }
       v.mat.emissiveColor = !f.gefuellt
         ? fundLeer

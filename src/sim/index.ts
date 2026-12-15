@@ -1282,8 +1282,11 @@ export function createSim(
       ? { status: null, gefunden: null }
       : pluenderSchritt(einsatzState, player.pos, cmd.buttons.interact, dt);
     pluendern = beute.status;
+    // Mit vollem Brotbeutel bleibt E fürs Flicken frei.
     const flickWunsch =
-      cmd.buttons.interact && pluendern === null && beute.gefunden === null;
+      cmd.buttons.interact &&
+      (pluendern === null || pluendern.voll) &&
+      beute.gefunden === null;
     segmente.forEach((sg, i) => {
       const n = nischen[i];
       if (i === amSegment && flickWunsch) {

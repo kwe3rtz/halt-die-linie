@@ -461,7 +461,8 @@ export function createHud(parent: HTMLElement = document.body): Hud {
     pluendern: HudData["pluendern"],
   ): void => {
     const p = pluendern ?? null;
-    if (p !== null) {
+    // Voller Brotbeutel am Segment: der Flicken-Hinweis geht vor.
+    if (p !== null && !(p.voll && (flicken ?? null) !== null)) {
       flickenPanel.hidden = false;
       flickenPanel.classList.toggle("hdl-hud__flicken--druck", p.voll);
       flickenText.textContent = p.voll

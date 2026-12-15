@@ -427,6 +427,27 @@ describe("hud", () => {
     expect(q(".hdl-hud__bruestung")?.hidden).toBe(true);
   });
 
+  it("hud: Plündern (HL-15) – Hinweis, Brotbeutel voll, am Segment geht Flicken vor", () => {
+    const hinweis = () => q(".hdl-hud__flicken");
+    const p = {
+      stelle: "f1-0",
+      art: "tornister" as const,
+      anteil: 0.5,
+      voll: false,
+    };
+    hud.update({ ...base, pluendern: p, brotbeutel: 2 });
+    expect(hinweis()?.textContent).toContain("E halten · Tornister plündern");
+    expect(root()?.textContent).toContain("Brotbeutel 2/4");
+    hud.update({ ...base, pluendern: { ...p, voll: true } });
+    expect(hinweis()?.textContent).toContain("Brotbeutel voll");
+    hud.update({
+      ...base,
+      pluendern: { ...p, voll: true },
+      flicken: { segment: "nische-2", anteil: 0, unterDruck: false },
+    });
+    expect(hinweis()?.textContent).toContain("Brüstung flicken");
+  });
+
   it("hud: Flicken-Hinweis mit Fortschritt; unter Druck der Druck-Text; null → versteckt", () => {
     const hinweis = () => q(".hdl-hud__flicken");
     hud.update(base); // kein Feld
