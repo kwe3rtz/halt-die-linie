@@ -479,6 +479,26 @@ export interface Sim {
    */
   vorruecken: () => void;
   /**
+   * Umrüsten am Stopp (HL-16), nur im `stopp`, sonst `false`: übernimmt die
+   * Ausrüstungs-Werte und den Brotbeutel. Eine Waffe mit gleicher Id behält
+   * Magazin und Reserve, eine neue kommt voll geladen; ist die Hand leer
+   * geworden, wird die erste belegte gezogen.
+   */
+  ruesteUm: (
+    o: Pick<
+      Required<SimOptions>,
+      | "weapon"
+      | "nachladeFaktor"
+      | "nebenwaffe"
+      | "nebenNachladeFaktor"
+      | "nahkampf"
+      | "tempoFaktor"
+      | "ausdauer"
+      | "erlittenFaktor"
+    >,
+    brotbeutel: readonly Fund[],
+  ) => boolean;
+  /**
    * AP5-02-Testeingang: Reservemunition der Schusswaffe in der Hand direkt
    * setzen (≥ 0, ganzzahlig); mit dem Nahkampf in der Hand ein No-op.
    */
@@ -608,14 +628,16 @@ export function createSim(
   const world: CollisionWorld = createCollisionWorld(level);
   const spawn = pickSpawn(level, seed);
   // `undefined` → Standardwaffe (Golden-Anker), `null` → ohne Langwaffe.
-  const langDef: WeaponDef | null =
+  // HL-16: Ausrüstung und ihre Werte sind `let`, weil am Stopp umgerüstet
+  // werden kann (`ruesteUm`).
+  let langDef: WeaponDef | null =
     options.weapon === undefined ? standardWaffe : options.weapon;
   // HL-12: Nebenwaffe (Standard keine) und Nahkampf (Standard Spaten).
-  const nebenDef: WeaponDef | null = options.nebenwaffe ?? null;
-  const nahDef: NahkampfDef = options.nahkampf ?? grabenspaten;
-  const tempoFaktor = options.tempoFaktor ?? 1;
-  const ausdauerTakt: AusdauerWerte = options.ausdauer ?? ausdauerWerte(0);
-  const erlittenFaktor = options.erlittenFaktor ?? 1;
+  let nebenDef: WeaponDef | null = options.nebenwaffe ?? null;
+  let nahDef: NahkampfDef = options.nahkampf ?? grabenspaten;
+  let tempoFaktor = options.tempoFaktor ?? 1;
+  let ausdauerTakt: AusdauerWerte = options.ausdauer ?? ausdauerWerte(0);
+  let erlittenFaktor = options.erlittenFaktor ?? 1;
   // HL-14: Stacheldraht und Leuchtraketen.
   const draht: DrahtWerte = options.draht ?? KEIN_DRAHT;
   const leucht: LeuchtState = createLeuchtState(
@@ -634,28 +656,30 @@ export function createSim(
   let nextEnemyId = 1;
   let enemies: EnemyEntity[] = [];
   // Jede Schusswaffe hat ihren eigenen Zustand und ihre eigene Munition.
-  const lang: WeaponState | null =
+  let lang: WeaponState | null =
     langDef === null
       ? null
       : createWeaponState(langDef, options.nachladeFaktor ?? 1);
-  const neben: WeaponState | null =
+  let neben: WeaponState | null =
     nebenDef === null
       ? null
       : createWeaponState(nebenDef, options.nebenNachladeFaktor ?? 1);
   // Die belegten Hände (HL-12), Reihenfolge Lang → Neben → Nahkampf; der
   // Nahkampf ist immer belegt.
-  const haende: readonly { hand: Hand; defId: string }[] = Object.freeze(
-    [
-      ...(langDef === null
-        ? []
-        : [{ hand: "langwaffe" as const, defId: langDef.id }]),
-      ...(nebenDef === null
-        ? []
-        : [{ hand: "nebenwaffe" as const, defId: nebenDef.id }]),
-      { hand: "nahkampf" as const, defId: nahDef.id },
-    ].map((h) => Object.freeze(h)),
-  );
-  const belegt: readonly Hand[] = haende.map((h) => h.hand);
+  const baueHaende = (): readonly { hand: Hand; defId: string }[] =>
+    Object.freeze(
+      [
+        ...(langDef === null
+          ? []
+          : [{ hand: "langwaffe" as const, defId: langDef.id }]),
+        ...(nebenDef === null
+          ? []
+          : [{ hand: "nebenwaffe" as const, defId: nebenDef.id }]),
+        { hand: "nahkampf" as const, defId: nahDef.id },
+      ].map((h) => Object.freeze(h)),
+    );
+  let haende = baueHaende();
+  let belegt: readonly Hand[] = haende.map((h) => h.hand);
   // Start-Hand: die erste belegte (mit Standardoptionen das M98).
   let hand: Hand = startHand(belegt);
   /** Die Schusswaffe in der Hand samt Def; `null` mit dem Nahkampf in der Hand. */
@@ -1656,6 +1680,41 @@ export function createSim(
     },
     heimkehren: () => heimkehren(einsatzState),
     vorruecken: rueckeVor,
+    ruesteUm: (o, brotbeutel) => {
+      if (einsatzState.phase !== "stopp") {
+        return false;
+      }
+      // Gleiche Waffe (Id) behält Magazin und Reserve, eine neue kommt voll.
+      const behalte = (
+        alt: WeaponState | null,
+        def: WeaponDef | null,
+        faktor: number,
+      ): WeaponState | null => {
+        if (def === null) {
+          return null;
+        }
+        if (alt !== null && alt.defId === def.id) {
+          alt.nachladeFaktor = faktor;
+          return alt;
+        }
+        return createWeaponState(def, faktor);
+      };
+      lang = behalte(lang, o.weapon, o.nachladeFaktor);
+      neben = behalte(neben, o.nebenwaffe, o.nebenNachladeFaktor);
+      langDef = o.weapon;
+      nebenDef = o.nebenwaffe;
+      nahDef = o.nahkampf;
+      tempoFaktor = o.tempoFaktor;
+      ausdauerTakt = o.ausdauer;
+      erlittenFaktor = o.erlittenFaktor;
+      haende = baueHaende();
+      belegt = haende.map((h) => h.hand);
+      if (!belegt.includes(hand)) {
+        hand = startHand(belegt);
+      }
+      einsatzState.brotbeutel = brotbeutel.map((f) => ({ ...f }));
+      return true;
+    },
     // Wirkt auf die Schusswaffe in der Hand (HL-12), sonst ein No-op.
     _setReserve: (menge) => {
       const inHand = aktiv();

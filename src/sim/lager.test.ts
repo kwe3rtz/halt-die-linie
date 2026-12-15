@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LAGER_PLAETZE } from "../data/funde";
+import { abschnitt, sektorGreybox } from "../data/sektor";
 import { pistoleP08 } from "../data/waffen";
 import type { Fund } from "./funde";
 import {
@@ -21,7 +22,8 @@ import {
   verkaufErloes,
   zustandsFaktor,
 } from "./lager";
-import { kampfwerte } from "./upgrades";
+import { createSim, type InputCommand } from "./index";
+import { kampfwerte, simOptionen } from "./upgrades";
 
 const p08 = (zustand: number): Fund => ({
   art: "pistole",
@@ -240,5 +242,59 @@ describe("lager — Kampfwerte mit Zustand", () => {
     expect(k.erlittenFaktor).toBeCloseTo(1 - 0.25 * 0.65, 10);
     expect(gekauft.erlittenFaktor).toBeCloseTo(0.75, 10);
     expect(k.gewichtKg).toBe(gekauft.gewichtKg);
+  });
+});
+
+describe("lager — Umrüsten in der laufenden Sim", () => {
+  const leer: InputCommand = {
+    move: { x: 0, y: 0 },
+    look: { dx: 0, dy: 0 },
+    buttons: {
+      fire: false,
+      aim: false,
+      sprint: false,
+      interact: false,
+      ability: false,
+      jump: false,
+      reload: false,
+      nahkampf: false,
+    },
+  };
+
+  it("am Stopp: neue Ausrüstung und Brotbeutel; sonst nichts", () => {
+    const sim = createSim(1, sektorGreybox, { waves: true, abschnitt });
+    const k = kampfwerte(
+      { upgrades: {} },
+      {
+        ...neuerFortschritt().ausruestung,
+        nebenwaffe: fund(eintrag("pistole", 0.3)),
+      },
+    );
+    expect(sim.ruesteUm(simOptionen(k), [uhr])).toBe(false);
+    sim._brichWelle();
+    sim.tick(leer, 1 / 60);
+    expect(sim.getState().einsatz.phase).toBe("stopp");
+    expect(sim.getState().player.haende.map((h) => h.hand)).toEqual([
+      "langwaffe",
+      "nahkampf",
+    ]);
+    expect(sim.ruesteUm(simOptionen(k), [uhr])).toBe(true);
+    const s = sim.getState();
+    expect(s.player.haende.map((h) => h.hand)).toEqual([
+      "langwaffe",
+      "nebenwaffe",
+      "nahkampf",
+    ]);
+    expect(s.einsatz.brotbeutel).toEqual([uhr]);
+    expect(sim.heimkehren().brotbeutel).toEqual([uhr]);
+
+    // Langwaffe abgelegt, P08 in der Hand.
+    const ohneLang = kampfwerte(
+      { upgrades: {} },
+      { ...k.ausruestung, langwaffe: null },
+    );
+    expect(sim.ruesteUm(simOptionen(ohneLang), [])).toBe(true);
+    expect(sim.getState().player.hand).toBe("nebenwaffe");
+    expect(sim.getState().player.weapon?.defId).toBe(pistoleP08.id);
   });
 });
