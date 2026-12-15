@@ -8,6 +8,11 @@
 import {
   BROCKEN_FUND_CHANCE,
   BROTBEUTEL_PLAETZE,
+  INSTAND_ANTEIL,
+  INSTAND_MAX,
+  LAGER_PLAETZE,
+  VERKAUF_ANTEIL,
+  ZUSTAND_BASIS,
   FUND_ANTEILE,
   FUND_NAMEN,
   FUND_ZUSTAND,
@@ -20,6 +25,7 @@ import {
   type FundArt,
   type FundstellenArt,
 } from "../data/funde";
+import { UPGRADES } from "../data/upgrades";
 import type { Vec3 } from "./math";
 import type { Rng } from "./rng";
 import { etappenGrundsold } from "./wirtschaft";
@@ -216,4 +222,79 @@ export function fundText(f: Fund): string {
   return f.zustand === null
     ? f.name
     : `${f.name} (${Math.round(f.zustand * 100)} %)`;
+}
+
+// ---------------------------------------------------------------------------
+// Zustand, Lager, Instand setzen und Verkaufen (HL-16, §9, §10)
+// ---------------------------------------------------------------------------
+
+/** Ein Ausrüstungs-Fund daheim im Lager oder am Mann. */
+export interface LagerEintrag {
+  art: Exclude<FundArt, "wertsache">;
+  /** 0..1 */
+  zustand: number;
+}
+
+/** Schaden bzw. Schutz × `0,5 + 0,5 × Zustand` (§10). Gekauft (1,0) → 1,0. */
+export function zustandsFaktor(zustand: number): number {
+  return ZUSTAND_BASIS + (1 - ZUSTAND_BASIS) * zustand;
+}
+
+/** `0,4 × Preis × (0,9 − Zustand)`, gerundet; 0 ab 0,9 (§10). */
+export function instandKosten(kaufpreis: number, zustand: number): number {
+  if (zustand >= INSTAND_MAX) {
+    return 0;
+  }
+  return Math.round(INSTAND_ANTEIL * kaufpreis * (INSTAND_MAX - zustand));
+}
+
+/** `0,25 × Preis × Zustand`, gerundet (§10). */
+export function verkaufErloes(kaufpreis: number, zustand: number): number {
+  return Math.round(VERKAUF_ANTEIL * kaufpreis * zustand);
+}
+
+/** Kaufpreis der passenden Ausrüstung: die erste Stufe ihres Upgrades (§11). */
+export function fundKaufpreis(art: LagerEintrag["art"]): number {
+  return UPGRADES.find((u) => u.id === art)?.preise[0] ?? 0;
+}
+
+/** Ausrüstungs-Fund aus dem Brotbeutel als Lager-Eintrag; Wertsache → `null`. */
+export function alsLagerEintrag(f: Fund): LagerEintrag | null {
+  return f.art === "wertsache" ? null : { art: f.art, zustand: f.zustand ?? 0 };
+}
+
+/** Lager-Eintrag zurück in den Brotbeutel (Name aus den Daten). */
+export function alsFund(e: LagerEintrag): Fund {
+  return { art: e.art, name: FUND_NAMEN[e.art], zustand: e.zustand, wertSold: null };
+}
+
+/**
+ * Heimkehr (§9): Ausrüstungs-Funde aus dem Brotbeutel kommen ins Lager, bis
+ * es 12 Plätze belegt. Was nicht mehr passt, wird sofort verkauft (Setzung
+ * HL-16). Wertsachen zählen hier nicht. Die Eingabe bleibt unverändert.
+ */
+export function einlagern(
+  lager: readonly LagerEintrag[],
+  funde: readonly Fund[],
+): {
+  lager: LagerEintrag[];
+  verkauft: { eintrag: LagerEintrag; erloes: number }[];
+} {
+  const neu = lager.map((e) => ({ ...e }));
+  const verkauft: { eintrag: LagerEintrag; erloes: number }[] = [];
+  for (const f of funde) {
+    const e = alsLagerEintrag(f);
+    if (e === null) {
+      continue;
+    }
+    if (neu.length < LAGER_PLAETZE) {
+      neu.push(e);
+    } else {
+      verkauft.push({
+        eintrag: e,
+        erloes: verkaufErloes(fundKaufpreis(e.art), e.zustand),
+      });
+    }
+  }
+  return { lager: neu, verkauft };
 }

@@ -58,17 +58,23 @@ describe("gewicht — getragene Ausrüstung", () => {
     expect(kopfDef(leer)).toBeNull();
   });
 
-  it("Fund-Verweise wiegen bis HL-16 nichts; Nahkampf-Fund = Spaten", () => {
-    const fund = { art: "fund" as const, lagerIndex: 0 };
+  it("Funde wiegen wie das Gekaufte (HL-16)", () => {
+    const fund = (art: "pistole" | "grabendolch" | "stahlhelm") => ({
+      art: "fund" as const,
+      fund: { art, zustand: 0.4 },
+    });
     const a: Ausruestung = {
-      langwaffe: fund,
-      nebenwaffe: fund,
-      nahkampf: fund,
-      kopf: fund,
+      langwaffe: null,
+      nebenwaffe: fund("pistole"),
+      nahkampf: fund("grabendolch"),
+      kopf: fund("stahlhelm"),
     };
-    expect(gewicht(a)).toBeCloseTo(1.4, 6);
-    expect(nebenwaffeDef(a)).toBeNull();
-    expect(kopfDef(a)).toBeNull();
-    expect(nahkampfDef(a)).toBe(grabenspaten);
+    expect(nebenwaffeDef(a)).toBe(pistoleP08);
+    expect(kopfDef(a)).toBe(stahlhelm);
+    expect(nahkampfDef(a)).toBe(grabendolch);
+    expect(gewicht(a)).toBeCloseTo(
+      pistoleP08.gewichtKg + grabendolch.gewichtKg + stahlhelm.gewichtKg,
+      6,
+    );
   });
 });

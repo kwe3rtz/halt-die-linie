@@ -30,12 +30,15 @@ import {
   langgewehrM98,
   pistoleP08,
 } from "../data/waffen";
+import { zustandsFaktor } from "./funde";
 import {
   freigeschaltet,
+  istFund,
   kopfDef,
   langwaffeDef,
   nahkampfDef,
   nebenwaffeDef,
+  platzZustand,
   type Ausruestung,
   type AusruestungsRef,
   type Fortschritt,
@@ -185,7 +188,7 @@ export interface Kampfwerte {
   ausruestung: Ausruestung;
   /** `null`, wenn keine Langwaffe ausgerüstet ist. */
   langwaffe: SchussWerte | null;
-  /** P08, wenn sie im Nebenwaffen-Platz liegt und gekauft ist, sonst `null`. */
+  /** P08, wenn sie im Nebenwaffen-Platz liegt und gekauft oder gefunden ist, sonst `null`. */
   nebenwaffe: SchussWerte | null;
   /** Die Waffe im Nahkampf-Platz; leer oder nicht gekauft → Spaten. */
   nahkampf: NahkampfWerte;
@@ -219,13 +222,17 @@ function schussWerte(
   schadenProzent: number,
   taktProzent: number,
   nachladeFaktor: number,
+  zustand = 1,
 ): SchussWerte {
   const wirksam =
-    schadenProzent === 0 && taktProzent === 0
+    schadenProzent === 0 && taktProzent === 0 && zustand === 1
       ? def
       : {
           ...def,
-          basisSchaden: mitProzent(def.basisSchaden, schadenProzent),
+          basisSchaden: Math.round(
+            mitProzent(def.basisSchaden, schadenProzent) *
+              zustandsFaktor(zustand),
+          ),
           kadenz: Math.round((def.kadenz * (100 + taktProzent)) / 100),
         };
   return {
@@ -258,32 +265,45 @@ export function kampfwerte(
   }
 
   // Nebenwaffe und Nahkampf aus der Ausrüstung (HL-12). Der Nahkampfdrill
-  // gilt dem Waffentyp: jeder P08 und jeder Nahkampfwaffe.
+  // gilt dem Waffentyp: jeder P08 und jeder Nahkampfwaffe, auch gefundenen
+  // (HL-16). Ein Fund braucht keinen Kauf; sein Zustand wirkt auf den Schaden.
+  const nebenZustand = platzZustand(a, "nebenwaffe");
   const nebenwaffe =
-    nebenwaffeDef(a)?.id === pistoleP08.id && s.pistole >= 1
+    nebenwaffeDef(a)?.id === pistoleP08.id &&
+    (s.pistole >= 1 || istFund(a, "nebenwaffe"))
       ? schussWerte(
           pistoleP08,
           0,
           0,
           1 - NAHKAMPFDRILL_P08_NACHLADEN * s.nahkampfdrill,
+          nebenZustand,
         )
       : null;
   const imPlatz = nahkampfDef(a);
-  const nahDef = freigeschaltet(f, imPlatz.id) ? imPlatz : grabenspaten;
+  const nahFund = istFund(a, "nahkampf");
+  const nahDef =
+    nahFund || freigeschaltet(f, imPlatz.id) ? imPlatz : grabenspaten;
+  const nahFaktor = nahFund ? zustandsFaktor(platzZustand(a, "nahkampf")) : 1;
   const nahDrill: NahkampfDef =
-    s.nahkampfdrill === 0
+    s.nahkampfdrill === 0 && nahFaktor === 1
       ? nahDef
       : {
           ...nahDef,
           schaden: Math.round(
-            nahDef.schaden * (1 + NAHKAMPFDRILL_SCHADEN * s.nahkampfdrill),
+            nahDef.schaden *
+              (1 + NAHKAMPFDRILL_SCHADEN * s.nahkampfdrill) *
+              nahFaktor,
           ),
           intervall:
             nahDef.intervall / (1 + NAHKAMPFDRILL_TEMPO * s.nahkampfdrill),
         };
 
-  // Gekauftes ist immer 100 % (§9); der Fund-Zustand kommt mit HL-16.
-  const helmAuf = kopfDef(a)?.id === stahlhelm.id && s.stahlhelm >= 1;
+  // Gekauftes ist immer 100 % (§9); ein gefundener Helm schützt × Zustand (§10).
+  const kopfFund = istFund(a, "kopf");
+  const helmAuf =
+    kopfDef(a)?.id === stahlhelm.id && (s.stahlhelm >= 1 || kopfFund);
+  const helmSchutz =
+    STAHLHELM_SCHUTZ * zustandsFaktor(platzZustand(a, "kopf"));
   const gewichtKg = gewicht(a);
 
   return {
@@ -301,7 +321,7 @@ export function kampfwerte(
     leuchtraketen: LEUCHTRAKETEN_JE_ETAPPE * s.leuchtraketen,
     gewichtKg,
     tempoFaktor: tempoFaktor(gewichtKg),
-    erlittenFaktor: helmAuf ? 1 - STAHLHELM_SCHUTZ : 1,
+    erlittenFaktor: helmAuf ? 1 - helmSchutz : 1,
     sprintFaktor: 1 + AUSDAUER_SPRINT * s.ausdauer,
     erholungFaktor: 1 - AUSDAUER_ERHOLUNG * s.ausdauer,
   };
