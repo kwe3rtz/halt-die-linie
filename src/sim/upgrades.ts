@@ -297,7 +297,7 @@ export function kampfwerte(
     },
     bruestungHpFaktor: 1 + BRUESTUNG_HP_JE_STUFE * s.bruestung,
     drahtTempoFaktor: DRAHT_TEMPO[s.stacheldraht] ?? 1,
-    drahtSchadenProS: s.stacheldraht > 0 ? DRAHT_SCHADEN_PRO_S : 0,
+    drahtSchadenProS: DRAHT_SCHADEN_PRO_S[s.stacheldraht] ?? 0,
     leuchtraketen: LEUCHTRAKETEN_JE_ETAPPE * s.leuchtraketen,
     gewichtKg,
     tempoFaktor: tempoFaktor(gewichtKg),
@@ -327,6 +327,8 @@ export function simOptionen(
     | "tempoFaktor"
     | "ausdauer"
     | "erlittenFaktor"
+    | "draht"
+    | "leuchtraketen"
   >
 > {
   return {
@@ -339,5 +341,10 @@ export function simOptionen(
     tempoFaktor: k.tempoFaktor,
     ausdauer: ausdauerWerte(k.gewichtKg, k.sprintFaktor, k.erholungFaktor),
     erlittenFaktor: k.erlittenFaktor,
+    draht: {
+      tempoFaktor: k.drahtTempoFaktor,
+      schadenProS: k.drahtSchadenProS,
+    },
+    leuchtraketen: k.leuchtraketen,
   };
 }

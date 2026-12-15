@@ -27,7 +27,7 @@ import { PITCH_LIMIT, zoneAt } from "../sim";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
-import { NACHT, nebelEndeFuer, type Rgb } from "./nachtlicht";
+import { NACHT, leuchtBahn, nebelEndeFuer, type Rgb } from "./nachtlicht";
 import { LICHTSTIMMUNGEN } from "../data/sektor";
 import { erzeugeSpielerKamera, richteKamera } from "./kamera";
 import { sichtfeldRad } from "./sichtfeld";
@@ -1094,6 +1094,148 @@ export function createRenderer(
     meta.lichter.forEach(baueNachtLicht);
   }
 
+  // --- Stellung (HL-14): Drahtverhau vor den Nischen, Leuchtrakete --------
+  // Je Nische zwei Reihen Holzpflöcke mit Drahtrollen dazwischen und
+  // Drahtsträngen von Pflock zu Pflock. Gebaut einmal aus den Daten, sichtbar
+  // nur, wenn die Sim Drahtzonen meldet (Upgrade gekauft).
+  const drahtMeshes: Mesh[] = [];
+  const pflockMat = flachMat("draht_pflock", 0.3, 0.24, 0.17);
+  const strangMat = flachMat("draht_strang", 0.34, 0.34, 0.36);
+  if (meta) {
+    const PFLOCK_ABSTAND = 1.5;
+    const PFLOCK_HOEHE = 1.0;
+    meta.nischen.forEach((n) => {
+      const z = n.drahtZone;
+      if (!z) {
+        return;
+      }
+      const boden = n.angriffsLinie.a.y;
+      const reihen = [z.minZ + 0.4, z.maxZ - 0.4];
+      const anzahl = Math.max(
+        2,
+        Math.floor((z.maxX - z.minX) / PFLOCK_ABSTAND) + 1,
+      );
+      const schritt = (z.maxX - z.minX) / (anzahl - 1);
+      const pfloecke: Mesh[] = [];
+      const rollen: Mesh[] = [];
+      const linien: Vector3[][] = [];
+      reihen.forEach((rz, ri) => {
+        const oben: Vector3[] = [];
+        const mitte: Vector3[] = [];
+        for (let i = 0; i < anzahl; i += 1) {
+          // Feste, nur optische Schräglage je Pflock — kein Zufall im Renderer.
+          const x = z.minX + i * schritt;
+          const p = MeshBuilder.CreateBox(
+            `draht_pflock_${n.id}_${ri}_${i}`,
+            { width: 0.08, height: PFLOCK_HOEHE, depth: 0.08 },
+            scene,
+          );
+          p.position.set(x, boden + PFLOCK_HOEHE / 2, rz);
+          p.rotation.z = ((i % 3) - 1) * 0.08;
+          pfloecke.push(p);
+          oben.push(new Vector3(x, boden + PFLOCK_HOEHE * 0.9, rz));
+          mitte.push(new Vector3(x, boden + PFLOCK_HOEHE * 0.5, rz));
+        }
+        linien.push(oben, mitte);
+      });
+      // Schräge Stränge zwischen den Reihen (das Kreuz im Verhau).
+      for (let i = 0; i < anzahl - 1; i += 1) {
+        const x0 = z.minX + i * schritt;
+        const x1 = x0 + schritt;
+        linien.push([
+          new Vector3(x0, boden + PFLOCK_HOEHE * 0.9, reihen[0]!),
+          new Vector3(x1, boden + 0.15, reihen[1]!),
+        ]);
+        linien.push([
+          new Vector3(x1, boden + PFLOCK_HOEHE * 0.9, reihen[0]!),
+          new Vector3(x0, boden + 0.15, reihen[1]!),
+        ]);
+      }
+      // Liegende Drahtrollen in der Mitte des Gürtels, quer zum Anmarsch.
+      const mz = (z.minZ + z.maxZ) / 2;
+      for (let i = 0; i < anzahl - 1; i += 1) {
+        const r = MeshBuilder.CreateTorus(
+          `draht_rolle_${n.id}_${i}`,
+          { diameter: 0.8, thickness: 0.035, tessellation: 14 },
+          scene,
+        );
+        r.rotation.x = Math.PI / 2;
+        r.rotation.y = Math.PI / 2;
+        r.position.set(z.minX + (i + 0.5) * schritt, boden + 0.4, mz);
+        rollen.push(r);
+      }
+      const holz = Mesh.MergeMeshes(pfloecke, true, true);
+      const draht = Mesh.MergeMeshes(rollen, true, true);
+      const straenge = MeshBuilder.CreateLineSystem(
+        `draht_straenge_${n.id}`,
+        { lines: linien },
+        scene,
+      );
+      straenge.color = new Color3(0.42, 0.42, 0.44);
+      for (const [m, mat] of [
+        [holz, pflockMat],
+        [draht, strangMat],
+        [straenge, null],
+      ] as const) {
+        if (!m) continue;
+        if (mat) m.material = mat;
+        m.isPickable = false;
+        m.renderingGroupId = GROUP_WORLD;
+        m.setEnabled(false);
+        drahtMeshes.push(m);
+      }
+    });
+  }
+  let drahtSichtbar = false;
+
+  // Die Leuchtrakete: ein Punktlicht und ein heller Glutpunkt, die über dem
+  // Vorfeld aufsteigen und langsam sinken (Bahn aus `leuchtBahn`). Kein
+  // Schatten (Setzung: Leistung).
+  const leuchtLicht = new PointLight("leuchtrakete", Vector3.Zero(), scene);
+  leuchtLicht.diffuse = farbe3(NACHT.leuchtFarbe);
+  leuchtLicht.specular = new Color3(0, 0, 0);
+  leuchtLicht.range = NACHT.leuchtReichweite;
+  leuchtLicht.intensity = 0;
+  const glutMat = new StandardMaterial("leuchtrakete_glut", scene);
+  glutMat.disableLighting = true;
+  glutMat.emissiveColor = farbe3(NACHT.leuchtFarbe);
+  const glut = MeshBuilder.CreateSphere(
+    "leuchtrakete_glut",
+    { diameter: 0.5, segments: 6 },
+    scene,
+  );
+  glut.material = glutMat;
+  glut.isPickable = false;
+  glut.renderingGroupId = GROUP_WORLD;
+  glut.setEnabled(false);
+
+  const syncStellung = (
+    stellung: Readonly<SimState>["stellung"],
+    now: number,
+  ): void => {
+    const draht = stellung.drahtZonen.length > 0;
+    if (draht !== drahtSichtbar) {
+      drahtSichtbar = draht;
+      for (const m of drahtMeshes) {
+        m.setEnabled(draht);
+      }
+    }
+    const r = stellung.leuchtrakete;
+    if (r === null) {
+      leuchtLicht.intensity = 0;
+      glut.setEnabled(false);
+      return;
+    }
+    const bahn = leuchtBahn(r.rest, r.dauer);
+    // Leichtes Flackern des Magnesiumsatzes (nur optisch, aus der Uhrzeit).
+    const flackern =
+      0.92 + 0.08 * Math.sin(now * 0.023) * Math.sin(now * 0.011);
+    leuchtLicht.position.set(r.pos.x, r.pos.y + bahn.hoehe, r.pos.z);
+    leuchtLicht.intensity = NACHT.leuchtIntensitaet * bahn.staerke * flackern;
+    glut.position.copyFrom(leuchtLicht.position);
+    glut.setEnabled(bahn.staerke > 0.01);
+  };
+
   const resize = () => engine.resize();
   window.addEventListener("resize", resize);
   engine.runRenderLoop(() => scene.render());
@@ -1213,6 +1355,7 @@ export function createRenderer(
 
     syncEnemies(state.enemies, now);
     syncBruestung(state.bruestung);
+    syncStellung(state.stellung, now);
     syncAbschnitt(state.abschnitt);
     syncFundstellen(state);
 
@@ -1285,6 +1428,14 @@ export function createRenderer(
       }
       requisitMeshes = [];
       drahtMat.dispose();
+      for (const m of drahtMeshes) {
+        m.dispose();
+      }
+      pflockMat.dispose();
+      strangMat.dispose();
+      leuchtLicht.dispose();
+      glut.dispose();
+      glutMat.dispose();
       for (const v of fundVisuals.values()) {
         v.mesh.dispose();
         v.mat.dispose();

@@ -422,17 +422,10 @@ describe("Spielablauf: Kaufen (HL-10)", () => {
     expect(a.sim()).toBe(neu);
   });
 
-  it("kaufe ist im Einsatz und für „kommt bald“ ein No-op", async () => {
+  it("kaufe ist im Einsatz ein No-op", async () => {
     const { z, speicher } = zaehlSpeicher(mitSold(500));
     const a = await starteSpielablauf({ speicher, neueSim });
-
-    const vorher = z.anzahl;
     const sim = a.sim();
-    expect(a.kaufe("stacheldraht")).toBe(false);
-    expect(a.fortschritt().sold).toBe(500);
-    expect(a.fortschritt().upgrades.stacheldraht).toBeUndefined();
-    expect(a.sim()).toBe(sim);
-    expect(z.anzahl).toBe(vorher);
 
     a.inDenGraben();
     const imEinsatz = z.anzahl;

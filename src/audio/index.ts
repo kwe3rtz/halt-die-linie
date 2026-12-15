@@ -6,6 +6,7 @@
 //   - Segment offen    → Einbruch (HL-06, `segmentOffen`)
 //   - Lage gelegt      → Sandsack (HL-06, `segmentGeflickt`)
 //   - Vorrücken        → Pfiff (HL-08, `uebergangStart`)
+//   - Leuchtrakete     → Abschuss und Zischen (HL-14, `leuchtrakete`)
 // Platzhalter-Töne (Oszillatoren), stummschaltbar (Taste `T`), Default leise.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
@@ -41,7 +42,8 @@ export type KlangId =
   | "wucht"
   | "einbruch"
   | "sandsack"
-  | "ziehen";
+  | "ziehen"
+  | "leuchtrakete";
 
 /**
  * Ordnet ein Sim-Ereignis einem Klang zu (rein). `kill` → null: der Treffer-Ton
@@ -82,6 +84,9 @@ export function klangFuer(
       return { klang: "schwung", waffe: e.waffe };
     case "wucht":
       return { klang: "wucht" };
+    // Leuchtrakete (HL-14): dumpfer Abschuss, Zischen beim Aufstieg.
+    case "leuchtrakete":
+      return { klang: "leuchtrakete" };
     // Plündern (HL-15): kurzer Klick, wenn der Fund im Brotbeutel ist.
     case "fund":
       return { klang: "ziehen" };
@@ -425,6 +430,12 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         // Ein Sack plumpst auf die Lage: kurzer dumpfer Klopfer mit Sandrieseln.
         schlag(ac, 110, 0.1, 0.22);
         rauschen(ac, "bandpass", 900, 0.12, 0.1);
+        break;
+      case "leuchtrakete":
+        // Dumpfer Abschuss, dann zischt die Rakete hoch und ploppt auf.
+        schlag(ac, 90, 0.12, 0.26);
+        rauschen(ac, "highpass", 2400, 0.9, 0.08, 0.05);
+        rauschen(ac, "bandpass", 700, 0.25, 0.1, 1.0);
         break;
     }
   };

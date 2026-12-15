@@ -172,6 +172,17 @@ describe("input layer", () => {
     expect(cmd.look.dx).toBe(0);
   });
 
+  it("G setzt leuchtrakete, auch kurz zwischen zwei polls (HL-14)", () => {
+    expect(input.poll().buttons.leuchtrakete).toBe(false);
+    press("KeyG");
+    release("KeyG");
+    expect(input.poll().buttons.leuchtrakete).toBe(true);
+    expect(input.poll().buttons.leuchtrakete).toBe(false);
+    press("KeyG");
+    expect(input.poll().buttons.leuchtrakete).toBe(true);
+    release("KeyG");
+  });
+
   it("verwerfeMerker lässt gehaltene Tasten gedrückt", () => {
     press("KeyW");
     input.verwerfeMerker();

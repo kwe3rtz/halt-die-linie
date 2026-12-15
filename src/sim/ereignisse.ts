@@ -65,6 +65,8 @@ export type SimEreignis =
   | { art: "segmentOffen"; segment: string; pos: Vec3 }
   /** Der Spieler hat eine Lage geflickt (HL-06). */
   | { art: "segmentGeflickt"; segment: string; hp: number; pos: Vec3 }
+  /** Eine Leuchtrakete steigt auf (HL-14); `pos` = über diesem Punkt (y = 0). */
+  | { art: "leuchtrakete"; pos: Vec3 }
   /** Ein Fund ist im Brotbeutel (HL-15); `pos` = die Fundstelle. */
   | { art: "fund"; fundArt: FundArt; name: string; pos: Vec3 };
 
