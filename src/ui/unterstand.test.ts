@@ -277,6 +277,29 @@ describe("hinweisText", () => {
       "Dieser Browser lässt kein Speichern zu. Der Fortschritt hält nur bis zum Schließen.",
     );
   });
+
+  it("heimkehr (HL-15): Einsatz-Sold, Wertsachen und Ausrüstung", () => {
+    expect(
+      hinweisText({
+        art: "heimkehr",
+        einsatzSold: 120,
+        wertsachen: 7,
+        wertsachenAnzahl: 2,
+        ausruestung: 1,
+      }),
+    ).toBe(
+      "Heimgekehrt: +120 Sold aus dem Einsatz, +7 Sold aus 2 Wertsachen. Gefundene Ausrüstung (1) bleibt draußen, das Lager kommt später.",
+    );
+    expect(
+      hinweisText({
+        art: "heimkehr",
+        einsatzSold: 40,
+        wertsachen: 0,
+        wertsachenAnzahl: 0,
+        ausruestung: 0,
+      }),
+    ).toBe("Heimgekehrt: +40 Sold aus dem Einsatz.");
+  });
 });
 
 describe("createUnterstand", () => {

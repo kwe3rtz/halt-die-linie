@@ -235,6 +235,8 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       depotInReichweite: state.player.depotInReichweite,
       bruestung: state.bruestung,
       flicken: state.player.flicken,
+      pluendern: state.player.pluendern,
+      brotbeutel: state.einsatz.brotbeutel.length,
     });
   };
 

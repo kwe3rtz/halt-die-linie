@@ -160,6 +160,7 @@ describe("Spielablauf (HL-09)", () => {
       etappe: 1,
       einsatzSold: 0,
       gehalten: 0,
+      brotbeutel: [],
     });
 
     for (let i = 0; i < 600; i++) tick(a);
@@ -189,6 +190,46 @@ describe("Spielablauf (HL-09)", () => {
     expect(a.ort()).toBe("unterstand");
     expect(a.sim()).not.toBe(alteSim);
     expect(a.sim().getState().einsatz.phase).toBe("etappe");
+    expect(a.hinweise()).toEqual([
+      {
+        art: "heimkehr",
+        einsatzSold,
+        wertsachen: 0,
+        wertsachenAnzahl: 0,
+        ausruestung: 0,
+      },
+    ]);
+    a.inDenGraben();
+    expect(a.hinweise()).toEqual([]);
+  });
+
+  it("HL-15: alle drei Fundstellen plündern, heimkehren → Wertsachen werden Sold", async () => {
+    const { speicher } = zaehlSpeicher();
+    const a = await starteSpielablauf({ speicher, neueSim });
+    a.inDenGraben();
+    const sim = a.sim();
+    const E: InputCommand = {
+      ...RUHE,
+      buttons: { ...RUHE.buttons, interact: true },
+    };
+    for (const stelle of sim.getState().fundstellen) {
+      sim._setSpielerPos(stelle.pos);
+      for (let i = 0; i < 30; i++) sim.tick(RUHE, DT);
+      for (let i = 0; i < 70; i++) sim.tick(E, DT);
+    }
+    const beutel = sim.getState().einsatz.brotbeutel;
+    expect(beutel).toHaveLength(3);
+    const wert = beutel.reduce((s, f) => s + (f.wertSold ?? 0), 0);
+    zumStopp(a);
+    a.beobachte();
+    expect(a.fortschritt().laufenderEinsatz?.brotbeutel).toHaveLength(3);
+    const einsatzSold = sim.getState().einsatz.einsatzSold;
+    a.zurueckInDenUnterstand();
+    expect(a.fortschritt().sold).toBe(einsatzSold + wert);
+    expect(a.hinweise()[0]).toMatchObject({
+      art: "heimkehr",
+      wertsachen: wert,
+    });
   });
 
   it("neuladen am Stopp zählt als gefallen und schreibt halben Sold einmal gut", async () => {
@@ -312,6 +353,7 @@ describe("Spielablauf (HL-09)", () => {
       etappe: 1,
       einsatzSold: 0,
       gehalten: 0,
+      brotbeutel: [],
     });
     expect(a.fortschritt().einstellungen).toEqual(neu);
   });

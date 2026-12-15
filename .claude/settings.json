@@ -1,0 +1,10 @@
+{
+  "model": "sonnet",
+  "permissions": {
+    "deny": [
+      "Read(./package-lock.json)",
+      "Read(./dist/**)",
+      "Read(./coverage/**)"
+    ]
+  }
+}

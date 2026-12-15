@@ -63,36 +63,13 @@ Meldung an Maximilian. Meist fehlt dann Schritt 3 oder 4.
 
 ```text
 Richte mir bitte eine geplante Aufgabe „Halt die Linie – Bau-Lauf (DEIN-GITHUB-NAME)“ ein,
-die in der Cloud läuft, Push-Nachrichten an, an diesen Tagen: Di, Do und Sa um 10:17 Uhr
-(Zeitzone Europe/Berlin). Ich kenne mich mit Git und Programmieren nicht aus.
-Der Text der Aufgabe soll genau dieser sein:
+die in der Cloud läuft, mit dem Modell Sonnet, Push-Nachrichten an, an diesen Tagen:
+Di, Do und Sa um 10:17 Uhr (Zeitzone Europe/Berlin). Ich kenne mich mit Git und
+Programmieren nicht aus. Der Text der Aufgabe soll genau dieser sein:
 
-Du bist ein Bau-Lauf für das Browserspiel „Halt die Linie“ im Repo kwe3rtz/halt-die-linie
-(öffentlich, Branch main). Du baust im Auftrag von DEIN-GITHUB-NAME, einem Freund von
-Maximilian (GitHub kwe3rtz), der das Spiel besitzt. DEIN-GITHUB-NAME kann nicht programmieren:
-Er testet abends den Vorschau-Link und gibt frei. Du arbeitest selbstständig, ohne Rückfragen.
-
-1. Repo klonen (git clone --depth 50). CLAUDE.md, STATUS.md, WORKFLOW.md lesen, besonders
-   „Ein Lauf“ und „Mitbauen“, und genau befolgen. Du bist das Konto DEIN-GITHUB-NAME:
-   Baue nur Issues, die DEIN-GITHUB-NAME zugewiesen sind (Maximilian verteilt sie, siehe
-   „Arbeitsteilung“ in STATUS.md). Alles andere nicht anfassen.
-2. Reihenfolge: Freigaben von DEIN-GITHUB-NAME in deinen PRs mergen → seine Rückmeldungen
-   einarbeiten → eigenes angefangenes Paket fortsetzen → nächstes DEIN-GITHUB-NAME zugewiesene Issue
-   mit `bereit`, dessen Abhängigkeiten auf main sind (Fehler vor Paketen). Höchstens zwei deiner PRs mit `zum-testen` gleichzeitig.
-3. Bauen wie in WORKFLOW.md (Plan, Umsetzen mit Tests, Prüfen; sparsam). Vor jedem Push
-   typecheck, lint, format:check, test, build grün. PR mit Vorlage aus WORKFLOW.md; im
-   Abschnitt „Bitte testen“ besonders einfach und in Schritten schreiben, weil der Tester
-   kein Entwickler ist.
-4. Zum Schluss STATUS.md auf main aktualisieren (vorher git pull --rebase).
-5. Abschlussbericht auf Deutsch, 3–5 Zeilen, als Push-Nachricht: was neu ist, der
-   Spiel-Link, was genau er ausprobieren soll, und dass er mit „passt“ oder seiner
-   Beobachtung antworten kann. Gibt es nichts zu tun: kurz „Nichts frei“, warum, und dass Maximilian ihm
-   ein Paket zuweisen muss.
-
-Antwortet DEIN-GITHUB-NAME später im Chat dieser Sitzung mit „passt“, „ok“ oder ähnlich,
-ist das seine Freigabe: als Kommentar in den PR schreiben („Freigabe von DEIN-GITHUB-NAME
-(Chat)“) und nach WORKFLOW.md mergen. Nennt er Mängel, als Kommentar in den PR schreiben
-und einarbeiten.
+Bau-Lauf für „Halt die Linie“ (Repo kwe3rtz/halt-die-linie) im Auftrag von
+DEIN-GITHUB-NAME. Repo klonen (git clone --depth 50), dann
+.claude/commands/bauen.md lesen und genau befolgen.
 
 Wenn die Aufgabe eingerichtet ist, starte bitte gleich den ersten Lauf.
 ```
@@ -108,11 +85,48 @@ Wenn die Aufgabe eingerichtet ist, starte bitte gleich den ersten Lauf.
 - **Etwas ist komisch:** Schreib es einfach so hin, wie du es erlebt hast,
   z. B. „Beim Nachladen ist die Waffe kurz verschwunden“. Claude bessert nach
   und meldet sich wieder.
-- **Eigene Idee:** Schreib deinem Claude: „Leg bitte ein Issue mit Label `idee`
-  an: …“. Maximilian entscheidet, ob es ins Spiel kommt.
+- **Eigene Idee oder Fehler:** Auf GitHub unter
+  <https://github.com/kwe3rtz/halt-die-linie/issues> auf **New issue** und
+  dann **Idee** oder **Fehler melden** wählen, Felder ausfüllen. Oder deinem
+  Claude sagen: „Leg bitte eine Idee an: …“. Maximilian entscheidet, ob eine
+  Idee ins Spiel kommt. Beim Ausformulieren helfen ChatGPT oder Gemini, siehe
+  `docs/KI-HELFER.md`.
+- **Neue Aufgabe:** Für jede Aufgabe eine neue Claude-Sitzung starten, nicht
+  im alten Chat weiterschreiben. Das spart Kontingent.
+- **Du bist unsicher, wie etwas abläuft** (z. B. „Darf ich schon die nächste
+  Aufgabe anfangen, obwohl Claude noch eine Frage hat?“): Frag deinen Claude
+  in einer Sitzung mit dem Spiel. Er kennt die Regeln und antwortet dir.
 - **Pause machen:** Die geplante Aufgabe in Claude abschalten. Angefangene
   Pakete bleiben dir zugewiesen. Sag Maximilian Bescheid, dann kann er sie
   freigeben.
+
+## Teil C – Umstellung vom 15.12.2026 (einmal, wer schon mitbaut)
+
+Wir arbeiten jetzt sparsamer, damit die Claude-Kontingente länger reichen. Für
+dich ändert sich fast nichts. Einmal in einer **neuen** Claude-Sitzung mit dem
+Spiel diesen Satz schicken:
+
+```text
+Lies MITBAUEN.md, Abschnitt „Einrichtung für Claude“, und stell meine geplante Aufgabe
+darauf um. Wenn du sie nicht selbst ändern kannst, sag mir Schritt für Schritt, was ich
+klicken muss.
+```
+
+### Einrichtung für Claude
+
+Für den Claude eines Mitbauers, wenn er die Umstellung macht:
+
+1. Konto feststellen: `gh api user --jq .login`. Den Bereich des Mitbauers aus
+   `STATUS.md` „Arbeitsteilung“ nennen (ein Satz).
+2. Die geplante Bau-Lauf-Aufgabe des Mitbauers auf das Modell **Sonnet** stellen
+   und ihren Text ersetzen durch den Text aus Teil A, Schritt 5 (ab „Bau-Lauf
+   für …“), mit seinem GitHub-Namen. Tage und Uhrzeit bleiben. Geht das mit
+   deinen Werkzeugen nicht: dem Mitbauer in einfachen Schritten sagen, wo er
+   klicken und was er einfügen muss.
+3. Keinen Verwalter-Lauf einrichten, der läuft nur bei Maximilian.
+4. Dem Mitbauer in drei kurzen Sätzen ohne Fachbegriffe sagen, was sich ändert:
+   Ideen und Fehler über die Formulare, pro Aufgabe eine neue Sitzung, Fragen
+   zum Ablauf einfach an Claude.
 
 ## Wie doppelte Arbeit verhindert wird
 
@@ -125,6 +139,8 @@ Wenn die Aufgabe eingerichtet ist, starte bitte gleich den ersten Lauf.
 - Maximilian verteilt die Pakete: Er trägt dich als Assignee ein. Dein Claude
   baut nur, was dir zugewiesen ist. Ist nichts mehr da, meldet er „Nichts frei“
   – dann Maximilian Bescheid sagen.
+- Die genauen Regeln (Rückfragen, Pausen, Übernahme) stehen in `WORKFLOW.md`
+  „Spielregeln für Aufgaben“. Lesen musst du sie nicht, dein Claude kennt sie.
 
 ## Was Maximilian entscheidet
 

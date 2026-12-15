@@ -23,7 +23,7 @@ Vorschau: <Link, steht auch im Bot-Kommentar>
 ## Checkliste
 
 - [ ] Akzeptanzkriterien aus dem Issue geprüft (bzw. n/a)
-- [ ] `npm run typecheck && npm run lint && npm run format:check && npm test && npm run build` lokal grün
+- [ ] `npm run check` lokal grün
 - [ ] CI grün
 - [ ] Goldene Regel (Sim-Grenze) eingehalten
 - [ ] Keine offenen `TODO(Rückfrage)` ohne Notiz in `src/ARCHITEKTUR.md`

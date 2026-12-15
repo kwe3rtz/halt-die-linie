@@ -6,6 +6,21 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-27b** · #77 · **Gepanzerte Tote.** Manche Tote tragen Stahlhelm,
+  Brustplatte oder (ab Etappe 3) Grabenpanzer. Die Panzerung schluckt Schaden
+  je Trefferzone und verbraucht Durchschlagskraft. Anteil 6 % je Etappe,
+  höchstens 50 %. Noch nicht sichtbar (kommt mit HL-07).
+- **HL-15** · #68 · **Plündern und Brotbeutel.** Drei Fundstellen je Etappe
+  (Gefallener, Kiste, Tornister), E 1 s halten steckt den Fund in den
+  Brotbeutel (4 Plätze). Funde: Wertsache 60 %, P08 15 %, Grabendolch 10 %,
+  Stahlhelm 15 % (Zustand 30–70 %). Wertsachen (5–10 % von S(n)) werden beim
+  Heimkehren Sold, wer fällt, verliert alles. Brocken lassen mit 5 % etwas
+  fallen. Ausrüstung kommt erst mit HL-16 ins Lager.
+- **Arbeitsweise** · #69 · **Sparsam arbeiten und Spielregeln für Aufgaben.**
+  Abläufe als Commands (`/bauen`, `/freigabe`, `/verwalter`), Regeln für
+  mehrere Bauende in `WORKFLOW.md`, Issue-Formulare „Idee“ und „Fehler melden“,
+  `docs/KI-HELFER.md` und `docs/KI-KONTEXT.md` für ChatGPT und Gemini. Keine
+  Änderung im Spiel.
 - **HL-26** · #63 · **Durchschlag und Trefferzonen.** Kugeln gehen durch Tote
   hindurch: Zonen Kopf/Rumpf/Arm/Bein mit eigener Dicke, Durchschlagskraft je
   Waffe, höchstens 2 Tote je Schuss (Tankgewehr 3). Tankgewehr M1918 als

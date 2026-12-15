@@ -1,6 +1,7 @@
 // Trefferzonen und Durchschlagskette (HL-26, design.md §8). Rein und
 // deterministisch: nur Zahlen rein, Zahlen raus.
 import type { WeaponDef } from "../data/schema";
+import type { ZonenSchutz } from "../data/panzerung";
 import {
   ARM_ZONE_RADIUS_ANTEIL,
   BEIN_ZONE_HOEHE_M,
@@ -60,7 +61,12 @@ export function seitlicherAbstand(
  */
 export function durchschlagsKette(
   def: WeaponDef,
-  treffer: readonly { enemyId: number; punkt: Vec3; zone: Zone }[],
+  treffer: readonly {
+    enemyId: number;
+    punkt: Vec3;
+    zone: Zone;
+    panzer?: ZonenSchutz | undefined;
+  }[],
 ): KettenTreffer[] {
   const ergebnis: KettenTreffer[] = [];
   let rest = def.durchschlag;
@@ -70,10 +76,14 @@ export function durchschlagsKette(
     ergebnis.push({
       enemyId: t.enemyId,
       zone: t.zone,
-      schaden: def.basisSchaden * z.faktor * (rest / def.durchschlag),
+      schaden:
+        def.basisSchaden *
+        z.faktor *
+        (rest / def.durchschlag) *
+        (1 - (t.panzer?.schluck ?? 0)),
       punkt: t.punkt,
     });
-    rest -= z.dicke;
+    rest -= z.dicke + (t.panzer?.dicke ?? 0);
   }
   return ergebnis;
 }

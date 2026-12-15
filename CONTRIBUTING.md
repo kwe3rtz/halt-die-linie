@@ -1,8 +1,8 @@
 # Mitarbeit
 
-Die verbindliche Arbeitsanweisung ist [`AUFGABEN.md`](AUFGABEN.md) — dort stehen
-Arbeitsweise, Pflichtlektüre, die goldene Regel (Sim-Grenze) und das
-Ticket-Board. Diese Datei fasst nur die immer geltenden Regeln zusammen.
+Arbeitsweise und Regeln stehen in [`WORKFLOW.md`](WORKFLOW.md), Hinweise für
+Claude in [`CLAUDE.md`](CLAUDE.md), Anleitung für Mitbauer in
+[`MITBAUEN.md`](MITBAUEN.md). Diese Datei fasst nur die Technik zusammen.
 
 ## Setup
 
@@ -12,31 +12,16 @@ npm ci             # exakt nach package-lock.json installieren
 npm run dev
 ```
 
-## Vor jedem Commit
+## Vor jedem Push
 
 ```bash
-npm run typecheck
-npm run lint
-npm run format:check   # bzw. npm run format zum Autoformatieren
-npm run test
+npm run fix     # Prettier und ESLint-Autofix
+npm run check   # lint, format:check, test, build
 ```
 
-Die CI (`.github/workflows/ci.yml`) fährt bei jedem Push/PR dieselben Schritte
-plus `npm run test:coverage` und `npm run build`. Rot = nicht mergen.
-
-## Branches
-
-- `main` bleibt jederzeit grün.
-- Arbeit an einem Arbeitspaket: `arbeitspaket-<n>`.
-- Sonstige Arbeit: `feat/<kurzname>` oder `fix/<kurzname>`.
-
-## Commit-Konvention
-
-- **Arbeitspaket-Tickets:** Message beginnt mit der Ticket-Nummer —
-  `1.5 Input-Layer`.
-- **Sonstiges:** Conventional-Commits-leicht — `feat: …`, `fix: …`,
-  `chore: …`, `docs: …`, `refactor: …`, `test: …`.
-- Ein Commit pro Ticket.
+Die CI (`.github/workflows/ci.yml`) fährt dieselben Schritte plus
+`npm run test:coverage`. Rot = nicht mergen. Zweige, Commits und Pull Requests:
+siehe `WORKFLOW.md`.
 
 ## Die goldene Regel
 

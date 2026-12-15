@@ -1,7 +1,7 @@
 // Gefallen-Bildschirm (HL-08, design.md §16.2): Der Mann ist gefallen. Die
 // Tafel nennt, was verloren ist (alle Funde, die Hälfte des Solds) und was
 // bleibt; ein Knopf führt zurück in den Unterstand.
-import { todesGutschrift, todesVerlust, type SimState } from "../sim";
+import { fundText, todesGutschrift, todesVerlust, type SimState } from "../sim";
 import { baueBildschirm, rekordText, type Bildschirm } from "./stopp";
 
 export interface GefallenTexte {
@@ -16,13 +16,18 @@ export function gefallenTexte(
   rekord: number,
 ): GefallenTexte {
   const verlust = todesVerlust(e.einsatzSold);
+  // HL-15: Was im Brotbeutel war, steht in Klammern dahinter.
+  const funde =
+    e.brotbeutel.length > 0
+      ? `alle Funde (${e.brotbeutel.map(fundText).join(", ")})`
+      : "alle Funde";
   return {
     titel: "Gefallen",
     // „(die Hälfte)“ nur, wenn überhaupt Sold da war.
     verloren:
       verlust > 0
-        ? `Verloren: alle Funde · ${verlust} Sold (die Hälfte)`
-        : "Verloren: alle Funde · 0 Sold",
+        ? `Verloren: ${funde} · ${verlust} Sold (die Hälfte)`
+        : `Verloren: ${funde} · 0 Sold`,
     bleibt: `Es bleibt: ${todesGutschrift(e.einsatzSold)} Sold · alle Upgrades`,
     erreicht: `Erreicht: Etappe ${e.etappe} · ${rekordText(rekord, e.gehalten)}`,
   };

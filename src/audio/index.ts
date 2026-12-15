@@ -87,6 +87,9 @@ export function klangFuer(
     // Leuchtrakete (HL-14): dumpfer Abschuss, Zischen beim Aufstieg.
     case "leuchtrakete":
       return { klang: "leuchtrakete" };
+    // Plündern (HL-15): kurzer Klick, wenn der Fund im Brotbeutel ist.
+    case "fund":
+      return { klang: "ziehen" };
   }
 }
 

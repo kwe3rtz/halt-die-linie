@@ -1,6 +1,7 @@
 // Sim-Ereignisse (HL-03): was in einem Tick passiert ist — für Render, HUD und
 // Audio. Die Sim sammelt sie je Tick frisch und gibt nur die des letzten Ticks
 // (eingefroren) im Zustand aus. Reine Daten, deterministisch (goldene Regel).
+import type { FundArt } from "../data/funde";
 import type { Vec3 } from "./math";
 import { KOPF_ZONE_M } from "../data/treffer";
 import type { Hand } from "../data/mann";
@@ -65,7 +66,9 @@ export type SimEreignis =
   /** Der Spieler hat eine Lage geflickt (HL-06). */
   | { art: "segmentGeflickt"; segment: string; hp: number; pos: Vec3 }
   /** Eine Leuchtrakete steigt auf (HL-14); `pos` = über diesem Punkt (y = 0). */
-  | { art: "leuchtrakete"; pos: Vec3 };
+  | { art: "leuchtrakete"; pos: Vec3 }
+  /** Ein Fund ist im Brotbeutel (HL-15); `pos` = die Fundstelle. */
+  | { art: "fund"; fundArt: FundArt; name: string; pos: Vec3 };
 
 /** true, wenn der Trefferpunkt y in der Kopfzone liegt (fussY + hoehe − KOPF_ZONE_M ≤ y). */
 export function istKopftreffer(

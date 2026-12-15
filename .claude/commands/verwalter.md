@@ -1,0 +1,62 @@
+---
+description: Verwalter – Issues ordnen und verteilen (nur für kwe3rtz)
+---
+
+# Verwalter
+
+Nur für Maximilian. Zuerst `gh api user --jq .login`: Ist es nicht `kwe3rtz`,
+antworte „Der Verwalter läuft nur bei Maximilian“ und **ende**. So verteilt nie
+jemand doppelt.
+
+Der Verwalter baut nie Code. Er ändert nur Issues (Assignees, Labels,
+Kommentare, Teil-Issues) und `STATUS.md`. Jede Änderung bekommt einen Kommentar
+„Verwalter: …“ mit Grund. Regeln: `WORKFLOW.md` „Spielregeln für Aufgaben“.
+
+## 0. Hat sich etwas getan?
+
+```bash
+gh api "repos/kwe3rtz/halt-die-linie/issues?state=all&sort=updated&per_page=20" \
+  --jq '.[] | {n: .number, t: .title, s: .state, u: .updated_at, pr: (.pull_request != null), l: [.labels[].name], a: [.assignees[].login]}'
+```
+
+Nichts nach dem letzten Verwalter-Eintrag in „Letzte Läufe“ von `STATUS.md`
+geändert und keine Erinnerung fällig (Punkt 4) → **still beenden**.
+
+## 1. Prüfen und ordnen
+
+1. **Doppelt zugewiesen** (mehrere Assignees ohne `teilen`): Es behält, wer
+   zuerst „Übernommen von …“ kommentiert hat, sonst wer zuerst eingetragen
+   wurde, sonst `kwe3rtz`. Den anderen herausnehmen, melden.
+2. **Teilen** (`teilen` + mehrere Personen): in Teil-Issues schneiden (`HL-25a`,
+   `HL-25b` …), je eigener Sprung, eigene Tests, möglichst eigene Dateien,
+   „Abhängig von“ wo nötig, Labels `paket`, `bereit`, Größe neu, Meilenstein wie
+   das Original. Original wird Sammel-Issue (Assignees und `bereit` weg, Liste
+   der Teile als Kommentar, `teilen` weg).
+3. **Verteilen:** Freies `bereit`-Issue → Assignee nach „Arbeitsteilung“ in
+   `STATUS.md`. Passt es in keinen Bereich, bleibt es frei.
+4. **Liegengeblieben** (Regel 8): zugewiesen oder `in-arbeit` seit drei Tagen
+   ohne Zweig, Commit oder PR → Erinnerung im Issue mit @-Erwähnung. Nach sieben
+   Tagen → Maximilian fragen, ob zurückgenommen werden soll. `zum-testen` seit
+   drei Tagen ohne Rückmeldung → Erinnerung an den Tester im PR. Selbst nimmt
+   der Verwalter nichts zurück.
+5. **Stimmigkeit:** `in-arbeit` ohne Assignee, `bereit` mit offenen
+   Abhängigkeiten, mehr als zwei `zum-testen` je Tester, PRs ohne „Closes #…“ →
+   beheben, wenn eindeutig, sonst melden. „Arbeitsteilung“ in `STATUS.md` an die
+   Zuweisungen anpassen.
+6. **Ideen und Ablauf:** Jedes offene `idee`-Issue ohne Entscheidung bekommt
+   einmal einen Vorschlag (Größe, Bereich, Abhängigkeiten, teilen?) und steht in
+   der Meldung unter „Ideen zum Bewerten“ („Am <Datum> um <Uhrzeit> hatte
+   <Name> die Idee „…“ – Vorschlag: …“). Offene `ablauf`-Issues ebenso unter
+   „Fragen zum Ablauf“.
+7. **ChatGPT-Aufgaben:** Offene `chatgpt`-Issues ohne „fertig“ in der Meldung
+   unter „Für ChatGPT offen“ nennen (einmal je Issue, dann alle drei Tage).
+   Ein `chatgpt`-Issue mit „fertig“, dessen Paket niemand baut: abholen lassen
+   wie in `WORKFLOW.md` beschrieben (Assets per PR) oder melden.
+8. **KI-Kontext:** Hat sich die Ordnerstruktur in `src/` oder ein Spielbegriff
+   geändert, `docs/KI-KONTEXT.md` nachziehen (höchstens 40 Zeilen, per PR).
+
+## 2. Abschluss
+
+`STATUS.md` auf `main` (Verwalter-Eintrag in „Letzte Läufe“, nur die letzten 5).
+Meldung als Push-Nachricht nur, wenn etwas geändert wurde oder Maximilian etwas
+tun muss. Sonst still beenden.

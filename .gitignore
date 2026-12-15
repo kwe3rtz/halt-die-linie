@@ -21,7 +21,9 @@ test-results/
 
 # Agent-Skills (persönliches Werkzeug, npx skills — nicht Projektcode)
 .agents/
-.claude/
+.claude/*
+!.claude/commands/
+!.claude/settings.json
 skills-lock.json
 
 __pycache__/
