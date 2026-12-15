@@ -41,9 +41,14 @@ describe("fortschritt — Buchungen", () => {
     const f = mit({
       sold: 100,
       rekord: 2,
-      laufenderEinsatz: { etappe: 3, einsatzSold: 100, gehalten: 2 },
+      laufenderEinsatz: {
+        etappe: 3,
+        einsatzSold: 100,
+        gehalten: 2,
+        brotbeutel: [],
+      },
     });
-    const stand = { etappe: 4, einsatzSold: 291, gehalten: 3 };
+    const stand = { etappe: 4, einsatzSold: 291, gehalten: 3, brotbeutel: [] };
     const neu = verbucheHeimkehr(f, stand);
     expect(neu.sold).toBe(391);
     expect(neu.rekord).toBe(3);
@@ -55,10 +60,20 @@ describe("fortschritt — Buchungen", () => {
     const f = Object.freeze(
       mit({
         sold: 100,
-        laufenderEinsatz: { etappe: 3, einsatzSold: 1, gehalten: 1 },
+        laufenderEinsatz: {
+          etappe: 3,
+          einsatzSold: 1,
+          gehalten: 1,
+          brotbeutel: [],
+        },
       }),
     );
-    const stand = Object.freeze({ etappe: 4, einsatzSold: 291, gehalten: 3 });
+    const stand = Object.freeze({
+      etappe: 4,
+      einsatzSold: 291,
+      gehalten: 3,
+      brotbeutel: [],
+    });
     expect(() => verbucheHeimkehr(f, stand)).not.toThrow();
     expect(f.sold).toBe(100);
     expect(f.laufenderEinsatz).not.toBeNull();
@@ -67,7 +82,12 @@ describe("fortschritt — Buchungen", () => {
   it("start mit laufendem Einsatz → verbucheAbbruch: halber Sold, Funde weg, laufenderEinsatz null", () => {
     const f = mit({
       sold: 100,
-      laufenderEinsatz: { etappe: 3, einsatzSold: 291, gehalten: 3 },
+      laufenderEinsatz: {
+        etappe: 3,
+        einsatzSold: 291,
+        gehalten: 3,
+        brotbeutel: [],
+      },
     });
     const neu = verbucheAbbruch(f);
     expect(neu.sold).toBe(245);
@@ -79,7 +99,12 @@ describe("fortschritt — Buchungen", () => {
   it("verbucheAbbruch ist idempotent", () => {
     const f = mit({
       sold: 100,
-      laufenderEinsatz: { etappe: 3, einsatzSold: 291, gehalten: 3 },
+      laufenderEinsatz: {
+        etappe: 3,
+        einsatzSold: 291,
+        gehalten: 3,
+        brotbeutel: [],
+      },
     });
     const erstes = verbucheAbbruch(f);
     expect(verbucheAbbruch(erstes)).toBe(erstes);
@@ -90,7 +115,12 @@ describe("fortschritt — Buchungen", () => {
   it("verbucheAbbruch: Einsatz-Sold 0 lässt den Sold unverändert, nie negativ", () => {
     const f = mit({
       sold: 40,
-      laufenderEinsatz: { etappe: 1, einsatzSold: 0, gehalten: 0 },
+      laufenderEinsatz: {
+        etappe: 1,
+        einsatzSold: 0,
+        gehalten: 0,
+        brotbeutel: [],
+      },
     });
     const neu = verbucheAbbruch(f);
     expect(neu.sold).toBe(40);
@@ -98,7 +128,12 @@ describe("fortschritt — Buchungen", () => {
     const negativ = verbucheAbbruch(
       mit({
         sold: 0,
-        laufenderEinsatz: { etappe: 1, einsatzSold: -9, gehalten: 0 },
+        laufenderEinsatz: {
+          etappe: 1,
+          einsatzSold: -9,
+          gehalten: 0,
+          brotbeutel: [],
+        },
       }),
     );
     expect(negativ.sold).toBe(0);
@@ -158,7 +193,12 @@ describe("fortschritt — migriere", () => {
       string,
       unknown
     >;
-    const nullStand = { etappe: 1, einsatzSold: 0, gehalten: 0 };
+    const nullStand = {
+      etappe: 1,
+      einsatzSold: 0,
+      gehalten: 0,
+      brotbeutel: [],
+    };
     expect(
       migriere({ ...gut, laufenderEinsatz: "x" })?.laufenderEinsatz,
     ).toEqual(nullStand);
@@ -221,7 +261,7 @@ describe("fortschritt — migriere", () => {
     ).toBeNull();
     expect(
       migriere({ ...roh, laufenderEinsatz: { etappe: "x" } })?.laufenderEinsatz,
-    ).toEqual({ etappe: 1, einsatzSold: 0, gehalten: 0 });
+    ).toEqual({ etappe: 1, einsatzSold: 0, gehalten: 0, brotbeutel: [] });
   });
 });
 
@@ -260,7 +300,12 @@ describe("fortschritt — Spielstand v2 (HL-11)", () => {
       ausruestung: { langwaffe: { art: "gekauft", id: "sturm-mp-18" } },
       lager: [],
       einstellungen,
-      laufenderEinsatz: { etappe: 3, einsatzSold: 90, gehalten: 2 },
+      laufenderEinsatz: {
+        etappe: 3,
+        einsatzSold: 90,
+        gehalten: 2,
+        brotbeutel: [],
+      },
     };
     const f = migriere(JSON.parse(JSON.stringify(v1)));
     expect(f).not.toBeNull();
@@ -273,6 +318,7 @@ describe("fortschritt — Spielstand v2 (HL-11)", () => {
       etappe: 3,
       einsatzSold: 90,
       gehalten: 2,
+      brotbeutel: [],
     });
     expect(f?.ausruestung).toEqual({
       langwaffe: gekauft(sturmMp18.id),
@@ -361,7 +407,7 @@ describe("fortschritt — ruesteUm", () => {
 describe("fortschritt — Zustandswechsel", () => {
   it("mitLaufendemEinsatz setzt eine Kopie des Stands, f bleibt gleich", () => {
     const f = neuerFortschritt();
-    const stand = { etappe: 2, einsatzSold: 5, gehalten: 1 };
+    const stand = { etappe: 2, einsatzSold: 5, gehalten: 1, brotbeutel: [] };
     const neu = mitLaufendemEinsatz(f, stand);
     expect(neu.laufenderEinsatz).toEqual(stand);
     expect(neu.laufenderEinsatz).not.toBe(stand);

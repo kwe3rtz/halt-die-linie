@@ -105,6 +105,14 @@ import {
   type EinsatzState,
 } from "./einsatz";
 import { gegnerDefs } from "../data/gegner";
+import type { FundstellenArt } from "../data/funde";
+import {
+  brockenFund,
+  legeFundstellen,
+  pluenderSchritt,
+  type Fund,
+  type PluenderStatus,
+} from "./funde";
 import {
   ausstehend,
   createEtappenWellen,
@@ -145,6 +153,8 @@ export type { AbschnittWurf } from "./abschnitt-wurf";
 export { zoneAt, inBoundsXZ } from "./sektor";
 export { kuerzesterPfad, naechsterKnoten } from "./navgraph";
 export type { EinsatzPhase, EinsatzStand } from "./einsatz";
+export type { Fund, FundArt, FundstellenArt, PluenderStatus } from "./funde";
+export { fundText, wertsachenSold } from "./funde";
 export { rekordNach } from "./einsatz";
 export {
   FORMAT_VERSION,
@@ -219,6 +229,11 @@ export interface SimState {
      * nichts.
      */
     flicken: { segment: string; anteil: number; unterDruck: boolean } | null;
+    /**
+     * Plündern (HL-15): die gefüllte Fundstelle in Reichweite (lebend), sonst
+     * `null`. `voll`: Brotbeutel voll, der Fund bleibt liegen.
+     */
+    pluendern: PluenderStatus | null;
     /**
      * Die Schusswaffe in der Hand für HUD/Render (HL-12); `null`, wenn der
      * Nahkampf in der Hand ist (auch ohne jede Schusswaffe).
@@ -296,7 +311,20 @@ export interface SimState {
     atempause: { vorher: number; nachher: number } | null;
     /** Sekunden bis zur nächsten Etappe, > 0 nur in `uebergang`. */
     uebergangRest: number;
+    /** Funde dieses Einsatzes (HL-15), höchstens 4. */
+    brotbeutel: readonly Fund[];
   };
+  /**
+   * Fundstellen der Etappe (HL-15): drei aus den Kandidaten des Abschnitts,
+   * dazu ggf. was ein Brocken fallen ließ. `gefuellt: false` = beute.
+   * Leer ohne `options.abschnitt`.
+   */
+  fundstellen: readonly {
+    id: string;
+    art: FundstellenArt;
+    pos: Vec3;
+    gefuellt: boolean;
+  }[];
   /**
    * Der gewürfelte Abschnitt (HL-08): Requisiten, Fundstellen, Lichtstimmung.
    * Tief eingefroren und dieselbe Referenz, bis beim Vorrücken neu gewürfelt
@@ -312,7 +340,7 @@ export interface SimState {
    * `treffer`, dann `kill`; danach der Nahkampf (HL-04, ab HL-12 Spaten oder
    * Dolch): `schlag`, `treffer`, `wucht` (nur mit Wucht, Gegner überlebt)
    * bzw. `kill`; dann `segmentOffen`, danach
-   * `segmentGeflickt` (HL-06); zuletzt
+   * `segmentGeflickt` (HL-06), dann `fund` (HL-15); zuletzt
    * `welleStart`/`welleBricht` (HL-05). Dieselbe Referenz, bis der nächste Tick läuft.
    */
   ereignisse: readonly SimEreignis[];
@@ -637,6 +665,8 @@ export function createSim(
   let abschnittWurf: AbschnittWurf | null = abschnittDef
     ? friereWurfEin(wuerfleAbschnitt(abschnittDef, 1, abschnittRng))
     : null;
+  // HL-15: Fundstellen, Funde und Brocken-Beute aus einem eigenen Strom.
+  const fundeRng = createRng((seed ^ 0x5e5e5e5e) >>> 0);
   // Ereignisse, die erst im nächsten Tick gemeldet werden (`uebergangStart`).
   let vorgemerkt: SimEreignis[] = [];
   const enemySpawnPunkte = level.enemySpawnPoints ?? level.spawnPoints;
@@ -685,6 +715,32 @@ export function createSim(
   // Einsatz über Etappen (HL-08): etappe → stopp → uebergang → etappe …;
   // Tod → gefallen.
   const einsatzState: EinsatzState = createEinsatzState(options.etappe ?? 1);
+  // HL-15: die Fundstellen der ersten Etappe auf den gewürfelten Plätzen.
+  if (abschnittWurf !== null) {
+    einsatzState.fundstellen = legeFundstellen(
+      abschnittWurf.fundstellen,
+      einsatzState.etappe,
+      abschnittWurf.nummer,
+      fundeRng,
+    );
+  }
+  let pluendern: PluenderStatus | null = null;
+  // HL-15: Ein gefallener Brocken lässt mit 5 % etwas fallen.
+  const beiKill = (e: EnemyEntity): void => {
+    if (e.def.id !== "brocken") {
+      return;
+    }
+    const fund = brockenFund(fundeRng, einsatzState.etappe);
+    if (fund !== null) {
+      einsatzState.fundstellen.push({
+        id: `b${e.id}`,
+        art: "leiche",
+        pos: { x: e.pos.x, y: e.pos.y, z: e.pos.z },
+        fund,
+        zeit: 0,
+      });
+    }
+  };
   const navKontext: NavKontext | undefined =
     navGraph && frontMeta
       ? {
@@ -825,6 +881,13 @@ export function createSim(
     if (abschnittWurf !== null && abschnittDef) {
       abschnittWurf = friereWurfEin(
         wuerfleAbschnitt(abschnittDef, abschnittWurf.nummer + 1, abschnittRng),
+      );
+      // HL-15: neue Fundstellen für die kommende Etappe; der Brotbeutel bleibt.
+      einsatzState.fundstellen = legeFundstellen(
+        abschnittWurf.fundstellen,
+        einsatzState.etappe + 1,
+        abschnittWurf.nummer,
+        fundeRng,
       );
     }
     const ende = abschnittDef?.uebergangStrecke.at(-1);
@@ -1068,6 +1131,7 @@ export function createSim(
           });
           if (toedlich) {
             schreibeKillGut(einsatzState, kopf ? "kopf" : "koerper");
+            beiKill(getroffen);
             neu({
               art: "kill",
               gegnerId: getroffen.id,
@@ -1135,6 +1199,7 @@ export function createSim(
         if (toedlich) {
           // Nahkampf-Kill zahlt am besten (design.md §16.1, HL-22).
           schreibeKillGut(einsatzState, "nahkampf");
+          beiKill(getroffen);
           neu({
             art: "kill",
             gegnerId: getroffen.id,
@@ -1212,9 +1277,16 @@ export function createSim(
     }));
     const unterDruck =
       amSegment >= 0 && istUnterDruck(amSegment, player.pos, druckGegner);
+    // Plündern (HL-15): E an einer gefüllten Fundstelle geht vor dem Flicken.
+    const beute = combat.tot
+      ? { status: null, gefunden: null }
+      : pluenderSchritt(einsatzState, player.pos, cmd.buttons.interact, dt);
+    pluendern = beute.status;
+    const flickWunsch =
+      cmd.buttons.interact && pluendern === null && beute.gefunden === null;
     segmente.forEach((sg, i) => {
       const n = nischen[i];
-      if (i === amSegment && cmd.buttons.interact) {
+      if (i === amSegment && flickWunsch) {
         const gelegt = flicke(sg, dt, unterDruck);
         if (gelegt > 0 && n) {
           neu({
@@ -1237,6 +1309,14 @@ export function createSim(
             unterDruck,
           }
         : null;
+    if (beute.gefunden !== null) {
+      neu({
+        art: "fund",
+        fundArt: beute.gefunden.fund.art,
+        name: beute.gefunden.fund.name,
+        pos: beute.gefunden.pos,
+      });
+    }
 
     // Wellen der Etappe: spawnen neue Gegner (erst ab nächstem Tick aktiv).
     // Nur in Phase `etappe` — nach dem Tod spawnt nichts mehr (HL-05), im
@@ -1334,6 +1414,7 @@ export function createSim(
         respawnRest: combat.respawnRest,
         depotInReichweite,
         flicken: flicken === null ? null : Object.freeze({ ...flicken }),
+        pluendern: pluendern === null ? null : Object.freeze({ ...pluendern }),
         weapon:
           weapon === null || waffeAktiv === null
             ? null
@@ -1403,7 +1484,20 @@ export function createSim(
             ? null
             : Object.freeze({ ...einsatzState.atempause }),
         uebergangRest: einsatzState.uebergangRest,
+        brotbeutel: Object.freeze(
+          einsatzState.brotbeutel.map((f) => Object.freeze({ ...f })),
+        ),
       }),
+      fundstellen: Object.freeze(
+        einsatzState.fundstellen.map((f) =>
+          Object.freeze({
+            id: f.id,
+            art: f.art,
+            pos: Object.freeze({ ...f.pos }),
+            gefuellt: f.fund !== null,
+          }),
+        ),
+      ),
       abschnitt: abschnittWurf,
       ereignisse,
     });

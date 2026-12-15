@@ -42,6 +42,7 @@ const einsatz = (
   gehalten: 3,
   atempause: { vorher: 64, nachher: 94 },
   uebergangRest: 0,
+  brotbeutel: [],
   ...teil,
 });
 
@@ -53,10 +54,30 @@ describe("stoppTexte", () => {
       sold: "Sold dieser Etappe +118",
       gesamt: "Einsatz gesamt 291",
       lp: "LP 64 → 94 (Atempause)",
+      funde: "Funde: keine · Brotbeutel 0/4",
+      wertsachen: "",
       naechste: "Nächste: Etappe 4 · neu: Brocken · ~147 Sold",
       rekord: "Rekord: Etappe 3",
       warnung: "",
     });
+  });
+
+  it("Funde: Brotbeutel-Belegung und Wertsachen beim Heimkehren (HL-15)", () => {
+    const t = stoppTexte(
+      einsatz({
+        brotbeutel: [
+          { art: "wertsache", name: "Taschenuhr", zustand: null, wertSold: 3 },
+          { art: "pistole", name: "P08", zustand: 0.55, wertSold: null },
+          { art: "wertsache", name: "Orden", zustand: null, wertSold: 4 },
+        ],
+      }),
+      0,
+      STARK,
+    );
+    expect(t.funde).toBe(
+      "Funde: Taschenuhr · P08 (55 %) · Orden · Brotbeutel 3/4",
+    );
+    expect(t.wertsachen).toBe("Wertsachen: +7 Sold beim Heimkehren");
   });
 
   it("ohne neue Klasse keine „neu:“-Angabe", () => {

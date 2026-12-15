@@ -353,6 +353,7 @@ describe("Etappe in der Sim (HL-05)", () => {
       einsatzSold: 0,
       etappenSold: 0,
       gehalten: 0,
+      brotbeutel: [],
       atempause: null,
       uebergangRest: 0,
     });

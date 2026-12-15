@@ -82,6 +82,9 @@ export function klangFuer(
       return { klang: "schwung", waffe: e.waffe };
     case "wucht":
       return { klang: "wucht" };
+    // Plündern (HL-15): kurzer Klick, wenn der Fund im Brotbeutel ist.
+    case "fund":
+      return { klang: "ziehen" };
   }
 }
 

@@ -18,6 +18,7 @@ import type { NahkampfDef, WeaponDef } from "../data/schema";
 import { UPGRADES, type UpgradeId } from "../data/upgrades";
 import { grabenspaten, standardWaffe } from "../data/waffen";
 import { rekordNach, type EinsatzStand } from "./einsatz";
+import { wertsachenSold, type Fund } from "./funde";
 import { todesGutschrift } from "./wirtschaft";
 
 export const FORMAT_VERSION = 2;
@@ -71,14 +72,21 @@ export function neuerFortschritt(): Fortschritt {
   };
 }
 
-/** Heimkehr: Einsatz-Sold ins Lager, Rekord anheben, kein laufender Einsatz. */
+/**
+ * Heimkehr: Einsatz-Sold und die Wertsachen aus dem Brotbeutel (HL-15) werden
+ * Sold, Rekord anheben, kein laufender Einsatz. Gefundene Ausrüstung geht ab
+ * HL-16 ins Lager; bis dahin bleibt sie draußen.
+ */
 export function verbucheHeimkehr(
   f: Fortschritt,
   stand: EinsatzStand,
 ): Fortschritt {
   return {
     ...f,
-    sold: f.sold + Math.max(0, stand.einsatzSold),
+    sold:
+      f.sold +
+      Math.max(0, stand.einsatzSold) +
+      wertsachenSold(stand.brotbeutel),
     rekord: rekordNach(f.rekord, stand),
     laufenderEinsatz: null,
   };
@@ -96,6 +104,7 @@ export function verbucheAbbruch(f: Fortschritt): Fortschritt {
   return verbucheHeimkehr(f, {
     ...lauf,
     einsatzSold: todesGutschrift(lauf.einsatzSold),
+    brotbeutel: [],
   });
 }
 
@@ -103,7 +112,13 @@ export function mitLaufendemEinsatz(
   f: Fortschritt,
   stand: EinsatzStand,
 ): Fortschritt {
-  return { ...f, laufenderEinsatz: { ...stand } };
+  return {
+    ...f,
+    laufenderEinsatz: {
+      ...stand,
+      brotbeutel: stand.brotbeutel.map((x) => ({ ...x })),
+    },
+  };
 }
 
 export function mitEinstellungen(
@@ -200,6 +215,47 @@ function bereinigeAusruestung(
   };
 }
 
+const FUND_ARTEN: readonly Fund["art"][] = [
+  "wertsache",
+  "pistole",
+  "grabendolch",
+  "stahlhelm",
+];
+
+/** Gültige Funde aus dem gespeicherten Brotbeutel; Fehlendes/Ungültiges fällt weg. */
+function bereinigeBrotbeutel(roh: unknown): Fund[] {
+  if (!Array.isArray(roh)) {
+    return [];
+  }
+  const aus: Fund[] = [];
+  for (const x of roh) {
+    if (
+      !istObjekt(x) ||
+      typeof x.art !== "string" ||
+      !FUND_ARTEN.includes(x.art as Fund["art"])
+    ) {
+      continue;
+    }
+    const art = x.art as Fund["art"];
+    const name = typeof x.name === "string" ? x.name : art;
+    if (art === "wertsache") {
+      aus.push({
+        art,
+        name,
+        zustand: null,
+        wertSold: ganzeZahl(x.wertSold, 0, 0),
+      });
+    } else {
+      const z =
+        typeof x.zustand === "number" && Number.isFinite(x.zustand)
+          ? Math.min(1, Math.max(0, x.zustand))
+          : 0;
+      aus.push({ art, name, zustand: z, wertSold: null });
+    }
+  }
+  return aus;
+}
+
 /** `null` bleibt `null`; alles andere Ungültige wird zum 0-Stand (Abbruch ohne Gutschrift). */
 function bereinigeEinsatz(roh: unknown): EinsatzStand | null {
   if (roh === null) {
@@ -210,6 +266,7 @@ function bereinigeEinsatz(roh: unknown): EinsatzStand | null {
     etappe: ganzeZahl(o.etappe, 1, 1),
     einsatzSold: ganzeZahl(o.einsatzSold, 0, 0),
     gehalten: ganzeZahl(o.gehalten, 0, 0),
+    brotbeutel: bereinigeBrotbeutel(o.brotbeutel),
   };
 }
 

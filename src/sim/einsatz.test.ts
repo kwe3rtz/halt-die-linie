@@ -74,6 +74,8 @@ describe("einsatz — etappe / stopp / uebergang / gefallen (HL-08)", () => {
       uebergangRest: 0,
       nachzueglerOffen: 0,
       nachzueglerTimer: 0,
+      brotbeutel: [],
+      fundstellen: [],
     });
     expect(createEinsatzState(4).etappe).toBe(4);
   });
@@ -237,7 +239,12 @@ describe("einsatz — etappe / stopp / uebergang / gefallen (HL-08)", () => {
     vorruecken(e, createRng(3));
     updateEinsatz(e, ctx({ spielerTot: true }));
     expect(e.phase).toBe("gefallen");
-    expect(heimkehren(e)).toEqual({ etappe: 3, einsatzSold: 145, gehalten: 3 });
+    expect(heimkehren(e)).toEqual({
+      etappe: 3,
+      einsatzSold: 145,
+      gehalten: 3,
+      brotbeutel: [],
+    });
   });
 
   it("tod in Etappe 1 mit 0 Sold ergibt 0, nie negativ", () => {
@@ -245,7 +252,12 @@ describe("einsatz — etappe / stopp / uebergang / gefallen (HL-08)", () => {
     updateEinsatz(e, ctx({ spielerTot: true }));
     expect(e.phase).toBe("gefallen");
     const stand = heimkehren(e);
-    expect(stand).toEqual({ etappe: 1, einsatzSold: 0, gehalten: 0 });
+    expect(stand).toEqual({
+      etappe: 1,
+      einsatzSold: 0,
+      gehalten: 0,
+      brotbeutel: [],
+    });
     expect(rekordNach(0, stand)).toBe(0);
   });
 
@@ -264,7 +276,12 @@ describe("einsatz — etappe / stopp / uebergang / gefallen (HL-08)", () => {
       schreibeKillGut(e, "koerper");
     }
     halte(e);
-    expect(heimkehren(e)).toEqual({ etappe: 1, einsatzSold: 47, gehalten: 1 });
+    expect(heimkehren(e)).toEqual({
+      etappe: 1,
+      einsatzSold: 47,
+      gehalten: 1,
+      brotbeutel: [],
+    });
     vorruecken(e, createRng(1));
     expect(() => heimkehren(e)).toThrow();
   });

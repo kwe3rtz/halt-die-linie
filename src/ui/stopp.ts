@@ -4,16 +4,19 @@
 // DOM im Stil des Pause-Menüs; Lock und Loop verdrahtet `app.ts`.
 // HL-10: Ist die nächste Etappe laut Rechenmodell nicht zu halten, warnt eine
 // gelbe Zeile „⚠ empfohlen: …“ (design.md §11, §14).
+import { BROTBEUTEL_PLAETZE } from "../data/funde";
 import { gegnerDefs } from "../data/gegner";
 import { REFERENZ_KOENNEN } from "../data/rechenmodell";
 import type { UpgradeId } from "../data/upgrades";
 import {
   bewerteEtappe,
   etappenSoldModell,
+  fundText,
   gegnerMischung,
   upgradeDef,
   type Kampfwerte,
   type SimState,
+  wertsachenSold,
 } from "../sim";
 
 /** Nach „Die Welle bricht“ so lange das Banner, dann der Stopp-Bildschirm. */
@@ -26,6 +29,10 @@ export interface StoppTexte {
   sold: string;
   gesamt: string;
   lp: string;
+  /** „Funde: Taschenuhr · P08 (55 %) · Brotbeutel 2/4“ (HL-15). */
+  funde: string;
+  /** „Wertsachen: +7 Sold beim Heimkehren“; leer ohne Wertsachen. */
+  wertsachen: string;
   naechste: string;
   rekord: string;
   /** „⚠ empfohlen: …“ oder „⚠ Etappe n: kaum zu halten“; leer = kein Hinweis. */
@@ -77,6 +84,17 @@ function warnungFuer(etappe: number, k: Kampfwerte): string {
   return `⚠ empfohlen: ${upgradeKurzname(b.empfehlung, k.stufen[b.empfehlung] + 1)}`;
 }
 
+/** „Funde: Taschenuhr · P08 (55 %) · Brotbeutel 2/4“, leer: „Brotbeutel 0/4“. */
+export function fundeZeile(
+  brotbeutel: SimState["einsatz"]["brotbeutel"],
+): string {
+  const belegung = `Brotbeutel ${brotbeutel.length}/${BROTBEUTEL_PLAETZE}`;
+  if (brotbeutel.length === 0) {
+    return `Funde: keine · ${belegung}`;
+  }
+  return `Funde: ${brotbeutel.map(fundText).join(" · ")} · ${belegung}`;
+}
+
 export function stoppTexte(
   e: SimState["einsatz"],
   rekord: number,
@@ -97,6 +115,11 @@ export function stoppTexte(
     sold: `Sold dieser Etappe +${e.etappenSold}`,
     gesamt: `Einsatz gesamt ${e.einsatzSold}`,
     lp,
+    funde: fundeZeile(e.brotbeutel),
+    wertsachen:
+      wertsachenSold(e.brotbeutel) > 0
+        ? `Wertsachen: +${wertsachenSold(e.brotbeutel)} Sold beim Heimkehren`
+        : "",
     naechste: teile.join(" · "),
     rekord: rekordText(rekord, e.gehalten),
     warnung: warnungFuer(naechste, k),
@@ -266,6 +289,8 @@ export function createStoppBildschirm(
       { feld: "sold", art: "gross" },
       { feld: "gesamt" },
       { feld: "lp" },
+      { feld: "funde" },
+      { feld: "wertsachen", art: "leise" },
       { feld: "naechste" },
       { feld: "warnung", art: "warnung" },
       { feld: "rekord", art: "leise" },

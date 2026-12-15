@@ -10,6 +10,7 @@ import {
   NACHZUEGLER_ANZAHL,
   UEBERGANG_DAUER_S,
 } from "../data/wirtschaft";
+import type { Fund, FundeStand, Fundstelle } from "./funde";
 import type { Rng } from "./rng";
 import type { WavePhase } from "./wave";
 import type { KillArt } from "../data/wirtschaft";
@@ -19,15 +20,17 @@ export type EinsatzPhase = "etappe" | "stopp" | "uebergang" | "gefallen";
 
 /**
  * Was der Mann nach Hause bringt (`heimkehren`).
- * HL-15 ergänzt `brotbeutel: Fund[]`, HL-16 `getrageneFunde: LagerEintrag[]`.
+ * HL-15: `brotbeutel` (nach dem Tod leer); HL-16 ergänzt
+ * `getrageneFunde: LagerEintrag[]`.
  */
 export interface EinsatzStand {
   etappe: number;
   einsatzSold: number;
   gehalten: number;
+  brotbeutel: Fund[];
 }
 
-export interface EinsatzState {
+export interface EinsatzState extends FundeStand {
   phase: EinsatzPhase;
   /** Laufende bzw. zuletzt erreichte Etappe. */
   etappe: number;
@@ -45,6 +48,10 @@ export interface EinsatzState {
   nachzueglerOffen: number;
   /** Sekunden bis zum nächsten Nachzügler. */
   nachzueglerTimer: number;
+  /** Funde dieses Einsatzes (HL-15), höchstens `BROTBEUTEL_PLAETZE`. */
+  brotbeutel: Fund[];
+  /** Fundstellen der laufenden Etappe (HL-15), geleerte mit `fund: null`. */
+  fundstellen: Fundstelle[];
 }
 
 /** Kontext, den `updateEinsatz` je Tick bekommt. */
@@ -68,6 +75,8 @@ export function createEinsatzState(etappe = 1): EinsatzState {
     uebergangRest: 0,
     nachzueglerOffen: 0,
     nachzueglerTimer: 0,
+    brotbeutel: [],
+    fundstellen: [],
   };
 }
 
@@ -148,8 +157,8 @@ export function vorruecken(e: EinsatzState, rng: Rng): void {
 }
 
 /**
- * Heimkehren: am Stopp mit dem vollen Einsatz-Sold, nach dem Tod mit der
- * Gutschrift nach der Verlustregel. In `etappe`/`uebergang` ein Fehler (den
+ * Heimkehren: am Stopp mit dem vollen Einsatz-Sold und dem Brotbeutel, nach
+ * dem Tod mit der Gutschrift nach der Verlustregel und ohne Funde. In `etappe`/`uebergang` ein Fehler (den
  * Abbruch regelt HL-09).
  */
 export function heimkehren(e: EinsatzState): EinsatzStand {
@@ -158,6 +167,7 @@ export function heimkehren(e: EinsatzState): EinsatzStand {
       etappe: e.etappe,
       einsatzSold: e.einsatzSold,
       gehalten: e.gehalten,
+      brotbeutel: e.brotbeutel.map((f) => ({ ...f })),
     };
   }
   if (e.phase === "gefallen") {
@@ -165,6 +175,7 @@ export function heimkehren(e: EinsatzState): EinsatzStand {
       etappe: e.etappe,
       einsatzSold: todesGutschrift(e.einsatzSold),
       gehalten: e.gehalten,
+      brotbeutel: [],
     };
   }
   throw new Error(`heimkehren ist in Phase „${e.phase}“ nicht möglich`);

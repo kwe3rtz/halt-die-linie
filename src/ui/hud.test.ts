@@ -150,6 +150,7 @@ describe("hud", () => {
       gehalten: 1,
       atempause: { vorher: 64, nachher: 94 },
       uebergangRest: 0,
+      brotbeutel: [],
     };
     hud.update({
       ...base,
@@ -213,6 +214,7 @@ describe("hud", () => {
         gehalten: 3,
         atempause: null,
         uebergangRest: 22.3,
+        brotbeutel: [],
       },
       ereignisse: [],
     });
@@ -252,6 +254,7 @@ describe("hud", () => {
         gehalten: 1,
         atempause: null,
         uebergangRest: 22.3,
+        brotbeutel: [],
       },
     });
     expect(rest()?.textContent).toBe("noch 23 s · 3 Nachzügler");

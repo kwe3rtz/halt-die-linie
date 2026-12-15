@@ -103,7 +103,7 @@ Version 1 ist ein **Einzelspieler-Spiel, das man von vorn bis hinten spielen kan
   - **Instand setzen:** Taste E am Segment halten legt alle 1,2 s eine Sandsack-Lage nach (+60 Punkte). Unter Druck geht das nicht. Dafür gibt es keinen Sold, sonst ließe es sich ausnutzen. **[C]**
   - Zu Beginn jeder Etappe sind alle Segmente wieder voll. **[C]**
 - **Munitionskiste** im Laufgang füllt die Reserve auf. Das ist das bestehende Depot aus AP5-02. **[C]**
-- **3 Fundstellen pro Etappe** (Leiche, Kiste, Tornister), zufällig verteilt aus festen Kandidaten-Plätzen. Plündern: E 1 s halten. **[C]**
+- **3 Fundstellen pro Etappe** (Leiche, Kiste, Tornister), zufällig verteilt aus festen Kandidaten-Plätzen. Plündern: E 1 s halten, höchstens 1,5 m entfernt. Steht man zugleich an einer Fundstelle und an der Brüstung, geht Plündern vor. Loslassen oder Weggehen setzt die Sekunde zurück. **[C]**
 - **Vorrücken (Übergang):** Ein Pfiff, dann 20 bis 30 s Weg durch ein kurzes Stück Verbindungsgraben mit 3 bis 5 Nachzüglern (Schlurfer). Danach steht der Spieler im „nächsten“ Abschnitt: dieselbe Geometrie, aber neu gewürfelte Requisiten, Fundstellen und Lichtstimmung. **[C]** Für Version 1 reicht das. Echte neue Abschnitte kommen in Version 2.
 - Aus dem alten Sektor fallen weg: Home-Line, Hinterland und Verbindungsgräben als begehbare Zonen, Lagekarte, Kompass. **[M]**
 

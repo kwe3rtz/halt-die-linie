@@ -901,6 +901,83 @@ export function createRenderer(
     }
   };
 
+  // Fundstellen (HL-15): Leiche, Kiste, Tornister als Greybox-Meshes ohne
+  // Kollider. Gefüllte glimmen leicht, die in Reichweite deutlich; geplünderte
+  // bleiben dunkel liegen. Je Fundstelle ein eigenes Material (Glimmen).
+  const fundVisuals = new Map<string, { mesh: Mesh; mat: StandardMaterial }>();
+  const fundGlimmen = new Color3(0.16, 0.13, 0.05);
+  const fundNah = new Color3(0.5, 0.42, 0.16);
+  const fundLeer = new Color3(0, 0, 0);
+  const baueFundstelle = (
+    f: Readonly<SimState>["fundstellen"][number],
+  ): { mesh: Mesh; mat: StandardMaterial } => {
+    const boden = f.pos.y - 0.2;
+    let mesh: Mesh;
+    let hoehe: number;
+    let farbe: [number, number, number];
+    switch (f.art) {
+      case "leiche":
+        hoehe = 0.3;
+        mesh = MeshBuilder.CreateBox(
+          `fund_${f.id}`,
+          { width: 0.5, height: 0.3, depth: 1.7 },
+          scene,
+        );
+        farbe = [0.3, 0.32, 0.26];
+        break;
+      case "kiste":
+        hoehe = 0.5;
+        mesh = MeshBuilder.CreateBox(
+          `fund_${f.id}`,
+          { width: 0.8, height: 0.5, depth: 0.5 },
+          scene,
+        );
+        farbe = [0.42, 0.3, 0.18];
+        break;
+      case "tornister":
+        hoehe = 0.4;
+        mesh = MeshBuilder.CreateBox(
+          `fund_${f.id}`,
+          { width: 0.45, height: 0.4, depth: 0.25 },
+          scene,
+        );
+        farbe = [0.36, 0.3, 0.2];
+        break;
+    }
+    const mat = flachMat(`fund_${f.id}`, farbe[0], farbe[1], farbe[2]);
+    mesh.material = mat;
+    mesh.position.set(f.pos.x, boden + hoehe / 2, f.pos.z);
+    // Feste, nur optische Drehung aus der Position — kein Zufall im Renderer.
+    mesh.rotation.y = (f.pos.x * 0.7 + f.pos.z * 0.3) % Math.PI;
+    mesh.isPickable = false;
+    mesh.renderingGroupId = GROUP_WORLD;
+    return { mesh, mat };
+  };
+  const syncFundstellen = (state: Readonly<SimState>): void => {
+    const da = new Set<string>();
+    const nah = state.player.pluendern?.stelle ?? null;
+    for (const f of state.fundstellen) {
+      da.add(f.id);
+      let v = fundVisuals.get(f.id);
+      if (!v) {
+        v = baueFundstelle(f);
+        fundVisuals.set(f.id, v);
+      }
+      v.mat.emissiveColor = !f.gefuellt
+        ? fundLeer
+        : f.id === nah
+          ? fundNah
+          : fundGlimmen;
+    }
+    for (const [id, v] of fundVisuals) {
+      if (!da.has(id)) {
+        v.mesh.dispose();
+        v.mat.dispose();
+        fundVisuals.delete(id);
+      }
+    }
+  };
+
   // --- Lesbarkeit: Linien-Schilder, Zonen-Tore, Instand-Marker, Nacht-Lichter -
   const leitMeshes: Mesh[] = [];
   const leitMats: StandardMaterial[] = [];
@@ -1133,6 +1210,7 @@ export function createRenderer(
     syncEnemies(state.enemies, now);
     syncBruestung(state.bruestung);
     syncAbschnitt(state.abschnitt);
+    syncFundstellen(state);
 
     // Schadens-Flash / Tod-Abdunkeln.
     const hp = state.player.hp;
@@ -1203,6 +1281,11 @@ export function createRenderer(
       }
       requisitMeshes = [];
       drahtMat.dispose();
+      for (const v of fundVisuals.values()) {
+        v.mesh.dispose();
+        v.mat.dispose();
+      }
+      fundVisuals.clear();
       for (const m of leitMeshes) {
         m.dispose();
       }

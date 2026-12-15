@@ -17,6 +17,7 @@ const sampleData: DebugData = {
     respawnRest: 0,
     depotInReichweite: null,
     flicken: null,
+    pluendern: null,
     weapon: {
       defId: "langgewehr-m98",
       imLauf: 5,
