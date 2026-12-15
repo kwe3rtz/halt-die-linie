@@ -17,7 +17,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Aufgabe für Maximilian:** `docs/KI-KONTEXT.md` in ChatGPT und Gemini hinterlegen (Anleitung `docs/KI-HELFER.md`). Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** Am 15.12. um 13:31 hatte S4MW die Idee „Wertsachen später mehr wert“ (#75).
 - **Offene Fragen an Maximilian:** Draht-Werte in #67 (Antwort 1, 2 oder 3); offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
-- **Als Nächstes:** für @kwe3rtz HL-23 → HL-24 → HL-07 → HL-29 → HL-30 → HL-16 → HL-17 (Reihenfolge von Maximilian, 15.12.); für @S4MW nach HL-27b nichts Freies. HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
+- **Als Nächstes:** für @kwe3rtz HL-07 → HL-23 → HL-24 → HL-29 → HL-30 → HL-16 → HL-17 (Reihenfolge von Maximilian, 15.12.); für @S4MW nach HL-27b nichts Freies. HL-07 nutzt die Konzepte aus #71 (`eingang/`), HL-24 die Vorlagen aus #72 (ChatGPT).
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -26,7 +26,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | Wer | Bereich | Pakete |
 | --- | --- | --- |
 | Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, PR #67 zum Testen) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62) |
-| Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-23 (#51) → HL-24 (#52) → HL-07 (#20) → HL-29 (#65) → HL-30 (#66) → HL-16 (#29) → HL-17 (#30) |
+| Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-07 (#20) → HL-23 (#51) → HL-24 (#52) → HL-29 (#65) → HL-30 (#66) → HL-16 (#29) → HL-17 (#30) |
 
 ## Version 1 – Pakete
 
