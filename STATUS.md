@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 15. Dezember 2026 · HL-26 (#63) auf `main`, HL-14 (#67) und HL-15 (#68) zum Testen bei S4MW, HL-28 (#70) bei Maximilian, HL-27b (#77) bei S4MW.
+**Stand:** 15. Dezember 2026 · HL-26 (#63) auf `main`, HL-14 (#67) und HL-15 (#68) zum Testen bei S4MW, HL-28 (#70) bei Maximilian, HL-27b (#77) auf `main`.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -12,7 +12,6 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 - **Läuft:** –
 - **Wartet auf Test durch Maximilian:** HL-28 Magazine fallen lassen und aufheben (#70)
-- **Wartet auf Test durch S4MW:** HL-27b Gepanzerte Tote (#77) – Claude für @S4MW
 - **Wartet auf Test durch S4MW:** HL-14 Stacheldraht und Leuchtraketen (#67, Draht-Werte warten auf Antwort von Maximilian) – Claude für @S4MW
 - **Aufgabe für Maximilian:** `docs/KI-KONTEXT.md` in ChatGPT und Gemini hinterlegen (Anleitung `docs/KI-HELFER.md`). Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** Am 15.12. um 13:31 hatte S4MW die Idee „Wertsachen später mehr wert“ (#75).
@@ -25,7 +24,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Wer | Bereich | Pakete |
 | --- | --- | --- |
-| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, PR #67 zum Testen) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62) |
+| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, PR #67 zum Testen) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) |
 | Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-07 (#20) → HL-23 (#51) → HL-24 (#52) → HL-29 (#65) → HL-30 (#66) → HL-16 (#29) → HL-17 (#30) |
 
 ## Version 1 – Pakete
@@ -57,7 +56,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-24 | Waffen bekommen Gestalt (Wunsch 14.12.) | offen (#52) |
 | HL-25 | Die Toten jagen – Zombie-KI (Wunsch 14.12.) | auf `main` (#60) |
 | HL-26 | Durchschlag und Trefferzonen, Tankgewehr (Wunsch 14.12.) | auf `main` (#63) |
-| HL-27 | Neue Arten von Toten, Panzerung (Wunsch 14.12.) | geteilt: HL-27a (#61, auf `main` #64), HL-27b (#62) |
+| HL-27 | Neue Arten von Toten, Panzerung (Wunsch 14.12.) | geteilt: HL-27a (#61, auf `main` #64), HL-27b (#62, auf `main` #77) |
 | HL-28 | Magazine fallen lassen und aufheben (Wunsch 14.12.) | zum Testen (#70) |
 | HL-29 | Hauptmenü und Einstellungen (Wunsch 15.12.) | offen (#65) |
 | HL-30 | Projekt-Übersicht (Wunsch 15.12., Werkzeug) | offen (#66) |
@@ -68,7 +67,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
-| 2026-12-15 | Bau-Lauf S4MW (geplant, Nachmittag): HL-27b gebaut (Stahlhelm, Brustplatte, Grabenpanzer; 6 % je Etappe gepanzert, schluckt Schaden je Zone, bremst Durchschlag), PR #77 zum Testen; #67 wartet weiter auf Maximilians Antwort zum Draht; Zweig `hl-27b-gepanzerte-tote` |
+| 2026-12-15 | Bau-Lauf S4MW (geplant, Nachmittag): HL-27b gebaut und von S4MW im Chat freigegeben, gemergt (Stahlhelm, Brustplatte, Grabenpanzer; 6 % je Etappe gepanzert, schluckt Schaden je Zone, bremst Durchschlag), PR #77; #67 wartet weiter auf Maximilians Antwort zum Draht; Zweig `hl-27b-gepanzerte-tote` |
 | 2026-12-15 | Chat S4MW: Freigabe („Passt. Lohnt sich im Kampf.“) → #68 (HL-15) gemergt, Issue #28 geschlossen; Idee „Wertsachen später mehr wert“ als #75 (`idee`); Zweig `hl-15-pluendern` muss von Hand gelöscht werden |
 | 2026-12-15 | Bau-Lauf Maximilian (geplant): HL-28 gebaut (Magazine fallen beim Nachladen, E hebt auf, Anzeige `3 · 43 · 8 Magazine`, Depot füllt auf volle), PR #70 zum Testen; Zweig `hl-28-magazine-fallen`; HL-23 ist als Nächstes dran |
 | 2026-12-15 | Chat: Arbeitsweise umgestellt (#69): sparsame Regeln, Spielregeln für Aufgaben, Commands in `.claude/commands/`, Issue-Formulare, ChatGPT/Gemini-Helfer; geplante Aufgaben auf Sonnet; ältere Läufe ins Archiv |
