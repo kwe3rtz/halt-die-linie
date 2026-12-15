@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-26** · #63 · **Durchschlag und Trefferzonen.** Kugeln gehen durch Tote
+  hindurch: Zonen Kopf/Rumpf/Arm/Bein mit eigener Dicke, Durchschlagskraft je
+  Waffe, höchstens 2 Tote je Schuss (Tankgewehr 3). Tankgewehr M1918 als
+  Testwaffe (`?tankgewehr`). Nach fertigem Nachladen ist jede Waffe sofort
+  schussbereit.
 - **HL-27a** · #64 · **Jeder Tote hat sein Wesen.** Gewürfelt beim Spawn:
   Aggression 0,7–1,4 (Gedächtnis 3,5–7 s, Jagdtempo −7,5 % bis +10 %),
   Sinne 0,8–1,25 auf Sicht und Gehör, 8 % mit feiner Nase (30 m, auch durch
