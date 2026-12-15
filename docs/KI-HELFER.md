@@ -101,18 +101,31 @@ Stand.
 ## Aufgaben von Claude an ChatGPT (nur mit ChatGPT Plus)
 
 Claude legt Aufgaben für ChatGPT selbst an: ein Issue mit Label `chatgpt` und
-der fertige Auftrag in `docs/chatgpt/AUFGABEN.md`. Du musst nur:
+einen kleinen PR „ChatGPT: …“, der den Auftrag in `docs/chatgpt/AUFGABEN.md`
+einträgt. Dieser PR weckt ChatGPT automatisch.
 
-1. Im ChatGPT-Projekt **„nächste Aufgabe“** schreiben (Bilderzeugung, Denkstufe
-   egal).
-2. Die Bilder herunterladen und im genannten Issue per Drag & Drop als
-   Kommentar hochladen, „fertig“ dazuschreiben.
+**Einmal einrichten (ChatGPT, Bereich „Work“ bzw. „Scheduled“):** Neue Aufgabe
+anlegen, Auslöser „GitHub: Pull Request geöffnet“ im Repo
+`kwe3rtz/halt-die-linie`, Bedingung „Titel beginnt mit ChatGPT:“, Name
+„HL – Aufträge“, Benachrichtigung an. Anweisung:
 
-Claude holt sie beim nächsten Lauf ab, baut sie ein und schließt das Issue.
-Offene ChatGPT-Aufgaben stehen auch in der Meldung des Verwalters.
+```text
+Ein neuer Auftrag für „Halt die Linie“ ist da. Lies im Repo kwe3rtz/halt-die-linie zuerst
+docs/KI-KONTEXT.md, dann im geöffneten Pull Request den neuen Eintrag in
+docs/chatgpt/AUFGABEN.md. Führe ihn genau aus (Bilder erzeugen bzw. Text schreiben).
+Schicke mir die Ergebnisse mit einem Satz: „Bitte in #<Issue aus dem Eintrag> als Kommentar
+hochladen und ‚fertig‘ dazuschreiben.“ Erfinde nichts dazu, kein „im Stil von …“.
+```
 
-Ohne Plus geht dasselbe mit Gemini: Auftrag aus `AUFGABEN.md` kopieren und
-einfügen.
+**Danach musst du nur noch:** die Bilder aus der Benachrichtigung ansehen,
+herunterladen und im genannten Issue per Drag & Drop als Kommentar hochladen,
+„fertig“ dazuschreiben. Gefällt dir ein Bild nicht, sag es ChatGPT im selben
+Chat, bevor du hochlädst. Claude holt die Bilder beim nächsten Lauf ab, baut
+sie ein und schließt das Issue.
+
+**Falls die Aufgabe nichts liefert** (z. B. keine Bilder): im ChatGPT-Projekt
+„nächste Aufgabe“ schreiben, dann nimmt ChatGPT den obersten offenen Eintrag.
+Ohne Plus geht dasselbe mit Gemini: Auftrag aus `AUFGABEN.md` kopieren.
 
 ## Was nicht über ChatGPT oder Gemini läuft
 

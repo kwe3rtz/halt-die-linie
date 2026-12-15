@@ -107,14 +107,17 @@ Texturen, Icons, Menü-Hintergründe, Decals**, außerdem Balancing-Rechnungen
 und Texte. Code, 3D-Modelle und alles im Repo bleiben bei Claude.
 
 1. **Abgeben (Claude):** Braucht ein Paket so etwas, legt Claude ein Issue
-   „ChatGPT: …“ mit Label `chatgpt` an (zugewiesen an `kwe3rtz`) und trägt den
-   Auftrag mit fertigem Prompt, Zweck und Issue-Nummer unter „Offen“ in
-   `docs/chatgpt/AUFGABEN.md` ein (direkt auf `main`). Im Paket-Issue einen
-   Verweis „Vorlage kommt aus #…“. Das Paket wartet nicht: Claude baut mit
-   Platzhaltern weiter, außer die Vorlage ist zwingend.
-2. **Bearbeiten (Maximilian + ChatGPT):** Im ChatGPT-Projekt „nächste
-   Aufgabe“; ChatGPT liest `docs/chatgpt/AUFGABEN.md` und erzeugt das
-   Ergebnis. Maximilian lädt es im Issue als Kommentar hoch und schreibt
+   „ChatGPT: …“ mit Label `chatgpt` an (zugewiesen an `kwe3rtz`). Den Auftrag
+   mit fertigem Prompt, Zweck und Issue-Nummer trägt er unter „Offen“ in
+   `docs/chatgpt/AUFGABEN.md` ein, und zwar über einen eigenen PR mit dem Titel
+   `ChatGPT: <Aufgabe> (#<Issue>)`, der nur diese Datei ändert. Den PR merged
+   Claude sofort selbst (Ausnahme von der Freigabe, wie bei `STATUS.md`). Das
+   Öffnen des PRs stößt die ChatGPT-Aufgabe „HL – Aufträge“ an. Im Paket-Issue
+   einen Verweis „Vorlage kommt aus #…“. Das Paket wartet nicht: Claude baut
+   mit Platzhaltern weiter, außer die Vorlage ist zwingend.
+2. **Bearbeiten (ChatGPT, Maximilian):** Die ChatGPT-Aufgabe reagiert auf den
+   PR, erzeugt das Ergebnis und schickt Maximilian eine Benachrichtigung.
+   Klappt das nicht, schreibt Maximilian im ChatGPT-Projekt „nächste Aufgabe“. Maximilian lädt es im Issue als Kommentar hoch und schreibt
    „fertig“. Das ist der einzige Handgriff, weil ChatGPT nicht ins Repo
    schreiben kann.
 3. **Abholen (Claude):** Beim nächsten passenden Lauf lädt Claude die Dateien
@@ -165,8 +168,8 @@ und Texte. Code, 3D-Modelle und alles im Repo bleiben bei Claude.
 
 ## Weitere Regeln
 
-- **`main` ist immer spielbar.** Ohne PR nur `STATUS.md`, `CHANGELOG.md` und
-  `docs/chatgpt/AUFGABEN.md`,
+- **`main` ist immer spielbar.** Ohne PR nur `STATUS.md` und `CHANGELOG.md`
+  (`docs/chatgpt/AUFGABEN.md` per PR, den Claude sofort selbst merged),
   vorher `git pull --rebase`.
 - **Pull Request:** Titel wie das Issue, Text nach
   `.github/pull_request_template.md`; erste Zeile `Closes #<issue>` (englisch,
