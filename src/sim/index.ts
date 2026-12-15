@@ -189,7 +189,15 @@ export {
   normalisiereEinstellungen,
   verbucheAbbruch,
   verbucheHeimkehr,
+  verbucheTod,
 } from "./fortschritt";
+// HL-16: Lager, Zustand, Instand setzen und Verkaufen.
+export {
+  fundKaufpreis,
+  instandKosten,
+  verkaufErloes,
+  zustandsFaktor,
+} from "./funde";
 export type {
   Ausruestung,
   AusruestungsRef,

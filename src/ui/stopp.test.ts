@@ -61,7 +61,32 @@ describe("stoppTexte", () => {
       naechste: "Nächste: Etappe 4 · neu: Brocken · ~147 Sold",
       rekord: "Rekord: Etappe 3",
       warnung: "",
+      getragen: "",
+      umruesten: [],
     });
+  });
+
+  it("Umrüsten (HL-16): Ausrüstungs-Funde zum Anlegen, getragene mit Wirkung", () => {
+    const k = kampfwerte(neuerFortschritt(), {
+      ...neuerFortschritt().ausruestung,
+      kopf: { art: "fund", fund: { art: "stahlhelm", zustand: 0.3 } },
+    });
+    const t = stoppTexte(
+      einsatz({
+        brotbeutel: [
+          { art: "wertsache", name: "Orden", zustand: null, wertSold: 4 },
+          { art: "pistole", name: "P08", zustand: 0.5, wertSold: null },
+        ],
+      }),
+      0,
+      k,
+    );
+    expect(t.umruesten).toEqual([
+      { index: 1, text: "P08 (50 %) · wirkt zu 75 % einer gekauften" },
+    ]);
+    expect(t.getragen).toBe(
+      "Getragen: Stahlhelm (verbeult) (30 %) · wirkt zu 65 % eines gekauften",
+    );
   });
 
   it("Funde: Brotbeutel-Belegung und Wertsachen beim Heimkehren (HL-15)", () => {
@@ -139,6 +164,47 @@ describe("Stopp-Hinweis „⚠ empfohlen“ (HL-10)", () => {
     expect(upgradeKurzname("spitzgeschoss", 3)).toBe("Spitzgeschoss III");
     expect(upgradeKurzname("ladedrill", 1)).toBe("Ladedrill I");
     expect(upgradeKurzname("stahlhelm", 1)).toBe("Stahlhelm");
+  });
+});
+
+describe("createStoppBildschirm — Umrüsten (HL-16)", () => {
+  it("„Anlegen“ ruft onAnlegen mit dem Brotbeutel-Platz", () => {
+    const onAnlegen = vi.fn();
+    const b = createStoppBildschirm(document.body, {
+      onVorruecken: vi.fn(),
+      onHeimkehren: vi.fn(),
+      onAnlegen,
+    });
+    const t = stoppTexte(
+      einsatz({
+        brotbeutel: [
+          {
+            art: "grabendolch",
+            name: "Grabendolch",
+            zustand: 0.4,
+            wertSold: null,
+          },
+        ],
+      }),
+      0,
+      START,
+    );
+    b.zeigen(t);
+    const knopf = [...document.querySelectorAll("button")].find(
+      (x) => x.textContent === "Anlegen",
+    );
+    expect(knopf).toBeDefined();
+    knopf!.click();
+    knopf!.click();
+    expect(onAnlegen).toHaveBeenCalledTimes(1);
+    expect(onAnlegen).toHaveBeenCalledWith(0);
+    b.zeigen({ ...t, umruesten: [] });
+    expect(
+      [...document.querySelectorAll("button")].some(
+        (x) => x.textContent === "Anlegen",
+      ),
+    ).toBe(false);
+    b.dispose();
   });
 });
 

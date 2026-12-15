@@ -302,8 +302,7 @@ export function kampfwerte(
   const kopfFund = istFund(a, "kopf");
   const helmAuf =
     kopfDef(a)?.id === stahlhelm.id && (s.stahlhelm >= 1 || kopfFund);
-  const helmSchutz =
-    STAHLHELM_SCHUTZ * zustandsFaktor(platzZustand(a, "kopf"));
+  const helmSchutz = STAHLHELM_SCHUTZ * zustandsFaktor(platzZustand(a, "kopf"));
   const gewichtKg = gewicht(a);
 
   return {

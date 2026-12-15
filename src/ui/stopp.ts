@@ -4,7 +4,9 @@
 // DOM im Stil des Pause-Menüs; Lock und Loop verdrahtet `app.ts`.
 // HL-10: Ist die nächste Etappe laut Rechenmodell nicht zu halten, warnt eine
 // gelbe Zeile „⚠ empfohlen: …“ (design.md §11, §14).
-import { BROTBEUTEL_PLAETZE } from "../data/funde";
+// HL-16: „Umrüsten“ – gefundene Ausrüstung aus dem Brotbeutel anlegen (§9),
+// mit ihrer Wirkung im Verhältnis zu einer gekauften (§10).
+import { BROTBEUTEL_PLAETZE, FUND_NAMEN } from "../data/funde";
 import { gegnerDefs } from "../data/gegner";
 import { REFERENZ_KOENNEN } from "../data/rechenmodell";
 import type { UpgradeId } from "../data/upgrades";
@@ -17,6 +19,7 @@ import {
   type Kampfwerte,
   type SimState,
   wertsachenSold,
+  zustandsFaktor,
 } from "../sim";
 
 /** Nach „Die Welle bricht“ so lange das Banner, dann der Stopp-Bildschirm. */
@@ -37,6 +40,16 @@ export interface StoppTexte {
   rekord: string;
   /** „⚠ empfohlen: …“ oder „⚠ Etappe n: kaum zu halten“; leer = kein Hinweis. */
   warnung: string;
+  /** HL-16: „Getragen: P08 (50 %) · wirkt zu 75 % einer gekauften“; leer ohne Funde am Mann. */
+  getragen: string;
+  /** HL-16: Ausrüstungs-Funde im Brotbeutel, die sich anlegen lassen. */
+  umruesten: { index: number; text: string }[];
+}
+
+/** „wirkt zu 75 % einer gekauften“ (Helm: „eines gekauften“). */
+export function wirkungText(art: string, zustand: number): string {
+  const anteil = Math.round(zustandsFaktor(zustand) * 100);
+  return `wirkt zu ${anteil} % ${art === "stahlhelm" ? "eines gekauften" : "einer gekauften"}`;
 }
 
 /** Ein Bildschirm über dem Spiel (Stopp, Gefallen). */
@@ -123,7 +136,31 @@ export function stoppTexte(
     naechste: teile.join(" · "),
     rekord: rekordText(rekord, e.gehalten),
     warnung: warnungFuer(naechste, k),
+    getragen: getragenText(k),
+    umruesten: e.brotbeutel.flatMap((f, index) =>
+      f.zustand === null
+        ? []
+        : [
+            {
+              index,
+              text: `${fundText(f)} · ${wirkungText(f.art, f.zustand)}`,
+            },
+          ],
+    ),
   };
+}
+
+/** Getragene Funde (HL-16) mit Wirkung; leer, wenn keiner getragen wird. */
+function getragenText(k: Kampfwerte): string {
+  const a = k.ausruestung;
+  const teile = [a.langwaffe, a.nebenwaffe, a.nahkampf, a.kopf].flatMap((r) =>
+    r !== null && r.art === "fund"
+      ? [
+          `${fundText({ art: r.fund.art, name: FUND_NAMEN[r.fund.art], zustand: r.fund.zustand, wertSold: null })} · ${wirkungText(r.fund.art, r.fund.zustand)}`,
+        ]
+      : [],
+  );
+  return teile.length === 0 ? "" : `Getragen: ${teile.join(" · ")}`;
 }
 
 const STYLE_ID = "hdl-bildschirm-style";
@@ -179,6 +216,18 @@ const CSS = `
 .hdl-bildschirm__knopf--haupt { color: #10120f; background: #b8dc8c; border-color: #b8dc8c; }
 .hdl-bildschirm__knopf--haupt:hover { background: #c9e8a3; }
 .hdl-bildschirm__knopf:focus-visible { outline: 2px solid #e6ece0; outline-offset: 2px; }
+.hdl-bildschirm__knopf--klein { flex: none; padding: 3px 8px; font-size: 12px; }
+.hdl-bildschirm__knopf:disabled { cursor: default; opacity: 0.45; }
+.hdl-bildschirm__umruesten { margin-top: 8px; }
+.hdl-bildschirm__umruesten:empty { display: none; }
+.hdl-bildschirm__fund {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
 `;
 
 /** Gemeinsamer Stil der Bildschirme (Stopp, Gefallen, Unterstand). */
@@ -206,6 +255,11 @@ export function baueBildschirm<T extends object>(
     modifier?: string;
     zeilen: readonly { feld: Exclude<keyof T, "titel">; art?: ZeilenArt }[];
     knoepfe: readonly { text: string; onKlick(): void }[];
+    /** HL-16: eigener Teil vor den Knöpfen, bei jedem `zeigen` gefüllt. */
+    zusatz?: (doc: Document) => {
+      node: HTMLElement;
+      zeigen(daten: T): void;
+    };
   },
 ): Bildschirm<T & { titel: string }> {
   const doc = parent.ownerDocument;
@@ -235,6 +289,11 @@ export function baueBildschirm<T extends object>(
     return { feld: z.feld, node };
   });
 
+  const zusatz = aufbau.zusatz?.(doc) ?? null;
+  if (zusatz !== null) {
+    panel.append(zusatz.node);
+  }
+
   const leiste = doc.createElement("div");
   leiste.className = "hdl-bildschirm__knoepfe";
   aufbau.knoepfe.forEach((k, i) => {
@@ -260,6 +319,7 @@ export function baueBildschirm<T extends object>(
       for (const z of zeilen) {
         z.node.textContent = String(daten[z.feld]);
       }
+      zusatz?.zeigen(daten);
       root.hidden = false;
       // Bewusst kein Autofokus (HL-08): Wer beim Erscheinen gerade springt,
       // löste sonst mit der Leertaste sofort den Hauptknopf aus.
@@ -279,18 +339,73 @@ export function baueBildschirm<T extends object>(
   };
 }
 
+/**
+ * HL-16: „Umrüsten“ – je anlegbarem Fund eine Zeile mit Knopf „Anlegen“.
+ * Ein Klick sperrt alle Knöpfe bis zum nächsten `zeigen`.
+ */
+function umruestTeil(
+  doc: Document,
+  onAnlegen: ((index: number) => void) | undefined,
+): { node: HTMLElement; zeigen(t: StoppTexte): void } {
+  const node = doc.createElement("div");
+  node.className = "hdl-bildschirm__umruesten";
+  return {
+    node,
+    zeigen: (t) => {
+      const liste = onAnlegen === undefined ? [] : t.umruesten;
+      if (liste.length === 0) {
+        node.replaceChildren();
+        return;
+      }
+      const titel = doc.createElement("div");
+      titel.className = "hdl-bildschirm__zeile hdl-bildschirm__zeile--leise";
+      titel.textContent = "Umrüsten";
+      const knoepfe: HTMLButtonElement[] = [];
+      const zeilen = liste.map((u) => {
+        const zeile = doc.createElement("div");
+        zeile.className = "hdl-bildschirm__fund";
+        const text = doc.createElement("span");
+        text.textContent = u.text;
+        const k = doc.createElement("button");
+        k.type = "button";
+        k.className = "hdl-bildschirm__knopf hdl-bildschirm__knopf--klein";
+        k.textContent = "Anlegen";
+        k.setAttribute("aria-label", `${u.text}: anlegen`);
+        k.addEventListener("click", (ev) => {
+          if (k.disabled || ev.detail > 1) {
+            return;
+          }
+          for (const x of knoepfe) x.disabled = true;
+          onAnlegen?.(u.index);
+        });
+        knoepfe.push(k);
+        zeile.append(text, k);
+        return zeile;
+      });
+      node.replaceChildren(titel, ...zeilen);
+    },
+  };
+}
+
 export function createStoppBildschirm(
   parent: HTMLElement,
-  aktionen: { onVorruecken(): void; onHeimkehren(): void },
+  aktionen: {
+    onVorruecken(): void;
+    onHeimkehren(): void;
+    /** HL-16: Fund `index` aus dem Brotbeutel anlegen. */
+    onAnlegen?(index: number): void;
+  },
 ): Bildschirm<StoppTexte> {
   return baueBildschirm<StoppTexte>(parent, {
     name: "Stopp",
+    zusatz: (doc) => umruestTeil(doc, aktionen.onAnlegen),
     zeilen: [
       { feld: "sold", art: "gross" },
       { feld: "gesamt" },
       { feld: "lp" },
       { feld: "funde" },
       { feld: "wertsachen", art: "leise" },
+      { feld: "getragen", art: "leise" },
       { feld: "naechste" },
       { feld: "warnung", art: "warnung" },
       { feld: "rekord", art: "leise" },

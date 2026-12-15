@@ -19,7 +19,12 @@ import { starteSpielablauf, type Spielablauf } from "./spielablauf";
 const DT = 1 / 60;
 const SEED = 1;
 
-const P08_FUND = { art: "pistole" as const, name: "P08", zustand: 0.5, wertSold: null };
+const P08_FUND = {
+  art: "pistole" as const,
+  name: "P08",
+  zustand: 0.5,
+  wertSold: null,
+};
 const P08_GETRAGEN = { art: "fund", fund: { art: "pistole", zustand: 0.5 } };
 
 const RUHE: InputCommand = {
@@ -245,7 +250,9 @@ describe("Spielablauf (HL-09)", () => {
     zumStopp(a);
     const sim = a.sim();
     // Testeingang: eine gefundene P08 (50 %) im Brotbeutel.
-    const o = simOptionen(kampfwerte(a.fortschritt(), a.fortschritt().ausruestung));
+    const o = simOptionen(
+      kampfwerte(a.fortschritt(), a.fortschritt().ausruestung),
+    );
     sim.ruesteUm(o, [P08_FUND]);
     const vorher = z.anzahl;
     expect(a.ruesteAmStoppUm(1)).toBe(false);
@@ -280,7 +287,9 @@ describe("Spielablauf (HL-09)", () => {
     a.inDenGraben();
     zumStopp(a);
     const sim = a.sim();
-    const o = simOptionen(kampfwerte(a.fortschritt(), a.fortschritt().ausruestung));
+    const o = simOptionen(
+      kampfwerte(a.fortschritt(), a.fortschritt().ausruestung),
+    );
     sim.ruesteUm(o, [P08_FUND]);
     expect(a.ruesteAmStoppUm(0)).toBe(true);
     durchDenUebergang(a);

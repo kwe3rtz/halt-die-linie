@@ -113,8 +113,7 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
 }): Promise<Spielablauf<S>> {
   const umruestOptionen =
     t.umruestOptionen ??
-    ((x: Readonly<Fortschritt>) =>
-      simOptionen(kampfwerte(x, x.ausruestung)));
+    ((x: Readonly<Fortschritt>) => simOptionen(kampfwerte(x, x.ausruestung)));
   let startHinweise: StartHinweis[] = [];
   let f: Fortschritt;
   try {

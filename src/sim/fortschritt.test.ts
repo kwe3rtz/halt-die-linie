@@ -388,7 +388,10 @@ describe("fortschritt — Lager (HL-16)", () => {
       { art: "wertsache", zustand: 0.5 },
       { art: "stahlhelm", zustand: 7 },
       "quatsch",
-      ...Array.from({ length: 12 }, () => ({ art: "grabendolch", zustand: 0.4 })),
+      ...Array.from({ length: 12 }, () => ({
+        art: "grabendolch",
+        zustand: 0.4,
+      })),
     ];
     const f = migriere({ ...neuerFortschritt(), lager });
     expect(f?.lager).toHaveLength(12);

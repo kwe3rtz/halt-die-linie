@@ -265,7 +265,12 @@ export function alsLagerEintrag(f: Fund): LagerEintrag | null {
 
 /** Lager-Eintrag zurück in den Brotbeutel (Name aus den Daten). */
 export function alsFund(e: LagerEintrag): Fund {
-  return { art: e.art, name: FUND_NAMEN[e.art], zustand: e.zustand, wertSold: null };
+  return {
+    art: e.art,
+    name: FUND_NAMEN[e.art],
+    zustand: e.zustand,
+    wertSold: null,
+  };
 }
 
 /**

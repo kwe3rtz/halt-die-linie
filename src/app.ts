@@ -77,6 +77,11 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       sim._setUnverwundbar(unverwundbar);
       return sim;
     },
+    // HL-16: Umrüsten am Stopp mit denselben Werten; `?mp18` geht weiter vor.
+    umruestOptionen: (f) => {
+      const o = simOptionen(kampfwerte(f, f.ausruestung));
+      return { ...o, weapon: startwaffe(params, o.weapon) };
+    },
   });
   const renderer = createRenderer(el, sektorGreybox, sektorGreybox.meta);
   const input = createInput(el);
@@ -135,6 +140,11 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       pause?.weiter();
     },
     onHeimkehren: zurueckInDenUnterstand,
+    // HL-16: Fund aus dem Brotbeutel anlegen; die Sim rüstet sofort um.
+    onAnlegen: (index) => {
+      ablauf.ruesteAmStoppUm(index);
+      zeigeStopp();
+    },
   });
   const gefallen = createGefallenBildschirm(document.body, {
     onWeiter: zurueckInDenUnterstand,
@@ -160,6 +170,16 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       ablauf.ruesteUm(p, id);
       zeigeUnterstand();
     },
+    onLager: (aktion, index) => {
+      if (aktion === "anlegen") {
+        ablauf.legeFundAn(index);
+      } else if (aktion === "instand") {
+        ablauf.setzeInstand(index);
+      } else {
+        ablauf.verkaufe(index);
+      }
+      zeigeUnterstand();
+    },
   });
 
   // Phasenwechsel nach `stopp`/`gefallen` → Bildschirm nach kurzer
@@ -178,13 +198,23 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       bildschirmTimer = undefined;
     }
   };
+  const zeigeStopp = (): void => {
+    const f = ablauf.fortschritt();
+    stopp.zeigen(
+      stoppTexte(
+        ablauf.sim().getState().einsatz,
+        f.rekord,
+        kampfwerte(f, f.ausruestung),
+      ),
+    );
+  };
   const oeffneBildschirm = (): void => {
     bildschirmTimer = undefined;
     const e = ablauf.sim().getState().einsatz;
     const f = ablauf.fortschritt();
     const rekord = f.rekord;
     if (e.phase === "stopp") {
-      stopp.zeigen(stoppTexte(e, rekord, kampfwerte(f, f.ausruestung)));
+      zeigeStopp();
     } else if (e.phase === "gefallen") {
       gefallen.zeigen(gefallenTexte(e, rekord));
     } else {
