@@ -44,6 +44,7 @@ Regeln: 15. Dezember 2026 (Umstellung auf sparsames Arbeiten).
 | `idee` | Vorschlag, Maximilian entscheidet | Jeder (Formular „Idee“) |
 | `teilen` | Paket auf mehrere Personen aufteilen | Maximilian, ausgeführt vom Verwalter |
 | `ablauf` | Fall, den diese Regeln nicht abdecken | Claude |
+| `chatgpt` | Aufgabe für ChatGPT, Ergebnis kommt als Kommentar | Claude |
 
 ## Spielregeln für Aufgaben
 
@@ -98,6 +99,36 @@ dem gehört es.** `STATUS.md` fasst nur zusammen.
 13. **Nur Maximilian entscheidet:** [M]-Regeln, das Label `bereit`, neue
     Pakete, Ideen, Rücknahme von Zuweisungen.
 
+## Aufgaben für ChatGPT
+
+ChatGPT (Maximilians Abo, mit GitHub nur **lesend** verbunden) übernimmt, was
+Claude nicht kann oder was dort billiger ist: **Konzeptbilder, Bauvorlagen,
+Texturen, Icons, Menü-Hintergründe, Decals**, außerdem Balancing-Rechnungen
+und Texte. Code, 3D-Modelle und alles im Repo bleiben bei Claude.
+
+1. **Abgeben (Claude):** Braucht ein Paket so etwas, legt Claude ein Issue
+   „ChatGPT: …“ mit Label `chatgpt` an (zugewiesen an `kwe3rtz`). Den Auftrag
+   mit fertigem Prompt, Zweck und Issue-Nummer trägt er unter „Offen“ in
+   `docs/chatgpt/AUFGABEN.md` ein, und zwar über einen eigenen PR mit dem Titel
+   `ChatGPT: <Aufgabe> (#<Issue>)`, der nur diese Datei ändert. Den PR merged
+   Claude sofort selbst (Ausnahme von der Freigabe, wie bei `STATUS.md`). Das
+   Öffnen des PRs stößt die ChatGPT-Aufgabe „HL – Aufträge“ an. Im Paket-Issue
+   einen Verweis „Vorlage kommt aus #…“. Das Paket wartet nicht: Claude baut
+   mit Platzhaltern weiter, außer die Vorlage ist zwingend.
+2. **Bearbeiten (ChatGPT, Maximilian):** Die ChatGPT-Aufgabe reagiert auf den
+   PR, erzeugt das Ergebnis und schickt Maximilian eine Benachrichtigung.
+   Klappt das nicht, schreibt Maximilian im ChatGPT-Projekt „nächste Aufgabe“. Maximilian lädt es im Issue als Kommentar hoch und schreibt
+   „fertig“. Das ist der einzige Handgriff, weil ChatGPT nicht ins Repo
+   schreiben kann.
+3. **Abholen (Claude):** Beim nächsten passenden Lauf lädt Claude die Dateien
+   aus dem Kommentar, verkleinert sie (Texturen höchstens 1024 px, WebP oder
+   PNG), legt sie unter `public/assets/` ab, trägt sie in `CREDITS.md` ein
+   („erzeugt mit ChatGPT für das Projekt“), verschiebt den Eintrag in
+   `AUFGABEN.md` nach „Erledigt“ und schließt das Issue. Konzeptbilder kommen
+   nach `docs/konzept/`, nicht ins Spiel.
+4. **Nicht passend:** Taugt ein Ergebnis nicht, kommentiert Claude kurz, was
+   fehlt, und passt den Prompt in `AUFGABEN.md` an.
+
 ## Läufe
 
 - **Bau-Lauf** (Maximilian Mo, Di, Do; Mitbauer nach eigenem Plan) und von Hand
@@ -137,7 +168,8 @@ dem gehört es.** `STATUS.md` fasst nur zusammen.
 
 ## Weitere Regeln
 
-- **`main` ist immer spielbar.** Ohne PR nur `STATUS.md` und `CHANGELOG.md`,
+- **`main` ist immer spielbar.** Ohne PR nur `STATUS.md` und `CHANGELOG.md`
+  (`docs/chatgpt/AUFGABEN.md` per PR, den Claude sofort selbst merged),
   vorher `git pull --rebase`.
 - **Pull Request:** Titel wie das Issue, Text nach
   `.github/pull_request_template.md`; erste Zeile `Closes #<issue>` (englisch,

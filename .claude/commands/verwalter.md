@@ -48,7 +48,11 @@ geändert und keine Erinnerung fällig (Punkt 4) → **still beenden**.
    der Meldung unter „Ideen zum Bewerten“ („Am <Datum> um <Uhrzeit> hatte
    <Name> die Idee „…“ – Vorschlag: …“). Offene `ablauf`-Issues ebenso unter
    „Fragen zum Ablauf“.
-7. **KI-Kontext:** Hat sich die Ordnerstruktur in `src/` oder ein Spielbegriff
+7. **ChatGPT-Aufgaben:** Offene `chatgpt`-Issues ohne „fertig“ in der Meldung
+   unter „Für ChatGPT offen“ nennen (einmal je Issue, dann alle drei Tage).
+   Ein `chatgpt`-Issue mit „fertig“, dessen Paket niemand baut: abholen lassen
+   wie in `WORKFLOW.md` beschrieben (Assets per PR) oder melden.
+8. **KI-Kontext:** Hat sich die Ordnerstruktur in `src/` oder ein Spielbegriff
    geändert, `docs/KI-KONTEXT.md` nachziehen (höchstens 40 Zeilen, per PR).
 
 ## 2. Abschluss

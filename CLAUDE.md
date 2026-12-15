@@ -14,6 +14,9 @@ egal wessen Konto.
   passenden Abschnitt.
 - **Stand:** `STATUS.md`. Spec: `docs/design.md` (nur die Abschnitte, die das
   Issue nennt). Externe KIs: `docs/KI-HELFER.md`.
+- **Bilder, Konzepte, Texturen, Icons:** nicht selbst erzeugen, sondern an
+  ChatGPT abgeben (`WORKFLOW.md` „Aufgaben für ChatGPT“). Offene `chatgpt`-Issues
+  mit „fertig“ beim passenden Paket abholen.
 
 ## Dauerregeln
 
