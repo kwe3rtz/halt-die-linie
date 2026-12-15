@@ -98,6 +98,22 @@ oder Texturen aus ChatGPT nicht ins Spiel übernehmen.
 Das Prinzip als Hinweis ins Issue. Den Code schreibt Claude passend zu unserem
 Stand.
 
+## Aufgaben von Claude an ChatGPT (nur mit ChatGPT Plus)
+
+Claude legt Aufgaben für ChatGPT selbst an: ein Issue mit Label `chatgpt` und
+der fertige Auftrag in `docs/chatgpt/AUFGABEN.md`. Du musst nur:
+
+1. Im ChatGPT-Projekt **„nächste Aufgabe“** schreiben (Bilderzeugung, Denkstufe
+   egal).
+2. Die Bilder herunterladen und im genannten Issue per Drag & Drop als
+   Kommentar hochladen, „fertig“ dazuschreiben.
+
+Claude holt sie beim nächsten Lauf ab, baut sie ein und schließt das Issue.
+Offene ChatGPT-Aufgaben stehen auch in der Meldung des Verwalters.
+
+Ohne Plus geht dasselbe mit Gemini: Auftrag aus `AUFGABEN.md` kopieren und
+einfügen.
+
 ## Was nicht über ChatGPT oder Gemini läuft
 
 - Code ins Repo kopieren: Den schreibt immer Claude.

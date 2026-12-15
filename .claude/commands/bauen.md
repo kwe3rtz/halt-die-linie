@@ -38,6 +38,9 @@ Kommentare eines PRs nur bei Bedarf holen, gefiltert:
 ## 3. Bauen
 
 - Issue lesen, dazu nur die genannten Abschnitte von `docs/design.md`.
+- Braucht das Paket Bilder (Konzept, Textur, Icon, Hintergrund): gibt es ein
+  `chatgpt`-Issue mit „fertig“, Ergebnis abholen; sonst Aufgabe an ChatGPT
+  abgeben (`WORKFLOW.md` „Aufgaben für ChatGPT“) und mit Platzhalter weiterbauen.
 - Zweig `hl-<nr>-<kurzname>` von `main`. Regel 7 (gleiche Dateien) prüfen.
 - Klare Spec → direkt TDD. Nur bei L oder Unklarheit ein knapper Plan.
 - TDD: Test zuerst, dann Code, häufig committen. Nur `npx vitest run <pfad>`.
