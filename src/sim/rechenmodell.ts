@@ -37,6 +37,7 @@ import {
   type NahkampfWerte,
   type SchussWerte,
 } from "./upgrades";
+import { panzerFaktor } from "./panzerung";
 import { gegnerAnzahl, gegnerMischung, hpFaktor } from "./wave";
 import { erwarteterEinsatzSold, etappenSoldModell } from "./wirtschaft";
 
@@ -58,7 +59,8 @@ interface GegnerAnteilHp {
 function mischungMitHp(etappe: number): GegnerAnteilHp[] {
   const mischung = gegnerMischung(etappe);
   const summe = mischung.reduce((s, m) => s + m.gewicht, 0);
-  const faktor = hpFaktor(etappe);
+  // Panzerung (HL-27b) macht die Toten im Mittel zäher.
+  const faktor = hpFaktor(etappe) * panzerFaktor(etappe);
   return mischung.map((m) => {
     const def = gegnerDefs.find((g) => g.id === m.defId);
     if (def === undefined) {

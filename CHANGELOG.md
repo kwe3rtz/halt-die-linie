@@ -6,6 +6,10 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-27b** · #77 · **Gepanzerte Tote.** Manche Tote tragen Stahlhelm,
+  Brustplatte oder (ab Etappe 3) Grabenpanzer. Die Panzerung schluckt Schaden
+  je Trefferzone und verbraucht Durchschlagskraft. Anteil 6 % je Etappe,
+  höchstens 50 %. Noch nicht sichtbar (kommt mit HL-07).
 - **HL-15** · #68 · **Plündern und Brotbeutel.** Drei Fundstellen je Etappe
   (Gefallener, Kiste, Tornister), E 1 s halten steckt den Fund in den
   Brotbeutel (4 Plätze). Funde: Wertsache 60 %, P08 15 %, Grabendolch 10 %,

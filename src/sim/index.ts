@@ -26,6 +26,7 @@ import {
   type NahkampfState,
 } from "./nahkampf";
 import type { Zone } from "../data/treffer";
+import type { ZonenSchutz } from "../data/panzerung";
 import {
   durchschlagsKette,
   seitlicherAbstand,
@@ -40,6 +41,7 @@ import {
   type WahrnehmungsKontext,
 } from "./wahrnehmung";
 import { wuerfleWesen, type Wesen } from "./wesen";
+import { wuerflePanzerung, type Panzerung } from "./panzerung";
 import { waehleNische, type TruppZustand } from "./druck";
 import { naechsterKnoten as naechsterNavKnoten } from "./navgraph";
 import { SCHLEICH_TEMPO } from "../data/wahrnehmung";
@@ -367,6 +369,8 @@ export interface EnemyView {
   nachzuegler: boolean;
   /** Gewürfelte Eigenschaften (HL-27a). */
   wesen: Readonly<Wesen>;
+  /** Gewürfelte Panzerung (HL-27b) oder `null`. */
+  panzerung: Readonly<Panzerung> | null;
 }
 
 /**
@@ -653,6 +657,8 @@ export function createSim(
   const streifRng = createRng((seed ^ 0x4e4e4e4e) >>> 0);
   // HL-27a: Eigenschaften der Toten aus einem eigenen Strom.
   const wesenRng = createRng((seed ^ 0x6f6f6f6f) >>> 0);
+  // Eigener Strom für die Panzerung (HL-27b), damit Wesen unverändert bleiben.
+  const panzerRng = createRng((seed ^ 0x5a5a5a5a) >>> 0);
   // HL-25: Lärm des Spielers im laufenden Tick, Trupp der Druck-Steuerung.
   let tickLaerm: Laerm[] = [];
   const trupp: TruppZustand = { rest: 0 };
@@ -840,6 +846,7 @@ export function createSim(
           spur: gegnerRng.next(),
         },
         wuerfleWesen(wesenRng),
+        wuerflePanzerung(panzerRng, einsatzState.etappe),
       ),
     );
     nextEnemyId += 1;
@@ -1100,21 +1107,28 @@ export function createSim(
         // zur Level-Geometrie, Leichen sind kein Ziel) verbrauchen die
         // Durchschlagskraft der Waffe zonenweise; der Schaden sinkt mit der
         // Restkraft.
-        const kandidaten: { enemyId: number; punkt: Vec3; zone: Zone }[] = [];
+        const kandidaten: {
+          enemyId: number;
+          punkt: Vec3;
+          zone: Zone;
+          panzer?: ZonenSchutz | undefined;
+        }[] = [];
         for (const t of shot.gegnerTreffer ?? []) {
           const g =
             t.enemyId !== undefined
               ? enemies.find((e) => e.id === t.enemyId)
               : undefined;
           if (!g) continue;
+          const zone = zoneDesTreffers(
+            t.punkt.y,
+            g.pos.y,
+            seitlicherAbstand(eye, dir, g.pos),
+          );
           kandidaten.push({
             enemyId: g.id,
             punkt: t.punkt,
-            zone: zoneDesTreffers(
-              t.punkt.y,
-              g.pos.y,
-              seitlicherAbstand(eye, dir, g.pos),
-            ),
+            zone,
+            panzer: g.panzerung?.schutz[zone],
           });
         }
         for (const k of durchschlagsKette(weaponDef, kandidaten)) {
@@ -1450,6 +1464,7 @@ export function createSim(
             nische: e.nische,
             zielKnoten: e.ziel,
             wesen: Object.freeze({ ...e.wesen }),
+            panzerung: e.panzerung,
             betaeubt: e.betaeubtRest > 0,
             drinnen: e.drinnen,
             nachzuegler: e.nachzuegler,
