@@ -18,6 +18,7 @@ const base: HudData = {
   weapon: {
     imLauf: 5,
     reservePackungen: 9,
+    kugelnGesamt: 50,
     einheit: "streifen",
     reloading: false,
   },
@@ -86,7 +87,7 @@ describe("hud", () => {
       wave: { ...base.wave, welle: 2 },
     });
     expect(q(".hdl-hud__hp")?.textContent).toContain("60 / 100");
-    expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 / 9 Streifen");
+    expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 · 50 · 9 Streifen");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Etappe 1");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Welle 2/4");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Sold 15");
@@ -101,6 +102,7 @@ describe("hud", () => {
       weapon: {
         imLauf: 0,
         reservePackungen: 8,
+        kugelnGesamt: 40,
         einheit: "streifen",
         reloading: true,
       },
@@ -259,6 +261,19 @@ describe("hud", () => {
     // Ohne Nachzügler wie bisher.
     hud.update({ ...base, wave: { ...base.wave, verbleibend: 12 } });
     expect(rest()?.textContent).toBe("noch 12");
+  });
+
+  it("zeigt den Magazin-Hinweis mit Kugelzahl und geht dem Depot vor (HL-28)", () => {
+    hud.update({
+      ...base,
+      depotInReichweite: "front",
+      magazinInReichweite: { id: 1, waffe: "langgewehr-m98", kugeln: 2 },
+    });
+    expect(q(".hdl-hud__depot")?.textContent).toBe(
+      "E · Magazin aufheben (2 Schuss)",
+    );
+    hud.update({ ...base, depotInReichweite: null, magazinInReichweite: null });
+    expect(q(".hdl-hud__depot")?.hidden).toBe(true);
   });
 
   it("zeigt den Depot-Hinweis nur, wenn ein Munitionsdepot in Reichweite ist (AP5-02)", () => {
@@ -517,7 +532,7 @@ describe("hud", () => {
       }),
     });
     expect(q(".hdl-hud__ammo")?.hidden).toBe(false);
-    expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 / 9 Streifen");
+    expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 · 50 · 9 Streifen");
     expect(
       [...(zeile?.querySelectorAll(".hdl-hud__hand") ?? [])].map(
         (n) => n.textContent,
@@ -579,13 +594,11 @@ describe("haendeZeile", () => {
   });
 });
 
-describe("munitionText (HL-21)", () => {
-  it("zählt Streifen und Magazine, Einzahl bei 1", () => {
-    expect(munitionText(5, 9, "streifen")).toBe("5 / 9 Streifen");
-    expect(munitionText(5, 1, "streifen")).toBe("5 / 1 Streifen");
-    expect(munitionText(8, 1, "magazin")).toBe("8 / 1 Magazin");
-    expect(munitionText(8, 6, "magazin")).toBe("8 / 6 Magazine");
-    expect(munitionText(1, 1, "schuss")).toBe("1 / 1 Schuss");
-    expect(munitionText(1, 4, "schuss")).toBe("1 / 4 Schuss");
+describe("munitionText (HL-28)", () => {
+  it("zeigt Magazin · gesamt · Magazine, Einzahl bei 1", () => {
+    expect(munitionText(3, 43, 8, "magazin")).toBe("3 · 43 · 8 Magazine");
+    expect(munitionText(5, 50, 9, "streifen")).toBe("5 · 50 · 9 Streifen");
+    expect(munitionText(8, 16, 1, "magazin")).toBe("8 · 16 · 1 Magazin");
+    expect(munitionText(1, 21, 20, "schuss")).toBe("1 · 21");
   });
 });

@@ -40,6 +40,17 @@ export interface WeaponState {
    * Gewehr/Magazin weg. Erst am Blockende wirksam — bei Abbruch bleibt alles.
    */
   verwerfen: boolean;
+  /**
+   * HL-28: Angebrochene Magazine in der Reserve (Kugeln je Magazin, alle
+   * schon in `reserve` mitgezählt). Der Rest von `reserve` besteht aus vollen
+   * Magazinen. Einzeln ladende Waffen führen die Liste nicht.
+   */
+  teilMagazine: number[];
+  /**
+   * HL-28: Magazine, die in diesem Tick zu Boden gefallen sind (Kugeln im
+   * Magazin, auch 0). Die Sim leert die Liste und legt sie in die Welt.
+   */
+  abwurf: number[];
 }
 
 /** Einheit, in der die Reserve im HUD gezählt wird (HL-21). */
@@ -58,9 +69,84 @@ export function reserveEinheit(def: WeaponDef): ReserveEinheit {
   return "magazin";
 }
 
-/** Reserve in Packungen, aufgerundet (angebrochene zählen voll). */
+function summe(liste: readonly number[]): number {
+  let n = 0;
+  for (const x of liste) n += x;
+  return n;
+}
+
+/** Magazine in der Reserve (HL-28): volle und angebrochene, je eins. */
 export function reservePackungen(state: WeaponState, def: WeaponDef): number {
-  return Math.ceil(state.reserve / packungGroesse(def));
+  if (def.nachladeArt === "einzeln") return state.reserve;
+  const lose = Math.max(0, state.reserve - summe(state.teilMagazine));
+  return Math.ceil(lose / packungGroesse(def)) + state.teilMagazine.length;
+}
+
+/** Kugeln gesamt (HL-28): im Gewehr/Magazin plus Reserve. */
+export function kugelnGesamt(state: WeaponState): number {
+  return state.imLauf + state.reserve;
+}
+
+/** Reserve voll auffüllen (Depot): lauter volle Magazine (HL-28). */
+export function fuelleReserve(state: WeaponState, def: WeaponDef): void {
+  state.reserve = def.reserve;
+  state.teilMagazine = [];
+}
+
+/** Reserve setzen (Cheat): die Aufteilung in Magazine fällt weg. */
+export function setzeReserve(state: WeaponState, menge: number): void {
+  state.reserve = menge;
+  state.teilMagazine = [];
+}
+
+/** Ein aufgehobenes Magazin mit `kugeln` kommt in die Reserve (HL-28). */
+export function hebeMagazinAuf(
+  state: WeaponState,
+  def: WeaponDef,
+  kugeln: number,
+): void {
+  if (kugeln <= 0) return;
+  state.reserve += kugeln;
+  if (def.nachladeArt !== "einzeln") state.teilMagazine.push(kugeln);
+}
+
+/**
+ * Nimmt aus dem vollsten Magazin der Reserve bis zu `wollen` Kugeln (HL-28).
+ * Was im Magazin übrig bleibt, bleibt als angebrochenes Magazin in der Reserve.
+ */
+function nimmAusReserve(
+  state: WeaponState,
+  def: WeaponDef,
+  wollen: number,
+): number {
+  if (def.nachladeArt === "einzeln") {
+    const g = Math.max(0, Math.min(wollen, state.reserve));
+    state.reserve -= g;
+    return g;
+  }
+  const pack = packungGroesse(def);
+  const lose = Math.max(0, state.reserve - summe(state.teilMagazine));
+  const voll = Math.floor(lose / pack);
+  const rest = lose - voll * pack;
+  let inhalt: number;
+  let teilIndex = -1;
+  if (voll > 0) {
+    inhalt = pack;
+  } else {
+    inhalt = rest;
+    state.teilMagazine.forEach((p, i) => {
+      if (p > inhalt) {
+        inhalt = p;
+        teilIndex = i;
+      }
+    });
+  }
+  if (inhalt <= 0) return 0;
+  const geladen = Math.max(0, Math.min(wollen, inhalt));
+  if (teilIndex >= 0) state.teilMagazine.splice(teilIndex, 1);
+  state.reserve -= geladen;
+  if (inhalt - geladen > 0) state.teilMagazine.push(inhalt - geladen);
+  return geladen;
 }
 
 const STREIFEN = 5;
@@ -110,6 +196,8 @@ export function createWeaponState(
     leerGemeldet: false,
     nachladeFaktor,
     verwerfen: false,
+    teilMagazine: [],
+    abwurf: [],
   };
 }
 
@@ -309,13 +397,14 @@ export function advanceWeapon(
   while (state.reloading && state.reloadRest <= 0) {
     // Bei Ladestreifen-Waffen mit Magazin > 5 verwirft nur der erste Block (M98: 5).
     if (state.verwerfen) {
+      // HL-28: Das alte Magazin fällt samt Rest zu Boden, auch ein leeres.
+      state.abwurf.push(state.imLauf);
       state.imLauf = 0;
       state.verwerfen = false;
     }
     const wollen = Math.min(packungGroesse(def), def.magazin - state.imLauf);
-    const geladen = Math.max(0, Math.min(wollen, state.reserve));
+    const geladen = nimmAusReserve(state, def, wollen);
     state.imLauf += geladen;
-    state.reserve -= geladen;
 
     const weiter =
       istUnterbrechbar(def.nachladeArt) &&
