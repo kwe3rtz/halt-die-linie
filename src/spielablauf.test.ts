@@ -19,6 +19,9 @@ import { starteSpielablauf, type Spielablauf } from "./spielablauf";
 const DT = 1 / 60;
 const SEED = 1;
 
+const P08_FUND = { art: "pistole" as const, name: "P08", zustand: 0.5, wertSold: null };
+const P08_GETRAGEN = { art: "fund", fund: { art: "pistole", zustand: 0.5 } };
+
 const RUHE: InputCommand = {
   move: { x: 0, y: 0 },
   look: { dx: 0, dy: 0 },
@@ -197,6 +200,8 @@ describe("Spielablauf (HL-09)", () => {
         wertsachen: 0,
         wertsachenAnzahl: 0,
         ausruestung: 0,
+        verkauft: 0,
+        verkauftSold: 0,
       },
     ]);
     a.inDenGraben();
@@ -230,6 +235,60 @@ describe("Spielablauf (HL-09)", () => {
       art: "heimkehr",
       wertsachen: wert,
     });
+  });
+
+  it("HL-16: P08 am Stopp anlegen, heimbringen, ablegen, instand setzen, verkaufen", async () => {
+    const { z, speicher } = zaehlSpeicher();
+    const a = await starteSpielablauf({ speicher, neueSim });
+    expect(a.ruesteAmStoppUm(0)).toBe(false);
+    a.inDenGraben();
+    zumStopp(a);
+    const sim = a.sim();
+    // Testeingang: eine gefundene P08 (50 %) im Brotbeutel.
+    const o = simOptionen(kampfwerte(a.fortschritt(), a.fortschritt().ausruestung));
+    sim.ruesteUm(o, [P08_FUND]);
+    const vorher = z.anzahl;
+    expect(a.ruesteAmStoppUm(1)).toBe(false);
+    expect(a.ruesteAmStoppUm(0)).toBe(true);
+    expect(z.anzahl).toBe(vorher + 1);
+    expect(a.fortschritt().ausruestung.nebenwaffe).toEqual(P08_GETRAGEN);
+    expect(a.fortschritt().laufenderEinsatz?.brotbeutel).toEqual([]);
+    expect(sim.getState().player.haende.map((h) => h.hand)).toContain(
+      "nebenwaffe",
+    );
+
+    a.zurueckInDenUnterstand();
+    expect(a.fortschritt().ausruestung.nebenwaffe).toEqual(P08_GETRAGEN);
+    expect(a.ruesteUm("nebenwaffe", null)).toBe(true);
+    expect(a.fortschritt().lager).toEqual([{ art: "pistole", zustand: 0.5 }]);
+    const sold = a.fortschritt().sold;
+    expect(a.setzeInstand(0)).toBe(true);
+    expect(a.fortschritt().sold).toBe(sold - 6);
+    expect(a.fortschritt().lager[0]?.zustand).toBeCloseTo(0.9, 10);
+    expect(a.setzeInstand(0)).toBe(false);
+    expect(a.legeFundAn(0)).toBe(true);
+    expect(a.fortschritt().lager).toEqual([]);
+    expect(a.ruesteUm("nebenwaffe", null)).toBe(true);
+    expect(a.verkaufe(0)).toBe(true);
+    expect(a.fortschritt().sold).toBe(sold - 6 + 9);
+    expect(a.fortschritt().lager).toEqual([]);
+  });
+
+  it("HL-16: getragener Fund ist nach dem Tod weg", async () => {
+    const { speicher } = zaehlSpeicher();
+    const a = await starteSpielablauf({ speicher, neueSim });
+    a.inDenGraben();
+    zumStopp(a);
+    const sim = a.sim();
+    const o = simOptionen(kampfwerte(a.fortschritt(), a.fortschritt().ausruestung));
+    sim.ruesteUm(o, [P08_FUND]);
+    expect(a.ruesteAmStoppUm(0)).toBe(true);
+    durchDenUebergang(a);
+    sim.applyDamage(10_000);
+    tick(a);
+    expect(sim.getState().einsatz.phase).toBe("gefallen");
+    expect(a.fortschritt().ausruestung.nebenwaffe).toBeNull();
+    expect(a.fortschritt().lager).toEqual([]);
   });
 
   it("neuladen am Stopp zählt als gefallen und schreibt halben Sold einmal gut", async () => {
