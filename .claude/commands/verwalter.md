@@ -43,11 +43,30 @@ geändert und keine Erinnerung fällig (Punkt 4) → **still beenden**.
    Abhängigkeiten, mehr als zwei `zum-testen` je Tester, PRs ohne „Closes #…“ →
    beheben, wenn eindeutig, sonst melden. „Arbeitsteilung“ in `STATUS.md` an die
    Zuweisungen anpassen.
-6. **Ideen und Ablauf:** Jedes offene `idee`-Issue ohne Entscheidung bekommt
-   einmal einen Vorschlag (Größe, Bereich, Abhängigkeiten, teilen?) und steht in
-   der Meldung unter „Ideen zum Bewerten“ („Am <Datum> um <Uhrzeit> hatte
-   <Name> die Idee „…“ – Vorschlag: …“). Offene `ablauf`-Issues ebenso unter
-   „Fragen zum Ablauf“.
+6. **Ideen und Ablauf:** Für jedes offene `idee`- und `ablauf`-Issue die
+   Kommentare holen (`--jq '.[] | {u: .user.login, d: .created_at, b: .body}'`).
+   - **Antwort von `kwe3rtz` vorhanden** (Kommentar beginnt mit „ja“ oder
+     „nein“, Groß/Klein egal, auch 👍/👎; Zusätze dahinter gelten als
+     Bedingung):
+     - **Ja bei `idee`:** neues Paket-Issue anlegen („HL-<nächste Nr>: …“,
+       Labels `paket` und `größe-S/M/L`, „Abhängig von“, Bereich laut
+       „Arbeitsteilung“). Im Text: die Idee als [M]-Entscheidung von
+       Maximilian mit Datum und seinen Bedingungen, dazu „design.md im PR
+       nachziehen“. `bereit` nur setzen, wenn er „bereit“ dazugeschrieben hat.
+       Im Ideen-Issue kommentieren („Angenommen von Maximilian am …, Paket
+       #…“) und schließen.
+     - **Nein bei `idee`:** kommentieren („Abgelehnt von Maximilian am …“),
+       schließen.
+     - **Antwort bei `ablauf`:** die Entscheidung als neue Regel in
+       `WORKFLOW.md` „Spielregeln für Aufgaben“ per PR eintragen (Titel
+       „Ablauf: …“, Freigabe wie immer), Issue verweist auf den PR.
+     - Unklare Antwort: einmal kurz nachfragen, nichts ändern.
+   - **Noch keine Antwort:** einmal einen Vorschlag kommentieren (Größe,
+     Bereich, Abhängigkeiten, teilen?), endend mit „Antworte hier einfach mit
+     **ja** oder **nein**.“ In der Meldung unter „Ideen zum Bewerten“ („Am
+     <Datum> um <Uhrzeit> hatte <Name> die Idee „…“ – Vorschlag: …“) bzw.
+     „Fragen zum Ablauf“. Täglich in der Meldung wiederholen, nicht erneut
+     kommentieren.
 7. **ChatGPT-Aufgaben:** Offene `chatgpt`-Issues ohne „fertig“ in der Meldung
    unter „Für ChatGPT offen“ nennen (einmal je Issue, dann alle drei Tage).
    Ein `chatgpt`-Issue mit „fertig“, dessen Paket niemand baut: abholen lassen
