@@ -43,6 +43,22 @@ import { wuerfleWesen, type Wesen } from "./wesen";
 import { waehleNische, type TruppZustand } from "./druck";
 import { naechsterKnoten as naechsterNavKnoten } from "./navgraph";
 import { SCHLEICH_TEMPO } from "../data/wahrnehmung";
+import {
+  LEUCHTRAKETE_DAUER_S,
+  LEUCHTRAKETE_VORAUS_M,
+} from "../data/upgrades";
+import {
+  KEIN_DRAHT,
+  brenne,
+  createLeuchtState,
+  drahtWirkung,
+  drahtZonen,
+  fuelleRaketen,
+  imDraht,
+  zuende,
+  type DrahtWerte,
+  type LeuchtState,
+} from "./stellung";
 import type { SimEreignis } from "./ereignisse";
 import type { NahkampfDef, WeaponDef } from "../data/schema";
 import {
@@ -77,6 +93,7 @@ import {
 } from "./enemies";
 import type {
   AbschnittDef,
+  DrahtZone,
   FrontLinie,
   NavGraph,
   NischeDef,
@@ -138,6 +155,7 @@ export type {
   NavKante,
   NavGraph,
   NischeDef,
+  DrahtZone,
   Linie,
   AbschnittDef,
 } from "./sektor";
@@ -268,6 +286,16 @@ export interface SimState {
     nachzuegler: number;
   };
   /**
+   * Stellung (HL-14): Drahtzonen (leer ohne Draht), Leuchtraketen übrig und
+   * die Rakete am Himmel (`null`, wenn keine brennt).
+   */
+  stellung: {
+    drahtZonen: readonly DrahtZone[];
+    raketen: number;
+    raketenJeEtappe: number;
+    leuchtrakete: { pos: Vec3; rest: number; dauer: number } | null;
+  };
+  /**
    * Die Brüstung (HL-06): je Nische ein Segment in Daten-Reihenfolge (West →
    * Ost) — leer ohne Sektor-Meta.
    */
@@ -360,6 +388,8 @@ export interface InputCommand {
     ability: boolean;
     jump: boolean;
     reload: boolean;
+    /** Leuchtrakete schießen (HL-14, Taste G). Fehlt = nein. */
+    leuchtrakete?: boolean;
     /**
      * Schneller Schlag (HL-04) mit der Waffe im Nahkampf-Platz (ab HL-12
      * Spaten oder Dolch): gehalten = Schlag, sobald sie bereit ist.
@@ -535,6 +565,10 @@ export interface SimOptions {
   ausdauer?: AusdauerWerte;
   /** HL-11 (Stahlhelm): Faktor auf jeden erlittenen Schaden. Standard 1. */
   erlittenFaktor?: number;
+  /** HL-14 (Stacheldraht): Wirkung im Draht. Standard: kein Draht. */
+  draht?: DrahtWerte;
+  /** HL-14: Leuchtraketen je Etappe. Standard 0 (G wirkungslos). */
+  leuchtraketen?: number;
 }
 
 export function createSim(
@@ -553,6 +587,13 @@ export function createSim(
   const tempoFaktor = options.tempoFaktor ?? 1;
   const ausdauerTakt: AusdauerWerte = options.ausdauer ?? ausdauerWerte(0);
   const erlittenFaktor = options.erlittenFaktor ?? 1;
+  // HL-14: Stacheldraht und Leuchtraketen.
+  const draht: DrahtWerte = options.draht ?? KEIN_DRAHT;
+  const leucht: LeuchtState = createLeuchtState(
+    options.leuchtraketen ?? 0,
+    LEUCHTRAKETE_DAUER_S,
+  );
+  let leuchtPrev = false;
 
   let tickCount = 0;
   let firePrev = false;
@@ -667,6 +708,9 @@ export function createSim(
   const linien: readonly FrontLinie[] = frontMeta ? [frontMeta] : [];
   // Die Brüstung: je Nische ein Segment, voll und zu (HL-06).
   const nischen: readonly NischeDef[] = sektorMeta?.nischen ?? [];
+  const zonen: readonly DrahtZone[] = Object.freeze(
+    drahtZonen(nischen, draht).map((z) => Object.freeze({ ...z })),
+  );
   const segmente: SegmentZustand[] = createBruestung(
     nischen,
     options.bruestungHpFaktor ?? 1,
@@ -849,6 +893,7 @@ export function createSim(
       // Flanke — er schlägt, solange gehalten und bereit.)
       firePrev = cmd.buttons.fire;
       interactPrev = cmd.buttons.interact;
+      leuchtPrev = cmd.buttons.leuchtrakete === true;
       ereignisse = Object.freeze([]);
       return;
     }
@@ -1166,6 +1211,33 @@ export function createSim(
       }
     }
 
+    // Leuchtrakete (HL-14): G als Flanke, nur lebendig. Sie steht über dem
+    // Vorfeld vor dem Spieler und brennt `LEUCHTRAKETE_DAUER_S`.
+    brenne(leucht, dt);
+    const leuchtWunsch = cmd.buttons.leuchtrakete === true;
+    if (
+      alive &&
+      leuchtWunsch &&
+      !leuchtPrev &&
+      zuende(leucht, {
+        x: player.pos.x,
+        y: 0,
+        z: player.pos.z + LEUCHTRAKETE_VORAUS_M,
+      }) &&
+      leucht.pos !== null
+    ) {
+      neu({ art: "leuchtrakete", pos: { ...leucht.pos } });
+    }
+    leuchtPrev = leuchtWunsch;
+
+    // Stacheldraht (HL-14): bremst die Toten draußen im Draht.
+    for (const e of enemies) {
+      e.drahtFaktor =
+        e.zustand !== "tot" && !e.drinnen
+          ? drahtWirkung(zonen, draht, e.pos).tempoFaktor
+          : 1;
+    }
+
     // Gegner bewegen / angreifen / auf die Brüstung schlagen; verwehte
     // Leichen fallen raus.
     const warOffen = segmente.map((sg) => sg.offen);
@@ -1186,6 +1258,26 @@ export function createSim(
       bruestungKontext,
       wahrnehmung,
     );
+    // Stacheldraht (HL-14): Schaden je Sekunde, nur im Drahtbereich, ohne
+    // Trefferblitz. Ein Draht-Kill zahlt wie ein Schuss (Setzung).
+    if (zonen.length > 0 && draht.schadenProS > 0) {
+      for (const e of enemies) {
+        if (e.zustand === "tot" || e.drinnen || !imDraht(zonen, e.pos)) {
+          continue;
+        }
+        if (damageEnemy(e, draht.schadenProS * dt, tickCount, false)) {
+          schreibeKillGut(einsatzState, "koerper");
+          neu({
+            art: "kill",
+            gegnerId: e.id,
+            kopf: false,
+            nahkampf: false,
+            pos: { ...e.pos },
+          });
+        }
+      }
+    }
+
     // Segment in diesem Tick durchbrochen (HL-06): einmal melden.
     segmente.forEach((sg, i) => {
       const n = nischen[i];
@@ -1310,6 +1402,7 @@ export function createSim(
       Object.assign(wave, createEtappenWellen(einsatzState.etappe));
       wellenGegner.clear();
       fuelleBruestung(segmente);
+      fuelleRaketen(leucht);
     }
 
     ereignisse = Object.freeze(
@@ -1381,6 +1474,19 @@ export function createSim(
           ausstehend(wave) +
           zaehleLebende(enemies.filter((e) => wellenGegner.has(e.id))),
         nachzuegler: zaehleLebende(enemies.filter((e) => e.nachzuegler)),
+      }),
+      stellung: Object.freeze({
+        drahtZonen: zonen,
+        raketen: leucht.uebrig,
+        raketenJeEtappe: leucht.jeEtappe,
+        leuchtrakete:
+          leucht.pos === null
+            ? null
+            : Object.freeze({
+                pos: Object.freeze({ ...leucht.pos }),
+                rest: leucht.brennt,
+                dauer: leucht.dauer,
+              }),
       }),
       bruestung: Object.freeze(
         segmente.map((sg) =>

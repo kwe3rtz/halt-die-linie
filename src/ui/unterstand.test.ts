@@ -58,7 +58,7 @@ describe("unterstandTexte", () => {
     expect(zeile("stacheldraht")).toMatchObject({
       strang: "Stellung",
       stufe: "Stufe 0/2",
-      knopf: "kommt bald",
+      knopf: "80 Sold",
       kaufbar: false,
     });
 
@@ -247,7 +247,7 @@ describe("unterstandTexte", () => {
     });
     expect(
       t.upgrades.filter((z) => z.knopf === "kommt bald").map((z) => z.id),
-    ).toEqual(["stacheldraht", "leuchtraketen"]);
+    ).toEqual([]);
   });
 
   it("rekord 0 → „Rekord: –“", () => {
@@ -482,7 +482,7 @@ describe("createUnterstand", () => {
       k.click();
       k.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     }
-    expect(kaufKnopf("stacheldraht").textContent).toBe("kommt bald");
+    expect(kaufKnopf("stacheldraht").textContent).toBe("80 Sold");
     expect(kaufKnopf("bruestung").textContent).toBe("voll");
     expect(onKaufen).not.toHaveBeenCalled();
   });

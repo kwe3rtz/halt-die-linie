@@ -327,6 +327,8 @@ export function simOptionen(
     | "tempoFaktor"
     | "ausdauer"
     | "erlittenFaktor"
+    | "draht"
+    | "leuchtraketen"
   >
 > {
   return {
@@ -339,5 +341,10 @@ export function simOptionen(
     tempoFaktor: k.tempoFaktor,
     ausdauer: ausdauerWerte(k.gewichtKg, k.sprintFaktor, k.erholungFaktor),
     erlittenFaktor: k.erlittenFaktor,
+    draht: {
+      tempoFaktor: k.drahtTempoFaktor,
+      schadenProS: k.drahtSchadenProS,
+    },
+    leuchtraketen: k.leuchtraketen,
   };
 }

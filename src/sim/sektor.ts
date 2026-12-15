@@ -128,6 +128,14 @@ export interface Linie {
   b: Vec3;
 }
 
+/** Waagerechtes Rechteck vor einer Nische, in dem der Stacheldraht liegt (HL-14). */
+export interface DrahtZone {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
 export interface NischeDef {
   id: string;
   /** Innenkante der Brustwehr, y = Krone. */
@@ -147,6 +155,8 @@ export interface NischeDef {
   vorKnoten: string;
   /** Nav-Knoten in der Nische. */
   grabenKnoten: string;
+  /** Hier liegt der Stacheldraht, wenn er gekauft ist (HL-14). Fehlt = kein Draht. */
+  drahtZone?: DrahtZone;
 }
 
 /**

@@ -24,6 +24,8 @@ const STARK_STUFEN = {
   grabendolch: 1,
   nahkampfdrill: 2,
   bruestung: 3,
+  stacheldraht: 2,
+  leuchtraketen: 1,
   stahlhelm: 1,
   ausdauer: 2,
 };

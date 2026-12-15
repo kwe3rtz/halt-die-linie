@@ -42,11 +42,8 @@ describe("Upgrade-Daten", () => {
     );
   });
 
-  it("nur Stacheldraht und Leuchtraketen sind „kommt bald“", () => {
-    expect(UPGRADES.filter((u) => !u.imSpiel).map((u) => u.id)).toEqual([
-      "stacheldraht",
-      "leuchtraketen",
-    ]);
+  it("alle Upgrades sind im Spiel (HL-14)", () => {
+    expect(UPGRADES.filter((u) => !u.imSpiel).map((u) => u.id)).toEqual([]);
   });
 
   it("Preise je Upgrade wie §11", () => {

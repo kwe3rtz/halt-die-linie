@@ -87,7 +87,7 @@ export const UPGRADES: readonly UpgradeDef[] = [
     strang: "stellung",
     name: "Stacheldraht",
     kurz: "Stacheldraht",
-    imSpiel: false,
+    imSpiel: true,
     preise: [80, 170],
   },
   {
@@ -95,7 +95,7 @@ export const UPGRADES: readonly UpgradeDef[] = [
     strang: "stellung",
     name: "Leuchtraketen",
     kurz: "Leuchtraketen",
-    imSpiel: false,
+    imSpiel: true,
     preise: [80],
   },
   {
@@ -139,6 +139,8 @@ export const DRAHT_SCHADEN_PRO_S = 5;
 export const LEUCHTRAKETEN_JE_ETAPPE = 2;
 /** Dauer einer Leuchtrakete in Sekunden. */
 export const LEUCHTRAKETE_DAUER_S = 20;
+/** Leuchtrakete: steht so weit vor dem Spieler über dem Vorfeld (Richtung Feind), in m. [C] */
+export const LEUCHTRAKETE_VORAUS_M = 22;
 /** Stahlhelm: −25 % erlittener Schaden. */
 export const STAHLHELM_SCHUTZ = 0.25;
 /** Ausdauer: +40 % Sprintdauer je Stufe. */

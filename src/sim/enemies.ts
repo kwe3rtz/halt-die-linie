@@ -79,6 +79,11 @@ export interface EnemyEntity {
    */
   tempoFaktor: number;
   /**
+   * Bremse durch Stacheldraht (HL-14): 1 außerhalb, sonst der Tempo-Faktor
+   * des Drahts. Setzt die Sim vor jedem Gegner-Update.
+   */
+  drahtFaktor: number;
+  /**
    * Seitliche Marschspur −1..1 (AP5-04): Anteil an `SPREIZUNG_MAX`, um den der
    * Gegner im Transit neben der Wegpunkt-Linie läuft. Ersetzt das feste
    * `id % 7`-Raster aus AP4-02 durch eine stufenlose Spur.
@@ -259,6 +264,7 @@ export function spawnEnemy(
     stillstand: 0,
     festVersuche: 0,
     tempoFaktor,
+    drahtFaktor: 1,
     spur,
     betaeubtRest: 0,
     stossRest: 0,
@@ -297,12 +303,16 @@ export function damageEnemy(
   enemy: EnemyEntity,
   menge: number,
   tick: number,
+  /** `false` (Stacheldraht, HL-14): kein Trefferblitz im Render. */
+  markiere = true,
 ): boolean {
   if (enemy.zustand === "tot" || menge <= 0) {
     return false;
   }
   enemy.hp = Math.max(0, enemy.hp - menge);
-  enemy.letzterTreffer = tick;
+  if (markiere) {
+    enemy.letzterTreffer = tick;
+  }
   if (enemy.hp <= 0) {
     enemy.zustand = "tot";
     enemy.totRest = LEICHE_LIEGEZEIT_S;
@@ -871,6 +881,7 @@ export function updateEnemies(
         BASIS_TEMPO *
         e.def.tempo *
         e.tempoFaktor *
+        e.drahtFaktor *
         (sinne && jagt ? jagdTempo(e.wesen) : 1);
       if (zd > 1e-6) {
         e.vel.x = (zdx / zd) * speed;
@@ -956,7 +967,8 @@ export function updateEnemies(
     // HL-08: Auch ein Nachzügler zählt Stillstand; `loeseFest` versetzt ihn
     // aber nie nach draußen, sondern entfernt ihn nach der Neuplanung.
     if (nav && laeuft && !wartet) {
-      const soll = BASIS_TEMPO * e.def.tempo * e.tempoFaktor * dt;
+      const soll =
+        BASIS_TEMPO * e.def.tempo * e.tempoFaktor * e.drahtFaktor * dt;
       const ist = Math.hypot(moved.pos.x - e.pos.x, moved.pos.z - e.pos.z);
       e.stillstand = ist < FEST_MIN_FORTSCHRITT * soll ? e.stillstand + dt : 0;
     } else {

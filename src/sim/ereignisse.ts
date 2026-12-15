@@ -63,7 +63,9 @@ export type SimEreignis =
   /** Ein Brüstungs-Segment ist durchbrochen (HL-06); `pos` = Mitte der Linie. */
   | { art: "segmentOffen"; segment: string; pos: Vec3 }
   /** Der Spieler hat eine Lage geflickt (HL-06). */
-  | { art: "segmentGeflickt"; segment: string; hp: number; pos: Vec3 };
+  | { art: "segmentGeflickt"; segment: string; hp: number; pos: Vec3 }
+  /** Eine Leuchtrakete steigt auf (HL-14); `pos` = über diesem Punkt (y = 0). */
+  | { art: "leuchtrakete"; pos: Vec3 };
 
 /** true, wenn der Trefferpunkt y in der Kopfzone liegt (fussY + hoehe − KOPF_ZONE_M ≤ y). */
 export function istKopftreffer(
