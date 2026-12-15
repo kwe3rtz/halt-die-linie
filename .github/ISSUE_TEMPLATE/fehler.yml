@@ -1,0 +1,32 @@
+name: Fehler melden
+description: Etwas funktioniert im Spiel nicht so, wie es soll.
+title: "Fehler: "
+labels: ["bug"]
+body:
+  - type: input
+    id: wo
+    attributes:
+      label: Wo ist es passiert?
+      description: Link (Hauptspiel oder Vorschau eines PRs) und wo im Spiel.
+      placeholder: "Vorschau von PR #67, im Graben bei der zweiten Welle"
+    validations:
+      required: true
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert, und was hättest du erwartet?
+      placeholder: "Beim Nachladen verschwindet die Waffe kurz. Sie sollte sichtbar bleiben."
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Wie kann man es nachstellen?
+      placeholder: "1. Etappe starten\n2. Magazin leer schießen\n3. R drücken"
+    validations:
+      required: true
+  - type: input
+    id: geraet
+    attributes:
+      label: Browser und Gerät (optional)
+      placeholder: "Chrome auf Mac"

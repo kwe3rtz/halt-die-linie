@@ -1,49 +1,65 @@
 # Halt die Linie – Hinweise für Claude
 
-Zombie-Survival im Ersten Weltkrieg, im Browser. Hobbyprojekt von Maximilian;
-Claude baut selbstständig in der Cloud, Maximilian testet und gibt frei.
+Zombie-Survival im Ersten Weltkrieg, im Browser. Hobbyprojekt von Maximilian
+(`kwe3rtz`); Freunde bauen mit ihrem eigenen Claude mit. Claude baut, Menschen
+testen und geben frei. Diese Datei gilt für **jede** Claude-Sitzung im Repo,
+egal wessen Konto.
 
-- **Zuerst lesen:** `STATUS.md`, dann `WORKFLOW.md` (Ablauf eines Laufs, Labels,
-  Regeln). Spec: `docs/design.md`. Plan: `docs/superpowers/plans/2026-12-08-version-1.md`.
+## Wo was steht
+
+- **Abläufe:** `.claude/commands/bauen.md` (Paket bauen), `freigabe.md`
+  (mergen), `verwalter.md` (nur `kwe3rtz`). Geplante Läufe führen nur diese aus.
+- **Regeln für Aufgaben** (wer nimmt was, Rückfragen, Leerlauf, Übernahme,
+  Labels): `WORKFLOW.md`. Nur bei Bedarf lesen, nie ganz, sondern den
+  passenden Abschnitt.
+- **Stand:** `STATUS.md`. Spec: `docs/design.md` (nur die Abschnitte, die das
+  Issue nennt). Externe KIs: `docs/KI-HELFER.md`.
+
+## Dauerregeln
+
 - **Goldene Regel:** `src/sim/**` ist deterministisch und importiert nichts aus
   `render`, `input`, `ui`, `@babylonjs/**`; keine Browser-Globals, kein `Date`,
   kein `Math.random()`. Zeit nur als `dt`, Zufall nur aus dem injizierten `Rng`.
-- **Prüfen vor jedem Push:** `npm run typecheck && npm run lint && npm run format:check && npm test && npm run build`
+  ESLint erzwingt das.
+- **Prüfen:** vor jedem Push einmal `npm run check`. Vorher `npm run fix`
+  (Prettier und ESLint-Autofix). Während TDD nur `npx vitest run <pfad>`.
+- **GitHub nur REST:** `gh api repos/kwe3rtz/halt-die-linie/...`; GraphQL ist
+  gesperrt, `gh pr`/`gh issue` gehen nicht. **Immer mit `--jq`** nur die
+  nötigen Felder holen (z. B. `number, title, labels: [.labels[].name],
+assignees: [.assignees[].login]`), mit `per_page` und bei Issues `state=open`.
+- **Kurze Ausgaben:** `git log --oneline -n 10`, `git diff --stat` vor dem
+  vollen Diff, große Dateien nur ausschnittsweise lesen.
+- **Wer bin ich:** `gh api user --jq .login` ist der Bauer dieser Sitzung.
+  Nur Issues, die diesem Konto zugewiesen sind, oder (nur `kwe3rtz`) freie.
+  Zweige und PRs anderer nie anfassen.
+- **Kein doppeltes Planen:** Bei Issues mit klarer Spec (Werte, Dateien,
+  Akzeptanzkriterien) kein `brainstorming` und kein `writing-plans`; Pfade und
+  Schnittstellen vor dem Coden gegen den echten Code prüfen. Diese Regel geht
+  den Superpowers-Skills vor.
+- **`STATUS.md`** nie in Feature-PRs ändern, nur am Ende eines Laufs direkt auf
+  `main` (vorher `git pull --rebase`).
 - **Sprache:** Spieltexte, Commits, PRs und Doku auf Deutsch, Begriffe wie im
-  Design (Unterstand, Einsatz, Etappe, Welle, Sold, Brüstung, Brotbeutel, Lager,
-  Fund).
-- **Mehrere Bauende (Mitbauen):** Das Feld „Assignees“ am Issue ist die
-  Reservierung. Nur Issues bauen, die dem eigenen Konto zugewiesen sind
-  (Maximilians Sitzungen: zusätzlich freie, die sie sich vor dem ersten Commit
-  zuweisen). Zweige und Pull Requests anderer nie anfassen. Einzelheiten:
-  `WORKFLOW.md` „Mitbauen“, Übersicht: `STATUS.md` „Arbeitsteilung“.
-- **GitHub:** Nur REST (`gh api repos/kwe3rtz/halt-die-linie/...`), GraphQL ist
-  in Cloud-Sitzungen gesperrt; `gh pr`/`gh issue` funktionieren deshalb nicht.
+  Design (Unterstand, Einsatz, Etappe, Welle, Sold, Brüstung, Brotbeutel,
+  Lager, Fund). Mitbauer sind keine ITler: mit ihnen ohne Fachbegriffe reden.
+- **Fragen zum Ablauf** („darf ich schon die nächste Aufgabe nehmen?“, „wer
+  macht was?“): nur aus `WORKFLOW.md` „Spielregeln für Aufgaben“ antworten,
+  kurz und in einfachen Worten. Ist ein Fall dort nicht geregelt: das sagen,
+  nichts erfinden und ein Issue mit Label `ablauf` anlegen, zugewiesen an
+  `kwe3rtz`.
 
-## Lagebericht und Abschlussbericht (jede Sitzung)
+## Berichte
 
-Gilt für jede Sitzung, ob geplanter Bau-Lauf, von Hand gestarteter Lauf oder
-Chat.
+- **Zu Beginn:** Gibt der Mensch einen konkreten Auftrag, sofort loslegen,
+  kein Lagebericht. Ohne Auftrag (oder auf „Status“) eine kurze Liste aus
+  **einem** gefilterten Abruf:
 
-**Zu Beginn** (bevor gearbeitet wird) gibt es einen kurzen Lagebericht zum
-aktuellen Kapitel, also zum offenen Meilenstein (zurzeit „Version 1“). Die
-Zahlen kommen live von GitHub, nicht nur aus `STATUS.md`:
+  ```
+  Kapitel „Version 1“: 18 von 30 fertig   (Beispiel)
+  - Zum Testen: HL-14 (#67) bei S4MW
+  - Als Nächstes: HL-28 → HL-23
+  - Offen für Maximilian: Frage in #45 · Ideen: „Granaten werfen“ (S4MW, 15.12.)
+  ```
 
-```
-Kapitel „Version 1“: 3 von 19 fertig
-- Zum Testen: HL-02 (#36) – Vorschau-Link
-- In Arbeit: Fehler #34 Linksklick
-- Als Nächstes: HL-03, danach HL-04
-- Offen für Maximilian: Pages-Umstellung / Tag / Frage in #…
-- Ideen zum Bewerten: Am 15.12. um 17:00 hatte S4MW die Idee „Granaten werfen“ (#…)
-- Später im Kapitel: HL-05 … HL-19 (Titel kurz)
-```
-
-Fehler (`bug`) zählen mit, auch wenn sie keinem Meilenstein zugeordnet sind.
-Offene Issues mit `idee` stehen immer unter „Ideen zum Bewerten“ (wer, wann,
-was); Maximilian sagt ja oder nein (siehe `WORKFLOW.md` „Mitbauen“).
-
-**Am Ende** steht ein knapper Abschlussbericht mit 3 bis 5 Zeilen: was gemacht
-wurde, der PR-Link, was Maximilian testen soll (mit Vorschau-Link), was als
-Nächstes kommt und ob er selbst etwas tun muss. Bei einem geplanten Lauf
-kommt dieser Bericht auch als Push-Nachricht.
+- **Am Ende:** höchstens 4 Zeilen: was neu ist, PR- und Vorschau-Link, was
+  getestet werden soll, was als Nächstes kommt (und ob der Mensch etwas tun
+  muss). Bei geplanten Läufen als Push-Nachricht. Nie ganze Dateien im Chat.

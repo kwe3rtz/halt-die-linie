@@ -1,0 +1,32 @@
+name: Idee
+description: Ein Vorschlag fürs Spiel. Maximilian entscheidet, ob er gebaut wird.
+title: "Idee: "
+labels: ["idee"]
+body:
+  - type: textarea
+    id: ziel
+    attributes:
+      label: Was soll sich im Spiel ändern?
+      description: In deinen Worten. Was soll man sehen, hören oder spüren?
+      placeholder: "Man kann Granaten werfen, um Gruppen von Toten auf einmal zu treffen."
+    validations:
+      required: true
+  - type: textarea
+    id: werte
+    attributes:
+      label: Zahlen und Begriffe (wenn du welche hast)
+      description: z. B. Schaden, Anzahl, Preis in Sold. Darf leer bleiben oder aus ChatGPT kommen.
+      placeholder: "2 Granaten je Etappe, Radius 4 m, 80 Schaden in der Mitte"
+  - type: textarea
+    id: pruefen
+    attributes:
+      label: Woran merkt man, dass es fertig ist?
+      description: Was man beim Testen ausprobieren kann. Stichpunkte reichen.
+      placeholder: "- Taste G wirft eine Granate\n- Nach 2 Granaten geht es nicht mehr"
+    validations:
+      required: true
+  - type: input
+    id: abhaengig
+    attributes:
+      label: Hängt ab von (optional)
+      placeholder: "#58"
