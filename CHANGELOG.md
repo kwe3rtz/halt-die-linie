@@ -6,6 +6,12 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-15** · #68 · **Plündern und Brotbeutel.** Drei Fundstellen je Etappe
+  (Gefallener, Kiste, Tornister), E 1 s halten steckt den Fund in den
+  Brotbeutel (4 Plätze). Funde: Wertsache 60 %, P08 15 %, Grabendolch 10 %,
+  Stahlhelm 15 % (Zustand 30–70 %). Wertsachen (5–10 % von S(n)) werden beim
+  Heimkehren Sold, wer fällt, verliert alles. Brocken lassen mit 5 % etwas
+  fallen. Ausrüstung kommt erst mit HL-16 ins Lager.
 - **Arbeitsweise** · #69 · **Sparsam arbeiten und Spielregeln für Aufgaben.**
   Abläufe als Commands (`/bauen`, `/freigabe`, `/verwalter`), Regeln für
   mehrere Bauende in `WORKFLOW.md`, Issue-Formulare „Idee“ und „Fehler melden“,

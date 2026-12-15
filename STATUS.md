@@ -12,10 +12,11 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 - **Läuft:** –
 - **Wartet auf Test durch Maximilian:** HL-28 Magazine fallen lassen und aufheben (#70)
-- **Wartet auf Test durch S4MW:** HL-14 Stacheldraht und Leuchtraketen (#67, Draht-Werte warten auf Antwort von Maximilian) und HL-15 Plündern und Brotbeutel (#68) – Claude für @S4MW
+- **Wartet auf Test durch S4MW:** HL-14 Stacheldraht und Leuchtraketen (#67, Draht-Werte warten auf Antwort von Maximilian) – Claude für @S4MW
 - **Aufgabe für Maximilian:** `docs/KI-KONTEXT.md` in ChatGPT und Gemini hinterlegen (Anleitung `docs/KI-HELFER.md`). Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz` auf GitHub löschen (Seite „Branches“).
+- **Ideen zum Bewerten:** Am 15.12. um 13:31 hatte S4MW die Idee „Wertsachen später mehr wert“ (#75).
 - **Offene Fragen an Maximilian:** Draht-Werte in #67 (Antwort 1, 2 oder 3); offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
-- **Als Nächstes:** für @kwe3rtz HL-23 → HL-24; für @S4MW HL-27b (#62), sobald einer der beiden PRs gemergt ist (Grenze zwei `zum-testen`). HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
+- **Als Nächstes:** für @kwe3rtz HL-23 → HL-24; für @S4MW HL-27b (#62). HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -23,7 +24,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Wer | Bereich | Pakete |
 | --- | --- | --- |
-| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, PR #67 zum Testen) → HL-15 Plündern (#28, PR #68 zum Testen) → HL-27b (#62) |
+| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, PR #67 zum Testen) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62) |
 | Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-23 (#51) → HL-24 (#52) |
 
 ## Version 1 – Pakete
@@ -44,7 +45,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-12 | Der Grabenkämpfer | auf `main` (#47) |
 | HL-13 | Klettern, Zucken, Fallen | offen |
 | HL-14 | Stacheldraht und Leuchtraketen | zum Testen (#67) |
-| HL-15 | Plündern und Brotbeutel | zum Testen (#68) |
+| HL-15 | Plündern und Brotbeutel | auf `main` (#68) |
 | HL-16 | Gefundene Ausrüstung und Lager | offen |
 | HL-17 | Atmosphäre | offen |
 | HL-18 | Konto | offen |
@@ -66,6 +67,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-15 | Chat S4MW: Freigabe („Passt. Lohnt sich im Kampf.“) → #68 (HL-15) gemergt, Issue #28 geschlossen; Idee „Wertsachen später mehr wert“ als #75 (`idee`); Zweig `hl-15-pluendern` muss von Hand gelöscht werden |
 | 2026-12-15 | Bau-Lauf Maximilian (geplant): HL-28 gebaut (Magazine fallen beim Nachladen, E hebt auf, Anzeige `3 · 43 · 8 Magazine`, Depot füllt auf volle), PR #70 zum Testen; Zweig `hl-28-magazine-fallen`; HL-23 ist als Nächstes dran |
 | 2026-12-15 | Chat: Arbeitsweise umgestellt (#69): sparsame Regeln, Spielregeln für Aufgaben, Commands in `.claude/commands/`, Issue-Formulare, ChatGPT/Gemini-Helfer; geplante Aufgaben auf Sonnet; ältere Läufe ins Archiv |
 | 2026-12-15 | Bau-Lauf S4MW (geplant, Mittag): HL-15 gebaut (3 Fundstellen je Etappe, E 1 s, Brotbeutel 4, Wertsachen werden beim Heimkehren Sold, Tod verliert alles, Brocken 5 %), PR #68 zum Testen; #67 wartet auf Maximilians Antwort zum Draht; Zweig `hl-15-pluendern` |
