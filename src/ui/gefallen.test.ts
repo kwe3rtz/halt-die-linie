@@ -18,6 +18,7 @@ const einsatz = (
   gehalten: 3,
   atempause: null,
   uebergangRest: 0,
+  brotbeutel: [],
   ...teil,
 });
 
@@ -37,6 +38,24 @@ describe("gefallenTexte", () => {
       0,
     );
     expect(t.verloren).toBe("Verloren: alle Funde · 0 Sold");
+    const mitFund = gefallenTexte(
+      einsatz({
+        einsatzSold: 0,
+        brotbeutel: [
+          { art: "wertsache", name: "Taschenuhr", zustand: null, wertSold: 3 },
+          {
+            art: "stahlhelm",
+            name: "Stahlhelm (verbeult)",
+            zustand: 0.4,
+            wertSold: null,
+          },
+        ],
+      }),
+      0,
+    );
+    expect(mitFund.verloren).toBe(
+      "Verloren: alle Funde (Taschenuhr, Stahlhelm (verbeult) (40 %)) · 0 Sold",
+    );
     expect(t.bleibt).toBe("Es bleibt: 0 Sold · alle Upgrades");
     expect(t.erreicht).toBe("Erreicht: Etappe 1 · Rekord: –");
   });

@@ -24,11 +24,20 @@ import {
 } from "./sim/fortschritt";
 import type { Sim } from "./sim/index";
 import { kaufe, upgradeDef } from "./sim/upgrades";
+import { wertsachenSold } from "./sim/funde";
 import { todesGutschrift } from "./sim/wirtschaft";
 
 export type StartHinweis =
   | { art: "abbruch"; etappe: number; gutschrift: number }
   | { art: "defekt" }
+  /** HL-15: zurück vom Stopp – was der Einsatz und die Funde brachten. */
+  | {
+      art: "heimkehr";
+      einsatzSold: number;
+      wertsachen: number;
+      wertsachenAnzahl: number;
+      ausruestung: number;
+    }
   | { art: "fluechtig" };
 
 export type EinsatzSim = Pick<Sim, "getState" | "heimkehren">;
@@ -134,6 +143,7 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
         etappe: sim.getState().einsatz.etappe,
         einsatzSold: 0,
         gehalten: 0,
+        brotbeutel: [],
       });
       speichern();
       return sim;
@@ -165,7 +175,19 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
       }
       const phase = sim.getState().einsatz.phase;
       if (phase === "stopp") {
-        f = verbucheHeimkehr(f, sim.heimkehren());
+        const stand = sim.heimkehren();
+        f = verbucheHeimkehr(f, stand);
+        const beutel = stand.brotbeutel;
+        startHinweise = [
+          {
+            art: "heimkehr",
+            einsatzSold: stand.einsatzSold,
+            wertsachen: wertsachenSold(beutel),
+            wertsachenAnzahl: beutel.filter((x) => x.art === "wertsache")
+              .length,
+            ausruestung: beutel.filter((x) => x.art !== "wertsache").length,
+          },
+        ];
       } else if (phase === "gefallen") {
         // Gebucht hat schon `beobachte`; fehlte der Frame dazwischen, jetzt.
         if (letztePhase !== "gefallen") {

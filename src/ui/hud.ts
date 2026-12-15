@@ -6,6 +6,7 @@
 // ohne Schusswaffe in der Hand keine Munitionsanzeige. Der Depot-Hinweis steht
 // für sich, damit er auch mit dem Nahkampf in der Hand erscheint.
 import type { Hand } from "../data/mann";
+import { BROTBEUTEL_PLAETZE, FUNDSTELLEN_NAMEN } from "../data/funde";
 import { waffenName } from "../data/waffen";
 import type { SimEreignis, SimState } from "../sim";
 import type { ReserveEinheit } from "../sim/weapon";
@@ -82,7 +83,14 @@ export interface HudData {
   bruestung?: SimState["bruestung"];
   /** Flicken am Segment (HL-06). Fehlt/null: kein Hinweis. */
   flicken?: SimState["player"]["flicken"];
+  /** Plündern (HL-15): Fundstelle in Reichweite; geht vor dem Flicken. */
+  pluendern?: SimState["player"]["pluendern"];
+  /** Belegte Plätze im Brotbeutel (HL-15). Fehlt: keine Zeile. */
+  brotbeutel?: number;
 }
+
+/** Wie lange „… eingesteckt“ nach einem Fund steht (HL-15). */
+const FUND_MELDUNG_MS = 2000;
 
 // Sichtbare Dauer der Trefferbestätigung.
 const HITMARKER_MS = 120;
@@ -153,6 +161,7 @@ const CSS = `
 /* Kein Rückwärts-Gleiten, wenn eine Lage liegt und der Fortschritt auf 0 springt. */
 .hdl-hud__flicken > .hdl-hud__bar > span { background: #b9ad7e; transition: none; }
 .hdl-hud__flicken--druck { color: #ff8a6a; }
+.hdl-hud__fund { left: 50%; bottom: 112px; transform: translateX(-50%); color: #e6c66a; font-weight: 600; }
 .hdl-hud__banner {
   position: absolute;
   left: 50%;
@@ -317,7 +326,14 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const waveText = el("div", "hdl-hud__wave-titel");
   const restText = el("div", "hdl-hud__wave-rest");
   const soldText = el("div");
-  wavePanel.append(waveText, restText, soldText);
+  const brotbeutelText = el("div");
+  brotbeutelText.hidden = true;
+  wavePanel.append(waveText, restText, soldText, brotbeutelText);
+
+  // Fund-Meldung (HL-15): „Taschenuhr eingesteckt“, kurz über dem Hinweis.
+  const fundMeldung = el("div", "hdl-hud__panel hdl-hud__fund");
+  fundMeldung.hidden = true;
+  let fundTimer: ReturnType<typeof setTimeout> | undefined;
 
   // Brüstung (HL-06): vier Balken West → Ost (Nische 1–4).
   const bruestungPanel = el("div", "hdl-hud__panel hdl-hud__bruestung");
@@ -366,6 +382,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
     wavePanel,
     bruestungPanel,
     flickenPanel,
+    fundMeldung,
     banner,
     crosshair,
     hit,
@@ -439,7 +456,22 @@ export function createHud(parent: HTMLElement = document.body): Hud {
     );
   };
 
-  const zeigeFlicken = (flicken: HudData["flicken"]): void => {
+  const zeigeFlicken = (
+    flicken: HudData["flicken"],
+    pluendern: HudData["pluendern"],
+  ): void => {
+    const p = pluendern ?? null;
+    // Voller Brotbeutel am Segment: der Flicken-Hinweis geht vor.
+    if (p !== null && !(p.voll && (flicken ?? null) !== null)) {
+      flickenPanel.hidden = false;
+      flickenPanel.classList.toggle("hdl-hud__flicken--druck", p.voll);
+      flickenText.textContent = p.voll
+        ? "Brotbeutel voll – der Fund bleibt liegen"
+        : `E halten · ${FUNDSTELLEN_NAMEN[p.art]} plündern`;
+      flickenBar.hidden = p.voll;
+      flickenFuellung.style.width = `${clamp01(p.anteil) * 100}%`;
+      return;
+    }
     const f = flicken ?? null;
     flickenPanel.hidden = f === null;
     if (f === null) {
@@ -486,7 +518,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       }
 
       zeigeBruestung(data.bruestung ?? []);
-      zeigeFlicken(data.flicken);
+      zeigeFlicken(data.flicken, data.pluendern);
 
       const w = data.wave;
       // Lebende Nachzügler (HL-08) zählen nicht in `verbleibend`, halten die
@@ -515,6 +547,19 @@ export function createHud(parent: HTMLElement = document.body): Hud {
         );
       }
       soldText.textContent = `Sold ${data.sold}`;
+      brotbeutelText.hidden = data.brotbeutel === undefined;
+      brotbeutelText.textContent = `Brotbeutel ${data.brotbeutel ?? 0}/${BROTBEUTEL_PLAETZE}`;
+      for (const e of data.ereignisse) {
+        if (e.art === "fund") {
+          fundMeldung.textContent = `${e.name} eingesteckt`;
+          fundMeldung.hidden = false;
+          if (fundTimer !== undefined) clearTimeout(fundTimer);
+          fundTimer = setTimeout(() => {
+            fundMeldung.hidden = true;
+            fundTimer = undefined;
+          }, FUND_MELDUNG_MS);
+        }
+      }
 
       const bricht =
         data.ereignisse.some((e) => e.art === "welleBricht") ||
@@ -549,6 +594,9 @@ export function createHud(parent: HTMLElement = document.body): Hud {
     dispose: () => {
       if (hitTimer !== undefined) {
         clearTimeout(hitTimer);
+      }
+      if (fundTimer !== undefined) {
+        clearTimeout(fundTimer);
       }
       root.remove();
     },

@@ -178,6 +178,19 @@ export function hinweisText(h: StartHinweis): string {
   switch (h.art) {
     case "abbruch":
       return `Der letzte Einsatz wurde abgebrochen und zählt als gefallen (Etappe ${h.etappe}): ${h.gutschrift} Sold gutgeschrieben, Funde verloren.`;
+    case "heimkehr": {
+      const teile = [`Heimgekehrt: +${h.einsatzSold} Sold aus dem Einsatz`];
+      if (h.wertsachenAnzahl > 0) {
+        teile.push(
+          `+${h.wertsachen} Sold aus ${h.wertsachenAnzahl === 1 ? "einer Wertsache" : `${h.wertsachenAnzahl} Wertsachen`}`,
+        );
+      }
+      let text = `${teile.join(", ")}.`;
+      if (h.ausruestung > 0) {
+        text += ` Gefundene Ausrüstung (${h.ausruestung}) bleibt draußen, das Lager kommt später.`;
+      }
+      return text;
+    }
     case "defekt":
       return "Der Spielstand war beschädigt. Du beginnst neu, der alte Stand ist im Browser gesichert.";
     case "fluechtig":

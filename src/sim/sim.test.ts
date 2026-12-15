@@ -847,6 +847,7 @@ describe("Einsatz in der Sim (HL-08)", () => {
       etappe: 1,
       einsatzSold: 40,
       gehalten: 1,
+      brotbeutel: [],
     });
   });
 
@@ -861,6 +862,7 @@ describe("Einsatz in der Sim (HL-08)", () => {
       etappe: 1,
       einsatzSold: 0,
       gehalten: 0,
+      brotbeutel: [],
     });
   });
 });
