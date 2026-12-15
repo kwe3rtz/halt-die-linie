@@ -10,15 +10,17 @@
   "packageManager": "npm@11.17.0",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build --logLevel warn",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "test": "vitest run",
+    "format:check": "prettier --check . --log-level warn",
+    "test": "vitest run --reporter=dot",
     "test:coverage": "vitest run --coverage",
-    "modell": "vite-node tools/rechenmodell.ts"
+    "modell": "vite-node tools/rechenmodell.ts",
+    "fix": "prettier --write . --log-level warn && eslint . --fix",
+    "check": "npm run lint && npm run format:check && npm test && npm run build"
   },
   "dependencies": {
     "@babylonjs/core": "9.23.0"

@@ -1,0 +1,59 @@
+---
+description: Ein Bau-Lauf – Freigaben, Rückmeldungen, dann genau ein Paket bauen
+argument-hint: "[Issue-Nummer] [klein]"
+---
+
+# Bau-Lauf
+
+Regeln: `CLAUDE.md` (Dauerregeln) und `WORKFLOW.md` „Spielregeln für Aufgaben“.
+Hier steht nur der Ablauf. Argumente: $ARGUMENTS (eine Issue-Nummer geht der
+Reihenfolge vor; „klein“ = Kleiner Lauf, nur S-Pakete).
+
+## 1. Wer bin ich, gibt es etwas zu tun? (ein bis zwei Abrufe)
+
+```bash
+ICH=$(gh api user --jq .login)
+gh api "repos/kwe3rtz/halt-die-linie/issues?state=open&per_page=100" \
+  --jq '.[] | {n: .number, t: .title, pr: (.pull_request != null), l: [.labels[].name], a: [.assignees[].login], c: .comments}'
+```
+
+Daraus ablesen: eigene PRs (Freigabe? Rückmeldung?), eigene `in-arbeit`,
+eigene oder (nur `kwe3rtz`) freie `bereit`-Issues und `bug`s. Ist nichts davon
+für `$ICH` da → Abschlussbericht „Nichts frei“ (Grund, und bei Mitbauern: „Maximilian
+muss ein Paket zuweisen“) und **ende sofort**, ohne weitere Dateien zu lesen.
+
+Kommentare eines PRs nur bei Bedarf holen, gefiltert:
+`gh api repos/kwe3rtz/halt-die-linie/issues/<nr>/comments --jq '.[-5:][] | {u: .user.login, d: .created_at, b: .body}'`
+
+## 2. Genau eine Sache, in dieser Reihenfolge
+
+1. **Freigaben mergen** → Ablauf `freigabe.md`. Zählt nicht als die eine Sache.
+2. **Rückmeldung** in einem eigenen PR einarbeiten.
+3. **Eigenes angefangenes Paket** (`in-arbeit`) fortsetzen.
+4. **Eigener Fehler** (`bug` + `bereit`), Zweig `fix-<nr>-<kurzname>`.
+5. **Nächstes Paket:** niedrigstes passendes `bereit`-Issue, Abhängigkeiten auf
+   `main`, Obergrenzen (Regel 5) eingehalten. Übernehmen nach Regel 2.
+   Kleiner Lauf: nur Größe S.
+
+## 3. Bauen
+
+- Issue lesen, dazu nur die genannten Abschnitte von `docs/design.md`.
+- Zweig `hl-<nr>-<kurzname>` von `main`. Regel 7 (gleiche Dateien) prüfen.
+- Klare Spec → direkt TDD. Nur bei L oder Unklarheit ein knapper Plan.
+- TDD: Test zuerst, dann Code, häufig committen. Nur `npx vitest run <pfad>`.
+- Vor dem Push: `npm run fix`, dann `npm run check` (grün).
+- PR früh als Entwurf öffnen (Vorlage `.github/pull_request_template.md`), damit
+  die Vorschau steht. Reicht ein Lauf nicht: Checkliste im PR-Text.
+- Fertig: S → Selbstprüfung gegen Issue und goldene Regel. M/L → genau ein
+  Review (L auf Opus), höchstens eine Nachbesserung. Dann PR auf „bereit zur
+  Prüfung“, Label `zum-testen` statt `in-arbeit`.
+- Rückfrage nötig → Regel 4 (`frage`), dann zurück zu Schritt 2.
+
+## 4. Abschluss
+
+- `STATUS.md` direkt auf `main` (`git pull --rebase` vorher): „Jetzt“ und
+  „Letzte Läufe“ (oben einfügen, nur die letzten 5 behalten, ältere ans Ende
+  von `docs/archiv/LAEUFE-2026-12.md` bzw. der Datei des Monats). Commit
+  `docs(status): …`. Kein Lauf endet mit rotem `main`.
+- Abschlussbericht laut `CLAUDE.md`, höchstens 4 Zeilen. Für Mitbauer in
+  einfachen Worten und mit: „Antworte mit ‚passt‘ oder was dir aufgefallen ist.“

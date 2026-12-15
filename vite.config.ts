@@ -10,6 +10,10 @@ export default defineConfig({
     host: "0.0.0.0",
     port: 5173,
   },
+  // Babylon.js ist groß; die bekannte Größenwarnung füllt sonst jedes Build-Log.
+  build: {
+    chunkSizeWarningLimit: 8000,
+  },
   preview: {
     host: "0.0.0.0",
     port: 4173,
