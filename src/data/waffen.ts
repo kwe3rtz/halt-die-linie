@@ -149,11 +149,11 @@ export const tankgewehrM1918: WeaponDef = {
   // Deutlich härter als das M98: großer, langer Stoß, kräftiges Klettern.
   gefuehl: {
     rueckstoss: {
-      rad: 0.08,
-      dauerMs: 420,
+      rad: 0.15, // Spieltest 14.12.: 0,08 war zu brav – jetzt 3× M98
+      dauerMs: 520,
       seit: 0.6,
       streuung: 0.25,
-      klettern: 0.02,
+      klettern: 0.035,
       kletternAbklingMs: 700,
     },
   },
