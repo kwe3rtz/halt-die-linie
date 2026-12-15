@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 15. Dezember 2026 · HL-26 (#63) auf `main`, HL-14 (#67) auf `main`, HL-28 (#70) und HL-07 (#80) bei Maximilian, HL-27b (#77) auf `main`, HL-16 (#81) bei S4MW.
+**Stand:** 15. Dezember 2026 · HL-26 (#63) auf `main`, HL-14 (#67) auf `main`, HL-28 (#70) und HL-07 (#80) bei Maximilian, HL-27b (#77) auf `main`, HL-16 (#81) auf `main`.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -12,11 +12,11 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 - **Läuft:** –
 - **Wartet auf Test durch Maximilian:** HL-28 Magazine fallen lassen und aufheben (#70) · HL-07 Die Toten bekommen Körper (#80)
-- **Wartet auf Test durch S4MW:** HL-16 Gefundene Ausrüstung und Lager (#81)
-- **Aufgabe für Maximilian:** `docs/KI-KONTEXT.md` in ChatGPT und Gemini hinterlegen (Anleitung `docs/KI-HELFER.md`). Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht` auf GitHub löschen (Seite „Branches“).
+- **Wartet auf Test durch S4MW:** –
+- **Aufgabe für Maximilian:** `docs/KI-KONTEXT.md` in ChatGPT und Gemini hinterlegen (Anleitung `docs/KI-HELFER.md`). Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** Am 15.12. um 13:31 hatte S4MW die Idee „Wertsachen später mehr wert“ (#75).
 - **Offene Fragen an Maximilian:** Draht-Werte in #67 (Antwort 1, 2 oder 3); offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
-- **Als Nächstes:** für @kwe3rtz HL-23 → HL-24 → HL-29 → HL-30 → HL-17 (Reihenfolge von Maximilian, 15.12.); für @S4MW nichts zugewiesen, erst #81 testen; Maximilian weist das nächste Paket zu. HL-24 die Vorlagen aus #72 (ChatGPT).
+- **Als Nächstes:** für @kwe3rtz HL-23 → HL-24 → HL-29 → HL-30 → HL-17 (Reihenfolge von Maximilian, 15.12.); für @S4MW nichts zugewiesen; Maximilian weist das nächste Paket zu. HL-24 die Vorlagen aus #72 (ChatGPT).
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -24,7 +24,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Wer | Bereich | Pakete |
 | --- | --- | --- |
-| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, auf `main` #67) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) → HL-16 Gefundene Ausrüstung und Lager (#29, zum Testen #81) |
+| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, auf `main` #67) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) → HL-16 Gefundene Ausrüstung und Lager (#29, auf `main` #81) |
 | Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-07 (#20, zum Testen) → HL-23 (#51) → HL-24 (#52) → HL-29 (#65) → HL-30 (#66) → HL-17 (#30) |
 
 ## Version 1 – Pakete
@@ -67,11 +67,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-15 | Chat S4MW: Freigabe („Passt“) → #81 (HL-16) gemergt, Issue #29 geschlossen; Zweig `hl-16-lager` muss von Hand gelöscht werden |
 | 2026-12-15 | Bau-Lauf S4MW (Chat, `/bauen 29`): HL-16 gebaut – gefundene P08, Dolche und Helme am Stopp anlegen („wirkt zu 75 % einer gekauften“), daheim Lager mit 12 Plätzen: anlegen, instand setzen (bis 90 %), verkaufen; getragene Funde sind beim Tod weg; ein Review, eine Nachbesserung; PR #81 zum Testen; Zweig `hl-16-lager` |
 | 2026-12-15 | Bau-Lauf Maximilian (Chat, `/bauen 20`): HL-07 gebaut – Kapseln durch animierte Low-Poly-Tote ersetzt (Schlurfer mit Helm, Läufer im Hemd, Brocken mit Gasmaske; gehen, rennen, schlagen, klettern, zucken, sterben), per Skript erzeugt statt Mixamo; Konzepte aus #71 abgeholt, #71 geschlossen; PR #80 zum Testen (#79 ersetzt); Zweig `hl-07-zombie-koerper`; als Nächstes HL-23 |
 | 2026-12-15 | Bau-Lauf S4MW (geplant, Nachmittag): HL-27b gebaut und von S4MW im Chat freigegeben, gemergt (Stahlhelm, Brustplatte, Grabenpanzer; 6 % je Etappe gepanzert, schluckt Schaden je Zone, bremst Durchschlag), PR #77; #67 wartet weiter auf Maximilians Antwort zum Draht; Zweig `hl-27b-gepanzerte-tote` |
 | 2026-12-15 | Chat S4MW: Freigabe („Passt. Lohnt sich im Kampf.“) → #68 (HL-15) gemergt, Issue #28 geschlossen; Idee „Wertsachen später mehr wert“ als #75 (`idee`); Zweig `hl-15-pluendern` muss von Hand gelöscht werden |
-| 2026-12-15 | Bau-Lauf Maximilian (geplant): HL-28 gebaut (Magazine fallen beim Nachladen, E hebt auf, Anzeige `3 · 43 · 8 Magazine`, Depot füllt auf volle), PR #70 zum Testen; Zweig `hl-28-magazine-fallen`; HL-23 ist als Nächstes dran |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 

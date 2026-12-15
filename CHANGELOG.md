@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-16** · #81 · **Gefundene Ausrüstung und Lager.** Gefundene P08,
+  Dolche und verbeulte Helme lassen sich am Stopp anlegen („wirkt zu 75 %
+  einer gekauften“), Wirkung × (0,5 + 0,5 × Zustand). Daheim Lager mit 12
+  Plätzen: anlegen, instand setzen bis 90 %, verkaufen; ist es voll, wird
+  verkauft. Getragene Funde sind beim Tod weg, Gekauftes nie.
 - **HL-14** · #67 · **Stacheldraht und Leuchtraketen.** Draht vor jeder Nische
   (4 m tief): Tote werden um 40 % bzw. 55 % langsamer und verlieren 8 bzw. 12
   LP/s (Spieltest S4MW). Leuchtrakete mit G: 2 je Etappe, 20 s Licht über dem
