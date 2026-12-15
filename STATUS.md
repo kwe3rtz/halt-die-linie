@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 15. Dezember 2026 · HL-26 (#63) auf `main`, HL-14 (#67) und HL-15 (#68) zum Testen bei S4MW, HL-28 (#70) bei Maximilian, HL-27b (#77) auf `main`.
+**Stand:** 15. Dezember 2026 · HL-26 (#63) auf `main`, HL-14 (#67) auf `main`, HL-28 (#70) bei Maximilian, HL-27b (#77) auf `main`.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -12,8 +12,8 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 - **Läuft:** –
 - **Wartet auf Test durch Maximilian:** HL-28 Magazine fallen lassen und aufheben (#70)
-- **Wartet auf Test durch S4MW:** HL-14 Stacheldraht und Leuchtraketen (#67, Draht-Werte warten auf Antwort von Maximilian) – Claude für @S4MW
-- **Aufgabe für Maximilian:** `docs/KI-KONTEXT.md` in ChatGPT und Gemini hinterlegen (Anleitung `docs/KI-HELFER.md`). Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz` auf GitHub löschen (Seite „Branches“).
+- **Wartet auf Test durch S4MW:** –
+- **Aufgabe für Maximilian:** `docs/KI-KONTEXT.md` in ChatGPT und Gemini hinterlegen (Anleitung `docs/KI-HELFER.md`). Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** Am 15.12. um 13:31 hatte S4MW die Idee „Wertsachen später mehr wert“ (#75).
 - **Offene Fragen an Maximilian:** Draht-Werte in #67 (Antwort 1, 2 oder 3); offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
 - **Als Nächstes:** für @kwe3rtz HL-07 → HL-23 → HL-24 → HL-29 → HL-30 → HL-16 → HL-17 (Reihenfolge von Maximilian, 15.12.); für @S4MW nach HL-27b nichts Freies. HL-07 nutzt die Konzepte aus #71 (`eingang/`), HL-24 die Vorlagen aus #72 (ChatGPT).
@@ -24,7 +24,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Wer | Bereich | Pakete |
 | --- | --- | --- |
-| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, PR #67 zum Testen) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) |
+| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, auf `main` #67) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) |
 | Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-07 (#20) → HL-23 (#51) → HL-24 (#52) → HL-29 (#65) → HL-30 (#66) → HL-16 (#29) → HL-17 (#30) |
 
 ## Version 1 – Pakete
@@ -44,7 +44,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-11 | Gewicht, Ausdauer, Stahlhelm | auf `main` (#46) |
 | HL-12 | Der Grabenkämpfer | auf `main` (#47) |
 | HL-13 | Klettern, Zucken, Fallen | offen |
-| HL-14 | Stacheldraht und Leuchtraketen | zum Testen (#67) |
+| HL-14 | Stacheldraht und Leuchtraketen | auf `main` (#67) |
 | HL-15 | Plündern und Brotbeutel | auf `main` (#68) |
 | HL-16 | Gefundene Ausrüstung und Lager | offen |
 | HL-17 | Atmosphäre | offen |
@@ -72,6 +72,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | 2026-12-15 | Bau-Lauf Maximilian (geplant): HL-28 gebaut (Magazine fallen beim Nachladen, E hebt auf, Anzeige `3 · 43 · 8 Magazine`, Depot füllt auf volle), PR #70 zum Testen; Zweig `hl-28-magazine-fallen`; HL-23 ist als Nächstes dran |
 | 2026-12-15 | Chat: Arbeitsweise umgestellt (#69): sparsame Regeln, Spielregeln für Aufgaben, Commands in `.claude/commands/`, Issue-Formulare, ChatGPT/Gemini-Helfer; geplante Aufgaben auf Sonnet; ältere Läufe ins Archiv |
 | 2026-12-15 | Bau-Lauf S4MW (geplant, Mittag): HL-15 gebaut (3 Fundstellen je Etappe, E 1 s, Brotbeutel 4, Wertsachen werden beim Heimkehren Sold, Tod verliert alles, Brocken 5 %), PR #68 zum Testen; #67 wartet auf Maximilians Antwort zum Draht; Zweig `hl-15-pluendern` |
+| 2026-12-15 | Chat S4MW: Draht auf „Mittel“ (4 m, −40 %/−55 %, 8/12 LP/s), Freigabe („Passt+“) → #67 (HL-14) gemergt, Issue #27 geschlossen |
 | 2026-12-15 | Bau-Lauf S4MW (geplant): HL-14 gebaut (Drahtgürtel je Nische, −30 %/−45 % Tempo, 5 Schaden/s; Leuchtrakete auf G, 2 je Etappe, 20 s Licht über dem Vorfeld), PR #67 zum Testen; Zweig `hl-14-stacheldraht` |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.

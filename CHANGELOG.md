@@ -6,6 +6,10 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-14** · #67 · **Stacheldraht und Leuchtraketen.** Draht vor jeder Nische
+  (4 m tief): Tote werden um 40 % bzw. 55 % langsamer und verlieren 8 bzw. 12
+  LP/s (Spieltest S4MW). Leuchtrakete mit G: 2 je Etappe, 20 s Licht über dem
+  Vorfeld, HUD „G · Leuchtrakete 1/2“.
 - **HL-27b** · #77 · **Gepanzerte Tote.** Manche Tote tragen Stahlhelm,
   Brustplatte oder (ab Etappe 3) Grabenpanzer. Die Panzerung schluckt Schaden
   je Trefferzone und verbraucht Durchschlagskraft. Anteil 6 % je Etappe,
