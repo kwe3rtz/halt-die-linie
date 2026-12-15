@@ -90,8 +90,10 @@ dem gehört es.** `STATUS.md` fasst nur zusammen.
     das Issue gehört. Ein Einwand von `kwe3rtz` geht immer vor.
 11. **Ideen:** Jeder legt Ideen als Issue mit `idee` an (Formular oder über
     seinen Claude). Nichts davon kommt ins Design, bevor Maximilian ja sagt.
-    Ja → [M] in `docs/design.md`, Paket anlegen, Kommentar „Angenommen von
-    Maximilian am …“. Nein → schließen mit „Abgelehnt von Maximilian am …“.
+    Er antwortet im Issue nur mit **ja** oder **nein** (oder sagt es einem
+    Claude im Chat). Der Verwalter verarbeitet die Antwort am nächsten Morgen:
+    Ja → Paket-Issue, [M] kommt im PR des Pakets in `docs/design.md`; Nein →
+    schließen. Details: `.claude/commands/verwalter.md` Punkt 6.
 12. **Fragen zum Ablauf:** Jeder fragt seinen eigenen Claude in einer Sitzung
     mit dem Repo. Der antwortet nur aus diesem Abschnitt. Ungeregeltes wird ein
     `ablauf`-Issue für Maximilian; seine Entscheidung kommt hier als neue Regel
