@@ -1396,7 +1396,7 @@ export function createSim(
       fuelleBruestung(segmente);
     }
     // HL-28: Die Magazine liegen bis zum Ende der Etappe.
-    if (phaseVorher !== phaseNachher && phaseVorher !== "stopp") {
+    if (phaseVorher !== phaseNachher) {
       magazineAmBoden = [];
       magazinInReichweite = null;
     }
