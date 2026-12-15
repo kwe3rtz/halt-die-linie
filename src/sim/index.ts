@@ -43,10 +43,7 @@ import { wuerfleWesen, type Wesen } from "./wesen";
 import { waehleNische, type TruppZustand } from "./druck";
 import { naechsterKnoten as naechsterNavKnoten } from "./navgraph";
 import { SCHLEICH_TEMPO } from "../data/wahrnehmung";
-import {
-  LEUCHTRAKETE_DAUER_S,
-  LEUCHTRAKETE_VORAUS_M,
-} from "../data/upgrades";
+import { LEUCHTRAKETE_DAUER_S, LEUCHTRAKETE_VORAUS_M } from "../data/upgrades";
 import {
   KEIN_DRAHT,
   brenne,
