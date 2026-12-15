@@ -82,21 +82,21 @@ describe("Stacheldraht (HL-14)", () => {
     expect(abschnitt.nischen).toBe(sektorGreybox.meta.nischen);
   });
 
-  it("draht Stufe 1: −30 % Tempo, Stufe 2: −45 %", () => {
+  it("draht Stufe 1: −40 % Tempo, Stufe 2: −55 %", () => {
     const frei = weg({}, 0.5);
     expect(frei).toBeGreaterThan(0.3);
-    expect(weg({ stacheldraht: 1 }, 0.5) / frei).toBeCloseTo(0.7, 1);
-    expect(weg({ stacheldraht: 2 }, 0.5) / frei).toBeCloseTo(0.55, 1);
+    expect(weg({ stacheldraht: 1 }, 0.5) / frei).toBeCloseTo(0.6, 1);
+    expect(weg({ stacheldraht: 2 }, 0.5) / frei).toBeCloseTo(0.45, 1);
   });
 
-  it("5 Schaden/s, nur im Drahtbereich", () => {
+  it("Stufe 1: 8 Schaden/s, Stufe 2: 12, nur im Drahtbereich", () => {
     const s = sim({ stacheldraht: 1 });
     s.spawnEnemy("schlurfer", IM_DRAHT, 2);
     s.spawnEnemy("schlurfer", { x: 7, y: 0.2, z: 45 }, 2);
     const [drin, draussen] = s.getState().enemies;
     laufe(s, 1);
     const nach = s.getState().enemies;
-    expect(drin!.hp - nach[0]!.hp).toBeCloseTo(5, 1);
+    expect(drin!.hp - nach[0]!.hp).toBeCloseTo(8, 1);
     expect(nach[1]!.hp).toBe(draussen!.hp);
     // Kein Trefferblitz durch den Draht.
     expect(nach[0]!.letzterTreffer).toBe(drin!.letzterTreffer);

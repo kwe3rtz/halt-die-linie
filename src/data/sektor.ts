@@ -102,10 +102,10 @@ const BRUESTUNG_HALB = 3.5;
 const ANGRIFF_Z = BW_Z0 + BW_DICKE + 0.4;
 /** z des Kletterpunkts (= `vor-N`): 1 m vor der Außenkante. */
 const KLETTER_Z = BW_Z0 + BW_DICKE + 1.0;
-// Stacheldraht (HL-14, [C]): ein 3 m tiefer Gürtel 2 m vor der Brustwehr,
+// Stacheldraht (HL-14, [C]): ein 4 m tiefer Gürtel 2 m vor der Brustwehr,
 // je Nische etwas breiter als das Segment (zwischen den Nischen bleiben Gassen).
 const DRAHT_Z0 = BW_Z0 + BW_DICKE + 2.0;
-const DRAHT_TIEFE = 3.0;
+const DRAHT_TIEFE = 4.0; // Spieltest S4MW 15.12. (vorher 3 m)
 const DRAHT_HALB = 4.5;
 /**
  * Landepunkt nach dem Klettern (HL-06, Task 3): auf der dritten der vier

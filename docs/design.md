@@ -213,18 +213,18 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 
 Drei Stränge (**Waffe**, **Stellung**, **Mann**). Version 1 hat 10 Upgrades mit 18 Stufen. **[M]** (Stränge, Umfang 8–10, Inhalte aus Frage 5) / **[C]** (Stufen, Werte, Preise)
 
-| Upgrade                 | Strang                | Stufen | Wirkung je Stufe                                                | Preise (Sold)  |
-| ----------------------- | --------------------- | ------ | --------------------------------------------------------------- | -------------- |
-| **Spitzgeschoss**       | Waffe · Schütze       | 3      | M98 +15 % Schaden (85 → 98 → 110 → 123)                         | 50 · 120 · 220 |
-| **Ladedrill**           | Waffe · Schütze       | 2      | M98 +12 % Takt, −20 % Nachladezeit                              | 90 · 190       |
-| **Pistole P08**         | Waffe · Grabenkämpfer | 1      | schaltet die P08 frei                                           | 40             |
-| **Grabendolch**         | Waffe · Grabenkämpfer | 1      | schaltet den Dolch frei                                         | 50             |
-| **Nahkampfdrill**       | Waffe · Grabenkämpfer | 2      | Nahkampf +20 % Schaden und +15 % Tempo, P08 −20 % Nachladezeit  | 90 · 200       |
-| **Brüstung verstärken** | Stellung              | 3      | Brüstung +30 % Haltepunkte                                      | 40 · 110 · 200 |
-| **Stacheldraht**        | Stellung              | 2      | Draht vor der Brüstung: Gegner −30 % / −45 % Tempo, 5 Schaden/s | 80 · 170       |
-| **Leuchtraketen**       | Stellung              | 1      | 2 Raketen pro Etappe (Taste G), erhellen das Vorfeld 20 s       | 80             |
-| **Stahlhelm**           | Mann                  | 1      | −25 % erlittener Schaden                                        | 100            |
-| **Ausdauer**            | Mann                  | 2      | +40 % Sprintdauer, Erholung −20 %                               | 50 · 120       |
+| Upgrade                 | Strang                | Stufen | Wirkung je Stufe                                                                                   | Preise (Sold)  |
+| ----------------------- | --------------------- | ------ | -------------------------------------------------------------------------------------------------- | -------------- |
+| **Spitzgeschoss**       | Waffe · Schütze       | 3      | M98 +15 % Schaden (85 → 98 → 110 → 123)                                                            | 50 · 120 · 220 |
+| **Ladedrill**           | Waffe · Schütze       | 2      | M98 +12 % Takt, −20 % Nachladezeit                                                                 | 90 · 190       |
+| **Pistole P08**         | Waffe · Grabenkämpfer | 1      | schaltet die P08 frei                                                                              | 40             |
+| **Grabendolch**         | Waffe · Grabenkämpfer | 1      | schaltet den Dolch frei                                                                            | 50             |
+| **Nahkampfdrill**       | Waffe · Grabenkämpfer | 2      | Nahkampf +20 % Schaden und +15 % Tempo, P08 −20 % Nachladezeit                                     | 90 · 200       |
+| **Brüstung verstärken** | Stellung              | 3      | Brüstung +30 % Haltepunkte                                                                         | 40 · 110 · 200 |
+| **Stacheldraht**        | Stellung              | 2      | Draht vor der Brüstung (4 m tief): Gegner −40 % / −55 % Tempo, 8 / 12 Schaden/s (Spieltest 15.12.) | 80 · 170       |
+| **Leuchtraketen**       | Stellung              | 1      | 2 Raketen pro Etappe (Taste G), erhellen das Vorfeld 20 s                                          | 80             |
+| **Stahlhelm**           | Mann                  | 1      | −25 % erlittener Schaden                                                                           | 100            |
+| **Ausdauer**            | Mann                  | 2      | +40 % Sprintdauer, Erholung −20 %                                                                  | 50 · 120       |
 
 Summe aller Preise: **2.000 Sold**.
 

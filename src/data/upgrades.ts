@@ -131,10 +131,10 @@ export const NAHKAMPFDRILL_TEMPO = 0.15;
 export const NAHKAMPFDRILL_P08_NACHLADEN = 0.2;
 /** Brüstung verstärken: +30 % Haltepunkte je Stufe. */
 export const BRUESTUNG_HP_JE_STUFE = 0.3;
-/** Stacheldraht: Tempo-Faktor der Gegner je Stufe (Index = Stufe). */
-export const DRAHT_TEMPO: readonly number[] = [1, 0.7, 0.55];
-/** Stacheldraht: Schaden je Sekunde am Gegner im Draht. */
-export const DRAHT_SCHADEN_PRO_S = 5;
+/** Stacheldraht: Tempo-Faktor der Gegner je Stufe (Index = Stufe). Spieltest S4MW 15.12.: −40 % / −55 %. */
+export const DRAHT_TEMPO: readonly number[] = [1, 0.6, 0.45];
+/** Stacheldraht: Schaden je Sekunde am Gegner im Draht, je Stufe (Index = Stufe). Spieltest S4MW 15.12. */
+export const DRAHT_SCHADEN_PRO_S: readonly number[] = [0, 8, 12];
 /** Leuchtraketen je Etappe. */
 export const LEUCHTRAKETEN_JE_ETAPPE = 2;
 /** Dauer einer Leuchtrakete in Sekunden. */
