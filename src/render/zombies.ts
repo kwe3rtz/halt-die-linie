@@ -4,13 +4,14 @@
 import {
   Color3,
   LoadAssetContainerAsync,
+  MeshBuilder,
   StandardMaterial,
+  TransformNode,
   type AnimationGroup,
   type AssetContainer,
   type BaseTexture,
   type PBRMaterial,
   type Scene,
-  type TransformNode,
 } from "@babylonjs/core";
 import { registerBuiltInLoaders } from "@babylonjs/loaders/dynamic";
 import {
@@ -59,6 +60,8 @@ export function ladeZombies(
   registerBuiltInLoaders();
   const vorlagen = new Map<string, AssetContainer>();
   let bereit = false;
+  /** Kein Modell ladbar: Ersatz-Kapseln, damit die Toten sichtbar bleiben. */
+  let notfall = false;
   let entsorgt = false;
   let geladen = 0;
   fortschritt(0, ZOMBIE_ARTEN.length);
@@ -68,20 +71,32 @@ export function ladeZombies(
       `${basisUrl}assets/zombies/${art}.glb`,
       scene,
     );
+    if (entsorgt) {
+      c.dispose();
+      return;
+    }
     // glTF bringt PBR; die Szene beleuchtet alles mit Standard-Materialien.
+    const umgebaut = new Map<PBRMaterial, StandardMaterial>();
     for (const m of c.meshes) {
       const pbr = m.material as PBRMaterial | null;
       if (!pbr) continue;
-      const tex: BaseTexture | null = pbr.albedoTexture;
-      const std = new StandardMaterial(`zombie_${art}`, scene);
-      std.diffuseTexture = tex;
-      std.emissiveTexture = tex;
-      std.emissiveColor = LEUCHTEN.clone();
-      std.specularColor = new Color3(0, 0, 0);
-      std.backFaceCulling = false;
-      c.materials.push(std);
+      let std = umgebaut.get(pbr);
+      if (!std) {
+        const tex: BaseTexture | null = pbr.albedoTexture;
+        std = new StandardMaterial(`zombie_${art}`, scene);
+        std.diffuseTexture = tex;
+        std.emissiveTexture = tex;
+        std.emissiveColor = LEUCHTEN.clone();
+        std.specularColor = new Color3(0, 0, 0);
+        std.backFaceCulling = false;
+        umgebaut.set(pbr, std);
+        c.materials.push(std);
+      }
       m.material = std;
-      c.materials.splice(c.materials.indexOf(pbr), 1);
+    }
+    for (const pbr of umgebaut.keys()) {
+      const i = c.materials.indexOf(pbr);
+      if (i >= 0) c.materials.splice(i, 1);
       pbr.dispose(false, false);
     }
     for (const g of c.animationGroups) g.stop();
@@ -90,18 +105,25 @@ export function ladeZombies(
     fortschritt(geladen, ZOMBIE_ARTEN.length);
   };
 
-  void Promise.all(ZOMBIE_ARTEN.map(ladeEine)).then(
-    () => {
-      bereit = !entsorgt;
-    },
-    (err: unknown) => {
-      console.error("Zombie-Modelle nicht geladen", err);
+  // Was lädt, wird genutzt; fehlende Arten nehmen den Schlurfer, fehlt auch
+  // der, gibt es Ersatz-Kapseln (die Toten dürfen nie unsichtbar angreifen).
+  void Promise.allSettled(ZOMBIE_ARTEN.map(ladeEine)).then((erg) => {
+    if (entsorgt) return;
+    for (const e of erg) {
+      if (e.status === "rejected") {
+        console.error("Zombie-Modell nicht geladen", e.reason);
+      }
+    }
+    if (erg.some((e) => e.status === "rejected")) {
       fortschritt(-1, ZOMBIE_ARTEN.length);
-    },
-  );
+    }
+    notfall = vorlagen.size === 0;
+    bereit = true;
+  });
 
   const erzeuge = (defId: string): ZombieInstanz | null => {
     if (!bereit) return null;
+    if (notfall) return ersatzKapsel(scene);
     const c = vorlagen.get(defId) ?? vorlagen.get("schlurfer");
     if (!c) return null;
     const kopie = c.instantiateModelsToScene((n) => n, false, {
@@ -186,6 +208,35 @@ export function ladeZombies(
       bereit = false;
       for (const c of vorlagen.values()) c.dispose();
       vorlagen.clear();
+    },
+  };
+}
+
+/** Ersatz, wenn kein Modell lädt: die alte Kapsel, ohne Animationen. */
+function ersatzKapsel(scene: Scene): ZombieInstanz {
+  const wurzel = new TransformNode("zombieErsatz", scene);
+  const material = new StandardMaterial("zombieErsatz", scene);
+  material.diffuseColor = new Color3(0.44, 0.48, 0.47);
+  material.specularColor = new Color3(0, 0, 0);
+  const kapsel = MeshBuilder.CreateCapsule(
+    "zombieErsatz",
+    { radius: 0.35, height: 1.8 },
+    scene,
+  );
+  kapsel.material = material;
+  kapsel.isPickable = false;
+  kapsel.parent = wurzel;
+  kapsel.position.y = 0.9;
+  return {
+    wurzel,
+    material,
+    leuchten: new Color3(0, 0, 0),
+    spiele() {},
+    zucke() {},
+    dispose() {
+      kapsel.dispose();
+      wurzel.dispose();
+      material.dispose();
     },
   };
 }

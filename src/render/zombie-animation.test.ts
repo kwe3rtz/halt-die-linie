@@ -22,6 +22,7 @@ const view = (over: Partial<EnemyView>): EnemyView => ({
   drinnen: false,
   nachzuegler: false,
   wesen: NORMALES_WESEN,
+  panzerung: null,
   ...over,
 });
 

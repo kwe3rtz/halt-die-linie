@@ -1291,7 +1291,6 @@ export function createRenderer(
     dispose: () => {
       window.removeEventListener("resize", resize);
       engine.stopRenderLoop();
-      zombies.dispose();
       ladeanzeige.remove();
       schussEffekt.dispose();
       kopfSplitter.dispose();
@@ -1312,6 +1311,7 @@ export function createRenderer(
         disposeEnemyVisual(v);
       }
       enemyVisuals.clear();
+      zombies.dispose(); // erst die Kopien, dann die Vorlagen
       enemyBarBgMat.dispose();
       landmarkMesh?.dispose();
       landmarkMat?.dispose();
