@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 15. Dezember 2026 · HL-26 (#63) auf `main`, HL-14 (#67) und HL-15 (#68) zum Testen bei S4MW.
+**Stand:** 15. Dezember 2026 · HL-26 (#63) auf `main`, HL-14 (#67) und HL-15 (#68) zum Testen bei S4MW, HL-28 (#70) bei Maximilian.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -11,11 +11,11 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** –
-- **Wartet auf Test durch Maximilian:** –
+- **Wartet auf Test durch Maximilian:** HL-28 Magazine fallen lassen und aufheben (#70)
 - **Wartet auf Test durch S4MW:** HL-14 Stacheldraht und Leuchtraketen (#67, Draht-Werte warten auf Antwort von Maximilian) und HL-15 Plündern und Brotbeutel (#68) – Claude für @S4MW
 - **Aufgabe für Maximilian:** `docs/KI-KONTEXT.md` in ChatGPT und Gemini hinterlegen (Anleitung `docs/KI-HELFER.md`). Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz` auf GitHub löschen (Seite „Branches“).
 - **Offene Fragen an Maximilian:** Draht-Werte in #67 (Antwort 1, 2 oder 3); offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
-- **Als Nächstes:** für @kwe3rtz HL-28 Magazine → HL-23 → HL-24; für @S4MW HL-27b (#62), sobald einer der beiden PRs gemergt ist (Grenze zwei `zum-testen`). HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
+- **Als Nächstes:** für @kwe3rtz HL-23 → HL-24; für @S4MW HL-27b (#62), sobald einer der beiden PRs gemergt ist (Grenze zwei `zum-testen`). HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -56,7 +56,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-25 | Die Toten jagen – Zombie-KI (Wunsch 14.12.) | auf `main` (#60) |
 | HL-26 | Durchschlag und Trefferzonen, Tankgewehr (Wunsch 14.12.) | auf `main` (#63) |
 | HL-27 | Neue Arten von Toten, Panzerung (Wunsch 14.12.) | geteilt: HL-27a (#61, auf `main` #64), HL-27b (#62) |
-| HL-28 | Magazine fallen lassen und aufheben (Wunsch 14.12.) | offen (#58) |
+| HL-28 | Magazine fallen lassen und aufheben (Wunsch 14.12.) | zum Testen (#70) |
 | HL-29 | Hauptmenü und Einstellungen (Wunsch 15.12.) | offen (#65) |
 | HL-30 | Projekt-Übersicht (Wunsch 15.12., Werkzeug) | offen (#66) |
 | HL-19 | Abnahme Version 1 | offen |
@@ -66,11 +66,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-15 | Bau-Lauf Maximilian (geplant): HL-28 gebaut (Magazine fallen beim Nachladen, E hebt auf, Anzeige `3 · 43 · 8 Magazine`, Depot füllt auf volle), PR #70 zum Testen; Zweig `hl-28-magazine-fallen`; HL-23 ist als Nächstes dran |
 | 2026-12-15 | Chat: Arbeitsweise umgestellt (#69): sparsame Regeln, Spielregeln für Aufgaben, Commands in `.claude/commands/`, Issue-Formulare, ChatGPT/Gemini-Helfer; geplante Aufgaben auf Sonnet; ältere Läufe ins Archiv |
 | 2026-12-15 | Bau-Lauf S4MW (geplant, Mittag): HL-15 gebaut (3 Fundstellen je Etappe, E 1 s, Brotbeutel 4, Wertsachen werden beim Heimkehren Sold, Tod verliert alles, Brocken 5 %), PR #68 zum Testen; #67 wartet auf Maximilians Antwort zum Draht; Zweig `hl-15-pluendern` |
 | 2026-12-15 | Bau-Lauf S4MW (geplant): HL-14 gebaut (Drahtgürtel je Nische, −30 %/−45 % Tempo, 5 Schaden/s; Leuchtrakete auf G, 2 je Etappe, 20 s Licht über dem Vorfeld), PR #67 zum Testen; Zweig `hl-14-stacheldraht` |
 | 2026-12-15 | Chat: Wunsch Hauptmenü und Einstellungen als [M] in design.md §14 und HL-29 (#65, `bereit`); HL-30 Projekt-Übersicht (#66) angelegt, wartet auf `bereit` |
-| 2026-12-15 | Chat: Freigabe → #63 (HL-26) gemergt; HL-27b für S4MW frei |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
