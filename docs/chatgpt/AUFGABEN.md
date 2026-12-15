@@ -14,6 +14,8 @@ der Auftrag verlangt Beschriftungen.
 
 ### A1 · Konzeptbogen der drei Toten · Ergebnis in #71 · für HL-07
 
+Angestoßen am 15.12.2026 (erster Test der ChatGPT-Aufgabe „HL – Aufträge“).
+
 Zweck: Vorlage, nach der Claude freie 3D-Modelle (CC0 oder Mixamo) auswählt
 und einfärbt. Erzeuge **drei Bilder**, je eines pro Typ, Format quer:
 
