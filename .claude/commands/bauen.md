@@ -31,7 +31,9 @@ Kommentare eines PRs nur bei Bedarf holen, gefiltert:
 2. **Rückmeldung** in einem eigenen PR einarbeiten.
 3. **Eigenes angefangenes Paket** (`in-arbeit`) fortsetzen.
 4. **Eigener Fehler** (`bug` + `bereit`), Zweig `fix-<nr>-<kurzname>`.
-5. **Nächstes Paket:** niedrigstes passendes `bereit`-Issue, Abhängigkeiten auf
+5. **Nächstes Paket:** das erste passende `bereit`-Issue in der Reihenfolge
+   der Zeile von `$ICH` unter „Arbeitsteilung“ in `STATUS.md` (nur diese Zeile
+   lesen, z. B. `grep "@$ICH" STATUS.md`); steht dort keins, das niedrigste, Abhängigkeiten auf
    `main`, Obergrenzen (Regel 5) eingehalten. Übernehmen nach Regel 2.
    Kleiner Lauf: nur Größe S.
 
