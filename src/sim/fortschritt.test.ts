@@ -388,6 +388,7 @@ describe("fortschritt — Lager (HL-16)", () => {
       { art: "wertsache", zustand: 0.5 },
       { art: "stahlhelm", zustand: 7 },
       "quatsch",
+      { art: "pistole" },
       ...Array.from({ length: 12 }, () => ({
         art: "grabendolch",
         zustand: 0.4,

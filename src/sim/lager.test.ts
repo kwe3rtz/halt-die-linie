@@ -131,6 +131,21 @@ describe("lager — Plätze und Heimkehr (§9)", () => {
     expect(tot.ausruestung.nebenwaffe).toBeNull();
     expect(tot.ausruestung.nahkampf).toBeNull();
     expect(tot.ausruestung.kopf).toEqual({ art: "gekauft", id: "stahlhelm" });
+    // Gefundener Helm über dem gekauften: nach dem Tod ist der gekaufte wieder auf.
+    const helmTot = verbucheTod(
+      {
+        ...f,
+        ausruestung: {
+          ...f.ausruestung,
+          kopf: fund(eintrag("stahlhelm", 0.4)),
+        },
+      },
+      { etappe: 2, einsatzSold: 0, gehalten: 1, brotbeutel: [] },
+    );
+    expect(helmTot.ausruestung.kopf).toEqual({
+      art: "gekauft",
+      id: "stahlhelm",
+    });
     expect(tot.ausruestung.langwaffe).toEqual(f.ausruestung.langwaffe);
     // Das Lager daheim bleibt.
     expect(tot.lager).toEqual(f.lager);

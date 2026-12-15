@@ -9,7 +9,7 @@
 // zeigen Zustand und Wirkung und lassen sich ablegen. Optik wie Stopp/Gefallen, aber fast deckend und eine
 // z-Ebene unter dem Pause-Menü, das „Einstellungen“ öffnet. Gekauft und
 // umgerüstet wird im Spielablauf, die Tafel zeigt nur Texte und Knöpfe.
-import { FUND_NAMEN, LAGER_PLAETZE } from "../data/funde";
+import { FUND_NAMEN, INSTAND_MAX, LAGER_PLAETZE } from "../data/funde";
 import { stahlhelm, type Platz } from "../data/mann";
 import { UPGRADES, type Strang, type UpgradeId } from "../data/upgrades";
 import {
@@ -148,7 +148,11 @@ function inhalt(
   return `${def.name} · ${kg(def.gewichtKg)}`;
 }
 
-const ABLEGEN = { text: "ablegen", ziel: null } as const;
+/** Fund ablegen geht nur mit freiem Lagerplatz; sonst kein Knopf. */
+const ablegen = (
+  f: Readonly<Fortschritt>,
+): { text: string; ziel: null } | null =>
+  f.lager.length < LAGER_PLAETZE ? { text: "ablegen", ziel: null } : null;
 
 /** Die Lager-Zeilen (HL-16) in der Reihenfolge des Lagers. */
 export function lagerZeilen(f: Readonly<Fortschritt>): LagerZeile[] {
@@ -159,7 +163,7 @@ export function lagerZeilen(f: Readonly<Fortschritt>): LagerZeile[] {
       index,
       text: `${FUND_NAMEN[e.art]} (${prozent(e.zustand)}) · wirkt zu ${prozent(zustandsFaktor(e.zustand))}`,
       instand:
-        e.zustand >= 0.9 - 1e-9
+        e.zustand >= INSTAND_MAX
           ? null
           : { text: `instand ${kosten} Sold`, moeglich: f.sold >= kosten },
       verkauf: `verkaufen +${verkaufErloes(preis, e.zustand)}`,
@@ -193,7 +197,7 @@ export function ausruestungsZeilen(
       inhalt: inhalt(neben, a.nebenwaffe),
       knopf:
         a.nebenwaffe?.art === "fund"
-          ? ABLEGEN
+          ? ablegen(f)
           : !freigeschaltet(f, pistoleP08.id)
             ? null
             : neben === null
@@ -207,7 +211,7 @@ export function ausruestungsZeilen(
       // Leer gilt als Spaten (`nahkampfDef`); ein Fund wird abgelegt.
       knopf:
         a.nahkampf?.art === "fund"
-          ? ABLEGEN
+          ? ablegen(f)
           : !freigeschaltet(f, grabendolch.id)
             ? null
             : nah.id === grabendolch.id
@@ -220,7 +224,7 @@ export function ausruestungsZeilen(
       inhalt: inhalt(helm, a.kopf),
       knopf:
         a.kopf?.art === "fund"
-          ? ABLEGEN
+          ? ablegen(f)
           : helm !== null
             ? { text: "absetzen", ziel: null }
             : helmGekauft

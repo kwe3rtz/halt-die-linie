@@ -105,10 +105,21 @@ export function verbucheHeimkehr(
   };
 }
 
-/** Getragene Funde abnehmen (Tod, §9); Gekauftes bleibt. */
-export function ohneFunde(a: Ausruestung): Ausruestung {
-  const weg = (r: AusruestungsRef | null): AusruestungsRef | null =>
-    r !== null && r.art === "fund" ? null : r;
+/**
+ * Getragene Funde abnehmen (Tod, §9); Gekauftes bleibt. Ist das Gegenstück
+ * des Funds gekauft, liegt es wieder im Platz (Setzung HL-16), sonst leer.
+ */
+export function ohneFunde(
+  a: Ausruestung,
+  f: Pick<Fortschritt, "upgrades">,
+): Ausruestung {
+  const weg = (r: AusruestungsRef | null): AusruestungsRef | null => {
+    if (r === null || r.art !== "fund") {
+      return r;
+    }
+    const id = FUND_AUSRUESTUNG[r.fund.art].id;
+    return freigeschaltet(f, id) ? { art: "gekauft", id } : null;
+  };
   return {
     langwaffe: weg(a.langwaffe),
     nebenwaffe: weg(a.nebenwaffe),
@@ -123,7 +134,7 @@ export function ohneFunde(a: Ausruestung): Ausruestung {
  */
 export function verbucheTod(f: Fortschritt, stand: EinsatzStand): Fortschritt {
   return verbucheHeimkehr(
-    { ...f, ausruestung: ohneFunde(f.ausruestung) },
+    { ...f, ausruestung: ohneFunde(f.ausruestung, f) },
     { ...stand, brotbeutel: [] },
   );
 }
@@ -211,10 +222,10 @@ function bereinigeEintrag(roh: unknown): LagerEintrag | null {
   ) {
     return null;
   }
-  const z =
-    typeof roh.zustand === "number" && Number.isFinite(roh.zustand)
-      ? Math.min(1, Math.max(0, roh.zustand))
-      : 0;
+  if (typeof roh.zustand !== "number" || !Number.isFinite(roh.zustand)) {
+    return null;
+  }
+  const z = Math.min(1, Math.max(0, roh.zustand));
   return { art: roh.art as LagerEintrag["art"], zustand: z };
 }
 
