@@ -20,10 +20,13 @@
     "test:coverage": "vitest run --coverage",
     "modell": "vite-node tools/rechenmodell.ts",
     "fix": "prettier --write . --log-level warn && eslint . --fix",
-    "check": "npm run lint && npm run format:check && npm test && npm run build"
+    "check": "npm run lint && npm run format:check && npm test && npm run build",
+    "assets:zombies": "vite-node tools/zombies-bauen.ts",
+    "assets:pruefen": "vite-node tools/assets-pruefen.ts"
   },
   "dependencies": {
-    "@babylonjs/core": "9.23.0"
+    "@babylonjs/core": "9.23.0",
+    "@babylonjs/loaders": "9.23.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.15.0",
