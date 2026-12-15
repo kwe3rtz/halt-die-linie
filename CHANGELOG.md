@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Arbeitsweise** · #69 · **Sparsam arbeiten und Spielregeln für Aufgaben.**
+  Abläufe als Commands (`/bauen`, `/freigabe`, `/verwalter`), Regeln für
+  mehrere Bauende in `WORKFLOW.md`, Issue-Formulare „Idee“ und „Fehler melden“,
+  `docs/KI-HELFER.md` und `docs/KI-KONTEXT.md` für ChatGPT und Gemini. Keine
+  Änderung im Spiel.
 - **HL-26** · #63 · **Durchschlag und Trefferzonen.** Kugeln gehen durch Tote
   hindurch: Zonen Kopf/Rumpf/Arm/Bein mit eigener Dicke, Durchschlagskraft je
   Waffe, höchstens 2 Tote je Schuss (Tankgewehr 3). Tankgewehr M1918 als
