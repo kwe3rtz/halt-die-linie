@@ -15,7 +15,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w` auf GitHub löschen (Seite „Branches“).
 - **Offene Fragen an Maximilian:** offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
-- **Als Nächstes:** für @kwe3rtz HL-28 Magazine → HL-23 → HL-24; für @S4MW HL-27b Panzerung (#62), sobald HL-26 auf `main` ist. HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
+- **Als Nächstes:** für @kwe3rtz HL-28 Magazine → HL-23 → HL-24; für @S4MW HL-14 (#27), HL-15 (#28) und HL-27b (#62), sobald HL-26 auf `main` ist. HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -23,7 +23,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Wer | Bereich | Pakete |
 | --- | --- | --- |
-| Claude für @S4MW (testet und gibt selbst frei) | Die Toten | HL-25 (#53, auf `main`) → HL-27a (#61, auf `main` #64) → HL-27b (#62) |
+| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27) → HL-15 Plündern (#28); HL-27b (#62), sobald HL-26 auf `main` ist |
 | Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, zum Testen) → HL-28 (#58) → HL-23 (#51) → HL-24 (#52) |
 
 ## Version 1 – Pakete
@@ -64,6 +64,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-15 | Chat: Tankgewehr in #63 nachgebessert (sofort schussbereit nach dem Nachladen, 4 s laden, Rückstoß 3× M98); HL-14 und HL-15 für S4MW freigegeben |
 | 2026-12-14 | Bau-Lauf S4MW (geplant): nichts gebaut – HL-27b (#62) hängt an HL-26 (#63, wartet auf Test durch Maximilian), kein eigener PR offen, keine Fehler |
 | 2026-12-14 | Chat S4MW: Freigabe („Passt Chef“) → #64 (HL-27a) gemergt, Issue #61 geschlossen; Zweig `claude/cool-dirac-ruaq2w` muss von Hand gelöscht werden |
 | 2026-12-14 | Bau-Lauf S4MW (geplant): HL-27a gebaut (Aggression 0,7–1,4 für Gedächtnis und Jagdtempo, Sinne 0,8–1,25, 8 % feine Nase mit 30 m; eigener Zufallsstrom), PR #64 zum Testen; Zweig `claude/cool-dirac-ruaq2w` |
