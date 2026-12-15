@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 14. Dezember 2026 · HL-22 (#59) und HL-25 (#60) und HL-27a (#64) auf `main`.
+**Stand:** 15. Dezember 2026 · HL-26 (#63) auf `main`, HL-14 (#67) zum Testen bei S4MW.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -12,10 +12,10 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 - **Läuft:** –
 - **Wartet auf Test durch Maximilian:** –
-- **Wartet auf Test durch S4MW:** –
+- **Wartet auf Test durch S4MW:** HL-14 Stacheldraht und Leuchtraketen (#67) – Claude für @S4MW
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w` auf GitHub löschen (Seite „Branches“).
 - **Offene Fragen an Maximilian:** offen aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
-- **Als Nächstes:** für @kwe3rtz HL-28 Magazine → HL-23 → HL-24; für @S4MW HL-14 (#27), HL-15 (#28) und HL-27b (#62). HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
+- **Als Nächstes:** für @kwe3rtz HL-28 Magazine → HL-23 → HL-24; für @S4MW HL-15 (#28) und HL-27b (#62). HL-07/HL-13 (Zombie-Modelle) brauchen Assets.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -23,7 +23,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Wer | Bereich | Pakete |
 | --- | --- | --- |
-| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27) → HL-15 Plündern (#28) → HL-27b (#62, frei) |
+| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, PR #67 zum Testen) → HL-15 Plündern (#28) → HL-27b (#62, frei) |
 | Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-23 (#51) → HL-24 (#52) |
 
 ## Version 1 – Pakete
@@ -43,7 +43,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-11 | Gewicht, Ausdauer, Stahlhelm | auf `main` (#46) |
 | HL-12 | Der Grabenkämpfer | auf `main` (#47) |
 | HL-13 | Klettern, Zucken, Fallen | offen |
-| HL-14 | Stacheldraht und Leuchtraketen | offen |
+| HL-14 | Stacheldraht und Leuchtraketen | zum Testen (#67) |
 | HL-15 | Plündern und Brotbeutel | offen |
 | HL-16 | Gefundene Ausrüstung und Lager | offen |
 | HL-17 | Atmosphäre | offen |
@@ -66,6 +66,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-15 | Bau-Lauf S4MW (geplant): HL-14 gebaut (Drahtgürtel je Nische, −30 %/−45 % Tempo, 5 Schaden/s; Leuchtrakete auf G, 2 je Etappe, 20 s Licht über dem Vorfeld), PR #67 zum Testen; Zweig `hl-14-stacheldraht` |
 | 2026-12-15 | Chat: Wunsch Hauptmenü und Einstellungen als [M] in design.md §14 und HL-29 (#65, `bereit`); HL-30 Projekt-Übersicht (#66) angelegt, wartet auf `bereit` |
 | 2026-12-15 | Chat: Freigabe → #63 (HL-26) gemergt; HL-27b für S4MW frei |
 | 2026-12-15 | Chat: Tankgewehr in #63 nachgebessert (sofort schussbereit nach dem Nachladen, 4 s laden, Rückstoß 3× M98); HL-14 und HL-15 für S4MW freigegeben |
