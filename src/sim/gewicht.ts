@@ -19,7 +19,7 @@ export function tempoFaktor(gewichtKg: number): number {
 
 /**
  * Summe der getragenen Ausrüstung in kg. Ein leerer Nahkampf-Platz zählt als
- * Spaten (immer dabei, §8); Fund-Verweise wiegen bis HL-16 nichts.
+ * Spaten (immer dabei, §8); Funde wiegen wie das Gekaufte (HL-16).
  */
 export function gewicht(a: Ausruestung): number {
   return (

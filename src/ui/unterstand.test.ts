@@ -23,6 +23,45 @@ describe("unterstandTexte", () => {
       gewicht: "Gewicht 5,5 kg · Tempo 0,94",
       hinweise: [],
       upgrades: expect.any(Array) as unknown,
+      lagerTitel: "Lager 0/12",
+      lager: [],
+    });
+  });
+
+  it("Lager (HL-16): Einträge mit Wirkung, Instand und Verkauf", () => {
+    const t = unterstandTexte(
+      fortschritt({
+        sold: 5,
+        lager: [
+          { art: "pistole", zustand: 0.5 },
+          { art: "stahlhelm", zustand: 0.9 },
+        ],
+        ausruestung: {
+          ...neuerFortschritt().ausruestung,
+          nahkampf: { art: "fund", fund: { art: "grabendolch", zustand: 0.7 } },
+        },
+      }),
+      [],
+    );
+    expect(t.lagerTitel).toBe("Lager 2/12");
+    expect(t.lager).toEqual([
+      {
+        index: 0,
+        text: "P08 (50 %) · wirkt zu 75 %",
+        instand: { text: "instand 6 Sold", moeglich: false },
+        verkauf: "verkaufen +5",
+      },
+      {
+        index: 1,
+        text: "Stahlhelm (verbeult) (90 %) · wirkt zu 95 %",
+        instand: null,
+        verkauf: "verkaufen +23",
+      },
+    ]);
+    const nah = t.ausruestung.find((z) => z.platz === "nahkampf");
+    expect(nah).toMatchObject({
+      inhalt: "Grabendolch (70 %, wirkt zu 85 %) · 0,3 kg",
+      knopf: { text: "ablegen", ziel: null },
     });
   });
 
@@ -286,9 +325,24 @@ describe("hinweisText", () => {
         wertsachen: 7,
         wertsachenAnzahl: 2,
         ausruestung: 1,
+        verkauft: 0,
+        verkauftSold: 0,
       }),
     ).toBe(
-      "Heimgekehrt: +120 Sold aus dem Einsatz, +7 Sold aus 2 Wertsachen. Gefundene Ausrüstung (1) bleibt draußen, das Lager kommt später.",
+      "Heimgekehrt: +120 Sold aus dem Einsatz, +7 Sold aus 2 Wertsachen. Gefundene Ausrüstung (1) liegt jetzt im Lager.",
+    );
+    expect(
+      hinweisText({
+        art: "heimkehr",
+        einsatzSold: 10,
+        wertsachen: 0,
+        wertsachenAnzahl: 0,
+        ausruestung: 3,
+        verkauft: 2,
+        verkauftSold: 11,
+      }),
+    ).toBe(
+      "Heimgekehrt: +10 Sold aus dem Einsatz. Gefundene Ausrüstung (3) kam heim; das Lager war voll, 2 Funde wurden für 11 Sold verkauft.",
     );
     expect(
       hinweisText({
@@ -297,6 +351,8 @@ describe("hinweisText", () => {
         wertsachen: 0,
         wertsachenAnzahl: 0,
         ausruestung: 0,
+        verkauft: 0,
+        verkauftSold: 0,
       }),
     ).toBe("Heimgekehrt: +40 Sold aus dem Einsatz.");
   });
@@ -318,6 +374,41 @@ describe("createUnterstand", () => {
     }
     return k;
   };
+
+  it("Lager (HL-16): anlegen, instand und verkaufen rufen onLager einmal", () => {
+    const onLager = vi.fn();
+    b = createUnterstand(document.body, {
+      onInDenGraben: vi.fn(),
+      onEinstellungen: vi.fn(),
+      onKaufen: vi.fn(),
+      onUmruesten: vi.fn(),
+      onLager,
+    });
+    const f = fortschritt({
+      sold: 50,
+      lager: [
+        { art: "pistole", zustand: 0.5 },
+        { art: "grabendolch", zustand: 0.4 },
+      ],
+    });
+    b.zeigen(unterstandTexte(f, []));
+    const instand = [...document.querySelectorAll("button")].filter((x) =>
+      x.textContent?.startsWith("instand"),
+    );
+    expect(instand).toHaveLength(2);
+    instand[1]!.click();
+    instand[1]!.click();
+    expect(onLager).toHaveBeenCalledTimes(1);
+    expect(onLager).toHaveBeenCalledWith("instand", 1);
+    b.zeigen(unterstandTexte(f, []));
+    knopf("verkaufen +5").click();
+    expect(onLager).toHaveBeenLastCalledWith("verkaufen", 0);
+    b.zeigen(unterstandTexte(f, []));
+    [...document.querySelectorAll("button")]
+      .filter((x) => x.textContent === "anlegen")[0]!
+      .click();
+    expect(onLager).toHaveBeenLastCalledWith("anlegen", 0);
+  });
 
   it("Knöpfe rufen onInDenGraben/onEinstellungen genau einmal je Klick", () => {
     const onInDenGraben = vi.fn();

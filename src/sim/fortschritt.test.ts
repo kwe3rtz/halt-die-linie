@@ -351,8 +351,15 @@ describe("fortschritt — Spielstand v2 (HL-11)", () => {
       mitPlatz({ nebenwaffe: gekauft(pistoleP08.id) }, { pistole: 1 })
         ?.nebenwaffe,
     ).toEqual(gekauft(pistoleP08.id));
+    // HL-16: ein Fund bleibt nur in seinem eigenen Platz.
+    const dolchFund = {
+      art: "fund" as const,
+      fund: { art: "grabendolch" as const, zustand: 0.5 },
+    };
+    expect(mitPlatz({ nahkampf: dolchFund })?.nahkampf).toEqual(dolchFund);
     expect(
-      mitPlatz({ nahkampf: { art: "fund", lagerIndex: 0 } })?.nahkampf,
+      mitPlatz({ nahkampf: { art: "fund", fund: { art: "pistole" } } })
+        ?.nahkampf,
     ).toEqual(gekauft(grabenspaten.id));
     expect(mitPlatz({ nahkampf: gekauft(grabendolch.id) })?.nahkampf).toEqual(
       gekauft(grabenspaten.id),
@@ -361,7 +368,8 @@ describe("fortschritt — Spielstand v2 (HL-11)", () => {
     expect(mitPlatz({ kopf: "quatsch" })?.kopf).toBeNull();
     expect(mitPlatz({ langwaffe: null })?.langwaffe).toBeNull();
     expect(
-      mitPlatz({ langwaffe: { art: "fund", lagerIndex: 2 } })?.langwaffe,
+      mitPlatz({ langwaffe: { art: "fund", fund: { art: "pistole" } } })
+        ?.langwaffe,
     ).toBe(null);
     // Fehlende Plätze in v2: wie ungültig behandelt.
     expect(migriere(v2({ ausruestung: {} }))?.ausruestung).toEqual({
@@ -370,6 +378,39 @@ describe("fortschritt — Spielstand v2 (HL-11)", () => {
       nahkampf: gekauft(grabenspaten.id),
       kopf: null,
     });
+  });
+});
+
+describe("fortschritt — Lager (HL-16)", () => {
+  it("migriere behält gültige Lager-Einträge, höchstens 12, Zustand geklemmt", () => {
+    const lager = [
+      { art: "pistole", zustand: 0.5 },
+      { art: "wertsache", zustand: 0.5 },
+      { art: "stahlhelm", zustand: 7 },
+      "quatsch",
+      { art: "pistole" },
+      ...Array.from({ length: 12 }, () => ({
+        art: "grabendolch",
+        zustand: 0.4,
+      })),
+    ];
+    const f = migriere({ ...neuerFortschritt(), lager });
+    expect(f?.lager).toHaveLength(12);
+    expect(f?.lager[0]).toEqual({ art: "pistole", zustand: 0.5 });
+    expect(f?.lager[1]).toEqual({ art: "stahlhelm", zustand: 1 });
+  });
+
+  it("ruesteUm legt einen getragenen Fund ins Lager zurück", () => {
+    const f = mit({
+      upgrades: { pistole: 1 },
+      ausruestung: {
+        ...startAusruestung(),
+        nebenwaffe: { art: "fund", fund: { art: "pistole", zustand: 0.5 } },
+      },
+    });
+    const neu = ruesteUm(f, "nebenwaffe", pistoleP08.id);
+    expect(neu.ausruestung.nebenwaffe).toEqual(gekauft(pistoleP08.id));
+    expect(neu.lager).toEqual([{ art: "pistole", zustand: 0.5 }]);
   });
 });
 
@@ -434,7 +475,11 @@ describe("fortschritt — langwaffeDef", () => {
     expect(langwaffeDef(mitLang(gekauft(sturmMp18.id)))).toBe(sturmMp18);
     expect(langwaffeDef(mitLang(null))).toBeNull();
     expect(langwaffeDef(mitLang(gekauft("nix")))).toBeNull();
-    expect(langwaffeDef(mitLang({ art: "fund", lagerIndex: 0 }))).toBeNull();
+    expect(
+      langwaffeDef(
+        mitLang({ art: "fund", fund: { art: "pistole", zustand: 0.5 } }),
+      ),
+    ).toBeNull();
   });
 
   it("PLATZ_IDS kommt aus den Def-Listen je Platz", () => {
