@@ -47,9 +47,7 @@ export class GltfBau {
     typ: "SCALAR" | "VEC2" | "VEC3" | "VEC4" | "MAT4",
     opts: { target?: number; minMax?: boolean } = {},
   ): number {
-    const komponenten = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[
-      typ
-    ];
+    const komponenten = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[typ];
     const componentType =
       daten instanceof Float32Array
         ? FLOAT
@@ -177,7 +175,10 @@ export function pngAusRgba(
     const typDaten = new TextEncoder().encode(typ);
     out.set(typDaten, 4);
     out.set(daten, 8);
-    dv.setUint32(8 + daten.byteLength, crc32(out.subarray(4, 8 + daten.byteLength)));
+    dv.setUint32(
+      8 + daten.byteLength,
+      crc32(out.subarray(4, 8 + daten.byteLength)),
+    );
     return out;
   };
   const ihdr = new Uint8Array(13);

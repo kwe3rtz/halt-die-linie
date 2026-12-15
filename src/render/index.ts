@@ -26,7 +26,6 @@ import type {
 import { PITCH_LIMIT, zoneAt } from "../sim";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
-import { schlurfer, laeufer, brocken } from "../data/gegner";
 import { NACHT, nebelEndeFuer, type Rgb } from "./nachtlicht";
 import { LICHTSTIMMUNGEN } from "../data/sektor";
 import { erzeugeSpielerKamera, richteKamera } from "./kamera";
@@ -42,12 +41,17 @@ import {
   taumelWinkel,
   umfallRichtung,
   umfallTempo,
-  umfallWinkel,
   viewmodelMass,
   ziehenVersatz,
   zucken,
 } from "./effekte";
 import { erzeugeKopfSplitter, erzeugeSchussEffekt } from "./effekte-szene";
+import { animationFuer, ladeZombies, type ZombieInstanz } from "./zombies";
+import {
+  blickWinkel,
+  tempoFaktor,
+  ZOMBIE_SOLL_TEMPO,
+} from "./zombie-animation";
 import { ZIEHEN_S } from "../data/mann";
 import { grabendolch, grabenspaten, standardWaffe } from "../data/waffen";
 import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
@@ -57,24 +61,17 @@ const ENEMY_HIT_FLASH_MS = 90;
 const BILLBOARD_ALL = 7;
 
 const EYE_HEIGHT = 1.6;
-const ENEMY_RADIUS = 0.35;
 const ENEMY_HEIGHT = 1.8;
-
-// Gegner-Klassen (AP5-06): dieselbe Kapsel (Hitbox = Sichtbares), nur die
-// Tönung unterscheidet die Klasse — dezent, Greybox-Niveau. Basis in
-// gesichtslosem Feldgrau, die schnelle Klasse heller und sandfarben, die
-// schwere dunkler und kühler. Unbekannte Ids fallen auf Feldgrau zurück.
-// HL-02: alle drei heller als der Niemandsland-Boden (Werte in `nachtlicht.ts`).
 const farbe3 = (c: Rgb): Color3 => new Color3(c[0], c[1], c[2]);
-const ENEMY_FELDGRAU = farbe3(NACHT.gegnerFeldgrau);
-const ENEMY_KLASSEN_FARBE: ReadonlyMap<string, Color3> = new Map([
-  [schlurfer.id, ENEMY_FELDGRAU],
-  [laeufer.id, farbe3(NACHT.gegnerLaeufer)],
-  [brocken.id, farbe3(NACHT.gegnerBrocken)],
-]);
-// Im Angriff halb zur alten Rotbraun-Tönung hin gemischt: der Zustand bleibt
-// lesbar, die Klasse auch.
-const ENEMY_ANGRIFF_TON = new Color3(0.5, 0.32, 0.28);
+
+// HL-07: Die Toten sind Modelle (`./zombies`); im Angriff glühen sie leicht
+// rötlich, beim Treffer kurz hell. Grundleuchten: `ZombieInstanz.leuchten`.
+const ENEMY_ANGRIFF_GLUEHEN = new Color3(0.42, 0.16, 0.12);
+const ENEMY_TREFFER_GLUEHEN = new Color3(0.9, 0.9, 0.9);
+/** Wie schnell sich ein Toter zur neuen Laufrichtung dreht (Anteil je 100 ms). */
+const DREH_ANTEIL_100MS = 0.35;
+/** Glättung des gemessenen Tempos (Anteil je 100 ms). */
+const TEMPO_ANTEIL_100MS = 0.3;
 
 // Gegner-HP-Balken: Maße in Weltmetern, Höhe über dem Kopf.
 const BAR_W = 0.9;
@@ -321,16 +318,17 @@ export function createRenderer(
   // weggeräumt (nicht pro Frame neu gebaut).
   interface EnemyVisual {
     /**
-     * Kipp-Drehpunkt (HL-03): sitzt eine Kapsel-Rundung über dem Fußpunkt —
-     * so liegt die umgekippte Kapsel auf dem Boden statt halb darin. Trägt
-     * auch den Zuck-Versatz.
+     * Fußpunkt des Modells: trägt Blickrichtung, Taumeln und Zuck-Versatz.
      */
     kipp: TransformNode;
-    body: Mesh;
-    bodyMat: StandardMaterial;
-    /** Klassen-Tönung im Anmarsch bzw. im Angriff (AP5-06). */
-    farbe: Color3;
-    farbeAngriff: Color3;
+    /** Animiertes Modell (HL-07). */
+    modell: ZombieInstanz;
+    /** Fußpunkt im letzten Frame (Laufrichtung und Tempo). */
+    letztePos: Vec3 | null;
+    /** Geglättetes Tempo in m/s. */
+    tempo: number;
+    /** Blickrichtung (Drehung um y). */
+    blick: number;
     barBg: Mesh;
     barFill: Mesh;
     barFillMat: StandardMaterial;
@@ -363,22 +361,33 @@ export function createRenderer(
   enemyBarBgMat.disableLighting = true;
   enemyBarBgMat.emissiveColor = new Color3(0.05, 0.05, 0.05);
 
-  const makeEnemyVisual = (defId: string): EnemyVisual => {
-    const farbe = ENEMY_KLASSEN_FARBE.get(defId) ?? ENEMY_FELDGRAU;
-    const farbeAngriff = Color3.Lerp(farbe, ENEMY_ANGRIFF_TON, 0.5);
-    const bodyMat = new StandardMaterial("enemy", scene);
-    bodyMat.specularColor = new Color3(0, 0, 0);
-    bodyMat.diffuseColor = farbe.clone();
-    const body = MeshBuilder.CreateCapsule(
-      "enemy",
-      { radius: ENEMY_RADIUS, height: ENEMY_HEIGHT },
-      scene,
-    );
-    body.material = bodyMat;
-    body.isPickable = false;
+  // HL-07: Modelle laden im Hintergrund; bis dahin erscheinen keine Toten.
+  const ladeanzeige = document.createElement("div");
+  ladeanzeige.className = "ladeanzeige";
+  ladeanzeige.style.cssText =
+    "position:fixed;left:50%;bottom:12%;transform:translateX(-50%);" +
+    "color:#d8cfb8;font:14px sans-serif;background:rgba(0,0,0,.55);" +
+    "padding:6px 12px;border-radius:4px;pointer-events:none;z-index:5";
+  document.body.appendChild(ladeanzeige);
+  const zombies = ladeZombies(
+    scene,
+    // Relativ zur Seite: passt für `main` und jede PR-Vorschau (`pr-<n>/`).
+    "",
+    (geladen, gesamt) => {
+      if (geladen < 0) {
+        ladeanzeige.textContent = "Die Toten ließen sich nicht laden.";
+        return;
+      }
+      ladeanzeige.textContent = `Die Toten erheben sich … ${geladen}/${gesamt}`;
+      ladeanzeige.style.display = geladen >= gesamt ? "none" : "block";
+    },
+  );
+
+  const makeEnemyVisual = (defId: string): EnemyVisual | null => {
+    const modell = zombies.erzeuge(defId);
+    if (!modell) return null;
     const kipp = new TransformNode("enemyKipp", scene);
-    body.parent = kipp;
-    body.position.set(0, ENEMY_HEIGHT / 2 - ENEMY_RADIUS, 0);
+    modell.wurzel.parent = kipp;
 
     // Nur der Hintergrund ist ein Billboard. Die Füllung hängt als Kind daran
     // und erbt dessen Ausrichtung — so laufen sie aus keinem Winkel auseinander.
@@ -407,10 +416,10 @@ export function createRenderer(
 
     return {
       kipp,
-      body,
-      bodyMat,
-      farbe,
-      farbeAngriff,
+      modell,
+      letztePos: null,
+      tempo: 0,
+      blick: 0,
       barBg,
       barFill,
       barFillMat,
@@ -426,9 +435,8 @@ export function createRenderer(
   };
 
   const disposeEnemyVisual = (v: EnemyVisual): void => {
-    v.body.dispose();
+    v.modell.dispose();
     v.kipp.dispose();
-    v.bodyMat.dispose();
     v.barFill.dispose();
     v.barFillMat.dispose();
     v.barBg.dispose(true); // Kind (barFill) ist schon weg -> nicht rekursiv
@@ -445,7 +453,9 @@ export function createRenderer(
       alive.add(e.id);
       let v = enemyVisuals.get(e.id);
       if (!v) {
-        v = makeEnemyVisual(e.defId);
+        const neu = makeEnemyVisual(e.defId);
+        if (!neu) continue; // Modelle laden noch
+        v = neu;
         enemyVisuals.set(e.id, v);
       }
 
@@ -461,12 +471,41 @@ export function createRenderer(
       const zuck = zucken(now - v.zuckSeit);
       v.kipp.position.set(
         e.pos.x + richtung.x * zuck,
-        e.pos.y + ENEMY_RADIUS,
+        e.pos.y,
         e.pos.z + richtung.z * zuck,
       );
-      // Euler-Reihenfolge Y-X-Z: Gieren dreht lokal +z in die Kipprichtung,
-      // positives Nicken kippt lokal +y dorthin (Kippachse quer zum Schuss).
+      // HL-07: Blick in Laufrichtung (im Angriff zum Spieler), Tempo gemessen
+      // und geglättet — es stellt die Schrittfrequenz der Lauf-Animation.
+      const dtS = frameDtMs / 1000;
+      if (v.letztePos && dtS > 0 && !tot) {
+        const dx = e.pos.x - v.letztePos.x;
+        const dz = e.pos.z - v.letztePos.z;
+        const weg = Math.hypot(dx, dz);
+        const anteilT = Math.min(1, (TEMPO_ANTEIL_100MS * frameDtMs) / 100);
+        v.tempo += (weg / dtS - v.tempo) * anteilT;
+        const ziel =
+          e.zustand === "angriff"
+            ? blickWinkel({
+                x: camera.position.x - e.pos.x,
+                z: camera.position.z - e.pos.z,
+              })
+            : weg > 0.002
+              ? blickWinkel({ x: dx, z: dz })
+              : v.blick;
+        const diff = Math.atan2(
+          Math.sin(ziel - v.blick),
+          Math.cos(ziel - v.blick),
+        );
+        v.blick += diff * Math.min(1, (DREH_ANTEIL_100MS * frameDtMs) / 100);
+      }
+      v.letztePos = { x: e.pos.x, y: e.pos.y, z: e.pos.z };
+      // Die Sterbe-Animation fällt rücklings (−z des Modells): so drehen,
+      // dass der Rücken in die gewürfelte Fallrichtung zeigt.
       const kippNach = v.fall?.richtung ?? richtung;
+      const blick =
+        tot && v.fall
+          ? blickWinkel({ x: -kippNach.x, z: -kippNach.z })
+          : v.blick;
       // HL-04: Betäubte Gegner taumeln (seitliches Schwanken um die
       // Blickachse), solange die Sim `betaeubt` meldet. Phase je Gegner ab
       // Betäubungsbeginn, Stärke weich überblendet (kein Sprung).
@@ -480,11 +519,19 @@ export function createRenderer(
         frameDtMs,
       );
       v.kipp.rotation.set(
-        v.totSeit === null || v.fall === null
-          ? 0
-          : umfallWinkel((now - v.totSeit) * v.fall.tempo),
-        Math.atan2(kippNach.x, kippNach.z),
+        0,
+        blick,
         v.taumelStaerke * taumelWinkel(now - v.taumelSeit),
+      );
+      const anim = animationFuer(e);
+      const soll = ZOMBIE_SOLL_TEMPO[anim];
+      v.modell.spiele(
+        anim,
+        anim === "sterben"
+          ? (v.fall?.tempo ?? 1)
+          : soll
+            ? tempoFaktor(v.tempo, soll)
+            : 1,
       );
 
       v.barBg.setEnabled(!tot);
@@ -506,14 +553,13 @@ export function createRenderer(
           v.flashUntil = now + ENEMY_HIT_FLASH_MS;
         }
       }
+      const glueht = v.modell.material.emissiveColor;
       if (now < v.flashUntil) {
-        v.bodyMat.emissiveColor.set(0.9, 0.9, 0.9);
+        glueht.copyFrom(ENEMY_TREFFER_GLUEHEN);
       } else if (!tot && e.zustand === "angriff") {
-        v.bodyMat.emissiveColor.set(0.35, 0.12, 0.1);
-        v.bodyMat.diffuseColor.copyFrom(v.farbeAngriff);
+        glueht.copyFrom(ENEMY_ANGRIFF_GLUEHEN);
       } else {
-        v.bodyMat.emissiveColor.set(0, 0, 0);
-        v.bodyMat.diffuseColor.copyFrom(v.farbe); // Klassen-Tönung
+        glueht.copyFrom(v.modell.leuchten);
       }
     }
 
@@ -1160,6 +1206,7 @@ export function createRenderer(
       if (e.art === "treffer") {
         if (v) {
           v.zuckSeit = now;
+          v.modell.zucke();
         }
         if (e.kopf) {
           kopfSplitter.ausloesen(e.pos, richtung, now);
@@ -1244,6 +1291,8 @@ export function createRenderer(
     dispose: () => {
       window.removeEventListener("resize", resize);
       engine.stopRenderLoop();
+      zombies.dispose();
+      ladeanzeige.remove();
       schussEffekt.dispose();
       kopfSplitter.dispose();
       viewmodel.material?.dispose();

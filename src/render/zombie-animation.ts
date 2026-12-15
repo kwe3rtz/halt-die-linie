@@ -40,7 +40,9 @@ export const ZOMBIE_SCHLEIFE: Readonly<Record<ZombieAnimation, boolean>> = {
  * Tempo, zu dem die Schrittlänge bei Abspieltempo 1 passt (m/s): Gehen für
  * den Schlurfer (2,6), Rennen für den Läufer (2,6 × 1,5).
  */
-export const ZOMBIE_SOLL_TEMPO: Readonly<Partial<Record<ZombieAnimation, number>>> = {
+export const ZOMBIE_SOLL_TEMPO: Readonly<
+  Partial<Record<ZombieAnimation, number>>
+> = {
   gehen: 2.6,
   rennen: 3.9,
 };

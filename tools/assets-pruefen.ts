@@ -18,7 +18,8 @@ export function maengel(
     out.push(`${datei}: ${b.dreiecke} Dreiecke (> ${MAX_DREIECKE})`);
   if (b.texturen !== 1) out.push(`${datei}: ${b.texturen} Texturen (soll 1)`);
   for (const a of ZOMBIE_ANIMATIONEN) {
-    if (!b.animationen.includes(a)) out.push(`${datei}: Animation „${a}“ fehlt`);
+    if (!b.animationen.includes(a))
+      out.push(`${datei}: Animation „${a}“ fehlt`);
   }
   const name = datei.split("/").pop() ?? datei;
   if (!credits.includes(name)) out.push(`${datei}: fehlt in CREDITS.md`);
@@ -29,7 +30,11 @@ export function pruefeOrdner(ordner: string, credits: string): string[] {
   return readdirSync(ordner)
     .filter((f) => f.endsWith(".glb"))
     .flatMap((f) =>
-      maengel(`${ordner}/${f}`, new Uint8Array(readFileSync(`${ordner}/${f}`)), credits),
+      maengel(
+        `${ordner}/${f}`,
+        new Uint8Array(readFileSync(`${ordner}/${f}`)),
+        credits,
+      ),
     );
 }
 
@@ -39,6 +44,8 @@ if (process.argv[1]?.endsWith("assets-pruefen.ts")) {
     readFileSync("CREDITS.md", "utf8"),
   );
   for (const f of fehler) console.error(f);
-  console.log(fehler.length ? `${fehler.length} Mängel` : "Alle Modelle in Ordnung.");
+  console.log(
+    fehler.length ? `${fehler.length} Mängel` : "Alle Modelle in Ordnung.",
+  );
   process.exit(fehler.length ? 1 : 0);
 }

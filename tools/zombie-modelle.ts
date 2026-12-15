@@ -240,7 +240,12 @@ class Netz {
   }
 }
 
-function baueTeil(netz: Netz, t: Teil, welt: Record<Gelenk, V3>, zufall: () => number): void {
+function baueTeil(
+  netz: Netz,
+  t: Teil,
+  welt: Record<Gelenk, V3>,
+  zufall: () => number,
+): void {
   const g = GELENKE.indexOf(t.gelenk);
   const o = welt[t.gelenk];
   const vs = t.versatz ?? [0, 0, 0];
@@ -313,7 +318,11 @@ function teileFuer(art: ZombieArt, b: Bau): Teil[] {
   const d = b.dicke;
   const us = unterschenkelLaenge(b);
   const uniform: Farbe =
-    art === "laeufer" ? "hemd" : art === "brocken" ? "feldgrauDunkel" : "feldgrau";
+    art === "laeufer"
+      ? "hemd"
+      : art === "brocken"
+        ? "feldgrauDunkel"
+        : "feldgrau";
   const hose: Farbe = art === "laeufer" ? "hose" : uniform;
   const teile: Teil[] = [];
 
@@ -335,10 +344,20 @@ function teileFuer(art: ZombieArt, b: Bau): Teil[] {
     blut: art === "laeufer" ? 0.12 : 0.07,
     deckel: "oben",
     ringe: [
-      { y: -0.14, rx: 0.16 * d, rz: 0.11 * d, farbe: art === "laeufer" ? "hose" : "leder" },
+      {
+        y: -0.14,
+        rx: 0.16 * d,
+        rz: 0.11 * d,
+        farbe: art === "laeufer" ? "hose" : "leder",
+      },
       { y: -0.06, rx: 0.165 * d, rz: 0.115 * d, farbe: brust },
       { y: b.rumpf * 0.45, rx: 0.18 * d, rz: 0.12 * d, cz: 0.01, farbe: brust },
-      { y: b.rumpf - 0.06, rx: (b.schulter + 0.03) * (art === "brocken" ? 1.05 : 1), rz: 0.12 * d, farbe: brust },
+      {
+        y: b.rumpf - 0.06,
+        rx: (b.schulter + 0.03) * (art === "brocken" ? 1.05 : 1),
+        rz: 0.12 * d,
+        farbe: brust,
+      },
       { y: b.rumpf + 0.03, rx: 0.08 * d, rz: 0.07 * d, farbe: uniform },
     ],
   });
@@ -354,7 +373,13 @@ function teileFuer(art: ZombieArt, b: Bau): Teil[] {
             { y: 0.02, rx: 0.165 * d, rz: 0.115 * d, farbe: "hose" },
           ]
         : [
-            { y: -0.3, rx: 0.21 * d, rz: 0.16 * d, farbe: uniform, zacken: 0.06 },
+            {
+              y: -0.3,
+              rx: 0.21 * d,
+              rz: 0.16 * d,
+              farbe: uniform,
+              zacken: 0.06,
+            },
             { y: -0.12, rx: 0.19 * d, rz: 0.14 * d, farbe: uniform },
             { y: 0.02, rx: 0.17 * d, rz: 0.12 * d, farbe: uniform },
           ],
@@ -388,11 +413,34 @@ function teileFuer(art: ZombieArt, b: Bau): Teil[] {
     deckel: "beide",
     ringe: [
       { y: -0.08, rx: 0.05, rz: 0.05, farbe: "hautDunkel" },
-      { y: 0.0, rx: 0.075, rz: 0.08, cz: 0.01, farbe: gesicht(kopfHaut, "mund") },
+      {
+        y: 0.0,
+        rx: 0.075,
+        rz: 0.08,
+        cz: 0.01,
+        farbe: gesicht(kopfHaut, "mund"),
+      },
       { y: 0.07, rx: 0.09, rz: 0.1, cz: 0.02, farbe: kopfHaut },
-      { y: 0.13, rx: 0.1, rz: 0.11, cz: 0.015, farbe: gesicht(kopfHaut, "mund") },
-      { y: 0.17, rx: 0.1, rz: 0.105, cz: 0.01, farbe: art === "laeufer" ? "haar" : kopfHaut },
-      { y: 0.25, rx: 0.06, rz: 0.07, farbe: art === "laeufer" ? "haar" : kopfHaut },
+      {
+        y: 0.13,
+        rx: 0.1,
+        rz: 0.11,
+        cz: 0.015,
+        farbe: gesicht(kopfHaut, "mund"),
+      },
+      {
+        y: 0.17,
+        rx: 0.1,
+        rz: 0.105,
+        cz: 0.01,
+        farbe: art === "laeufer" ? "haar" : kopfHaut,
+      },
+      {
+        y: 0.25,
+        rx: 0.06,
+        rz: 0.07,
+        farbe: art === "laeufer" ? "haar" : kopfHaut,
+      },
     ],
   });
   if (art === "schlurfer") {
@@ -472,8 +520,18 @@ function teileFuer(art: ZombieArt, b: Bau): Teil[] {
       deckel: "oben",
       ringe: [
         { y: -b.oberarm - 0.02, rx: 0.05 * d, rz: 0.05 * d, farbe: aermel },
-        { y: -b.oberarm * 0.5, rx: 0.058 * d, rz: 0.06 * d, farbe: art === "laeufer" ? "hemd" : aermel },
-        { y: 0.02, rx: 0.065 * d, rz: 0.07 * d, farbe: art === "laeufer" ? "hemd" : aermel },
+        {
+          y: -b.oberarm * 0.5,
+          rx: 0.058 * d,
+          rz: 0.06 * d,
+          farbe: art === "laeufer" ? "hemd" : aermel,
+        },
+        {
+          y: 0.02,
+          rx: 0.065 * d,
+          rz: 0.07 * d,
+          farbe: art === "laeufer" ? "hemd" : aermel,
+        },
         { y: 0.06, rx: 0.04 * d, rz: 0.045 * d, farbe: aermel },
       ],
     });
@@ -484,9 +542,26 @@ function teileFuer(art: ZombieArt, b: Bau): Teil[] {
       blut: 0.15,
       deckel: "beide",
       ringe: [
-        { y: -b.unterarm - 0.13 * h, rx: 0.02 * h, rz: 0.03 * h, cz: 0.01, farbe: "hautDunkel" },
-        { y: -b.unterarm - 0.06 * h, rx: 0.035 * h, rz: 0.05 * h, cz: 0.01, farbe: "haut" },
-        { y: -b.unterarm, rx: 0.035 * d, rz: 0.04 * d, farbe: art === "laeufer" ? "haut" : "haut" },
+        {
+          y: -b.unterarm - 0.13 * h,
+          rx: 0.02 * h,
+          rz: 0.03 * h,
+          cz: 0.01,
+          farbe: "hautDunkel",
+        },
+        {
+          y: -b.unterarm - 0.06 * h,
+          rx: 0.035 * h,
+          rz: 0.05 * h,
+          cz: 0.01,
+          farbe: "haut",
+        },
+        {
+          y: -b.unterarm,
+          rx: 0.035 * d,
+          rz: 0.04 * d,
+          farbe: art === "laeufer" ? "haut" : "haut",
+        },
         { y: -b.unterarm * 0.7, rx: 0.045 * d, rz: 0.05 * d, farbe: aermel },
         { y: 0.03, rx: 0.052 * d, rz: 0.055 * d, farbe: aermel },
       ],
@@ -512,7 +587,12 @@ function teileFuer(art: ZombieArt, b: Bau): Teil[] {
       ringe: [
         { y: -us, rx: 0.06 * d, rz: 0.07 * d, farbe: "stiefel" },
         { y: -us + 0.08, rx: 0.055 * d, rz: 0.06 * d, farbe: "stiefel" },
-        { y: -us * 0.55, rx: 0.06 * d, rz: 0.065 * d, farbe: art === "laeufer" ? "hose" : "stiefel" },
+        {
+          y: -us * 0.55,
+          rx: 0.06 * d,
+          rz: 0.065 * d,
+          farbe: art === "laeufer" ? "hose" : "stiefel",
+        },
         { y: 0.02, rx: 0.07 * d, rz: 0.075 * d, farbe: hose },
       ],
     });
@@ -544,7 +624,10 @@ const sin = (rad: number): number => Math.sin(rad);
 const TAU = Math.PI * 2;
 
 /** Stückweise linear durch (Zeit, Wert)-Paare, Zeit 0..1. */
-function kurve(t: number, punkte: readonly (readonly [number, number])[]): number {
+function kurve(
+  t: number,
+  punkte: readonly (readonly [number, number])[],
+): number {
   for (let i = 0; i + 1 < punkte.length; i++) {
     const [t0, w0] = punkte[i] as readonly [number, number];
     const [t1, w1] = punkte[i + 1] as readonly [number, number];
@@ -603,11 +686,31 @@ function pose(anim: ZombieAnimation, art: ZombieArt, b: Bau, t: number): Pose {
       };
     case "schlagen": {
       // Ausholen, zuschlagen, zurück — einmal je 1,1 s (Schlagtakt der Sim).
-      const arm = kurve(t, [[0, -55], [0.35, -150], [0.55, -25], [1, -55]]);
-      const ell = kurve(t, [[0, -35], [0.35, -70], [0.55, -5], [1, -35]]);
-      const vor = kurve(t, [[0, h], [0.35, h - 12], [0.55, h + 22], [1, h]]);
+      const arm = kurve(t, [
+        [0, -55],
+        [0.35, -150],
+        [0.55, -25],
+        [1, -55],
+      ]);
+      const ell = kurve(t, [
+        [0, -35],
+        [0.35, -70],
+        [0.55, -5],
+        [1, -35],
+      ]);
+      const vor = kurve(t, [
+        [0, h],
+        [0.35, h - 12],
+        [0.55, h + 22],
+        [1, h],
+      ]);
       const versatz = schwer ? 0 : 0.12;
-      const arm2 = kurve((t + versatz) % 1, [[0, -55], [0.35, -150], [0.55, -25], [1, -55]]);
+      const arm2 = kurve((t + versatz) % 1, [
+        [0, -55],
+        [0.35, -150],
+        [0.55, -25],
+        [1, -55],
+      ]);
       return {
         rot: {
           huefte: [0, 0, 0],
@@ -642,7 +745,11 @@ function pose(anim: ZombieAnimation, art: ZombieArt, b: Bau, t: number): Pose {
         },
       };
     case "zucken": {
-      const ruck = kurve(t, [[0, 0], [0.25, 1], [1, 0]]);
+      const ruck = kurve(t, [
+        [0, 0],
+        [0.25, 1],
+        [1, 0],
+      ]);
       return {
         huefte: [0, 0, -0.05 * ruck],
         rot: {
@@ -662,10 +769,28 @@ function pose(anim: ZombieAnimation, art: ZombieArt, b: Bau, t: number): Pose {
     }
     case "sterben": {
       // Rücklings um: Hüfte kippt nach hinten und sinkt, Glieder fallen schlaff.
-      const kipp = kurve(t, [[0, 0], [0.2, -12], [0.7, -82], [1, -88]]);
-      const sinkt = kurve(t, [[0, 0], [0.2, -0.12], [0.7, -0.78], [1, -0.82]]);
-      const rueck = kurve(t, [[0, 0], [0.7, -0.45], [1, -0.5]]);
-      const schlaff = kurve(t, [[0, 0], [0.6, 0.6], [1, 1]]);
+      const kipp = kurve(t, [
+        [0, 0],
+        [0.2, -12],
+        [0.7, -82],
+        [1, -88],
+      ]);
+      const sinkt = kurve(t, [
+        [0, 0],
+        [0.2, -0.12],
+        [0.7, -0.78],
+        [1, -0.82],
+      ]);
+      const rueck = kurve(t, [
+        [0, 0],
+        [0.7, -0.45],
+        [1, -0.5],
+      ]);
+      const schlaff = kurve(t, [
+        [0, 0],
+        [0.6, 0.6],
+        [1, 1],
+      ]);
       return {
         huefte: [0, sinkt * (b.hueftHoehe / 0.95), rueck],
         rot: {
@@ -673,9 +798,25 @@ function pose(anim: ZombieAnimation, art: ZombieArt, b: Bau, t: number): Pose {
           rumpf: [h * (1 - schlaff) - 6 * schlaff, 0, 0],
           kopf: [25 * schlaff, 18 * schlaff, 0],
           oberschenkelL: [-25 * schlaff - 10, 0, 10 * schlaff],
-          unterschenkelL: [kurve(t, [[0, 0], [0.3, 45], [1, 15]]), 0, 0],
+          unterschenkelL: [
+            kurve(t, [
+              [0, 0],
+              [0.3, 45],
+              [1, 15],
+            ]),
+            0,
+            0,
+          ],
           oberschenkelR: [-5 * schlaff, 0, -14 * schlaff],
-          unterschenkelR: [kurve(t, [[0, 0], [0.3, 30], [1, 8]]), 0, 0],
+          unterschenkelR: [
+            kurve(t, [
+              [0, 0],
+              [0.3, 30],
+              [1, 8],
+            ]),
+            0,
+            0,
+          ],
           oberarmL: [-60 * schlaff, 0, 50 * schlaff],
           unterarmL: [-30 * schlaff, 0, 0],
           oberarmR: [-20 * schlaff, 0, -65 * schlaff],
@@ -685,7 +826,6 @@ function pose(anim: ZombieAnimation, art: ZombieArt, b: Bau, t: number): Pose {
     }
   }
 }
-
 
 function quatAusEuler([x, y, z]: Euler): [number, number, number, number] {
   const r = Math.PI / 180;
@@ -702,7 +842,11 @@ function quatAusEuler([x, y, z]: Euler): [number, number, number, number] {
 }
 
 // ── Zusammenbau ──────────────────────────────────────────────────────────────
-const SEED: Record<ZombieArt, number> = { schlurfer: 7, laeufer: 23, brocken: 71 };
+const SEED: Record<ZombieArt, number> = {
+  schlurfer: 7,
+  laeufer: 23,
+  brocken: 71,
+};
 const SCHRITTE = 24;
 
 export function baueZombie(art: ZombieArt, png: Uint8Array): Uint8Array {
@@ -716,8 +860,13 @@ export function baueZombie(art: ZombieArt, png: Uint8Array): Uint8Array {
   const bau = new GltfBau();
   const j = bau.json;
   const ecken = netz.pos.length / 3;
-  const pos = bau.accessor(new Float32Array(netz.pos), "VEC3", { target: 34962, minMax: true });
-  const nor = bau.accessor(new Float32Array(netz.nor), "VEC3", { target: 34962 });
+  const pos = bau.accessor(new Float32Array(netz.pos), "VEC3", {
+    target: 34962,
+    minMax: true,
+  });
+  const nor = bau.accessor(new Float32Array(netz.nor), "VEC3", {
+    target: 34962,
+  });
   const uv = bau.accessor(new Float32Array(netz.uv), "VEC2", { target: 34962 });
   const joints = new Uint8Array(ecken * 4);
   const weights = new Float32Array(ecken * 4);
@@ -750,7 +899,13 @@ export function baueZombie(art: ZombieArt, png: Uint8Array): Uint8Array {
       name: art,
       primitives: [
         {
-          attributes: { POSITION: pos, NORMAL: nor, TEXCOORD_0: uv, JOINTS_0: jo, WEIGHTS_0: we },
+          attributes: {
+            POSITION: pos,
+            NORMAL: nor,
+            TEXCOORD_0: uv,
+            JOINTS_0: jo,
+            WEIGHTS_0: we,
+          },
           indices: ind,
           material: 0,
         },
@@ -774,7 +929,24 @@ export function baueZombie(art: ZombieArt, png: Uint8Array): Uint8Array {
   ];
   const ibm = new Float32Array(GELENKE.length * 16);
   GELENKE.forEach((g, i) => {
-    const m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -welt[g][0], -welt[g][1], -welt[g][2], 1];
+    const m = [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      -welt[g][0],
+      -welt[g][1],
+      -welt[g][2],
+      1,
+    ];
     ibm.set(m, i * 16);
   });
   j.skins = [
@@ -799,9 +971,18 @@ export function baueZombie(art: ZombieArt, png: Uint8Array): Uint8Array {
     const channels: unknown[] = [];
     for (const g of GELENKE) {
       const q = new Float32Array(n * 4);
-      posen.forEach((ps, i) => q.set(quatAusEuler(ps.rot[g] ?? [0, 0, 0]), i * 4));
-      samplers.push({ input: ein, output: bau.accessor(q, "VEC4"), interpolation: "LINEAR" });
-      channels.push({ sampler: samplers.length - 1, target: { node: knoten(g), path: "rotation" } });
+      posen.forEach((ps, i) =>
+        q.set(quatAusEuler(ps.rot[g] ?? [0, 0, 0]), i * 4),
+      );
+      samplers.push({
+        input: ein,
+        output: bau.accessor(q, "VEC4"),
+        interpolation: "LINEAR",
+      });
+      channels.push({
+        sampler: samplers.length - 1,
+        target: { node: knoten(g), path: "rotation" },
+      });
     }
     const tr = new Float32Array(n * 3);
     const ruhe = versatz.huefte;
@@ -809,8 +990,15 @@ export function baueZombie(art: ZombieArt, png: Uint8Array): Uint8Array {
       const v = ps.huefte ?? [0, 0, 0];
       tr.set([ruhe[0] + v[0], ruhe[1] + v[1], ruhe[2] + v[2]], i * 3);
     });
-    samplers.push({ input: ein, output: bau.accessor(tr, "VEC3"), interpolation: "LINEAR" });
-    channels.push({ sampler: samplers.length - 1, target: { node: knoten("huefte"), path: "translation" } });
+    samplers.push({
+      input: ein,
+      output: bau.accessor(tr, "VEC3"),
+      interpolation: "LINEAR",
+    });
+    channels.push({
+      sampler: samplers.length - 1,
+      target: { node: knoten("huefte"), path: "translation" },
+    });
     return { name: anim, samplers, channels };
   });
 
@@ -819,6 +1007,10 @@ export function baueZombie(art: ZombieArt, png: Uint8Array): Uint8Array {
   return bau.glb();
 }
 
-export function farbTafelPixel(): { breite: number; hoehe: number; rgba: Uint8Array } {
+export function farbTafelPixel(): {
+  breite: number;
+  hoehe: number;
+  rgba: Uint8Array;
+} {
   return { breite: TAFEL, hoehe: TAFEL, rgba: farbTafel() };
 }
