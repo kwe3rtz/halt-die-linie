@@ -44,7 +44,7 @@ Regeln: 15. Dezember 2026 (Umstellung auf sparsames Arbeiten).
 | `idee` | Vorschlag, Maximilian entscheidet | Jeder (Formular „Idee“) |
 | `teilen` | Paket auf mehrere Personen aufteilen | Maximilian, ausgeführt vom Verwalter |
 | `ablauf` | Fall, den diese Regeln nicht abdecken | Claude |
-| `chatgpt` | Aufgabe für ChatGPT, Ergebnis kommt als Kommentar | Claude |
+| `chatgpt` | Aufgabe für ChatGPT, Ergebnis kommt nach `eingang/` | Claude |
 
 ## Spielregeln für Aufgaben
 
@@ -115,18 +115,23 @@ und Texte. Code, 3D-Modelle und alles im Repo bleiben bei Claude.
    Öffnen des PRs stößt die ChatGPT-Aufgabe „HL – Aufträge“ an. Im Paket-Issue
    einen Verweis „Vorlage kommt aus #…“. Das Paket wartet nicht: Claude baut
    mit Platzhaltern weiter, außer die Vorlage ist zwingend.
-2. **Bearbeiten (ChatGPT, Maximilian):** Die ChatGPT-Aufgabe reagiert auf den
-   PR, erzeugt das Ergebnis und schickt Maximilian eine Benachrichtigung.
-   Klappt das nicht, schreibt Maximilian im ChatGPT-Projekt „nächste Aufgabe“. Maximilian lädt es im Issue als Kommentar hoch und schreibt
-   „fertig“. Das ist der einzige Handgriff, weil ChatGPT nicht ins Repo
-   schreiben kann.
-3. **Abholen (Claude):** Beim nächsten passenden Lauf lädt Claude die Dateien
-   aus dem Kommentar, verkleinert sie (Texturen höchstens 1024 px, WebP oder
-   PNG), legt sie unter `public/assets/` ab, trägt sie in `CREDITS.md` ein
+2. **Bearbeiten (Maximilian + ChatGPT):** Maximilian schreibt im
+   ChatGPT-Projekt „nächste Aufgabe“ (oder die ChatGPT-Aufgabe „HL – Aufträge“
+   springt auf den PR an). ChatGPT liest `docs/chatgpt/AUFGABEN.md` und erzeugt
+   das Ergebnis.
+3. **Abgeben (Maximilian):** Bilder in den Ordner `eingang/` hochladen (GitHub:
+   Add file → Upload files, Dateiname beginnt mit der Issue-Nummer, direkt auf
+   `main`) und im Issue „fertig“ schreiben. **Nicht als Kommentar-Anhang:**
+   Anhänge in Kommentaren kann Claude aus der Cloud nicht herunterladen.
+   `eingang/` ist die einzige Stelle, an der Menschen direkt auf `main`
+   schreiben.
+4. **Abholen (Claude):** Beim nächsten passenden Lauf nimmt Claude die Dateien
+   aus `eingang/`, verkleinert sie (Texturen höchstens 1024 px, WebP oder PNG),
+   legt sie unter `public/assets/` ab (Konzeptbilder nach `docs/konzept/`,
+   nicht ins Spiel), löscht sie aus `eingang/`, trägt sie in `CREDITS.md` ein
    („erzeugt mit ChatGPT für das Projekt“), verschiebt den Eintrag in
-   `AUFGABEN.md` nach „Erledigt“ und schließt das Issue. Konzeptbilder kommen
-   nach `docs/konzept/`, nicht ins Spiel.
-4. **Nicht passend:** Taugt ein Ergebnis nicht, kommentiert Claude kurz, was
+   `AUFGABEN.md` nach „Erledigt“ und schließt das Issue.
+5. **Nicht passend:** Taugt ein Ergebnis nicht, kommentiert Claude kurz, was
    fehlt, und passt den Prompt in `AUFGABEN.md` an.
 
 ## Läufe
