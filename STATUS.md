@@ -57,6 +57,8 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-26 | Durchschlag und Trefferzonen, Tankgewehr (Wunsch 14.12.) | auf `main` (#63) |
 | HL-27 | Neue Arten von Toten, Panzerung (Wunsch 14.12.) | geteilt: HL-27a (#61, auf `main` #64), HL-27b (#62) |
 | HL-28 | Magazine fallen lassen und aufheben (Wunsch 14.12.) | offen (#58) |
+| HL-29 | Hauptmenü und Einstellungen (Wunsch 15.12.) | offen (#65) |
+| HL-30 | Projekt-Übersicht (Wunsch 15.12., Werkzeug) | offen (#66) |
 | HL-19 | Abnahme Version 1 | offen |
 | #38 | Einstellungen-Menü (Wunsch 10.12.) | auf `main` (#40) |
 
@@ -64,6 +66,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-15 | Chat: Wunsch Hauptmenü und Einstellungen als [M] in design.md §14 und HL-29 (#65, `bereit`); HL-30 Projekt-Übersicht (#66) angelegt, wartet auf `bereit` |
 | 2026-12-15 | Chat: Freigabe → #63 (HL-26) gemergt; HL-27b für S4MW frei |
 | 2026-12-15 | Chat: Tankgewehr in #63 nachgebessert (sofort schussbereit nach dem Nachladen, 4 s laden, Rückstoß 3× M98); HL-14 und HL-15 für S4MW freigegeben |
 | 2026-12-14 | Bau-Lauf S4MW (geplant): nichts gebaut – HL-27b (#62) hängt an HL-26 (#63, wartet auf Test durch Maximilian), kein eigener PR offen, keine Fehler |

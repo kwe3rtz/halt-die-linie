@@ -282,6 +282,8 @@ Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand
 └─────────────────────────────────────────────────────────────────┘
 ```
 
+**Hauptmenü und Einstellungen** **[M]** (Wunsch 15.12.2026): Ein richtiges Hauptmenü vor dem Unterstand (Spielen, Einstellungen, Was ist neu). Eine Einstellungsseite, in der man alles Mögliche einstellt, mindestens: Fadenkreuz (Form, Größe, Farbe, Dicke, Abstand, Punkt in der Mitte), Farben der Oberfläche, Größe der Oberfläche (Skalierung), dazu die bestehenden Werte (Empfindlichkeit, Y-Achse, Lautstärke, Sichtfeld). Einstellungen gelten sofort und bleiben gespeichert. **[C]** Aufteilung und Aussehen legt das Paket fest.
+
 **Im Einsatz (HUD):** LP, Ausdauer, Munition (Magazin/Reserve), Etappe und Welle („Etappe 3 · Welle 2/4“), Sold des Einsatzes, Zustand der 4 Brüstungs-Segmente als kleine Balken, Brotbeutel-Belegung. **[C]**
 
 **Stopp-Bildschirm** nach „Die Welle bricht“ **[M]** (Inhalt **[C]**):
