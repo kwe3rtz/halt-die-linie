@@ -5,8 +5,9 @@ Warteschlange, die Claude füllt und ChatGPT abarbeitet. Ablauf und Regeln:
 
 **Für ChatGPT:** Schreibt Maximilian „nächste Aufgabe“, nimm den obersten
 Eintrag unter „Offen“, führe den Auftrag genau aus (Bilder erzeugen bzw. Text
-schreiben) und sag am Ende in einem Satz: „Bitte die Bilder in #<Issue> als
-Kommentar hochladen und ‚fertig‘ dazuschreiben.“ Erfinde keine eigenen
+schreiben) und sag am Ende in einem Satz: „Bitte die Bilder in den Ordner
+`eingang/` hochladen (Dateiname beginnt mit der Issue-Nummer) und im Issue
+‚fertig‘ schreiben.“ Erfinde keine eigenen
 Aufgaben. Kein „im Stil von <Spiel/Künstler>“, keine Schrift im Bild, außer
 der Auftrag verlangt Beschriftungen.
 

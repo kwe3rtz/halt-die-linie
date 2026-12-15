@@ -113,13 +113,15 @@ anlegen, Auslöser „GitHub: Pull Request geöffnet“ im Repo
 Ein neuer Auftrag für „Halt die Linie“ ist da. Lies im Repo kwe3rtz/halt-die-linie zuerst
 docs/KI-KONTEXT.md, dann im geöffneten Pull Request den neuen Eintrag in
 docs/chatgpt/AUFGABEN.md. Führe ihn genau aus (Bilder erzeugen bzw. Text schreiben).
-Schicke mir die Ergebnisse mit einem Satz: „Bitte in #<Issue aus dem Eintrag> als Kommentar
-hochladen und ‚fertig‘ dazuschreiben.“ Erfinde nichts dazu, kein „im Stil von …“.
+Schicke mir die Ergebnisse mit einem Satz: „Bitte in den Ordner eingang/ hochladen
+(Dateiname beginnt mit <Issue-Nummer>-) und in #<Issue> ‚fertig‘ schreiben.“ Erfinde nichts dazu, kein „im Stil von …“.
 ```
 
-**Danach musst du nur noch:** die Bilder aus der Benachrichtigung ansehen,
-herunterladen und im genannten Issue per Drag & Drop als Kommentar hochladen,
-„fertig“ dazuschreiben. Gefällt dir ein Bild nicht, sag es ChatGPT im selben
+**Danach musst du nur noch:** die Bilder ansehen und herunterladen, auf GitHub
+in den Ordner `eingang/` wechseln, **Add file → Upload files**, Bilder
+hineinziehen (Dateiname mit Issue-Nummer vorne, z. B. `72-holz.png`),
+**Commit changes**, dann im Issue „fertig“ schreiben. Nicht als
+Kommentar-Anhang: den kann Claude nicht herunterladen. Gefällt dir ein Bild nicht, sag es ChatGPT im selben
 Chat, bevor du hochlädst. Claude holt die Bilder beim nächsten Lauf ab, baut
 sie ein und schließt das Issue.
 

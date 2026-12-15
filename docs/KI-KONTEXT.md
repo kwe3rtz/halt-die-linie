@@ -37,5 +37,5 @@ kommen in `src/sim`, ihre Zahlen in `src/data`, das Aussehen in `src/render`.
     (nummerierte Schritte).
 - Zahlen immer mit Einheit (m, s, Schaden, Sold) und kurzer Begründung.
 - Schreibt Maximilian „nächste Aufgabe“: `docs/chatgpt/AUFGABEN.md` im Repo
-  lesen, den obersten offenen Eintrag ausführen, am Ende sagen, in welches
-  Issue die Ergebnisse hochgeladen werden.
+  lesen, den obersten offenen Eintrag ausführen, am Ende sagen: Bilder in
+  den Ordner `eingang/` hochladen (Dateiname beginnt mit der Issue-Nummer).
