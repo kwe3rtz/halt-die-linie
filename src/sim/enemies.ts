@@ -24,6 +24,7 @@ import { WUCHT_DAUER_S } from "../data/waffen";
 import { GEDAECHTNIS_S, NACHDRUECKEN } from "../data/wahrnehmung";
 import { nimmtWahr, type WahrnehmungsKontext } from "./wahrnehmung";
 import { jagdTempo, NORMALES_WESEN, type Wesen } from "./wesen";
+import type { Panzerung } from "./panzerung";
 import {
   ANGRIFF_UEBER_BRUESTUNG_M,
   BRUESTUNG_SCHADEN_PRO_S,
@@ -109,6 +110,8 @@ export interface EnemyEntity {
    * Riechweite. Ohne Wurf normal.
    */
   wesen: Wesen;
+  /** Gewürfelte Panzerung (HL-27b) oder `null`. */
+  panzerung: Panzerung | null;
 }
 
 /**
@@ -226,6 +229,7 @@ export function spawnEnemy(
   nische = -1,
   streuung?: GegnerStreuung,
   wesen: Readonly<Wesen> = NORMALES_WESEN,
+  panzerung: Panzerung | null = null,
 ): EnemyEntity {
   const hp = Math.round(def.hp * hpFaktor);
   const tempoFaktor =
@@ -268,6 +272,7 @@ export function spawnEnemy(
     gedaechtnis: 0,
     streifZiel: "",
     wesen: { ...wesen },
+    panzerung,
   };
 }
 
