@@ -101,7 +101,22 @@ dem gehört es.** `STATUS.md` fasst nur zusammen.
 13. **Nur Maximilian entscheidet:** [M]-Regeln, das Label `bereit`, neue
     Pakete, Ideen, Rücknahme von Zuweisungen.
 
-## Aufgaben für ChatGPT
+## Codex (ChatGPT)
+
+Codex steckt in Maximilians ChatGPT Plus, ist mit dem Repo verbunden und
+arbeitet, wenn ein Issue oder PR `@codex` ruft. Regeln für Codex: `AGENTS.md`.
+
+- **Bilder:** Claude legt den Auftrag wie unten an, setzt zusätzlich das Label
+  `codex` und ruft im Issue `@codex`. Codex legt die Bilder per PR in
+  `eingang/` ab (zur Not als `.png.b64`). Claude prüft sie im PR, gibt mit
+  `@codex` Änderungswünsche, übernimmt sie dann (Schritt 4 unten) und schließt
+  den PR ohne Merge. Klappt das nicht, gilt der Chat-Weg unten.
+- **Code:** Pakete mit `paket` + `codex` baut Codex statt Claude (Zuweisung
+  bleibt `kwe3rtz`). Maximilian testet die Vorschau und gibt frei; der nächste
+  Lauf merged wie jeden PR. Claude baut keine Issues mit Label `codex`.
+- **Wann Codex:** vor allem, wenn Claudes Wochenkontingent knapp ist, und für
+  alles mit Bildern.
+
 
 ChatGPT (Maximilians Abo, mit GitHub nur **lesend** verbunden) übernimmt, was
 Claude nicht kann oder was dort billiger ist: **Konzeptbilder, Bauvorlagen,
