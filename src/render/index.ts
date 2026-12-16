@@ -35,6 +35,7 @@ import { createVerlauf } from "./verlauf";
 import {
   bildschirmRuck,
   dolchStich,
+  handhaltung,
   kippRichtung,
   pitchMitStoss,
   naechsteTaumelStaerke,
@@ -1375,18 +1376,26 @@ export function createRenderer(
 
     // Dolchstich: gerade nach vorn.
     const stich = dolchStich(now - stichSeit);
-    dolchDreh.setEnabled(stich > 0 || (nahHand && nahId === grabendolch.id));
-    dolchDreh.position.y = DOLCH_Y - zieh;
+    const haltung = handhaltung(
+      state.player.hand,
+      state.player.weapon?.defId,
+      nahId,
+      stich,
+      zieh,
+      schwung,
+    );
+    dolchDreh.setEnabled(haltung.dolchSichtbar);
+    dolchDreh.position.y = DOLCH_Y - haltung.dolchSenkung;
     dolchDreh.position.z = DOLCH_Z + DOLCH_STICH_WEG * stich;
 
     // HL-11: Ohne Schusswaffe in der Hand kein Viewmodel (nur der Nahkampf).
-    // HL-12: Box je Waffe; beim Schlag taucht die Schusswaffe nach unten weg.
+    // HL-12: Box je Waffe; bei freier linker Hand bleibt die P08 oben.
     const waffe = state.player.weapon;
     viewmodel.setEnabled(waffe !== null);
     if (waffe !== null) {
       setzeViewmodel(waffe.defId);
     }
-    viewmodel.position.y = VIEWMODEL_Y - 0.14 * Math.max(schwung, stich) - zieh;
+    viewmodel.position.y = VIEWMODEL_Y - haltung.schusswaffenSenkung;
     schussEffekt.aktualisieren(now);
     kopfSplitter.aktualisieren(now);
 
