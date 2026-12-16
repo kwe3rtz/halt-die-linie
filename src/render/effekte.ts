@@ -4,7 +4,13 @@
 // und nach dem Verlauf liefern alle Funktionen ihren Ruhewert.
 // Die Babylon-Seite (Licht, Splitter) liegt in `effekte-szene.ts`.
 import type { RueckstossGefuehl } from "../data/schema";
-import { alleSchusswaffen, langgewehrM98, pistoleP08 } from "../data/waffen";
+import type { Hand } from "../data/mann";
+import {
+  alleSchusswaffen,
+  grabendolch,
+  langgewehrM98,
+  pistoleP08,
+} from "../data/waffen";
 import type { Vec3 } from "../sim/math";
 
 /** 0..1 auf [0, 1] begrenzt. */
@@ -410,4 +416,24 @@ export function kippRichtung(
     }
   }
   return { x: 0, y: 0, z: 1 };
+}
+
+/** HL-23: Die linke Hand kann schon beim Ziehen der P08 zustechen. */
+export function handhaltung(
+  hand: Hand,
+  waffenId: string | undefined,
+  nahId: string,
+  stich: number,
+  zieh: number,
+  schwung = 0,
+) {
+  const dolch = nahId === grabendolch.id;
+  const beide = dolch && hand === "nebenwaffe" && waffenId === pistoleP08.id;
+  const senkungBeimSchlag = 0.14;
+  return {
+    dolchSichtbar: stich > 0 || beide || (hand === "nahkampf" && dolch),
+    dolchSenkung: beide ? 0 : zieh,
+    schusswaffenSenkung:
+      zieh + senkungBeimSchlag * Math.max(schwung, beide ? 0 : stich),
+  };
 }
