@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { STANDARD_EINSTELLUNGEN } from "../data/einstellungen";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDebugOverlay } from "./debug";
 import {
@@ -322,6 +323,22 @@ describe("hud", () => {
     debug.dispose();
   });
 
+  it("übernimmt HUD-Farbe und Kreis mit Mittelpunkt", () => {
+    hud.einstellen({
+      ...STANDARD_EINSTELLUNGEN,
+      hudFarbe: "#abcdef",
+      form: "Kreis",
+      punkt: true,
+      farbe: "#aaff00",
+    });
+    expect(root()?.style.getPropertyValue("--hud")).toBe("#abcdef");
+    expect(
+      document.querySelectorAll(".hdl-hud__crosshair circle"),
+    ).toHaveLength(2);
+    expect(q(".hdl-hud__crosshair svg")?.getAttribute("stroke")).toBe(
+      "#aaff00",
+    );
+  });
   it("Fadenkreuz sitzt zentriert über dem Canvas, verschwindet im Tod", () => {
     hud.update(base);
     const cross = q(".hdl-hud__crosshair");

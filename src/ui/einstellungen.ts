@@ -1,11 +1,18 @@
 // Einstellungen (#38): das Pause-Menü als DOM-Overlay im Stil des HUD. Das
 // Menü kennt weder Loop noch Pointer-Lock – es meldet nur Änderungen und „Weiter“ (siehe `pause.ts`).
 import { normalisiereEinstellungen } from "../sim";
-import { GRENZEN, type Einstellungen } from "../data/einstellungen";
+import { zeichneFadenkreuz } from "./fadenkreuz";
+import {
+  FORMEN,
+  STANDARD_EINSTELLUNGEN,
+  GRENZEN,
+  type Einstellungen,
+} from "../data/einstellungen";
 
 type ZahlFeld = keyof typeof GRENZEN;
 
 export interface Menue {
+  hauptmenue(onSpielen: () => void): void;
   /** Ohne Text: „Spielen“ bzw. nach dem ersten Spielen „Weiter“. */
   zeigen(knopfText?: string): void;
   verbergen(): void;
@@ -17,9 +24,6 @@ export interface Menue {
 
 const STYLE_ID = "hdl-menue-style";
 
-// Gleiche z-Ebene wie das HUD, aber später eingehängt → darüber; das
-// F3-Debug-Overlay (2147483647) bleibt obenauf. Nur das Panel nimmt Klicks
-// an, daneben fängt ein Klick auf den Canvas weiterhin die Maus.
 const CSS = `
 .hdl-menue {
   position: fixed;
@@ -28,8 +32,8 @@ const CSS = `
   display: flex;
   align-items: center;
   justify-content: center;
-  pointer-events: none;
-  background: rgba(8, 9, 8, 0.35);
+  pointer-events: auto;
+  background: rgba(8, 9, 8, 0.78);
   font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   color: #e6ece0;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
@@ -37,33 +41,41 @@ const CSS = `
 .hdl-menue[hidden] { display: none; }
 .hdl-menue__panel {
   pointer-events: auto;
-  width: min(340px, calc(100vw - 32px));
+  width: min(350px, 96%);
+  max-height: 96%;
+  overflow: auto;
   box-sizing: border-box;
   padding: 16px 18px 12px;
   background: rgba(16, 18, 15, 0.82);
   border: 1px solid rgba(216, 226, 208, 0.14);
   border-radius: 4px;
 }
-.hdl-menue__titel { margin: 0 0 12px; font-size: 22px; font-weight: 600; letter-spacing: 0.08em; }
+.hdl-menue__panel--breit { width: min(690px, 96%); }
+.hdl-menue__seite { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:14px; }
+.hdl-menue fieldset { margin:0 0 10px; padding:12px; min-width:0; border:1px solid #ffffff30; }
+.hdl-menue legend { font-weight:700; letter-spacing:.06em; padding:0 6px; }
+.hdl-menue fieldset button { font-size:12px; color:inherit; background:#ffffff14; }
+.hdl-menue__kopf { align-items:center; }
+.hdl-menue input { accent-color:var(--akzent); }
+.hdl-vorschau { height:96px; display:grid; place-items:center; background:radial-gradient(#555a50,#242521); margin-bottom:12px; }
+.hdl-menue__titel { outline:none; margin: 0 0 12px; font-size: 22px; font-weight: 600; letter-spacing: 0.08em; }
 .hdl-menue__zeile { display: block; margin-bottom: 10px; }
 .hdl-menue__kopf { display: flex; justify-content: space-between; gap: 12px; }
 .hdl-menue__wert { font-variant-numeric: tabular-nums; opacity: 0.85; }
-.hdl-menue__zeile input[type="range"] { width: 100%; margin: 4px 0 0; accent-color: #b8dc8c; }
-.hdl-menue__kaestchen { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; cursor: pointer; }
-.hdl-menue__kaestchen input { accent-color: #b8dc8c; }
+.hdl-menue__zeile input[type="range"] { width: 100%; margin: 4px 0 0; accent-color: var(--akzent,#b8dc8c); }
 .hdl-menue__knopf {
   width: 100%;
   padding: 8px 0;
   font: inherit;
   font-size: 15px;
   font-weight: 600;
-  color: #10120f;
-  background: #b8dc8c;
+  margin-top:6px; color:var(--kontrast,#10120f);
+  background: var(--akzent,#b8dc8c);
   border: 0;
   border-radius: 3px;
   cursor: pointer;
 }
-.hdl-menue__knopf:hover { background: #c9e8a3; }
+.hdl-menue__knopf:hover { filter: brightness(1.15); }
 .hdl-menue__knopf:focus-visible { outline: 2px solid #e6ece0; outline-offset: 2px; }
 .hdl-menue__hinweis { margin-top: 8px; color: #e6c66a; font-size: 12px; text-align: center; }
 .hdl-menue__tasten { margin-top: 10px; font-size: 11px; opacity: 0.65; text-align: center; }
@@ -80,12 +92,26 @@ function ensureStyle(doc: Document): void {
 }
 
 const FORMAT: Record<ZahlFeld, (v: number) => string> = {
+  groesse: (v) => v + " px",
+  dicke: (v) => v + " px",
+  abstand: (v) => v + " px",
+  skalierung: (v) => v + " %",
   empfindlichkeit: (v) => v.toFixed(2).replace(".", ","),
   lautstaerke: (v) => `${Math.round(v * 100)} %`,
   sichtfeldGrad: (v) => `${Math.round(v)}°`,
 };
 
-const BESCHRIFTUNG: Record<ZahlFeld, string> = {
+const BESCHRIFTUNG: Record<keyof Einstellungen, string> = {
+  form: "Form",
+  farbe: "Farbe",
+  dicke: "Dicke",
+  groesse: "Größe",
+  abstand: "Abstand",
+  punkt: "Punkt in der Mitte",
+  akzent: "Akzentfarbe",
+  hudFarbe: "HUD-Farbe",
+  skalierung: "Skalierung",
+  yUmkehren: "Maus-Y-Achse umkehren",
   empfindlichkeit: "Maus-Empfindlichkeit",
   lautstaerke: "Lautstärke",
   sichtfeldGrad: "Sichtfeld",
@@ -93,12 +119,12 @@ const BESCHRIFTUNG: Record<ZahlFeld, string> = {
 
 export function createMenue(
   parent: HTMLElement,
-  start: Einstellungen,
+  startwerte: Einstellungen,
   aufrufe: { onAendern(e: Einstellungen): void; onWeiter(): void },
 ): Menue {
   const doc = parent.ownerDocument;
   ensureStyle(doc);
-  let werte: Einstellungen = normalisiereEinstellungen(start);
+  let werte: Einstellungen = normalisiereEinstellungen(startwerte);
 
   const el = <K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -120,104 +146,201 @@ export function createMenue(
   titel.textContent = "Pause";
   panel.append(titel);
 
-  const melde = (): void => {
-    aufrufe.onAendern({ ...werte });
-  };
-
-  const regler = (feld: ZahlFeld): HTMLElement => {
+  function taste(text: string, aktion: () => void) {
+    const b = el("button", "hdl-menue__knopf");
+    b.type = "button";
+    b.textContent = text;
+    b.addEventListener("click", aktion);
+    return b;
+  }
+  function feld(name: keyof Einstellungen) {
     const zeile = el("label", "hdl-menue__zeile");
     const kopf = el("span", "hdl-menue__kopf");
-    const name = el("span");
-    name.textContent = BESCHRIFTUNG[feld];
-    const wert = el("span", "hdl-menue__wert");
-    wert.textContent = FORMAT[feld](werte[feld]);
-    kopf.append(name, wert);
-    const input = el("input");
-    input.type = "range";
-    input.name = feld;
-    input.min = String(GRENZEN[feld].min);
-    input.max = String(GRENZEN[feld].max);
-    input.step = String(GRENZEN[feld].schritt);
-    input.value = String(werte[feld]);
-    input.addEventListener("input", () => {
-      werte = normalisiereEinstellungen({
-        ...werte,
-        [feld]: Number(input.value),
+    kopf.textContent = BESCHRIFTUNG[name];
+    zeile.append(kopf);
+    if (name === "form") {
+      const wahl = el("select");
+      wahl.name = name;
+      for (const form of FORMEN) {
+        const option = el("option");
+        option.textContent = form;
+        wahl.append(option);
+      }
+      sync.push(() => {
+        wahl.value = werte.form;
       });
-      wert.textContent = FORMAT[feld](werte[feld]);
-      melde();
-    });
-    zeile.append(kopf, input);
+      wahl.addEventListener("change", () =>
+        aendern({
+          form: FORMEN[wahl.selectedIndex] ?? STANDARD_EINSTELLUNGEN.form,
+        }),
+      );
+      kopf.append(wahl);
+      return zeile;
+    }
+    const input = el("input");
+    input.name = name;
+    if (name === "punkt" || name === "yUmkehren") {
+      input.type = "checkbox";
+      sync.push(() => {
+        input.checked = werte[name];
+      });
+      input.addEventListener("change", () =>
+        aendern({ [name]: input.checked }),
+      );
+      kopf.append(input);
+    } else if (name === "farbe" || name === "akzent" || name === "hudFarbe") {
+      input.type = "color";
+      sync.push(() => {
+        input.value = werte[name];
+      });
+      input.addEventListener("input", () => aendern({ [name]: input.value }));
+      kopf.append(input);
+    } else {
+      const wert = el("span", "hdl-menue__wert");
+      kopf.append(wert);
+      input.type = "range";
+      const g = GRENZEN[name];
+      input.min = String(g.min);
+      input.max = String(g.max);
+      input.step = String(g.schritt);
+      sync.push(() => {
+        input.value = String(werte[name]);
+        wert.textContent = FORMAT[name](werte[name]);
+      });
+      input.addEventListener("input", () =>
+        aendern({ [name]: Number(input.value) }),
+      );
+      zeile.append(input);
+    }
     return zeile;
-  };
+  }
+  function bereich(
+    name: string,
+    felder: (keyof Einstellungen)[],
+    extra?: HTMLElement,
+  ) {
+    const gruppe = el("fieldset");
+    const legende = el("legend");
+    legende.textContent = name;
+    gruppe.append(legende);
+    if (extra) gruppe.append(extra);
+    const reset = taste("Zurücksetzen", () => {
+      aendern(
+        Object.fromEntries(felder.map((f) => [f, STANDARD_EINSTELLUNGEN[f]])),
+      );
+    });
+    reset.setAttribute("aria-label", name + " zurücksetzen");
+    gruppe.append(...felder.map(feld), reset);
+    return gruppe;
+  }
+  const sync: (() => void)[] = [];
+  const vorschau = el("div", "hdl-vorschau");
+  function aktualisieren() {
+    for (const abgleichen of sync) abgleichen();
+    zeichneFadenkreuz(vorschau, werte);
+  }
+  function aendern(neu: Partial<Einstellungen>) {
+    werte = normalisiereEinstellungen({ ...werte, ...neu });
+    aktualisieren();
+    aufrufe.onAendern({ ...werte });
+  }
 
-  const kaestchenZeile = el("label", "hdl-menue__kaestchen");
-  const kaestchen = el("input");
-  kaestchen.type = "checkbox";
-  kaestchen.name = "yUmkehren";
-  kaestchen.checked = werte.yUmkehren;
-  kaestchen.addEventListener("change", () => {
-    werte = { ...werte, yUmkehren: kaestchen.checked };
-    melde();
-  });
-  const kaestchenText = el("span");
-  kaestchenText.textContent = "Maus-Y-Achse umkehren";
-  kaestchenZeile.append(kaestchen, kaestchenText);
-
-  const knopf = el("button", "hdl-menue__knopf");
-  knopf.type = "button";
-  knopf.textContent = "Spielen";
-  knopf.addEventListener("click", () => {
-    aufrufe.onWeiter();
-  });
-
-  const hinweisZeile = el("div", "hdl-menue__hinweis");
-  hinweisZeile.hidden = true;
   const tasten = el("div", "hdl-menue__tasten");
   tasten.textContent = "Esc: Pause · T: Ton an/aus";
-
-  panel.append(
-    regler("empfindlichkeit"),
-    kaestchenZeile,
-    regler("lautstaerke"),
-    regler("sichtfeldGrad"),
-    knopf,
-    hinweisZeile,
-    tasten,
+  const weiter = taste("Spielen", () => {
+    if (imHauptmenue) startseite();
+    else aufrufe.onWeiter();
+  });
+  weiter.classList.add("hdl-menue__weiter");
+  const rechts = el("div");
+  rechts.append(
+    bereich("Oberfläche", ["akzent", "hudFarbe", "skalierung"]),
+    bereich("Steuerung und Ton", [
+      "empfindlichkeit",
+      "yUmkehren",
+      "lautstaerke",
+      "sichtfeldGrad",
+    ]),
   );
+  const seite = el("div", "hdl-menue__seite");
+  seite.append(
+    bereich(
+      "Fadenkreuz",
+      ["form", "farbe", "groesse", "dicke", "abstand", "punkt"],
+      vorschau,
+    ),
+    rechts,
+  );
+  const optionen = el("div");
+  optionen.append(seite, weiter, tasten);
+  const start = el("div");
+  const neu = el("div");
+  const meldung = el("p");
+  meldung.textContent =
+    "Gestalte dein Fadenkreuz und passe Farben und Größe der Oberfläche an. Auch in der Pause kannst du alles ändern.";
+  neu.append(
+    meldung,
+    taste("Zurück", () => startseite()),
+  );
+  let spielen: () => void;
+  let imHauptmenue = false;
+  let gespielt = false;
+  function anzeigen(name: string, inhalt: HTMLElement) {
+    titel.textContent = name;
+    panel.setAttribute("aria-label", name);
+    panel.classList.toggle("hdl-menue__panel--breit", inhalt === optionen);
+    for (const teil of [start, neu, optionen]) teil.hidden = teil !== inhalt;
+    root.hidden = false;
+    panel.scrollTop = 0;
+    titel.focus();
+  }
+  function startseite() {
+    anzeigen("Halt die Linie", start);
+  }
+  start.append(
+    taste("Spielen", () => {
+      verbergen();
+      spielen();
+    }),
+    taste("Einstellungen", () => {
+      weiter.textContent = "Zurück";
+      anzeigen("Einstellungen", optionen);
+    }),
+    taste("Was ist neu", () => anzeigen("Was ist neu", neu)),
+  );
+  titel.tabIndex = -1;
+  const hinweisZeile = el("div", "hdl-menue__hinweis");
+  hinweisZeile.hidden = true;
+  panel.append(start, neu, optionen, hinweisZeile);
   root.append(panel);
   parent.appendChild(root);
-
-  // Erst nach dem ersten Verbergen (= es wurde gespielt) heißt es „Weiter“.
-  let gespielt = false;
-
-  const hinweis = (text: string | null): void => {
+  aktualisieren();
+  function hinweis(text: string | null) {
     hinweisZeile.hidden = text === null;
     hinweisZeile.textContent = text ?? "";
-  };
-
+  }
+  function verbergen() {
+    if (!root.hidden) gespielt = true;
+    imHauptmenue = false;
+    const aktiv = doc.activeElement;
+    if (aktiv instanceof HTMLElement && root.contains(aktiv)) aktiv.blur();
+    root.hidden = true;
+    hinweis(null);
+  }
   return {
-    zeigen: (knopfText) => {
-      knopf.textContent = knopfText ?? (gespielt ? "Weiter" : "Spielen");
-      root.hidden = false;
+    hauptmenue(onSpielen) {
+      spielen = onSpielen;
+      imHauptmenue = true;
+      startseite();
     },
-    verbergen: () => {
-      if (!root.hidden) {
-        gespielt = true;
-      }
-      // Fokus raus, sonst treffen Leertaste/Pfeiltasten nach „Weiter“ noch
-      // den verborgenen Knopf oder einen Regler.
-      const aktiv = doc.activeElement;
-      if (aktiv instanceof HTMLElement && root.contains(aktiv)) {
-        aktiv.blur();
-      }
-      root.hidden = true;
-      hinweis(null);
+    zeigen(knopfText) {
+      imHauptmenue = false;
+      weiter.textContent = knopfText ?? (gespielt ? "Weiter" : "Spielen");
+      anzeigen(knopfText ? "Einstellungen" : "Pause · Einstellungen", optionen);
     },
+    verbergen,
     sichtbar: () => !root.hidden,
     hinweis,
-    dispose: () => {
-      root.remove();
-    },
+    dispose: () => root.remove(),
   };
 }

@@ -537,6 +537,7 @@ describe("einstellungen — normalisiereEinstellungen", () => {
 
   it("gültige Werte bleiben erhalten", () => {
     const e: Einstellungen = {
+      ...STANDARD_EINSTELLUNGEN,
       empfindlichkeit: 1.5,
       yUmkehren: true,
       lautstaerke: 0.3,

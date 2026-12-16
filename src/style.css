@@ -29,3 +29,12 @@ body {
   height: 100vh;
   background: #1f2937;
 }
+
+.hdl-menue,
+.hdl-hud,
+.hdl-bildschirm {
+  zoom: var(--skalierung, 1);
+}
+body:has(.hdl-menue:not([hidden])) :is(.hdl-bildschirm--unterstand, .hdl-hud) {
+  display: none;
+}

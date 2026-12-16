@@ -21,7 +21,7 @@ describe("einstellungen — Menü", () => {
     return el;
   };
   const knopf = (): HTMLButtonElement => {
-    const el = document.querySelector<HTMLButtonElement>(".hdl-menue button");
+    const el = document.querySelector<HTMLButtonElement>(".hdl-menue__weiter");
     if (!el) {
       throw new Error("Knopf fehlt");
     }
@@ -156,4 +156,39 @@ describe("einstellungen — Menü", () => {
     menue.dispose();
     expect(document.querySelector(".hdl-menue")).toBeNull();
   });
+});
+
+it("öffnet dieselbe Seite vom Hauptmenü und in Pause und setzt nur das Fadenkreuz zurück", () => {
+  const spielen = vi.fn();
+  const speichern = vi.fn();
+  const m = createMenue(
+    document.body,
+    { ...STANDARD_EINSTELLUNGEN, hudFarbe: "#123456" },
+    { onWeiter: vi.fn(), onAendern: speichern },
+  );
+  const klick = (name: string) =>
+    Array.from(document.querySelectorAll("button"))
+      .find((b) => !b.closest("[hidden]") && b.textContent === name)!
+      .click();
+  m.hauptmenue(spielen);
+  klick("Was ist neu");
+  klick("Zurück");
+  klick("Einstellungen");
+  const feld = document.querySelector<HTMLInputElement>('[name="punkt"]')!;
+  feld.click();
+  expect(document.querySelector(".hdl-vorschau circle")).toBeTruthy();
+  klick("Zurück");
+  klick("Spielen");
+  expect(spielen).toHaveBeenCalledOnce();
+  m.zeigen();
+  expect(feld.checked).toBe(true);
+  document
+    .querySelector<HTMLButtonElement>('[aria-label="Fadenkreuz zurücksetzen"]')!
+    .click();
+  expect(feld.checked).toBe(false);
+  expect(speichern).toHaveBeenLastCalledWith({
+    ...STANDARD_EINSTELLUNGEN,
+    hudFarbe: "#123456",
+  });
+  m.dispose();
 });

@@ -92,6 +92,14 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // Einstellungen (#38): aus dem Spielstand, bei jeder Änderung anwenden und
   // speichern (eigener Speicheranlass, HL-09).
   const anwenden = (e: Einstellungen): void => {
+    hud.einstellen(e);
+    const stil = document.documentElement.style;
+    stil.setProperty("--akzent", e.akzent);
+    stil.setProperty("--skalierung", String(e.skalierung / 100));
+    const rgb = parseInt(e.akzent.slice(1), 16);
+    const helligkeit =
+      0.299 * (rgb >> 16) + 0.587 * ((rgb >> 8) & 255) + 0.114 * (rgb & 255);
+    stil.setProperty("--kontrast", helligkeit > 140 ? "#10120f" : "#ffffff");
     input.setBlick(e.empfindlichkeit, e.yUmkehren);
     audio.setLautstaerke(e.lautstaerke);
     renderer.setSichtfeld(e.sichtfeldGrad);
@@ -343,10 +351,9 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     },
   });
 
-  // Startbild: Der Unterstand ist offen, der Loop steht; einmal von Hand vom
-  // Anfangszustand zeichnen – Kamera am Spawn, HUD mit echten Werten.
-  zeigeUnterstand();
-
+  // Bis „Spielen“ bleibt der vorbereitete Einsatz bei Tick 0.
+  let imHauptmenue = true;
+  renderer.springen(ablauf.sim().getState());
   loop.start();
 
   // Pause = kein Pointer-Lock (Esc). Ein Klick auf den Canvas fängt die Maus
@@ -367,7 +374,11 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     loop,
     menue,
     bildschirmOffen: () =>
-      stopp.offen() || gefallen.offen() || unterstand.offen(),
+      imHauptmenue || stopp.offen() || gefallen.offen() || unterstand.offen(),
+  });
+  menue.hauptmenue(() => {
+    imHauptmenue = false;
+    zeigeUnterstand();
   });
 
   // Nur aufräumen: Gespeichert ist an den Speicherpunkten, der zuletzt
