@@ -20,7 +20,6 @@ import {
   PLUENDERN_HOEHE_M,
   PLUENDERN_REICHWEITE_M,
   PLUENDERN_S,
-  WERTSACHE_ANTEIL,
   WERTSACHEN_NAMEN,
   type FundArt,
   type FundstellenArt,
@@ -28,7 +27,7 @@ import {
 import { UPGRADES } from "../data/upgrades";
 import type { Vec3 } from "./math";
 import type { Rng } from "./rng";
-import { etappenGrundsold } from "./wirtschaft";
+import { etappenGrundsold, wertsacheAnteil } from "./wirtschaft";
 
 export type { FundArt, FundstellenArt } from "../data/funde";
 
@@ -70,7 +69,8 @@ export interface PluenderStatus {
 
 /**
  * Würfelt einen Fund (§10): Wertsache 60 %, P08 15 %, Grabendolch 10 %,
- * Stahlhelm 15 %. Zustand 30–70 %, Wert 5–10 % von S(etappe), gerundet.
+ * Stahlhelm 15 %. Zustand 30–70 %, Wert `wertsacheAnteil(etappe)` von
+ * S(etappe) (Etappe 1: 5–10 %, HL-31: später mehr), gerundet.
  * Züge: Art, dann Wert und Name bzw. Zustand.
  */
 export function wuerfleFund(rng: Rng, etappe: number): Fund {
@@ -85,7 +85,8 @@ export function wuerfleFund(rng: Rng, etappe: number): Fund {
     wurf -= a.anteil;
   }
   if (art === "wertsache") {
-    const anteil = rng.range(WERTSACHE_ANTEIL.min, WERTSACHE_ANTEIL.max);
+    const spanne = wertsacheAnteil(etappe);
+    const anteil = rng.range(spanne.min, spanne.max);
     const wertSold = Math.round(etappenGrundsold(etappe) * anteil);
     const name = WERTSACHEN_NAMEN[rng.int(0, WERTSACHEN_NAMEN.length - 1)]!;
     return { art, name, zustand: null, wertSold };

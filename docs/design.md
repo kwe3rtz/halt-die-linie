@@ -197,13 +197,14 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 
 **Nur wenige Fundsorten in Version 1** **[M]**:
 
-| Fund                                              | Anteil | Zustand | Nutzen                                                                            |
-| ------------------------------------------------- | ------ | ------- | --------------------------------------------------------------------------------- |
-| **Wertsachen** (Taschenuhr, Feldpostbrief, Orden) | 60 %   | –       | Werden zu Sold, wenn du heimkehrst: 5–10 % des Etappen-Grundsolds der Fund-Etappe |
-| **Pistole P08**                                   | 15 %   | 30–70 % | Früher Vorgeschmack auf den Grabenkämpfer                                         |
-| **Grabendolch**                                   | 10 %   | 30–70 % | dto.                                                                              |
-| **Stahlhelm (verbeult)**                          | 15 %   | 30–70 % | Schutz vor dem Kauf                                                               |
+| Fund                                              | Anteil | Zustand | Nutzen                                                                                                       |
+| ------------------------------------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------ |
+| **Wertsachen** (Taschenuhr, Feldpostbrief, Orden) | 60 %   | –       | Werden zu Sold, wenn du heimkehrst: 5–10 % des Etappen-Grundsolds der Fund-Etappe, später mehr (siehe unten) |
+| **Pistole P08**                                   | 15 %   | 30–70 % | Früher Vorgeschmack auf den Grabenkämpfer                                                                    |
+| **Grabendolch**                                   | 10 %   | 30–70 % | dto.                                                                                                         |
+| **Stahlhelm (verbeult)**                          | 15 %   | 30–70 % | Schutz vor dem Kauf                                                                                          |
 
+- **Wertsachen später mehr wert** **[M]** (Idee #75, 15.12.2026) / **[C]** (Steigerung, HL-31): Etappe 1 zahlt 5–10 % des Grundsolds, jede weitere Etappe +1 Prozentpunkt, höchstens +10 (Etappe 5: 9–14 %, ab Etappe 11: 15–20 %). Eine Wertsache aus Etappe 8 bringt so im Schnitt 28 statt 14 Sold.
 - **Quellen:** Es gibt 3 Fundstellen pro Etappe. Ein Brocken lässt mit 5 % Chance zusätzlich etwas fallen. **[C]**
 - **Zustand wirkt auf Werte:** Schaden bzw. Schutz × `(0,5 + 0,5 × Zustand)`. Ein Fund ist also immer schwächer als Gekauftes. **[M]**/**[C]**
 - **Instand setzen** im Unterstand auf höchstens 90 % kostet `0,4 × Kaufpreis × fehlender Zustand`. **[M]** (Idee) / **[C]** (Formel)
@@ -317,7 +318,8 @@ Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand
 ```
 Etappen-Grundsold  S(n) = 40 × 1,25^(n−1)
 Kill-Sold          1 je Kill, 2 bei Kopftreffer-Kill, 3 bei Nahkampf-Kill  [M] (Gespräch 14.12.2026)
-Wertsachen         3 Fundstellen × 60 % Wertsachen × Ø 7,5 % von S(n)  ≈ +13 % von S(n)
+Wertsachen         3 Fundstellen × 60 % Wertsachen × Ø (7,5 % + 1 % je Etappe ab 2, höchstens +10 %) von S(n)
+                   ≈ +13 % von S(n) in Etappe 1, +31 % ab Etappe 11  (HL-31)
 Etappen-Sold       S(n) + Kill-Sold + Wertsachen     (gerundet; Tabelle 16.3)
 Tod                −50 % des im Einsatz verdienten Solds, Funde weg
 ```
@@ -353,15 +355,15 @@ Annahmen für einen Durchschnittsspieler (Können 1,0): Trefferquote M98 70 % mi
 | Etappe | Gegner | HP-Faktor | Sold | Start: L/D | Dauer Start | Vollausbau: L/D | Dauer voll |
 | ------ | ------ | --------- | ---- | ---------- | ----------- | --------------- | ---------- |
 | 1      | 24     | 1,0       | 79   | 1,67       | 2:27        | 7,4             | 2:15       |
-| 2      | 30     | 1,2       | 99   | 1,56       | 2:32        | 5,9             | 2:30       |
-| 3      | 36     | 1,4       | 121  | 1,30       | 2:47        | 3,6             | 2:45       |
-| 4      | 42     | 1,6       | 147  | 0,84       | 3:37        | 2,9             | 3:00       |
-| 5      | 48     | 1,8       | 178  | 0,61       | –           | 2,5             | 3:15       |
-| 6      | 54     | 2,0       | 214  | –          | –           | 2,1             | 3:30       |
-| 7      | 60     | 2,2       | 257  | –          | –           | 1,6             | 3:45       |
-| 8      | 66     | 2,4       | 309  | –          | –           | 1,4             | 4:00       |
-| 9      | 72     | 2,6       | 371  | –          | –           | 1,06            | 4:32       |
-| 10     | 78     | 2,8       | 447  | –          | –           | 0,96            | 4:51       |
+| 2      | 30     | 1,2       | 100  | 1,56       | 2:32        | 5,9             | 2:30       |
+| 3      | 36     | 1,4       | 124  | 1,30       | 2:47        | 3,6             | 2:45       |
+| 4      | 42     | 1,6       | 152  | 0,84       | 3:37        | 2,9             | 3:00       |
+| 5      | 48     | 1,8       | 185  | 0,61       | –           | 2,5             | 3:15       |
+| 6      | 54     | 2,0       | 225  | –          | –           | 2,1             | 3:30       |
+| 7      | 60     | 2,2       | 274  | –          | –           | 1,6             | 3:45       |
+| 8      | 66     | 2,4       | 333  | –          | –           | 1,4             | 4:00       |
+| 9      | 72     | 2,6       | 406  | –          | –           | 1,06            | 4:32       |
+| 10     | 78     | 2,8       | 496  | –          | –           | 0,96            | 4:51       |
 
 - **Start** (M98 und Spaten) hält Etappe 1 bis 3. Der Repetierer bleibt zäh, so wie gewollt. **[M]**
 - **Vollausbau** hält etwa Etappe 8 bis 9, das ist der erwartbare Rekord in Version 1.

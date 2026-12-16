@@ -33,6 +33,14 @@ export const FUND_ZUSTAND = { min: 0.3, max: 0.7 } as const;
 
 /** Wert einer Wertsache als Anteil des Grundsolds der Fund-Etappe: 5–10 % (§10). */
 export const WERTSACHE_ANTEIL = { min: 0.05, max: 0.1 } as const;
+/**
+ * HL-31: Ab Etappe 2 steigt der Anteil je Etappe um 1 Prozentpunkt, höchstens
+ * um 10 (ab Etappe 11: 15–20 %).
+ */
+export const WERTSACHE_ANTEIL_ZUWACHS = {
+  jeEtappe: 0.01,
+  hoechstens: 0.1,
+} as const;
 
 /** Die drei Wertsachen (§10); welche es ist, ist nur Anzeige. */
 export const WERTSACHEN_NAMEN: readonly string[] = [

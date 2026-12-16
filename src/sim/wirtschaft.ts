@@ -1,6 +1,7 @@
 // Sold-Rechnung (HL-08, design.md §16): Grundsold je Etappe, Kill-Sold,
 // Todes-Verlust und -Gutschrift sowie das Modell des Etappen-Solds.
 // Reine Rechnung, deterministisch; alle Zahlen in `src/data/wirtschaft.ts`.
+import { WERTSACHE_ANTEIL, WERTSACHE_ANTEIL_ZUWACHS } from "../data/funde";
 import {
   FUNDSTELLEN_JE_ETAPPE,
   GRUNDSOLD_BASIS,
@@ -9,7 +10,6 @@ import {
   MODELL_KOPF_ANTEIL,
   MODELL_NAHKAMPF_ANTEIL,
   MODELL_WERTSACHEN_ANTEIL,
-  MODELL_WERTSACHEN_WERT,
   TOD_GUTSCHRIFT_ANTEIL,
   type KillArt,
 } from "../data/wirtschaft";
@@ -27,6 +27,21 @@ function grundsoldRoh(etappe: number): number {
 /** Grundsold der Etappe, gerundet. */
 export function etappenGrundsold(etappe: number): number {
   return Math.round(grundsoldRoh(etappe));
+}
+
+/**
+ * Wert einer Wertsache als Anteil von `S(n)` (§10, HL-31): Etappe 1 5–10 %,
+ * je weitere Etappe +1 Prozentpunkt, höchstens +10.
+ */
+export function wertsacheAnteil(etappe: number): { min: number; max: number } {
+  const zuwachs = Math.min(
+    WERTSACHE_ANTEIL_ZUWACHS.hoechstens,
+    (etappeNr(etappe) - 1) * WERTSACHE_ANTEIL_ZUWACHS.jeEtappe,
+  );
+  return {
+    min: WERTSACHE_ANTEIL.min + zuwachs,
+    max: WERTSACHE_ANTEIL.max + zuwachs,
+  };
 }
 
 /** Sold für einen Kill: Schuss 1, Kopfschuss 2, Nahkampf 3 (HL-22). */
@@ -69,10 +84,11 @@ export function etappenSoldModell(etappe: number): number {
     (KILL_SOLD.koerper +
       MODELL_KOPF_ANTEIL * (KILL_SOLD.kopf - KILL_SOLD.koerper) +
       MODELL_NAHKAMPF_ANTEIL * (KILL_SOLD.nahkampf - KILL_SOLD.koerper));
+  const spanne = wertsacheAnteil(etappe);
   const wertsachen =
     FUNDSTELLEN_JE_ETAPPE *
     MODELL_WERTSACHEN_ANTEIL *
-    MODELL_WERTSACHEN_WERT *
+    ((spanne.min + spanne.max) / 2) *
     s;
   return Math.round(s + kills + wertsachen);
 }
