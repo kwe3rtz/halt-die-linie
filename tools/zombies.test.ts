@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { liesGlb, pngAusRgba, pruefeGlb } from "./glb";
 import { maengel, MAX_DREIECKE, pruefeOrdner } from "./assets-pruefen";
-import { baueZombie, farbTafelPixel, ZOMBIE_ARTEN } from "./zombie-modelle";
+import {
+  baueZombie,
+  farbTafelPixel,
+  kopfMitteGehen,
+  ZOMBIE_ARTEN,
+} from "./zombie-modelle";
 import { ZOMBIE_ANIMATIONEN } from "../src/render/zombie-animation";
 
 const { breite, hoehe, rgba } = farbTafelPixel();
@@ -28,6 +33,18 @@ describe("Zombie-Modelle (HL-07)", () => {
     expect(pos.max[1]).toBeGreaterThan(1.65);
     expect(pos.max[1]).toBeLessThan(2.05);
   });
+
+  it.each(ZOMBIE_ARTEN)(
+    "%s: Kopf liegt beim Gehen in der Kopfzone der Sim (1,55–1,80 m)",
+    (art) => {
+      for (const t of [0, 0.125, 0.25, 0.375, 0.5]) {
+        const { y, z } = kopfMitteGehen(art, t);
+        expect(y).toBeGreaterThan(1.58);
+        expect(y).toBeLessThan(1.77);
+        expect(Math.abs(z)).toBeLessThan(0.22);
+      }
+    },
+  );
 
   it("gleiche Eingabe, gleiche Datei; eingecheckte Dateien sind aktuell", () => {
     for (const art of ZOMBIE_ARTEN) {

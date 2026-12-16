@@ -119,7 +119,7 @@ const BAU: Record<ZombieArt, Bau> = {
     oberschenkel: 0.43,
     dicke: 1,
     hand: 1,
-    haltung: 20,
+    haltung: 15,
   },
   laeufer: {
     hueftHoehe: 0.97,
@@ -134,8 +134,8 @@ const BAU: Record<ZombieArt, Bau> = {
     haltung: 12,
   },
   brocken: {
-    hueftHoehe: 1.0,
-    rumpf: 0.6,
+    hueftHoehe: 0.94,
+    rumpf: 0.52,
     schulter: 0.33,
     hueftBreite: 0.14,
     oberarm: 0.33,
@@ -175,6 +175,27 @@ function weltLage(b: Bau): Record<Gelenk, V3> {
     out[g] = [p[0] + v[g][0], p[1] + v[g][1], p[2] + v[g][2]];
   }
   return out;
+}
+
+/**
+ * Kopfmitte in der Gehen-Pose zum Zeitpunkt t (0–1), relativ zum Fuß:
+ * Höhe y und Abstand z vor der Körperachse. Die Sim trifft den Kopf in einer
+ * Säule (Radius 0,35 m) zwischen 1,55 und 1,80 m (HL-07, Rückmeldung #80).
+ */
+export function kopfMitteGehen(
+  art: ZombieArt,
+  t: number,
+): { y: number; z: number } {
+  const b = BAU[art];
+  const v = gelenkVersatz(b);
+  const senken = -0.03 * (1 - Math.cos(2 * t * Math.PI * 2)) * 0.5;
+  const ly = v.kopf[1] + 0.07; // Kopfmitte liegt 7 cm über dem Kopfgelenk
+  const lz = v.kopf[2] + 0.02;
+  const a = (b.haltung * Math.PI) / 180;
+  return {
+    y: b.hueftHoehe + senken + v.rumpf[1] + ly * Math.cos(a) - lz * Math.sin(a),
+    z: ly * Math.sin(a) + lz * Math.cos(a),
+  };
 }
 
 /** Unterschenkel samt Stiefel bis zum Boden. */
