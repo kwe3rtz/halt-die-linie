@@ -65,9 +65,13 @@ import {
   brichNachladenAb,
   createWeaponState,
   fire,
+  fuelleReserve,
+  hebeMagazinAuf,
   reload,
   reserveEinheit,
   reservePackungen,
+  setzeReserve,
+  kugelnGesamt,
   type ReserveEinheit,
   type WeaponState,
 } from "./weapon";
@@ -225,6 +229,11 @@ export type { AusdauerState, AusdauerWerte } from "./ausdauer";
 export { bewerteEtappe } from "./rechenmodell";
 export { etappenSoldModell, todesGutschrift, todesVerlust } from "./wirtschaft";
 
+/** HL-28: Abstand, in dem ein abgeworfenes Magazin vor dem Spieler landet (m). */
+const MAGAZIN_ABSTAND = 0.7;
+/** HL-28: Reichweite zum Aufheben eines Magazins (m). */
+const MAGAZIN_REICHWEITE = 1.8;
+
 export interface SimState {
   tick: number;
   player: {
@@ -248,6 +257,11 @@ export interface SimState {
      */
     depotInReichweite: string | null;
     /**
+     * HL-28: Das nächste aufhebbare Magazin in Reichweite (nur mit Kugeln und
+     * nur für eine getragene Waffe) — `E` hebt es auf. Sonst `null`.
+     */
+    magazinInReichweite: { id: number; waffe: string; kugeln: number } | null;
+    /**
      * Flicken (HL-06): gesetzt, wenn der Spieler lebt, an einem Segment steht
      * (`segmentAmSpieler`) und dessen hp < maxHp — sonst `null`. `anteil` =
      * Fortschritt der laufenden Lage (0..1), `unterDruck`: E bringt gerade
@@ -267,8 +281,10 @@ export interface SimState {
       defId: string;
       imLauf: number;
       reserve: number;
-      /** Reserve in Packungen (HL-21), aufgerundet. */
+      /** Magazine in der Reserve (HL-21, HL-28): volle und angebrochene. */
       reservePackungen: number;
+      /** Kugeln gesamt (HL-28): im Magazin plus Reserve. */
+      kugelnGesamt: number;
       /** Einheit der Packungen für das HUD (HL-21). */
       einheit: ReserveEinheit;
       reloading: boolean;
@@ -379,6 +395,13 @@ export interface SimState {
    * `welleStart`/`welleBricht` (HL-05). Dieselbe Referenz, bis der nächste Tick läuft.
    */
   ereignisse: readonly SimEreignis[];
+  /** Abgeworfene Magazine am Boden (HL-28); bis zum Ende der Etappe. */
+  magazine: readonly {
+    id: number;
+    waffe: string;
+    kugeln: number;
+    pos: Vec3;
+  }[];
 }
 
 export interface EnemyView {
@@ -661,6 +684,19 @@ export function createSim(
   // Ereignisse des zuletzt gelaufenen Ticks (HL-03), eingefroren.
   let ereignisse: readonly SimEreignis[] = Object.freeze([]);
   let depotInReichweite: string | null = null;
+  let magazinInReichweite: {
+    id: number;
+    waffe: string;
+    kugeln: number;
+  } | null = null;
+  // HL-28: Abgeworfene Magazine am Boden.
+  let magazineAmBoden: {
+    id: number;
+    waffe: string;
+    kugeln: number;
+    pos: Vec3;
+  }[] = [];
+  let naechsteMagazinId = 1;
   let nextEnemyId = 1;
   let enemies: EnemyEntity[] = [];
   // Jede Schusswaffe hat ihren eigenen Zustand und ihre eigene Munition.
@@ -1090,6 +1126,29 @@ export function createSim(
       advanceWeapon(neben, nebenDef, dt);
     }
     advanceNahkampf(nahkampf, dt);
+    // HL-28: Abgeworfene Magazine liegen vor den Füßen (leicht versetzt, damit
+    // mehrere nicht aufeinander liegen).
+    for (const [state, def] of [
+      [lang, langDef],
+      [neben, nebenDef],
+    ] as const) {
+      if (state === null || def === null) continue;
+      for (const kugeln of state.abwurf) {
+        const n = magazineAmBoden.length % 3;
+        const gier = player.yaw + (n - 1) * 0.5;
+        magazineAmBoden.push({
+          id: naechsteMagazinId++,
+          waffe: def.id,
+          kugeln,
+          pos: {
+            x: player.pos.x + Math.sin(gier) * MAGAZIN_ABSTAND,
+            y: player.pos.y,
+            z: player.pos.z + Math.cos(gier) * MAGAZIN_ABSTAND,
+          },
+        });
+      }
+      state.abwurf.length = 0;
+    }
 
     // Waffenwechsel (HL-12): auch im Sprint, nicht im Tod. Die weggesteckte
     // Schusswaffe hört auf nachzuladen (geladene Blöcke bleiben), die
@@ -1488,21 +1547,46 @@ export function createSim(
         ? null
         : naechstesDepot(linien, player.pos, DEPOT_REICHWEITE);
 
+    // HL-28: Aufhebbares Magazin in Reichweite: das nächste mit Kugeln, das zu
+    // einer getragenen Waffe gehört. Es geht dem Depot vor.
+    magazinInReichweite = null;
+    if (!combat.tot) {
+      let beste = Number.POSITIVE_INFINITY;
+      for (const m of magazineAmBoden) {
+        if (m.kugeln <= 0) continue;
+        if (m.waffe !== langDef?.id && m.waffe !== nebenDef?.id) continue;
+        const d = Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z);
+        if (d <= MAGAZIN_REICHWEITE && d < beste) {
+          beste = d;
+          magazinInReichweite = { id: m.id, waffe: m.waffe, kugeln: m.kugeln };
+        }
+      }
+    }
+
     // E am Munitionsdepot (Flanke, damit ein gehaltener Knopf nicht mehrfach
     // zündet).
     const interactFlanke = cmd.buttons.interact && !interactPrev;
     interactPrev = cmd.buttons.interact;
-    if (interactFlanke && depotInReichweite !== null) {
+    if (interactFlanke && magazinInReichweite !== null) {
+      const ziel = magazinInReichweite;
+      const zustand = ziel.waffe === langDef?.id ? lang : neben;
+      const wdef = ziel.waffe === langDef?.id ? langDef : nebenDef;
+      if (zustand !== null && wdef !== null) {
+        hebeMagazinAuf(zustand, wdef, ziel.kugeln);
+        magazineAmBoden = magazineAmBoden.filter((m) => m.id !== ziel.id);
+        magazinInReichweite = null;
+      }
+    } else if (interactFlanke && depotInReichweite !== null) {
       // Munition auffüllen (AP5-02): volle Reserve jeder getragenen
       // Schusswaffe (HL-12), keine Kosten — die Nachschub-Ökonomie
       // (KONZEPT.md §9.6) kommt als eigenes Paket. Ein laufendes Nachladen
       // läuft weiter und liest die Reserve beim nächsten Block; das Magazin
       // bleibt, wie es ist.
       if (lang !== null && langDef !== null) {
-        lang.reserve = langDef.reserve;
+        fuelleReserve(lang, langDef);
       }
       if (neben !== null && nebenDef !== null) {
-        neben.reserve = nebenDef.reserve;
+        fuelleReserve(neben, nebenDef);
       }
     }
 
@@ -1530,6 +1614,11 @@ export function createSim(
       fuelleBruestung(segmente);
       fuelleRaketen(leucht);
     }
+    // HL-28: Die Magazine liegen bis zum Ende der Etappe.
+    if (phaseVorher !== phaseNachher) {
+      magazineAmBoden = [];
+      magazinInReichweite = null;
+    }
 
     ereignisse = Object.freeze(
       tickEreignisse.map((e) => deepFreezeEreignis(e)),
@@ -1552,6 +1641,10 @@ export function createSim(
         tot: combat.tot,
         respawnRest: combat.respawnRest,
         depotInReichweite,
+        magazinInReichweite:
+          magazinInReichweite === null
+            ? null
+            : Object.freeze({ ...magazinInReichweite }),
         flicken: flicken === null ? null : Object.freeze({ ...flicken }),
         pluendern: pluendern === null ? null : Object.freeze({ ...pluendern }),
         weapon:
@@ -1562,6 +1655,7 @@ export function createSim(
                 imLauf: weapon.imLauf,
                 reserve: weapon.reserve,
                 reservePackungen: reservePackungen(weapon, waffeAktiv.def),
+                kugelnGesamt: kugelnGesamt(weapon),
                 einheit: reserveEinheit(waffeAktiv.def),
                 reloading: weapon.reloading,
               }),
@@ -1653,6 +1747,11 @@ export function createSim(
       ),
       abschnitt: abschnittWurf,
       ereignisse,
+      magazine: Object.freeze(
+        magazineAmBoden.map((m) =>
+          Object.freeze({ ...m, pos: Object.freeze({ ...m.pos }) }),
+        ),
+      ),
     });
   };
 
@@ -1727,7 +1826,7 @@ export function createSim(
     _setReserve: (menge) => {
       const inHand = aktiv();
       if (inHand !== null) {
-        inHand.state.reserve = Math.max(0, Math.floor(menge));
+        setzeReserve(inHand.state, Math.max(0, Math.floor(menge)));
       }
     },
     _setUnverwundbar: (an) => {
@@ -1736,12 +1835,12 @@ export function createSim(
     _fuelleMunition: () => {
       if (lang !== null && langDef !== null) {
         lang.imLauf = langDef.magazin;
-        lang.reserve = langDef.reserve;
+        fuelleReserve(lang, langDef);
         brichNachladenAb(lang);
       }
       if (neben !== null && nebenDef !== null) {
         neben.imLauf = nebenDef.magazin;
-        neben.reserve = nebenDef.reserve;
+        fuelleReserve(neben, nebenDef);
         brichNachladenAb(neben);
       }
     },

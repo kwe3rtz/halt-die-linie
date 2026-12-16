@@ -31,7 +31,6 @@ export function haendeZeile(
   }));
 }
 
-/** Munitionsanzeige (HL-21): Reserve in Streifen, Magazinen bzw. Schuss. */
 /** Zeile der Leuchtraketen (HL-14): „G · Leuchtrakete 1/2“, brennend mit „(brennt)“. */
 export function leuchtText(
   uebrig: number,
@@ -41,20 +40,25 @@ export function leuchtText(
   return `G · Leuchtrakete ${uebrig}/${jeEtappe}${brennt ? " (brennt)" : ""}`;
 }
 
+/**
+ * Munitionsanzeige (HL-28): Kugeln im Magazin · Kugeln gesamt · Magazine in der
+ * Reserve, z. B. `3 · 43 · 8 Magazine`. Einzeln ladende Waffen zählen nur
+ * Schuss: `1 · 21`.
+ */
 export function munitionText(
   imLauf: number,
+  gesamt: number,
   packungen: number,
   einheit: ReserveEinheit,
 ): string {
+  if (einheit === "schuss") return `${imLauf} · ${gesamt}`;
   const name =
     einheit === "streifen"
       ? "Streifen"
-      : einheit === "magazin"
-        ? packungen === 1
-          ? "Magazin"
-          : "Magazine"
-        : "Schuss";
-  return `${imLauf} / ${packungen} ${name}`;
+      : packungen === 1
+        ? "Magazin"
+        : "Magazine";
+  return `${imLauf} · ${gesamt} · ${packungen} ${name}`;
 }
 
 export interface HudData {
@@ -67,6 +71,8 @@ export interface HudData {
   weapon: {
     imLauf: number;
     reservePackungen: number;
+    /** Kugeln gesamt (HL-28): im Magazin plus Reserve. */
+    kugelnGesamt: number;
     einheit: ReserveEinheit;
     reloading: boolean;
   } | null;
@@ -90,6 +96,8 @@ export interface HudData {
   ereignisse: readonly SimEreignis[];
   /** Munitionsdepot in Reichweite (AP5-02): Linien-Id oder null. Optional. */
   depotInReichweite?: string | null;
+  /** Aufhebbares Magazin in Reichweite (HL-28). Fehlt/null: kein Hinweis. */
+  magazinInReichweite?: SimState["player"]["magazinInReichweite"];
   /** Brüstungs-Segmente West → Ost (HL-06). Fehlt/leer: kein Panel. */
   bruestung?: SimState["bruestung"];
   /** Flicken am Segment (HL-06). Fehlt/null: kein Hinweis. */
@@ -524,6 +532,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       if (waffe !== null) {
         ammoCount.textContent = munitionText(
           waffe.imLauf,
+          waffe.kugelnGesamt,
           waffe.reservePackungen,
           waffe.einheit,
         );
@@ -531,8 +540,11 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       }
       zeigeHaende(data.haende ?? []);
       const depot = data.depotInReichweite ?? null;
-      depotHinweis.hidden = depot === null;
-      if (depot !== null) {
+      const magazin = data.magazinInReichweite ?? null;
+      depotHinweis.hidden = depot === null && magazin === null;
+      if (magazin !== null) {
+        depotHinweis.textContent = `E · Magazin aufheben (${magazin.kugeln} Schuss)`;
+      } else if (depot !== null) {
         depotHinweis.textContent = `E · Munition auffüllen (Depot ${depot})`;
       }
 

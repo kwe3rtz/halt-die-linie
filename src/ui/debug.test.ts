@@ -16,6 +16,7 @@ const sampleData: DebugData = {
     tot: false,
     respawnRest: 0,
     depotInReichweite: null,
+    magazinInReichweite: null,
     flicken: null,
     pluendern: null,
     weapon: {
@@ -23,6 +24,7 @@ const sampleData: DebugData = {
       imLauf: 5,
       reserve: 45,
       reservePackungen: 9,
+      kugelnGesamt: 50,
       einheit: "streifen",
       reloading: false,
     },

@@ -5,6 +5,9 @@ import {
   brichNachladenAb,
   createWeaponState,
   fire,
+  fuelleReserve,
+  hebeMagazinAuf,
+  kugelnGesamt,
   nachladeBlockS,
   nachladeVollS,
   packungGroesse,
@@ -735,5 +738,90 @@ describe("weapon — Tankgewehr M1918 (HL-26)", () => {
       langgewehrM98.gefuehl.rueckstoss.rad,
     );
     expect(alleSchusswaffen).toContain(tankgewehrM1918);
+  });
+});
+
+describe("Magazine fallen lassen (HL-28)", () => {
+  function nachladenFertig(
+    state: ReturnType<typeof createWeaponState>,
+    def: WeaponDef,
+  ): void {
+    reload(state, def);
+    for (let i = 0; i < 600 && state.reloading; i++)
+      advanceWeapon(state, def, DT);
+  }
+
+  it("M98 mit 2 Kugeln: Streifen mit 2 fällt, Reserve hat einen Streifen weniger", () => {
+    const state = createWeaponState(langgewehrM98);
+    state.imLauf = 2;
+    nachladenFertig(state, langgewehrM98);
+    expect(state.abwurf).toEqual([2]);
+    expect(state.imLauf).toBe(5);
+    expect(state.reserve).toBe(40);
+    expect(reservePackungen(state, langgewehrM98)).toBe(8);
+  });
+
+  it("Aufheben: Reserve hat zusätzlich einen Streifen mit 2", () => {
+    const state = createWeaponState(langgewehrM98);
+    state.imLauf = 2;
+    nachladenFertig(state, langgewehrM98);
+    hebeMagazinAuf(state, langgewehrM98, 2);
+    expect(state.reserve).toBe(42);
+    expect(reservePackungen(state, langgewehrM98)).toBe(9);
+    expect(kugelnGesamt(state)).toBe(47);
+  });
+
+  it("P08 mit 3 Kugeln: Magazin mit 3 fällt; leeres fällt auch", () => {
+    const state = createWeaponState(pistoleP08);
+    state.imLauf = 3;
+    nachladenFertig(state, pistoleP08);
+    state.imLauf = 0;
+    nachladenFertig(state, pistoleP08);
+    expect(state.abwurf).toEqual([3, 0]);
+  });
+
+  it("Nachladen nimmt das vollste Magazin", () => {
+    const state = createWeaponState(pistoleP08);
+    state.imLauf = 0;
+    hebeMagazinAuf(state, pistoleP08, 3);
+    nachladenFertig(state, pistoleP08);
+    expect(state.imLauf).toBe(8);
+    expect(state.teilMagazine).toEqual([3]);
+    // Sind nur noch angebrochene da, kommt das vollste davon dran.
+    state.reserve = 3 + 5;
+    state.teilMagazine = [3, 5];
+    state.imLauf = 0;
+    nachladenFertig(state, pistoleP08);
+    expect(state.imLauf).toBe(5);
+    expect(state.teilMagazine).toEqual([3]);
+    expect(state.reserve).toBe(3);
+  });
+
+  it("Abbruch lässt nichts fallen", () => {
+    const state = createWeaponState(langgewehrM98);
+    state.imLauf = 2;
+    reload(state, langgewehrM98);
+    advanceWeapon(state, langgewehrM98, DT);
+    brichNachladenAb(state);
+    expect(state.abwurf).toEqual([]);
+    expect(state.imLauf).toBe(2);
+  });
+
+  it("Einzelladen wirft nichts ab", () => {
+    const state = createWeaponState(tankgewehrM1918);
+    state.imLauf = 0;
+    nachladenFertig(state, tankgewehrM1918);
+    expect(state.abwurf).toEqual([]);
+    expect(state.imLauf).toBe(1);
+  });
+
+  it("Depot füllt auf volle Magazine auf", () => {
+    const state = createWeaponState(pistoleP08);
+    hebeMagazinAuf(state, pistoleP08, 3);
+    state.reserve = 10;
+    fuelleReserve(state, pistoleP08);
+    expect(state.reserve).toBe(48);
+    expect(state.teilMagazine).toEqual([]);
+    expect(reservePackungen(state, pistoleP08)).toBe(6);
   });
 });

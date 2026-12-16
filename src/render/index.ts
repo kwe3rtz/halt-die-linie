@@ -803,6 +803,43 @@ export function createRenderer(
     v.hp = NaN; // Sichtbarkeit neu setzen
   };
 
+  // HL-28: abgeworfene Magazine als kleine Kästchen am Boden; leere dunkler.
+  const magazinMeshes = new Map<number, Mesh>();
+  let magazinMat: StandardMaterial | null = null;
+  let magazinLeerMat: StandardMaterial | null = null;
+  const syncMagazine = (magazine: Readonly<SimState>["magazine"]): void => {
+    if (magazinMat === null || magazinLeerMat === null) {
+      magazinMat = new StandardMaterial("magazin", scene);
+      magazinMat.diffuseColor = new Color3(0.55, 0.5, 0.3);
+      magazinMat.emissiveColor = new Color3(0.25, 0.22, 0.1);
+      magazinMat.specularColor = new Color3(0, 0, 0);
+      magazinLeerMat = new StandardMaterial("magazinLeer", scene);
+      magazinLeerMat.diffuseColor = new Color3(0.2, 0.2, 0.2);
+      magazinLeerMat.specularColor = new Color3(0, 0, 0);
+    }
+    const da = new Set<number>();
+    for (const m of magazine) {
+      da.add(m.id);
+      if (magazinMeshes.has(m.id)) continue;
+      const mesh = MeshBuilder.CreateBox(
+        `magazin_${m.id}`,
+        { width: 0.12, height: 0.05, depth: 0.22 },
+        scene,
+      );
+      mesh.position.set(m.pos.x, m.pos.y + 0.03, m.pos.z);
+      mesh.material = m.kugeln > 0 ? magazinMat : magazinLeerMat;
+      mesh.isPickable = false;
+      mesh.renderingGroupId = GROUP_WORLD;
+      magazinMeshes.set(m.id, mesh);
+    }
+    for (const [id, mesh] of magazinMeshes) {
+      if (!da.has(id)) {
+        mesh.dispose();
+        magazinMeshes.delete(id);
+      }
+    }
+  };
+
   const syncBruestung = (bruestung: Readonly<SimState>["bruestung"]): void => {
     bruestung.forEach((sg, i) => {
       const v = segmentVisuals[i];
@@ -1356,6 +1393,7 @@ export function createRenderer(
     syncEnemies(state.enemies, now);
     syncBruestung(state.bruestung);
     syncStellung(state.stellung, now);
+    syncMagazine(state.magazine);
     syncAbschnitt(state.abschnitt);
     syncFundstellen(state);
 
