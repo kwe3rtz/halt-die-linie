@@ -179,7 +179,7 @@ describe("lokaler Spielstand", () => {
     const s = createLokalerSpeicher(storage);
     expect(await s.laden()).toEqual({
       ...neuerFortschritt(),
-      einstellungen: alt,
+      einstellungen: { ...STANDARD_EINSTELLUNGEN, ...alt },
     });
     await s.speichern(neuerFortschritt());
     expect(daten.has(ALTER_EINSTELLUNGEN_SCHLUESSEL)).toBe(false);
@@ -225,4 +225,40 @@ describe("lokaler Spielstand", () => {
     await s.speichern(neuerFortschritt());
     expect(daten.get(SPIELSTAND_SCHLUESSEL)).toBe("{kaputt");
   });
+});
+
+it("lädt die Oberfläche nach einem Neustart und ersetzt ungültige Einzelwerte", async () => {
+  const { storage } = attrappe();
+  const stand = neuerFortschritt();
+  const e = {
+    ...stand.einstellungen,
+    form: "Kreis" as const,
+    groesse: 15,
+    dicke: 3,
+    abstand: 4,
+    punkt: true,
+    farbe: "#ccffaa",
+    akzent: "#123456",
+    hudFarbe: "#abcdef",
+    skalierung: 115,
+  };
+  await createLokalerSpeicher(storage).speichern({
+    ...stand,
+    einstellungen: e,
+  });
+  expect((await createLokalerSpeicher(storage).laden())?.einstellungen).toEqual(
+    e,
+  );
+  await createLokalerSpeicher(storage).speichern({
+    ...stand,
+    einstellungen: { ...e, farbe: "rot", dicke: 99, skalierung: -2 },
+  });
+  expect((await createLokalerSpeicher(storage).laden())?.einstellungen).toEqual(
+    {
+      ...e,
+      farbe: STANDARD_EINSTELLUNGEN.farbe,
+      dicke: STANDARD_EINSTELLUNGEN.dicke,
+      skalierung: STANDARD_EINSTELLUNGEN.skalierung,
+    },
+  );
 });

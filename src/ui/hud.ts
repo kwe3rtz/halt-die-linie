@@ -1,3 +1,8 @@
+import {
+  STANDARD_EINSTELLUNGEN,
+  type Einstellungen,
+} from "../data/einstellungen";
+import { zeichneFadenkreuz } from "./fadenkreuz";
 // Minimales HUD: reines DOM + CSS über dem Canvas (kein Babylon-GUI), getrennt
 // vom F3-Debug-Overlay. Bekommt den Sim-State pro Frame übergeben (`update`),
 // pollt nichts selbst. Sichtbar auch bei aktivem Pointer-Lock. HL-11:
@@ -115,6 +120,7 @@ const FUND_MELDUNG_MS = 2000;
 const HITMARKER_MS = 120;
 
 export interface Hud {
+  einstellen(e: Einstellungen): void;
   update(data: HudData): void;
   dispose(): void;
 }
@@ -130,7 +136,7 @@ const CSS = `
   pointer-events: none;
   user-select: none;
   font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: #e6ece0;
+  color: var(--hud,#e6ece0);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
 .hdl-hud__panel {
@@ -214,21 +220,9 @@ const CSS = `
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 20px;
-  height: 20px;
+  filter: drop-shadow(0 0 1px #000);
   transform: translate(-50%, -50%);
 }
-.hdl-hud__crosshair::before,
-.hdl-hud__crosshair::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  background: rgba(230, 236, 224, 0.82);
-  box-shadow: 0 0 1px rgba(0, 0, 0, 0.85);
-}
-.hdl-hud__crosshair::before { width: 2px; height: 20px; transform: translate(-50%, -50%); }
-.hdl-hud__crosshair::after { width: 20px; height: 2px; transform: translate(-50%, -50%); }
 .hdl-hud__crosshair--hidden { display: none; }
 .hdl-hud__hit {
   position: absolute;
@@ -388,6 +382,11 @@ export function createHud(parent: HTMLElement = document.body): Hud {
 
   // Fadenkreuz + Trefferbestätigung (exakte Bildmitte)
   const crosshair = el("div", "hdl-hud__crosshair");
+  const einstellen = (e: Einstellungen) => {
+    root.style.setProperty("--hud", e.hudFarbe);
+    zeichneFadenkreuz(crosshair, e);
+  };
+  einstellen(STANDARD_EINSTELLUNGEN);
   const hit = el("div", "hdl-hud__hit");
   hit.append(el("span"), el("span"), el("span"), el("span"));
 
@@ -508,6 +507,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   };
 
   return {
+    einstellen,
     update: (data) => {
       const hpRatio = data.maxHp > 0 ? clamp01(data.hp / data.maxHp) : 0;
       hpText.textContent = `${Math.ceil(data.hp)} / ${data.maxHp}`;

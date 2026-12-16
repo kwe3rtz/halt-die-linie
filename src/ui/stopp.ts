@@ -213,8 +213,8 @@ const CSS = `
   cursor: pointer;
 }
 .hdl-bildschirm__knopf:hover { background: rgba(216, 226, 208, 0.2); }
-.hdl-bildschirm__knopf--haupt { color: #10120f; background: #b8dc8c; border-color: #b8dc8c; }
-.hdl-bildschirm__knopf--haupt:hover { background: #c9e8a3; }
+.hdl-bildschirm__knopf--haupt { color: var(--kontrast,#10120f); background: var(--akzent,#b8dc8c); border-color: var(--akzent,#b8dc8c); }
+.hdl-bildschirm__knopf--haupt:hover { filter: brightness(1.15); }
 .hdl-bildschirm__knopf:focus-visible { outline: 2px solid #e6ece0; outline-offset: 2px; }
 .hdl-bildschirm__knopf--klein { flex: none; padding: 3px 8px; font-size: 12px; }
 .hdl-bildschirm__knopf:disabled { cursor: default; opacity: 0.45; }
