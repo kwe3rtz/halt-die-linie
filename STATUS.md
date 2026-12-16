@@ -11,7 +11,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** –
-- **Bündel 1 sammelt** (`geprueft`): HL-28 (#70), HL-23 (#89, Codex); HL-07 (#80, Kopfhöhe korrigiert 16.12.). Codex: HL-29 (#91 zur Prüfung), HL-30 (#66), Waffen-Bilder (#72), HL-32 Geschoss- und Schadensabfall (#93), Bilder A3–A7 (#94–#98), HL-35 Modell-Tabelle (#102).
+- **Bündel 1 geschnürt:** PR #118 (`zum-testen`) mit HL-28 (#70), HL-23 (#89), HL-07 (#80), HL-29 (#91), HL-32 (#104), HL-35 (#111), Bilder (#115). Mergen nach „passt“ von Maximilian (#116).
 - **Wartet auf Test durch Maximilian:** Bündel 1 (spätestens Fr., 18.12.)
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen` auf GitHub löschen (Seite „Branches“).
@@ -69,11 +69,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-16 | Bau-Lauf S4MW (`/bauen 116`): Bündel 1 geschnürt → PR #118 (`zum-testen`), 7 PRs per Merge-Commit; Konflikte in Munitionsanzeige, Waffen-Tests, Design (§16.3 neu gerechnet) und CREDITS gelöst; wartet auf „passt“ von Maximilian |
 | 2026-12-16 | Chat S4MW: Freigabe („Passt“) → #112 (HL-31) gemergt, Issue #82 geschlossen; Zweig `hl-31-wertsachen` muss von Hand gelöscht werden |
 | 2026-12-16 | Bau-Lauf S4MW (Chat, `/bauen`): HL-31 gebaut – Wertsachen ab Etappe 2 je Etappe +1 Prozentpunkt wert, höchstens +10 (Etappe 8: Ø 28 statt 14 Sold); Rechenmodell zieht mit, nur die Sold-Spalte §16.3 steigt; PR #112 zum Testen; Zweig `hl-31-wertsachen`. HL-13 wartet auf Bündel 1 |
 | 2026-12-16 | Chat Maximilian: HL-07 (#80) Kopfhöhe korrigiert (Brocken kleiner, Schlurfer weniger gebeugt), `geprueft`; #72, #94–#98 `bereit` für Codex |
 | 2026-12-16 | Verwalter: Idee #75 („Wertsachen später mehr wert“) von Maximilian mit „ja“ angenommen → Paket HL-31 (#82, größe-S, noch nicht bereit), #75 geschlossen |
-| 2026-12-15 | Chat S4MW: Freigabe („Passt“) → #81 (HL-16) gemergt, Issue #29 geschlossen; Zweig `hl-16-lager` muss von Hand gelöscht werden |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
