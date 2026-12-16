@@ -344,24 +344,28 @@ haltbar        wenn L/D ≥ 1; „knapp“ wenn 1 ≤ L/D < 1,2
 Dauer T(n)     = 75 s + max(G(n) × 2,5 s, Gegner-HP / L)
 ```
 
+Nicht haltbar → keine Dauer.
+
 Annahmen für einen Durchschnittsspieler (Können 1,0): Trefferquote M98 70 % mit 25 % Kopftreffern, P08 60 % mit 20 % Kopftreffern, Nahkampf 85 %. Weil Nahkampf den Spieler aussetzt, fließt der Spaten nur zu 55 % und der Dolch nur zu 60 % in die Rechnung ein. Geometrie, Gewicht und Laufwege bildet das Modell nicht ab. Dafür gibt es die Spieltests.
 
 **Referenzspieler:** Er rückt vor, solange die nächste Etappe bequem haltbar ist. Eine knappe Etappe wagt er noch, dort fällt er mit 25 % Wahrscheinlichkeit. Danach kehrt er um und kauft in fester Reihenfolge (P08 → Brüstung I → Spitzgeschoss I → Dolch → Helm → Ausdauer I → Draht I → Spitzgeschoss II → …). Gerechnet wird mit Erwartungswerten, deshalb ist das Ergebnis deterministisch.
 
 ### 16.3 Ergebnis
 
-| Etappe | Gegner | HP-Faktor | Sold | Start: L/D | Dauer Start | Vollausbau: L/D | Dauer voll |
-| ------ | ------ | --------- | ---- | ---------- | ----------- | --------------- | ---------- |
-| 1      | 24     | 1,0       | 79   | 1,67       | 2:27        | 7,4             | 2:15       |
-| 2      | 30     | 1,2       | 99   | 1,56       | 2:32        | 5,9             | 2:30       |
-| 3      | 36     | 1,4       | 121  | 1,30       | 2:47        | 3,6             | 2:45       |
-| 4      | 42     | 1,6       | 147  | 0,84       | 3:37        | 2,9             | 3:00       |
-| 5      | 48     | 1,8       | 178  | 0,61       | –           | 2,5             | 3:15       |
-| 6      | 54     | 2,0       | 214  | –          | –           | 2,1             | 3:30       |
-| 7      | 60     | 2,2       | 257  | –          | –           | 1,6             | 3:45       |
-| 8      | 66     | 2,4       | 309  | –          | –           | 1,4             | 4:00       |
-| 9      | 72     | 2,6       | 371  | –          | –           | 1,06            | 4:32       |
-| 10     | 78     | 2,8       | 447  | –          | –           | 0,96            | 4:51       |
+| Etappe | Gegner | HP-Faktor | Sold | Start: L/D | Dauer Start | Vollausbau: L/D      | Dauer voll |
+| ------ | ------ | --------- | ---- | ---------- | ----------- | -------------------- | ---------- |
+| 1      | 24     | 1,0       | 79   | 1,67       | 2:27        | 7,43 (Schütze)       | 2:15       |
+| 2      | 30     | 1,2       | 99   | 1,56       | 2:32        | 5,94 (Schütze)       | 2:30       |
+| 3      | 36     | 1,4       | 121  | 1,25       | 2:51        | 3,63 (Grabenkämpfer) | 2:45       |
+| 4      | 42     | 1,6       | 147  | 0,84       | –           | 2,88 (Grabenkämpfer) | 3:00       |
+| 5      | 48     | 1,8       | 178  | 0,61       | –           | 2,47 (Schütze)       | 3:15       |
+| 6      | 54     | 2,0       | 214  | 0,53       | –           | 2,11 (Schütze)       | 3:30       |
+| 7      | 60     | 2,2       | 257  | 0,46       | –           | 1,56 (Schütze)       | 3:45       |
+| 8      | 66     | 2,4       | 309  | 0,40       | –           | 1,41 (Schütze)       | 4:00       |
+| 9      | 72     | 2,6       | 371  | 0,33       | –           | 1,06 (Schütze)       | 4:32       |
+| 10     | 78     | 2,8       | 447  | 0,26       | –           | 0,96 (Schütze)       | –          |
+| 11     | 84     | 3,0       | 540  | 0,24       | –           | 0,89 (Schütze)       | –          |
+| 12     | 90     | 3,2       | 655  | 0,23       | –           | 0,79 (Schütze)       | –          |
 
 - **Start** (M98 und Spaten) hält Etappe 1 bis 3. Der Repetierer bleibt zäh, so wie gewollt. **[M]**
 - **Vollausbau** hält etwa Etappe 8 bis 9, das ist der erwartbare Rekord in Version 1.
