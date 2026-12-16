@@ -1,26 +1,31 @@
 # Halt die Linie – Arbeitsweise
 
-Claude baut selbstständig in der Cloud, Menschen spielen den Vorschau-Link und
-geben frei. Diese Datei enthält die Regeln; die Abläufe selbst stehen in
-`.claude/commands/` (`bauen.md`, `freigabe.md`, `verwalter.md`). Stand der
-Regeln: 15. Dezember 2026 (Umstellung auf sparsames Arbeiten).
+Claude und Codex bauen, Menschen spielen Vorschau-Links und geben frei.
+Überblick für jede KI: `AGENTS.md`. Diese Datei enthält die Regeln; die Abläufe
+von Claudes Läufen stehen in `.claude/commands/` (`bauen.md`, `freigabe.md`,
+`verwalter.md`). Stand der Regeln: 16. Dezember 2026 (Codex und Bündel).
 
 ## Rollen
 
-- **Maximilian (`kwe3rtz`):** Ideen, Spieltests, Abnahme. Setzt `bereit`,
-  entscheidet [M]-Regeln, neue Pakete und Ideen der Mitbauer.
+- **Maximilian (`kwe3rtz`):** Ideen, Spieltests (als Bündel), Abnahme. Setzt
+  `bereit`, entscheidet [M]-Regeln, neue Pakete und Ideen der Mitbauer, merged
+  Regel-PRs selbst.
 - **Mitbauer (z. B. `S4MW`):** testen ihre Pakete, geben selbst frei, bringen
   Ideen ein. Keine ITler.
-- **Claude:** baut mit Tests, öffnet den PR mit Vorschau-Link, merged nach
-  Freigabe, pflegt Issues, Labels, Zweige und `STATUS.md`. Menschen machen kein
-  Git.
-- **ChatGPT und Gemini (kostenlos):** helfen den Menschen beim Vordenken,
-  siehe `docs/KI-HELFER.md`. Sie bauen nichts im Repo.
+- **Claude:** baut mit Tests, öffnet den PR mit Vorschau-Link, prüft
+  Codex-PRs, schnürt Bündel, merged nach Freigabe, pflegt Issues, Labels,
+  Zweige und `STATUS.md`. Menschen machen kein Git.
+- **Codex (ChatGPT Plus):** baut Issues mit Label `codex` (Code und Bilder),
+  öffnet PRs, merged nie. Regeln: `AGENTS.md`.
+- **ChatGPT-Chat und Gemini:** helfen den Menschen beim Vordenken, siehe
+  `docs/KI-HELFER.md`. Sie bauen nichts im Repo.
 
 ## Wo was steht
 
 | Datei | Inhalt |
 | --- | --- |
+| `AGENTS.md` | Einstieg für jede KI: Rollen, Ablauf, Git, Regeln für Codex |
+| `CLAUDE.md` | Dauerregeln und Berichte für Claude |
 | `STATUS.md` | Stand, Arbeitsteilung, die letzten 5 Läufe |
 | `docs/design.md` | Spec von Version 1 (§-Nummern). [M] = Maximilian, [C] = Claude |
 | `docs/superpowers/plans/2026-12-08-version-1.md` | Plan mit den Paketen, Global Constraints |
@@ -37,7 +42,9 @@ Regeln: 15. Dezember 2026 (Umstellung auf sparsames Arbeiten).
 | `bereit` | Darf gebaut werden | Maximilian (oder Claude nach Absprache) |
 | `in-arbeit` | Wird gerade gebaut | Claude beim Übernehmen |
 | `frage` | Rückfrage, wartet auf einen Menschen | Claude |
-| `zum-testen` | PR steht, Vorschau wartet auf den Tester | Claude |
+| `zum-testen` | Bündel-PR bzw. Mitbauer-PR wartet auf den Tester | Claude |
+| `geprueft` | PR von Claude geprüft, wartet aufs nächste Bündel | Claude |
+| `codex` | Baut Codex, nicht Claude | Maximilian oder Claude |
 | `aufgabe-maximilian` | Maximilian muss selbst etwas tun | Claude |
 | `größe-S/M/L` | Ein, zwei, drei und mehr Läufe | Claude |
 | `bug` | Fehler | Jeder (Formular „Fehler melden“) |
@@ -183,7 +190,7 @@ und Texte. Code, 3D-Modelle und alles im Repo bleiben bei Claude.
 - **Freigabe im Chat** („passt“, „freigegeben“): `.claude/commands/freigabe.md`.
 - **Stapel-Modus** (nur wenn Maximilian ihn ausruft): Pakete dürfen auf
   ungetesteten Vorgängern aufbauen. Zweig vom Zweig des Vorgängers, PR-Basis
-  `main`, erste PR-Zeile „Baut auf #<PR> auf“, Grenze von zwei `zum-testen`
+  `main`, erste PR-Zeile „Baut auf #<PR> auf“, die Obergrenze für `geprueft`
   gilt nicht. Gemergt wird von unten nach oben per Merge-Commit; Korrekturen
   unten werden nach oben gemergt.
 
