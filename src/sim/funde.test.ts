@@ -104,6 +104,23 @@ describe("wuerfleFund (§10)", () => {
     expect([...werte].sort()).toEqual([2, 3, 4]);
   });
 
+  it("wertsache Etappe 8 (HL-31): 12–17 % von S(8)=191 → 23 bis 32 Sold", () => {
+    const rng = createRng(11);
+    let summe = 0;
+    let anzahl = 0;
+    for (let i = 0; i < 2000; i += 1) {
+      const f = wuerfleFund(rng, 8);
+      if (f.art === "wertsache") {
+        expect(f.wertSold).toBeGreaterThanOrEqual(23);
+        expect(f.wertSold).toBeLessThanOrEqual(32);
+        summe += f.wertSold!;
+        anzahl += 1;
+      }
+    }
+    // Früher 5–10 % (Ø 14 Sold), jetzt fast doppelt so viel.
+    expect(summe / anzahl).toBeGreaterThan(26);
+  });
+
   it("Ausrüstung hat Zustand 30–70 % und keinen Wert", () => {
     const rng = createRng(9);
     for (let i = 0; i < 2000; i += 1) {

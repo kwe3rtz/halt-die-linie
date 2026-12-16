@@ -6,6 +6,7 @@ import {
   killSold,
   todesGutschrift,
   todesVerlust,
+  wertsacheAnteil,
 } from "./wirtschaft";
 
 describe("Sold-Rechnung (design.md §16.1)", () => {
@@ -26,16 +27,28 @@ describe("Sold-Rechnung (design.md §16.1)", () => {
     expect(killSold("nahkampf")).toBe(3);
   });
 
+  it("wertsacheAnteil (HL-31): 5–10 %, je Etappe +1 Punkt, höchstens +10", () => {
+    expect(wertsacheAnteil(1)).toEqual({ min: 0.05, max: 0.1 });
+    const e5 = wertsacheAnteil(5);
+    expect(e5.min).toBeCloseTo(0.09, 10);
+    expect(e5.max).toBeCloseTo(0.14, 10);
+    const e11 = wertsacheAnteil(11);
+    expect(e11.min).toBeCloseTo(0.15, 10);
+    expect(e11.max).toBeCloseTo(0.2, 10);
+    expect(wertsacheAnteil(30)).toEqual(e11);
+    expect(wertsacheAnteil(0)).toEqual(wertsacheAnteil(1));
+  });
+
   it("etappen-Sold Etappe 1 = 79 ±1 mit Modellannahmen (HL-22)", () => {
     const s = etappenSoldModell(1);
     expect(s).toBeGreaterThanOrEqual(78);
     expect(s).toBeLessThanOrEqual(80);
   });
 
-  it("etappen-Sold: Tabelle §16.3 (3 → 121, 4 → 147, 6 → 214)", () => {
-    expect(etappenSoldModell(3)).toBe(121);
-    expect(etappenSoldModell(4)).toBe(147);
-    expect(etappenSoldModell(6)).toBe(214);
+  it("etappen-Sold: Tabelle §16.3 (3 → 124, 4 → 152, 6 → 225; HL-31)", () => {
+    expect(etappenSoldModell(3)).toBe(124);
+    expect(etappenSoldModell(4)).toBe(152);
+    expect(etappenSoldModell(6)).toBe(225);
   });
 
   it("todesVerlust: 291 → 146, Gutschrift 145", () => {
