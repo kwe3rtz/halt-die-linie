@@ -8,8 +8,16 @@ nur, was für dich anders oder zusätzlich gilt.
 
 ## Wann du arbeitest
 
-- Nur, wenn dich ein Issue oder PR mit `@codex` ruft. Der Auftrag ist genau
-  dieses Issue (bzw. der Kommentar im PR), nicht mehr.
+- Wenn dich ein Issue oder PR mit `@codex` ruft: Der Auftrag ist genau dieses
+  Issue (bzw. der Kommentar im PR), nicht mehr.
+- Wenn Maximilian dich im Codex-Chat auffordert („nimm dir die nächste
+  Aufgabe“): selbst abholen, **genau eine Sache**, in dieser Reihenfolge:
+  1. **Offenes Feedback in deinen eigenen PRs** (Kommentare oder Reviews nach
+     deinem letzten Commit) einarbeiten, im selben PR.
+  2. Sonst das **offene Issue mit Label `codex` mit der niedrigsten Nummer**,
+     zu dem es noch keinen offenen PR gibt (PR-Text mit `Closes #<nr>` prüfen).
+     Issues mit Label `frage` oder `in-arbeit` überspringen.
+  3. Nichts davon da: im Chat „Nichts für Codex offen“ sagen und aufhören.
 - Aufträge für dich tragen das Label `codex`. Es gibt zwei Arten:
   **Bilder** (Label `chatgpt`) und **Code** (Label `paket`).
 - Ein Auftrag = ein Zweig = ein PR. Titel wie das Issue, im Text
