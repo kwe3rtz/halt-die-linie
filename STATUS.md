@@ -11,6 +11,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** –
+- **Bündel 1 sammelt** (`geprueft`): HL-28 (#70), HL-23 (#89, Codex); HL-07 (#80) nach Kopfhöhen-Korrektur. Codex hat: HL-29 (#65), HL-30 (#66), Waffen-Bilder (#72).
 - **Wartet auf Test durch Maximilian:** HL-28 Magazine fallen lassen und aufheben (#70) · HL-07 Die Toten bekommen Körper (#80)
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** `docs/KI-KONTEXT.md` in ChatGPT und Gemini hinterlegen (Anleitung `docs/KI-HELFER.md`). Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager` auf GitHub löschen (Seite „Branches“).
