@@ -61,6 +61,7 @@ import {
 import type { SimEreignis } from "./ereignisse";
 import type { NahkampfDef, WeaponDef } from "../data/schema";
 import {
+  abfall,
   advanceWeapon,
   brichNachladenAb,
   createWeaponState,
@@ -1221,7 +1222,7 @@ export function createSim(
           ? shot.treffer.punkt
           : {
               x: eye.x + dir.x * reichweite,
-              y: eye.y + dir.y * reichweite,
+              y: eye.y + dir.y * reichweite - abfall(weaponDef, reichweite),
               z: eye.z + dir.z * reichweite,
             };
         // Der Schuss lockt an, je nach Waffe (HL-25).
@@ -1241,6 +1242,7 @@ export function createSim(
         // Durchschlagskraft der Waffe zonenweise; der Schaden sinkt mit der
         // Restkraft.
         const kandidaten: {
+          distanz: number;
           enemyId: number;
           punkt: Vec3;
           zone: Zone;
@@ -1258,6 +1260,7 @@ export function createSim(
             seitlicherAbstand(eye, dir, g.pos),
           );
           kandidaten.push({
+            distanz: t.distanz,
             enemyId: g.id,
             punkt: t.punkt,
             zone,

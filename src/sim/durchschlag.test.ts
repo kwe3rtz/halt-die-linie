@@ -124,3 +124,21 @@ describe("durchschlagsKette", () => {
     expect(k[0]?.punkt).toEqual(vec3(0, 1, 10));
   });
 });
+
+it("skaliert den P08-Schaden je Ziel zusätzlich zur Restkraft", () => {
+  for (const [distanz, faktor] of [
+    [22, 1],
+    [38.5, 0.75],
+    [55, 0.5],
+  ] as const) {
+    const k = durchschlagsKette(
+      pistoleP08,
+      ziele("arm", "rumpf").map((t, i) => ({
+        ...t,
+        distanz: i === 0 ? 10 : distanz,
+      })),
+    );
+    expect(k[0]?.schaden).toBe(34);
+    expect(k[1]?.schaden).toBeCloseTo(((34 * 5) / 35) * faktor);
+  }
+});

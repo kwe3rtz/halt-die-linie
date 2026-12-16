@@ -7,7 +7,16 @@
 import type { Vec3 } from "./math";
 import { raycast, raycastCylinder, type CollisionWorld } from "./collision";
 import type { NachladeArt, WeaponDef } from "../data/schema";
-import { FEUER_PUFFER_S, NACHLADE_BLOCK_S } from "../data/waffen";
+import {
+  FALLBESCHLEUNIGUNG,
+  BAHN_ABSCHNITT_M,
+  FEUER_PUFFER_S,
+  NACHLADE_BLOCK_S,
+} from "../data/waffen";
+
+export function abfall(def: WeaponDef, distanz: number): number {
+  return 0.5 * FALLBESCHLEUNIGUNG * (distanz / def.handling.muendungsV) ** 2;
+}
 
 export interface WeaponState {
   defId: string;
@@ -304,7 +313,32 @@ export function fire(
   state.leerGemeldet = false;
 
   const maxD = def.handling.reichweiteMax;
-  const levelHit = raycast(world, origin, richtung, maxD);
+  // Die Level-Boxen abschnittsweise prüfen. Der Strahlparameter bleibt
+  // die Entfernung entlang der ursprünglichen Blickrichtung.
+  let levelHit;
+  for (let d = 0; d < maxD; d += BAHN_ABSCHNITT_M) {
+    const laenge = Math.min(BAHN_ABSCHNITT_M, maxD - d);
+    const fall = abfall(def, d);
+    const start = {
+      x: origin.x + richtung.x * d,
+      y: origin.y + richtung.y * d - fall,
+      z: origin.z + richtung.z * d,
+    };
+    const hit = raycast(
+      world,
+      start,
+      {
+        ...richtung,
+        y: richtung.y - (abfall(def, d + laenge) - fall) / laenge,
+      },
+      laenge,
+      d + laenge < maxD,
+    );
+    if (hit) {
+      levelHit = { punkt: hit.punkt, distanz: d + hit.distanz };
+      break;
+    }
+  }
   const bestDist = levelHit ? levelHit.distanz : maxD;
   let treffer: WeaponHit | undefined = levelHit
     ? { punkt: levelHit.punkt, distanz: levelHit.distanz }
@@ -319,12 +353,13 @@ export function fire(
       z.radius,
       z.height,
       bestDist,
+      (d) => abfall(def, d),
     );
     if (t !== undefined && t < bestDist) {
       gegnerTreffer.push({
         punkt: {
           x: origin.x + richtung.x * t,
-          y: origin.y + richtung.y * t,
+          y: origin.y + richtung.y * t - abfall(def, t),
           z: origin.z + richtung.z * t,
         },
         distanz: t,

@@ -42,6 +42,8 @@ function makeDef(over: Partial<WeaponDef> = {}): WeaponDef {
     nachladeArt: "ladestreifen",
     handling: {
       reichweiteOptimal: 30,
+      muendungsV: 420,
+      schadenAbfallMin: 0.8,
       reichweiteMax: 100,
       streuung: 0,
       rueckstoss: 0,
@@ -824,4 +826,55 @@ describe("Magazine fallen lassen (HL-28)", () => {
     expect(state.teilMagazine).toEqual([]);
     expect(reservePackungen(state, pistoleP08)).toBe(6);
   });
+});
+
+describe("Entfernung im Spiel (HL-32)", () => {
+  for (const def of [pistoleP08, langgewehrM98]) {
+    it(def.id + " prüft die abgesenkte Trefferhöhe bei 40 m", () => {
+      const ziel = {
+        id: 1,
+        pos: { x: 0, y: -1.6, z: 40.35 },
+        radius: 0.35,
+        height: def === pistoleP08 ? 1.4 : 1.8,
+      };
+      const treffer = fire(
+        createWeaponState(def),
+        emptyWorld,
+        origin,
+        forward,
+        def,
+        PRESS,
+        [ziel],
+      ).treffer;
+      expect(treffer?.enemyId).toBe(1);
+      expect(treffer?.punkt.y).toBeCloseTo(
+        def === pistoleP08 ? -0.272 : -0.0445,
+        3,
+      );
+    });
+  }
+});
+
+it("eine niedrige Deckung fängt die abgesenkte Flugbahn ab", () => {
+  const welt = createCollisionWorld({
+    boxes: [{ center: { x: 0, y: -0.7, z: 40.5 }, size: { x: 2, y: 1, z: 1 } }],
+    spawnPoints: [],
+  });
+  const ziel = {
+    id: 1,
+    pos: { x: 0, y: -1.6, z: 45 },
+    radius: 0.35,
+    height: 1.8,
+  };
+  const r = fire(
+    createWeaponState(pistoleP08),
+    welt,
+    origin,
+    forward,
+    pistoleP08,
+    PRESS,
+    [ziel],
+  );
+  expect(r.treffer?.distanz).toBeCloseTo(40);
+  expect(r.gegnerTreffer).toBeUndefined();
 });
