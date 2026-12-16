@@ -13,11 +13,11 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Läuft:** –
 - **Bündel 1 sammelt** (`geprueft`): HL-28 (#70), HL-23 (#89, Codex); HL-07 (#80, Kopfhöhe korrigiert 16.12.). Codex: HL-29 (#91 zur Prüfung), HL-30 (#66), Waffen-Bilder (#72), HL-32 Geschoss- und Schadensabfall (#93), Bilder A3–A7 (#94–#98), HL-35 Modell-Tabelle (#102).
 - **Wartet auf Test durch Maximilian:** Bündel 1 (spätestens Fr., 18.12.)
-- **Wartet auf Test durch S4MW:** –
+- **Wartet auf Test durch S4MW:** HL-31 Wertsachen später mehr wert (PR #112)
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** –
 - **Offene Fragen an Maximilian:** –
-- **Als Nächstes:** Claude für @kwe3rtz: HL-24 → HL-17 (HL-23, HL-29, HL-30, HL-32 baut Codex); für @S4MW HL-31 Wertsachen (#82) → HL-13 Klettern (#26) → HL-33 Trefferzonen (#100) → HL-34 Kriecher (#101) (ab HL-13 erst, wenn Bündel 1 auf `main` ist; zugewiesen 16.12.). HL-24 die Vorlagen aus #72 (ChatGPT).
+- **Als Nächstes:** Claude für @kwe3rtz: HL-24 → HL-17 (HL-23, HL-29, HL-30, HL-32 baut Codex); für @S4MW HL-13 Klettern (#26) → HL-33 Trefferzonen (#100) → HL-34 Kriecher (#101) (ab HL-13 erst, wenn Bündel 1 auf `main` ist; zugewiesen 16.12.). HL-24 die Vorlagen aus #72 (ChatGPT).
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -69,12 +69,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-16 | Bau-Lauf S4MW (Chat, `/bauen`): HL-31 gebaut – Wertsachen ab Etappe 2 je Etappe +1 Prozentpunkt wert, höchstens +10 (Etappe 8: Ø 28 statt 14 Sold); Rechenmodell zieht mit, nur die Sold-Spalte §16.3 steigt; PR #112 zum Testen; Zweig `hl-31-wertsachen`. HL-13 wartet auf Bündel 1 |
 | 2026-12-16 | Chat Maximilian: HL-07 (#80) Kopfhöhe korrigiert (Brocken kleiner, Schlurfer weniger gebeugt), `geprueft`; #72, #94–#98 `bereit` für Codex |
 | 2026-12-16 | Verwalter: Idee #75 („Wertsachen später mehr wert“) von Maximilian mit „ja“ angenommen → Paket HL-31 (#82, größe-S, noch nicht bereit), #75 geschlossen |
 | 2026-12-15 | Chat S4MW: Freigabe („Passt“) → #81 (HL-16) gemergt, Issue #29 geschlossen; Zweig `hl-16-lager` muss von Hand gelöscht werden |
 | 2026-12-15 | Bau-Lauf S4MW (Chat, `/bauen 29`): HL-16 gebaut – gefundene P08, Dolche und Helme am Stopp anlegen („wirkt zu 75 % einer gekauften“), daheim Lager mit 12 Plätzen: anlegen, instand setzen (bis 90 %), verkaufen; getragene Funde sind beim Tod weg; ein Review, eine Nachbesserung; PR #81 zum Testen; Zweig `hl-16-lager` |
-| 2026-12-15 | Bau-Lauf Maximilian (Chat, `/bauen 20`): HL-07 gebaut – Kapseln durch animierte Low-Poly-Tote ersetzt (Schlurfer mit Helm, Läufer im Hemd, Brocken mit Gasmaske; gehen, rennen, schlagen, klettern, zucken, sterben), per Skript erzeugt statt Mixamo; Konzepte aus #71 abgeholt, #71 geschlossen; PR #80 zum Testen (#79 ersetzt); Zweig `hl-07-zombie-koerper`; als Nächstes HL-23 |
-| 2026-12-15 | Bau-Lauf S4MW (geplant, Nachmittag): HL-27b gebaut und von S4MW im Chat freigegeben, gemergt (Stahlhelm, Brustplatte, Grabenpanzer; 6 % je Etappe gepanzert, schluckt Schaden je Zone, bremst Durchschlag), PR #77; #67 wartet weiter auf Maximilians Antwort zum Draht; Zweig `hl-27b-gepanzerte-tote` |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
