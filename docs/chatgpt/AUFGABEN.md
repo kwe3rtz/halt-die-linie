@@ -13,29 +13,6 @@ der Auftrag verlangt Beschriftungen.
 
 ## Offen
 
-### A1 · Konzeptbogen der drei Toten · Ergebnis in #71 · für HL-07
-
-Angestoßen am 15.12.2026 (erster Test der ChatGPT-Aufgabe „HL – Aufträge“).
-
-Zweck: Vorlage, nach der Claude freie 3D-Modelle (CC0 oder Mixamo) auswählt
-und einfärbt. Erzeuge **drei Bilder**, je eines pro Typ, Format quer:
-
-> Konzeptbogen für einen Zombie-Typ in einem Spiel im Ersten Weltkrieg
-> (Westfront, 1916, Nacht im Schützengraben). Vorder- und Seitenansicht
-> nebeneinander, ganzer Körper, neutraler grauer Hintergrund, gleichmäßiges
-> Licht. Klare, auf Abstand erkennbare Silhouette, geeignet für ein
-> Low-Poly-Modell mit höchstens 4.000 Dreiecken. Gedeckte Farben: Feldgrau,
-> Schlamm, getrocknetes Blut, fahle Haut. Typ: <TYP>.
-
-Die drei Typen für `<TYP>`:
-
-1. **Schlurfer** – langsam, gebeugt, zerrissene Feldgrau-Uniform, Stahlhelm
-   M1916 schief auf dem Kopf, ein Arm hängt herab.
-2. **Läufer** – hager, schnell, vorgebeugt wie im Sprint, ohne Helm, Uniform
-   bis auf Hemd und Hosenträger zerfetzt.
-3. **Brocken** – massig, breite Schultern, Gasmaske, Teile einer
-   Grabenpanzerung (Brustplatte) auf der Uniform, schwerfällig.
-
 ### A2 · Bauvorlagen und Texturen der Waffen · Ergebnis in #72 · für HL-24
 
 Zweck: Claude baut die Waffen im Code aus Grundformen; die Vorlagen geben
@@ -61,5 +38,9 @@ Proportionen, die Texturen kommen direkt aufs Modell. Erzeuge **sechs Bilder**:
    1916, leicht abgenutzte Kanten, feiner Flugrost, matt“.
 
 ## Erledigt
+
+### A1 · Konzeptbogen der drei Toten · #71 · für HL-07
+
+Abgeholt am 15.12.2026 in #80, liegt unter `docs/konzept/71-*.webp`.
 
 (Claude verschiebt Einträge hierher, sobald das Ergebnis übernommen ist.)
