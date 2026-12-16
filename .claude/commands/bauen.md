@@ -28,7 +28,9 @@ Kommentare eines PRs nur bei Bedarf holen, gefiltert:
 ## 2. Genau eine Sache, in dieser Reihenfolge
 
 1. **Freigaben mergen** → Ablauf `freigabe.md`. Zählt nicht als die eine Sache.
-2. **Rückmeldung** in einem eigenen PR einarbeiten.
+2. **Rückmeldung** in einem eigenen PR einarbeiten. Nur `kwe3rtz`: danach
+   Codex-PRs ohne `geprueft` prüfen und, wenn fällig, ein Bündel schnüren
+   (`WORKFLOW.md` „Bündel“). Zählt beides nicht als die eine Sache.
 3. **Eigenes angefangenes Paket** (`in-arbeit`) fortsetzen.
 4. **Eigener Fehler** (`bug` + `bereit`), Zweig `fix-<nr>-<kurzname>`.
 5. **Nächstes Paket:** das erste passende `bereit`-Issue in der Reihenfolge
@@ -51,7 +53,8 @@ Kommentare eines PRs nur bei Bedarf holen, gefiltert:
   die Vorschau steht. Reicht ein Lauf nicht: Checkliste im PR-Text.
 - Fertig: S → Selbstprüfung gegen Issue und goldene Regel. M/L → genau ein
   Review (L auf Opus), höchstens eine Nachbesserung. Dann PR auf „bereit zur
-  Prüfung“, Label `zum-testen` statt `in-arbeit`.
+  Prüfung“, Label `geprueft` (für `kwe3rtz`) bzw. `zum-testen` (Mitbauer)
+  statt `in-arbeit`.
 - Rückfrage nötig → Regel 4 (`frage`), dann zurück zu Schritt 2.
 
 ## 4. Abschluss

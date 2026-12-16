@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LICHTSTIMMUNGEN, sektorGreybox } from "../data/sektor";
-import { NACHT, nebelEndeFuer, sichtAnteil } from "./nachtlicht";
+import { NACHT, leuchtBahn, nebelEndeFuer, sichtAnteil } from "./nachtlicht";
 
 describe("Lichtstimmungen (HL-08)", () => {
   it("jede Lichtstimmung: sichtAnteil bleibt bis 40 m voll und nebelEndeFuer > 40", () => {
@@ -52,6 +52,24 @@ describe("Nachtlicht: Ziele auf 40 m erkennbar (design.md §5, HL-02)", () => {
     // Szene: Himmel, Mond und zwei Laternen — die übrigen leuchten ins Leere.
     const laternen = sektorGreybox.meta?.lichter.length ?? 0;
     expect(NACHT.lichterJeMaterial).toBeGreaterThanOrEqual(2 + laternen);
+  });
+
+  it("leuchtrakete: steigt auf, sinkt ab, glimmt aus (HL-14)", () => {
+    const start = leuchtBahn(20, 20);
+    expect(start.hoehe).toBe(0);
+    const oben = leuchtBahn(20 - NACHT.leuchtAufstiegS, 20);
+    expect(oben.hoehe).toBeCloseTo(NACHT.leuchtHoeheMax, 5);
+    expect(oben.staerke).toBe(1);
+    const mitte = leuchtBahn(10, 20);
+    expect(mitte.hoehe).toBeLessThan(oben.hoehe);
+    expect(mitte.hoehe).toBeGreaterThan(NACHT.leuchtHoeheEnde);
+    const ende = leuchtBahn(0, 20);
+    expect(ende.hoehe).toBeCloseTo(NACHT.leuchtHoeheEnde, 5);
+    expect(ende.staerke).toBe(0);
+  });
+
+  it("jedes material sieht auch die leuchtrakete (HL-14)", () => {
+    expect(NACHT.lichterJeMaterial).toBeGreaterThanOrEqual(2 + 6 + 1 + 1);
   });
 
   it("auch bei sechs laternen sieht jedes material das mündungslicht (HL-03)", () => {

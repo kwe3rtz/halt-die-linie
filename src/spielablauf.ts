@@ -5,8 +5,9 @@
 //
 // Gespeichert wird beim Betreten des Unterstands, beim Start eines Einsatzes,
 // an jedem Stopp, beim Tod (sofort gebucht), bei jedem Kauf (HL-10) und bei
-// geänderten Einstellungen, beim Umrüsten (HL-11); während einer Etappe und
-// im Übergang nie.
+// geänderten Einstellungen, beim Umrüsten (HL-11, am Stopp HL-16), beim
+// Instandsetzen und Verkaufen (HL-16); während einer Etappe und im Übergang
+// nie.
 // `speichern` läuft ohne `await`.
 import type { Einstellungen } from "./data/einstellungen";
 import type { Platz } from "./data/mann";
@@ -20,11 +21,18 @@ import {
   ruesteUm,
   verbucheAbbruch,
   verbucheHeimkehr,
+  verbucheTod,
   type Fortschritt,
 } from "./sim/fortschritt";
 import type { Sim } from "./sim/index";
-import { kaufe, upgradeDef } from "./sim/upgrades";
-import { wertsachenSold } from "./sim/funde";
+import { kampfwerte, kaufe, simOptionen, upgradeDef } from "./sim/upgrades";
+import { einlagern, wertsachenSold } from "./sim/funde";
+import {
+  legeAusBeutelAn,
+  legeAusLagerAn,
+  setzeInstand,
+  verkaufe,
+} from "./sim/lager";
 import { todesGutschrift } from "./sim/wirtschaft";
 
 export type StartHinweis =
@@ -37,10 +45,17 @@ export type StartHinweis =
       wertsachen: number;
       wertsachenAnzahl: number;
       ausruestung: number;
+      /** HL-16: Lager voll – so viele Funde wurden sofort verkauft … */
+      verkauft: number;
+      /** … für so viel Sold. */
+      verkauftSold: number;
     }
   | { art: "fluechtig" };
 
-export type EinsatzSim = Pick<Sim, "getState" | "heimkehren">;
+export type EinsatzSim = Pick<Sim, "getState" | "heimkehren" | "ruesteUm">;
+
+/** Was die Sim beim Umrüsten am Stopp übernimmt (HL-16). */
+export type UmruestOptionen = Parameters<Sim["ruesteUm"]>[0];
 
 export interface Spielablauf<S extends EinsatzSim> {
   fortschritt(): Readonly<Fortschritt>;
@@ -76,12 +91,29 @@ export interface Spielablauf<S extends EinsatzSim> {
    * Speichern.
    */
   ruesteUm(platz: Platz, id: string | null): boolean;
+  /**
+   * HL-16, nur am Stopp: Ausrüstungs-Fund `index` aus dem Brotbeutel anlegen
+   * (`legeAusBeutelAn`), die Sim rüstet sofort um, gespeichert wird gleich.
+   * Sonst oder ungültig → `false` ohne Speichern.
+   */
+  ruesteAmStoppUm(index: number): boolean;
+  /** HL-16, nur im Unterstand: Fund `index` aus dem Lager anlegen. */
+  legeFundAn(index: number): boolean;
+  /** HL-16, nur im Unterstand: Lager-Eintrag `index` instand setzen. */
+  setzeInstand(index: number): boolean;
+  /** HL-16, nur im Unterstand: Lager-Eintrag `index` verkaufen. */
+  verkaufe(index: number): boolean;
 }
 
 export async function starteSpielablauf<S extends EinsatzSim>(t: {
   speicher: SpielstandSpeicher;
   neueSim(einsatzNr: number, f: Readonly<Fortschritt>): S;
+  /** HL-16: Werte fürs Umrüsten am Stopp. Standard: `simOptionen(kampfwerte(…))`. */
+  umruestOptionen?(f: Readonly<Fortschritt>): UmruestOptionen;
 }): Promise<Spielablauf<S>> {
+  const umruestOptionen =
+    t.umruestOptionen ??
+    ((x: Readonly<Fortschritt>) => simOptionen(kampfwerte(x, x.ausruestung)));
   let startHinweise: StartHinweis[] = [];
   let f: Fortschritt;
   try {
@@ -120,6 +152,16 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
     sim = t.neueSim(einsatzNr, f);
     letztePhase = sim.getState().einsatz.phase;
     speichern();
+  };
+
+  /** Nur im Unterstand: geänderten Stand übernehmen, neu vorbereiten, speichern. */
+  const imUnterstand = (neu: Fortschritt): boolean => {
+    if (ort !== "unterstand" || neu === f) {
+      return false;
+    }
+    f = neu;
+    bereiteNeuVor();
+    return true;
   };
 
   return {
@@ -163,8 +205,9 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
         speichern();
       } else if (phase === "gefallen") {
         // Tod sofort buchen: halber Sold des ganzen Einsatzes (inkl. Kills
-        // seit dem letzten Stopp), kein laufender Einsatz mehr.
-        f = verbucheHeimkehr(f, sim.heimkehren());
+        // seit dem letzten Stopp), kein laufender Einsatz mehr, getragene
+        // Funde weg (HL-16).
+        f = verbucheTod(f, sim.heimkehren());
         speichern();
       }
     },
@@ -176,6 +219,7 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
       const phase = sim.getState().einsatz.phase;
       if (phase === "stopp") {
         const stand = sim.heimkehren();
+        const { verkauft } = einlagern(f.lager, stand.brotbeutel);
         f = verbucheHeimkehr(f, stand);
         const beutel = stand.brotbeutel;
         startHinweise = [
@@ -186,12 +230,14 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
             wertsachenAnzahl: beutel.filter((x) => x.art === "wertsache")
               .length,
             ausruestung: beutel.filter((x) => x.art !== "wertsache").length,
+            verkauft: verkauft.length,
+            verkauftSold: verkauft.reduce((s, v) => s + v.erloes, 0),
           },
         ];
       } else if (phase === "gefallen") {
         // Gebucht hat schon `beobachte`; fehlte der Frame dazwischen, jetzt.
         if (letztePhase !== "gefallen") {
-          f = verbucheHeimkehr(f, sim.heimkehren());
+          f = verbucheTod(f, sim.heimkehren());
         }
       } else {
         return;
@@ -249,6 +295,40 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
       f = neu;
       bereiteNeuVor();
       return true;
+    },
+
+    ruesteAmStoppUm(index: number): boolean {
+      if (ort !== "einsatz" || sim.getState().einsatz.phase !== "stopp") {
+        return false;
+      }
+      const r = legeAusBeutelAn(
+        f.ausruestung,
+        sim.getState().einsatz.brotbeutel,
+        index,
+      );
+      if (r === null) {
+        return false;
+      }
+      const neu = { ...f, ausruestung: r.ausruestung };
+      if (!sim.ruesteUm(umruestOptionen(neu), r.brotbeutel)) {
+        return false;
+      }
+      f = mitLaufendemEinsatz(neu, sim.heimkehren());
+      speichern();
+      return true;
+    },
+
+    legeFundAn(index: number): boolean {
+      return imUnterstand(legeAusLagerAn(f, index));
+    },
+
+    setzeInstand(index: number): boolean {
+      const r = setzeInstand(f, index);
+      return r.ok && imUnterstand(r.f);
+    },
+
+    verkaufe(index: number): boolean {
+      return imUnterstand(verkaufe(f, index));
     },
   };
 }

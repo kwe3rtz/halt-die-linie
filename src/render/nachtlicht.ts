@@ -36,10 +36,21 @@ export const NACHT = {
   /**
    * Lichter je Material. Babylons StandardMaterial nimmt sonst nur die ersten
    * 4 Lichter der Szene (Himmel, Mond, zwei Laternen) — die übrigen Laternen
-   * würden nichts beleuchten. 9 = Himmel + Mond + bis zu 6 Laternen +
-   * Mündungslicht (HL-03, `effekte-szene.ts`).
+   * würden nichts beleuchten. 10 = Himmel + Mond + bis zu 6 Laternen +
+   * Mündungslicht (HL-03, `effekte-szene.ts`) + Leuchtrakete (HL-14).
    */
-  lichterJeMaterial: 9,
+  lichterJeMaterial: 10,
+
+  /** Leuchtrakete (HL-14): kaltweißes Licht hoch über dem Vorfeld. [C] */
+  leuchtIntensitaet: 2.6,
+  leuchtReichweite: 85,
+  leuchtFarbe: [1, 0.97, 0.88] as Rgb,
+  /** Höhe über dem Feld: steigt in `leuchtAufstiegS` auf, sinkt dann ab. */
+  leuchtHoeheMax: 42,
+  leuchtHoeheEnde: 9,
+  leuchtAufstiegS: 1.5,
+  /** In den letzten Sekunden glimmt sie aus. */
+  leuchtAusglimmenS: 2.5,
 
   /** Boden-Ton des Niemandslands (Bezug für den Gegner-Kontrast). */
   niemandslandBoden: [0.21, 0.19, 0.16] as Rgb,
@@ -52,6 +63,31 @@ export const NACHT = {
   gegnerLaeufer: [0.62, 0.56, 0.38] as Rgb,
   gegnerBrocken: [0.3, 0.32, 0.4] as Rgb,
 } as const;
+
+/**
+ * Bahn der Leuchtrakete (HL-14): Höhe über dem Feld und Stärke 0…1 aus der
+ * Restbrenndauer. Steigt schnell auf, sinkt langsam, glimmt am Ende aus.
+ */
+export function leuchtBahn(
+  rest: number,
+  dauer: number,
+): { hoehe: number; staerke: number } {
+  const t = Math.max(0, Math.min(dauer, dauer - rest));
+  const {
+    leuchtHoeheMax: max,
+    leuchtHoeheEnde: ende,
+    leuchtAufstiegS: auf,
+    leuchtAusglimmenS: aus,
+  } = NACHT;
+  if (t < auf) {
+    const a = t / auf;
+    return { hoehe: max * a, staerke: 0.3 * a };
+  }
+  const sink = dauer > auf ? (t - auf) / (dauer - auf) : 1;
+  const hoehe = max + (ende - max) * sink;
+  const staerke = rest < aus ? Math.max(0, rest / aus) : 1;
+  return { hoehe, staerke };
+}
 
 /**
  * Nebelende einer Lichtstimmung (HL-08): `NACHT.nebelEnde` × Faktor. Der

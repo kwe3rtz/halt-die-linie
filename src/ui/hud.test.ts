@@ -4,6 +4,7 @@ import { createDebugOverlay } from "./debug";
 import {
   createHud,
   haendeZeile,
+  leuchtText,
   munitionText,
   type Hud,
   type HudData,
@@ -68,6 +69,24 @@ describe("hud", () => {
 
   const root = () => document.querySelector<HTMLElement>(".hdl-hud");
   const q = (sel: string) => root()?.querySelector<HTMLElement>(sel);
+
+  it("Leuchtraketen-Zeile nur mit Upgrade (HL-14)", () => {
+    hud.update(base);
+    expect(q(".hdl-hud__raketen")?.hidden).toBe(true);
+    hud.update({
+      ...base,
+      leuchtraketen: { uebrig: 0, jeEtappe: 0, brennt: false },
+    });
+    expect(q(".hdl-hud__raketen")?.hidden).toBe(true);
+    hud.update({
+      ...base,
+      leuchtraketen: { uebrig: 1, jeEtappe: 2, brennt: true },
+    });
+    expect(q(".hdl-hud__raketen")?.hidden).toBe(false);
+    expect(q(".hdl-hud__raketen")?.textContent).toBe(
+      "G · Leuchtrakete 1/2 (brennt)",
+    );
+  });
 
   it("mountet ein durchlässiges Overlay unter dem Debug-Overlay", () => {
     const el = root();
@@ -600,6 +619,13 @@ describe("haendeZeile", () => {
       { taste: "2", name: "Pistole P08", aktiv: true },
       { taste: "3", name: "Grabendolch", aktiv: false },
     ]);
+  });
+});
+
+describe("leuchtText (HL-14)", () => {
+  it("zeigt übrig/je Etappe und ob eine brennt", () => {
+    expect(leuchtText(2, 2, false)).toBe("G · Leuchtrakete 2/2");
+    expect(leuchtText(0, 2, true)).toBe("G · Leuchtrakete 0/2 (brennt)");
   });
 });
 

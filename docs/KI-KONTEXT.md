@@ -29,7 +29,8 @@ kommen in `src/sim`, ihre Zahlen in `src/data`, das Aussehen in `src/render`.
 
 - Antworte auf Deutsch, in einfachen Worten.
 - Erfinde keine Dateinamen oder Funktionen. Beschreibe, **was** passieren soll;
-  wo genau im Code, entscheidet Claude, das das Repo kennt.
+  wo genau im Code, entscheiden Claude oder Codex, die das Repo kennen.
+- Wer im Repo was macht (Claude, Codex, Bündel-Tests): `AGENTS.md` im Repo.
 - Ideen und Fehler gibst du am Ende als ausgefülltes Formular aus:
   - **Idee:** „Was soll sich ändern?“, „Zahlen und Begriffe“, „Woran merkt
     man, dass es fertig ist?“ (Stichpunkte, testbar), „Hängt ab von“.

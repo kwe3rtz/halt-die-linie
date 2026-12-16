@@ -23,8 +23,8 @@ describe("allesFreigeschaltet", () => {
     for (const u of UPGRADES) {
       expect(neu.upgrades[u.id] ?? 0).toBe(u.imSpiel ? u.preise.length : 0);
     }
-    expect(neu.upgrades.stacheldraht ?? 0).toBe(0);
-    expect(neu.upgrades.leuchtraketen ?? 0).toBe(0);
+    expect(neu.upgrades.stacheldraht).toBe(2);
+    expect(neu.upgrades.leuchtraketen).toBe(1);
   });
 
   it("rüstet Gekauftes aus und lässt den Sold gleich", () => {

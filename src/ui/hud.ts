@@ -32,6 +32,15 @@ export function haendeZeile(
 }
 
 /** Munitionsanzeige (HL-21): Reserve in Streifen, Magazinen bzw. Schuss. */
+/** Zeile der Leuchtraketen (HL-14): „G · Leuchtrakete 1/2“, brennend mit „(brennt)“. */
+export function leuchtText(
+  uebrig: number,
+  jeEtappe: number,
+  brennt: boolean,
+): string {
+  return `G · Leuchtrakete ${uebrig}/${jeEtappe}${brennt ? " (brennt)" : ""}`;
+}
+
 export function munitionText(
   imLauf: number,
   packungen: number,
@@ -65,6 +74,8 @@ export interface HudData {
   ausdauer?: { anteil: number; erschoepft: boolean };
   /** Schleicht gerade (HL-25): kleiner Hinweis unter der Ausdauer. */
   schleicht?: boolean;
+  /** Leuchtraketen (HL-14). Fehlt oder `jeEtappe` 0: keine Zeile. */
+  leuchtraketen?: { uebrig: number; jeEtappe: number; brennt: boolean };
   /** Belegte Hände (HL-12, `haendeZeile`). Fehlt/leer: keine Zeile. */
   haende?: readonly HandEintrag[];
   wave: SimState["wave"];
@@ -129,6 +140,7 @@ const CSS = `
 .hdl-hud__ausdauer > span { background: #c9d6a8; }
 .hdl-hud__ausdauer--leer > span { background: #8a8f80; }
 .hdl-hud__ausdauer--leer { opacity: 0.5; }
+.hdl-hud__raketen { margin-top: 4px; font-size: 11px; opacity: 0.85; }
 .hdl-hud__schleichen { margin-top: 4px; font-size: 11px; opacity: 0.75; letter-spacing: 0.05em; }
 /* Unten rechts gestapelt: Depot-Hinweis, Hände-Zeile, Munition (unten). */
 .hdl-hud__unten-rechts {
@@ -298,7 +310,9 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const schleichHinweis = el("div", "hdl-hud__schleichen");
   schleichHinweis.textContent = "schleicht";
   schleichHinweis.hidden = true;
-  hpPanel.append(hpRow, hpBar, ausdauerBar, schleichHinweis);
+  const raketenZeile = el("div", "hdl-hud__raketen");
+  raketenZeile.hidden = true;
+  hpPanel.append(hpRow, hpBar, ausdauerBar, schleichHinweis, raketenZeile);
 
   // Munition
   const ammoPanel = el("div", "hdl-hud__panel hdl-hud__ammo");
@@ -499,6 +513,11 @@ export function createHud(parent: HTMLElement = document.body): Hud {
         ausdauerBar.classList.toggle("hdl-hud__ausdauer--leer", a.erschoepft);
       }
       schleichHinweis.hidden = data.schleicht !== true;
+      const r = data.leuchtraketen;
+      raketenZeile.hidden = r === undefined || r.jeEtappe <= 0;
+      if (r !== undefined && r.jeEtappe > 0) {
+        raketenZeile.textContent = leuchtText(r.uebrig, r.jeEtappe, r.brennt);
+      }
 
       const waffe = data.weapon;
       ammoPanel.hidden = waffe === null;

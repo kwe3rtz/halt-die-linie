@@ -64,3 +64,18 @@ export const PLUENDERN_HOEHE_M = 1.5;
 
 /** Ein Brocken lässt mit dieser Chance zusätzlich etwas fallen (§10). */
 export const BROCKEN_FUND_CHANCE = 0.05;
+
+/** Plätze im Lager (§9). Gekauftes und Getragenes belegen keinen. */
+export const LAGER_PLAETZE = 12;
+
+/** Zustand wirkt auf Schaden bzw. Schutz: `ZUSTAND_BASIS + (1 − ZUSTAND_BASIS) × Zustand` (§10). */
+export const ZUSTAND_BASIS = 0.5;
+
+/** Instand setzen höchstens bis zu diesem Zustand (§10). */
+export const INSTAND_MAX = 0.9;
+
+/** Instand setzen kostet `INSTAND_ANTEIL × Kaufpreis × fehlender Zustand` (§10). */
+export const INSTAND_ANTEIL = 0.4;
+
+/** Verkaufen bringt `VERKAUF_ANTEIL × Kaufpreis × Zustand` (§10). */
+export const VERKAUF_ANTEIL = 0.25;

@@ -4,10 +4,12 @@
 // Kaufknopf. HL-11: die Ausrüstungsspalte mit den vier Plätzen (§9), darunter
 // Gewicht und Tempo-Faktor (§7); Langwaffe ablegen/mitnehmen und Stahlhelm
 // absetzen/aufsetzen. HL-12: P08 ablegen/mitnehmen und Dolch bzw. Spaten
-// nehmen, sobald Pistole bzw. Grabendolch gekauft sind. Das Lager kommt mit
-// HL-16. Optik wie Stopp/Gefallen, aber fast deckend und eine
+// nehmen, sobald Pistole bzw. Grabendolch gekauft sind. HL-16: das Lager
+// (12 Plätze) mit Anlegen, Instand setzen und Verkaufen; getragene Funde
+// zeigen Zustand und Wirkung und lassen sich ablegen. Optik wie Stopp/Gefallen, aber fast deckend und eine
 // z-Ebene unter dem Pause-Menü, das „Einstellungen“ öffnet. Gekauft und
 // umgerüstet wird im Spielablauf, die Tafel zeigt nur Texte und Knöpfe.
+import { FUND_NAMEN, INSTAND_MAX, LAGER_PLAETZE } from "../data/funde";
 import { stahlhelm, type Platz } from "../data/mann";
 import { UPGRADES, type Strang, type UpgradeId } from "../data/upgrades";
 import {
@@ -18,14 +20,20 @@ import {
 } from "../data/waffen";
 import {
   freigeschaltet,
+  fundKaufpreis,
   gewicht,
+  instandKosten,
   kopfDef,
   langwaffeDef,
   naechsterPreis,
   nahkampfDef,
   nebenwaffeDef,
   tempoFaktor,
+  verkaufErloes,
+  zustandsFaktor,
+  type AusruestungsRef,
   type Fortschritt,
+  type LagerEintrag,
 } from "../sim";
 import type { StartHinweis } from "../spielablauf";
 import { ensureBildschirmStyle, rekordText, type Bildschirm } from "./stopp";
@@ -58,10 +66,24 @@ export interface AusruestungsZeile {
   knopf: { text: string; ziel: string | null } | null;
 }
 
+/** HL-16: ein Fund im Lager. */
+export interface LagerZeile {
+  index: number;
+  /** „P08 (50 %) · wirkt zu 75 %“ */
+  text: string;
+  /** „instand 6 Sold“; `null` ab 90 %. `moeglich`: genug Sold. */
+  instand: { text: string; moeglich: boolean } | null;
+  /** „verkaufen +5“ */
+  verkauf: string;
+}
+
 export interface UnterstandTexte {
   titel: string;
   kopf: string;
   ausruestung: AusruestungsZeile[];
+  /** „Lager 3/12“ */
+  lagerTitel: string;
+  lager: LagerZeile[];
   /** „Gewicht 5,5 kg · Tempo 0,94“ */
   gewicht: string;
   hinweise: string[];
@@ -109,8 +131,44 @@ function zahl(x: number, stellen: number): string {
 
 const kg = (x: number): string => `${zahl(x, 1)} kg`;
 
-function inhalt(def: { name: string; gewichtKg: number } | null): string {
-  return def === null ? "–" : `${def.name} · ${kg(def.gewichtKg)}`;
+const prozent = (x: number): string => `${Math.round(x * 100)} %`;
+
+/** „Langgewehr M98 · 4,1 kg“, Fund: „P08 (50 %, wirkt zu 75 %) · 1,0 kg“. */
+function inhalt(
+  def: { name: string; gewichtKg: number } | null,
+  ref: AusruestungsRef | null = null,
+): string {
+  if (def === null) {
+    return "–";
+  }
+  if (ref !== null && ref.art === "fund") {
+    const z = ref.fund.zustand;
+    return `${FUND_NAMEN[ref.fund.art]} (${prozent(z)}, wirkt zu ${prozent(zustandsFaktor(z))}) · ${kg(def.gewichtKg)}`;
+  }
+  return `${def.name} · ${kg(def.gewichtKg)}`;
+}
+
+/** Fund ablegen geht nur mit freiem Lagerplatz; sonst kein Knopf. */
+const ablegen = (
+  f: Readonly<Fortschritt>,
+): { text: string; ziel: null } | null =>
+  f.lager.length < LAGER_PLAETZE ? { text: "ablegen", ziel: null } : null;
+
+/** Die Lager-Zeilen (HL-16) in der Reihenfolge des Lagers. */
+export function lagerZeilen(f: Readonly<Fortschritt>): LagerZeile[] {
+  return f.lager.map((e: LagerEintrag, index) => {
+    const preis = fundKaufpreis(e.art);
+    const kosten = instandKosten(preis, e.zustand);
+    return {
+      index,
+      text: `${FUND_NAMEN[e.art]} (${prozent(e.zustand)}) · wirkt zu ${prozent(zustandsFaktor(e.zustand))}`,
+      instand:
+        e.zustand >= INSTAND_MAX
+          ? null
+          : { text: `instand ${kosten} Sold`, moeglich: f.sold >= kosten },
+      verkauf: `verkaufen +${verkaufErloes(preis, e.zustand)}`,
+    };
+  });
 }
 
 /** Die vier Plätze in fester Reihenfolge (§9). */
@@ -136,34 +194,42 @@ export function ausruestungsZeilen(
     {
       platz: "nebenwaffe",
       titel: "Nebenwaffe",
-      inhalt: inhalt(neben),
-      knopf: !freigeschaltet(f, pistoleP08.id)
-        ? null
-        : neben === null
-          ? { text: "mitnehmen", ziel: pistoleP08.id }
-          : { text: "ablegen", ziel: null },
+      inhalt: inhalt(neben, a.nebenwaffe),
+      knopf:
+        a.nebenwaffe?.art === "fund"
+          ? ablegen(f)
+          : !freigeschaltet(f, pistoleP08.id)
+            ? null
+            : neben === null
+              ? { text: "mitnehmen", ziel: pistoleP08.id }
+              : { text: "ablegen", ziel: null },
     },
     {
       platz: "nahkampf",
       titel: "Nahkampf",
-      inhalt: inhalt(nah),
-      // Leer gilt als Spaten (`nahkampfDef`).
-      knopf: !freigeschaltet(f, grabendolch.id)
-        ? null
-        : nah.id === grabendolch.id
-          ? { text: "Spaten nehmen", ziel: grabenspaten.id }
-          : { text: "Dolch nehmen", ziel: grabendolch.id },
+      inhalt: inhalt(nah, a.nahkampf),
+      // Leer gilt als Spaten (`nahkampfDef`); ein Fund wird abgelegt.
+      knopf:
+        a.nahkampf?.art === "fund"
+          ? ablegen(f)
+          : !freigeschaltet(f, grabendolch.id)
+            ? null
+            : nah.id === grabendolch.id
+              ? { text: "Spaten nehmen", ziel: grabenspaten.id }
+              : { text: "Dolch nehmen", ziel: grabendolch.id },
     },
     {
       platz: "kopf",
       titel: "Kopf",
-      inhalt: inhalt(helm),
+      inhalt: inhalt(helm, a.kopf),
       knopf:
-        helm !== null
-          ? { text: "absetzen", ziel: null }
-          : helmGekauft
-            ? { text: "aufsetzen", ziel: stahlhelm.id }
-            : null,
+        a.kopf?.art === "fund"
+          ? ablegen(f)
+          : helm !== null
+            ? { text: "absetzen", ziel: null }
+            : helmGekauft
+              ? { text: "aufsetzen", ziel: stahlhelm.id }
+              : null,
     },
   ];
 }
@@ -186,8 +252,10 @@ export function hinweisText(h: StartHinweis): string {
         );
       }
       let text = `${teile.join(", ")}.`;
-      if (h.ausruestung > 0) {
-        text += ` Gefundene Ausrüstung (${h.ausruestung}) bleibt draußen, das Lager kommt später.`;
+      if (h.ausruestung > 0 && h.verkauft === 0) {
+        text += ` Gefundene Ausrüstung (${h.ausruestung}) liegt jetzt im Lager.`;
+      } else if (h.ausruestung > 0) {
+        text += ` Gefundene Ausrüstung (${h.ausruestung}) kam heim; das Lager war voll, ${h.verkauft === 1 ? "ein Fund wurde" : `${h.verkauft} Funde wurden`} für ${h.verkauftSold} Sold verkauft.`;
       }
       return text;
     }
@@ -206,6 +274,8 @@ export function unterstandTexte(
     titel: "Unterstand",
     kopf: `Sold ${f.sold} · ${rekordText(f.rekord, 0)}`,
     ausruestung: ausruestungsZeilen(f),
+    lagerTitel: `Lager ${f.lager.length}/${LAGER_PLAETZE}`,
+    lager: lagerZeilen(f),
     gewicht: gewichtText(f),
     hinweise: hinweise.map(hinweisText),
     upgrades: upgradeZeilen(f),
@@ -306,6 +376,18 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
   font-variant-numeric: tabular-nums;
   border-top: 1px solid rgba(216, 226, 208, 0.14);
 }
+.hdl-unterstand__lager-titel { margin-top: 14px; }
+.hdl-unterstand__lager-zeile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 4px 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid rgba(216, 226, 208, 0.08);
+}
+.hdl-unterstand__lager-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
+.hdl-unterstand__lager-leer { font-size: 12px; opacity: 0.6; }
 .hdl-unterstand__hinweise { margin-top: 12px; }
 .hdl-unterstand__hinweise:empty { display: none; }
 .hdl-unterstand__hinweis {
@@ -336,6 +418,8 @@ export function createUnterstand(
     onEinstellungen(): void;
     onKaufen(id: UpgradeId): void;
     onUmruesten(platz: Platz, id: string | null): void;
+    /** HL-16: Lager-Eintrag `index` anlegen, instand setzen oder verkaufen. */
+    onLager?(aktion: "anlegen" | "instand" | "verkaufen", index: number): void;
   },
 ): Bildschirm<UnterstandTexte> {
   const doc = parent.ownerDocument;
@@ -369,8 +453,74 @@ export function createUnterstand(
   const plaetze = el("div", "hdl-unterstand__plaetze");
   const gewichtZeile = el("div", "hdl-unterstand__gewicht");
   const hinweise = el("div", "hdl-unterstand__hinweise");
+  const lagerTitel = el(
+    "h3",
+    "hdl-unterstand__abschnitt hdl-unterstand__lager-titel",
+  );
+  const lagerListe = el("div", "hdl-unterstand__lager");
   const links = el("div", "hdl-unterstand__links");
-  links.append(abschnitt, plaetze, gewichtZeile, hinweise);
+  links.append(
+    abschnitt,
+    plaetze,
+    gewichtZeile,
+    lagerTitel,
+    lagerListe,
+    hinweise,
+  );
+
+  /** Lager neu bauen (HL-16); ein Klick sperrt alle Lager-Knöpfe bis zum nächsten `zeigen`. */
+  const baueLager = (liste: readonly LagerZeile[]): void => {
+    const knoepfe: HTMLButtonElement[] = [];
+    const lagerKnopf = (
+      text: string,
+      aktiv: boolean,
+      aktion: "anlegen" | "instand" | "verkaufen",
+      z: LagerZeile,
+    ): HTMLButtonElement => {
+      const k = el("button", "hdl-unterstand__kauf");
+      k.type = "button";
+      k.textContent = text;
+      k.disabled = !aktiv || aktionen.onLager === undefined;
+      k.setAttribute("aria-label", `${z.text}: ${text}`);
+      k.addEventListener("click", (ev) => {
+        if (k.disabled || ev.detail > 1) {
+          return;
+        }
+        for (const x of knoepfe) x.disabled = true;
+        aktionen.onLager?.(aktion, z.index);
+      });
+      k.addEventListener("keydown", (ev) => {
+        if (ev.repeat) {
+          ev.preventDefault();
+        }
+      });
+      knoepfe.push(k);
+      return k;
+    };
+    lagerListe.replaceChildren(
+      ...(liste.length === 0
+        ? [
+            Object.assign(el("div", "hdl-unterstand__lager-leer"), {
+              textContent: "leer",
+            }),
+          ]
+        : liste.map((z) => {
+            const zeile = el("div", "hdl-unterstand__lager-zeile");
+            const text = el("span", "hdl-unterstand__lager-text");
+            text.textContent = z.text;
+            const leiste = el("span", "hdl-unterstand__lager-knoepfe");
+            leiste.append(lagerKnopf("anlegen", true, "anlegen", z));
+            if (z.instand !== null) {
+              leiste.append(
+                lagerKnopf(z.instand.text, z.instand.moeglich, "instand", z),
+              );
+            }
+            leiste.append(lagerKnopf(z.verkauf, true, "verkaufen", z));
+            zeile.append(text, leiste);
+            return zeile;
+          })),
+    );
+  };
 
   // Je Platz eine feste Zeile (wie die Upgrades): Der Knopf bleibt derselbe,
   // damit der Klick-Schutz bis zum nächsten `zeigen` hält.
@@ -539,6 +689,8 @@ export function createUnterstand(
         }
       }
       gewichtZeile.textContent = t.gewicht;
+      lagerTitel.textContent = t.lagerTitel;
+      baueLager(t.lager);
       hinweise.replaceChildren(
         ...t.hinweise.map((text) => {
           const zeile = el("div", "hdl-unterstand__hinweis");

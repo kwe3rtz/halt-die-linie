@@ -13,6 +13,7 @@ Frontlinie, Verbindungsgraben, Home-Line —, fechtender Rückzug nach hinten.
 
 ## Status
 
+**KI-Einstieg** (wer baut was, Ablauf, Git-Regeln): **[`AGENTS.md`](AGENTS.md)**.
 Aktueller Stand, offene Fäden und Entscheidungs-Log: **[`STATUS.md`](STATUS.md)**.
 Arbeitsweise: **[`WORKFLOW.md`](WORKFLOW.md)**. Die Spec für Version 1 ist
 **[`docs/design.md`](docs/design.md)**, der Umsetzungsplan liegt unter
@@ -26,6 +27,7 @@ Das frühere Tower-Defense-Skelett liegt archiviert unter
 | Pfad                                             | Inhalt                                                      |
 | ------------------------------------------------ | ----------------------------------------------------------- |
 | `STATUS.md`                                      | Stand, offene Fäden, Entscheidungs-Log · **hier anfangen**  |
+| `AGENTS.md`                                      | Einstieg für jede KI: Rollen, Ablauf, Git                   |
 | `WORKFLOW.md`                                    | Arbeitsweise: Ablauf eines Laufs, Labels, Regeln            |
 | `docs/design.md`                                 | Spec Version 1                                              |
 | `docs/superpowers/plans/2026-12-08-version-1.md` | Plan für Version 1                                          |

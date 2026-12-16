@@ -21,6 +21,7 @@ export type InputAction =
   | "jump"
   | "reload"
   | "nahkampf"
+  | "leuchtrakete"
   | "waffe1"
   | "waffe2"
   | "waffe3";
@@ -42,6 +43,8 @@ export const defaultBindings: KeyBindings = {
   reload: "KeyR",
   // Spatenschlag (HL-04), zusätzlich zur rechten Maustaste.
   nahkampf: "KeyV",
+  // Leuchtrakete (HL-14, design.md §20).
+  leuchtrakete: "KeyG",
   // Waffenwechsel (HL-12): Langwaffe, Nebenwaffe, Nahkampf.
   waffe1: "Digit1",
   waffe2: "Digit2",
@@ -277,6 +280,9 @@ export function createInput(target: HTMLElement): Input {
             seitPollGedrueckt.has(MOUSE_BUTTON_NAHKAMPF) ||
             pressedKeys.has(bindings.nahkampf) ||
             seitPollTasten.has(bindings.nahkampf),
+          leuchtrakete:
+            pressedKeys.has(bindings.leuchtrakete) ||
+            seitPollTasten.has(bindings.leuchtrakete),
         },
         wechsel: wechselWunsch(),
       };

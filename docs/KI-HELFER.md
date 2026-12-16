@@ -1,7 +1,7 @@
 # ChatGPT und Gemini als Helfer
 
-Claude ist der Einzige, der im Repo baut. ChatGPT und Gemini (beide kostenlos)
-helfen beim **Vordenken**, damit Claude weniger nachdenken muss und unser
+Im Repo bauen Claude und Codex (siehe `AGENTS.md`). Der ChatGPT-Chat und
+Gemini helfen beim **Vordenken**, damit Claude weniger nachdenken muss und unser
 Claude-Kontingent länger reicht. Das Ergebnis landet immer als Issue auf
 GitHub oder als kurzer Auftrag an Claude.
 
@@ -17,13 +17,14 @@ GitHub oder als kurzer Auftrag an Claude.
 
 ## Wer macht was
 
-| Aufgabe                                                               | Wer     |
-| --------------------------------------------------------------------- | ------- |
-| Idee ausdenken, Zahlen und Balancing durchrechnen, Akzeptanzkriterien | ChatGPT |
-| Stimmungsbilder und Referenzen (keine fertigen Spiel-Grafiken)        | ChatGPT |
-| Langen Text prüfen: Widersprüche im Design, Fehlerbeschreibung ordnen | Gemini  |
-| Kleine Frage zu einer einzelnen Datei oder einem Babylon-Grundprinzip | Gemini  |
-| Alles, was mehrere Dateien betrifft, Code, Tests, GitHub              | Claude  |
+| Aufgabe                                                                | Wer     |
+| ---------------------------------------------------------------------- | ------- |
+| Idee ausdenken, Zahlen und Balancing durchrechnen, Akzeptanzkriterien  | ChatGPT |
+| Stimmungsbilder und Referenzen (keine fertigen Spiel-Grafiken)         | ChatGPT |
+| Langen Text prüfen: Widersprüche im Design, Fehlerbeschreibung ordnen  | Gemini  |
+| Kleine Frage zu einer einzelnen Datei oder einem Babylon-Grundprinzip  | Gemini  |
+| Alles, was mehrere Dateien betrifft, Code, Tests, GitHub               | Claude  |
+| Pakete und Bilder mit Label `codex` (läuft über GitHub, nicht im Chat) | Codex   |
 
 Faustregel: Kopieren lohnt sich nur bei kleinen, abgeschlossenen Fragen.
 Betrifft etwas mehrere Dateien oder das Zusammenspiel im Spiel, direkt Claude.
@@ -131,7 +132,7 @@ Ohne Plus geht dasselbe mit Gemini: Auftrag aus `AUFGABEN.md` kopieren.
 
 ## Was nicht über ChatGPT oder Gemini läuft
 
-- Code ins Repo kopieren: Den schreibt immer Claude.
+- Code ins Repo kopieren: Den schreiben Claude oder Codex, nie per Kopieren.
 - Fragen zum Ablauf (wer nimmt was, darf ich schon …): die beantwortet dein
   eigener Claude in einer Sitzung mit dem Repo.
 - Freigaben und Rückmeldungen zu einem PR: direkt im PR oder an Claude.

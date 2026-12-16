@@ -42,11 +42,8 @@ describe("Upgrade-Daten", () => {
     );
   });
 
-  it("nur Stacheldraht und Leuchtraketen sind „kommt bald“", () => {
-    expect(UPGRADES.filter((u) => !u.imSpiel).map((u) => u.id)).toEqual([
-      "stacheldraht",
-      "leuchtraketen",
-    ]);
+  it("alle Upgrades sind im Spiel (HL-14)", () => {
+    expect(UPGRADES.filter((u) => !u.imSpiel).map((u) => u.id)).toEqual([]);
   });
 
   it("Preise je Upgrade wie §11", () => {
@@ -198,8 +195,11 @@ describe("Kampfwerte (HL-10)", () => {
     expect(start.nahkampf.risikoArt).toBe("spaten");
 
     const draht = kampfwerte({ upgrades: { stacheldraht: 2 } }, M98);
-    expect(draht.drahtTempoFaktor).toBeCloseTo(0.55, 9);
-    expect(draht.drahtSchadenProS).toBe(5);
+    expect(draht.drahtTempoFaktor).toBeCloseTo(0.45, 9);
+    expect(draht.drahtSchadenProS).toBe(12);
+    const draht1 = kampfwerte({ upgrades: { stacheldraht: 1 } }, M98);
+    expect(draht1.drahtTempoFaktor).toBeCloseTo(0.6, 9);
+    expect(draht1.drahtSchadenProS).toBe(8);
     const ausdauer = kampfwerte({ upgrades: { ausdauer: 2 } }, M98);
     expect(ausdauer.sprintFaktor).toBeCloseTo(1.8, 9);
     expect(ausdauer.erholungFaktor).toBeCloseTo(0.6, 9);

@@ -8,6 +8,7 @@ import {
 } from "../data/einstellungen";
 import {
   FREI_DURCH,
+  FUND_AUSRUESTUNG,
   PLATZ_DEFS,
   PLATZ_IDS,
   type KopfDef,
@@ -18,15 +19,25 @@ import type { NahkampfDef, WeaponDef } from "../data/schema";
 import { UPGRADES, type UpgradeId } from "../data/upgrades";
 import { grabenspaten, standardWaffe } from "../data/waffen";
 import { rekordNach, type EinsatzStand } from "./einsatz";
-import { BROTBEUTEL_PLAETZE } from "../data/funde";
-import { wertsachenSold, type Fund } from "./funde";
+import { BROTBEUTEL_PLAETZE, LAGER_PLAETZE } from "../data/funde";
+import {
+  einlagern,
+  wertsachenSold,
+  type Fund,
+  type LagerEintrag,
+} from "./funde";
 import { todesGutschrift } from "./wirtschaft";
 
 export const FORMAT_VERSION = 2;
 
-/** Gekauft (immer 100 %, §9) oder ein Fund aus dem Lager (HL-16). */
+export type { LagerEintrag } from "./funde";
+
+/**
+ * Gekauft (immer 100 %, §9) oder ein getragener Fund (HL-16). Ein getragener
+ * Fund liegt nicht im Lager und belegt dort keinen Platz (Setzung HL-16).
+ */
 export type AusruestungsRef =
-  { art: "gekauft"; id: string } | { art: "fund"; lagerIndex: number };
+  { art: "gekauft"; id: string } | { art: "fund"; fund: LagerEintrag };
 
 /** Die vier Plätze (§9); jeder darf leer sein. */
 export interface Ausruestung {
@@ -35,9 +46,6 @@ export interface Ausruestung {
   nahkampf: AusruestungsRef | null;
   kopf: AusruestungsRef | null;
 }
-
-/** HL-16 */
-export type LagerEintrag = never;
 
 export interface Fortschritt {
   formatVersion: number;
@@ -75,37 +83,74 @@ export function neuerFortschritt(): Fortschritt {
 
 /**
  * Heimkehr: Einsatz-Sold und die Wertsachen aus dem Brotbeutel (HL-15) werden
- * Sold, Rekord anheben, kein laufender Einsatz. Gefundene Ausrüstung geht ab
- * HL-16 ins Lager; bis dahin bleibt sie draußen.
+ * Sold, Rekord anheben, kein laufender Einsatz. Gefundene Ausrüstung kommt ins
+ * Lager (HL-16); passt sie nicht mehr hinein, wird sie sofort verkauft
+ * (`einlagern`). Getragene Funde bleiben angelegt.
  */
 export function verbucheHeimkehr(
   f: Fortschritt,
   stand: EinsatzStand,
 ): Fortschritt {
+  const { lager, verkauft } = einlagern(f.lager, stand.brotbeutel);
   return {
     ...f,
     sold:
       f.sold +
       Math.max(0, stand.einsatzSold) +
-      wertsachenSold(stand.brotbeutel),
+      wertsachenSold(stand.brotbeutel) +
+      verkauft.reduce((s, v) => s + v.erloes, 0),
     rekord: rekordNach(f.rekord, stand),
+    lager,
     laufenderEinsatz: null,
   };
 }
 
 /**
+ * Getragene Funde abnehmen (Tod, §9); Gekauftes bleibt. Ist das Gegenstück
+ * des Funds gekauft, liegt es wieder im Platz (Setzung HL-16), sonst leer.
+ */
+export function ohneFunde(
+  a: Ausruestung,
+  f: Pick<Fortschritt, "upgrades">,
+): Ausruestung {
+  const weg = (r: AusruestungsRef | null): AusruestungsRef | null => {
+    if (r === null || r.art !== "fund") {
+      return r;
+    }
+    const id = FUND_AUSRUESTUNG[r.fund.art].id;
+    return freigeschaltet(f, id) ? { art: "gekauft", id } : null;
+  };
+  return {
+    langwaffe: weg(a.langwaffe),
+    nebenwaffe: weg(a.nebenwaffe),
+    nahkampf: weg(a.nahkampf),
+    kopf: weg(a.kopf),
+  };
+}
+
+/**
+ * Tod (HL-16): wie die Heimkehr mit dem Stand nach der Verlustregel, ohne
+ * Brotbeutel, und getragene Funde sind weg. Gekauftes und das Lager bleiben.
+ */
+export function verbucheTod(f: Fortschritt, stand: EinsatzStand): Fortschritt {
+  return verbucheHeimkehr(
+    { ...f, ausruestung: ohneFunde(f.ausruestung, f) },
+    { ...stand, brotbeutel: [] },
+  );
+}
+
+/**
  * Abbruch (Tod, Tab zu, Neustart): nur der halbe Einsatz-Sold zählt, Funde
- * gehen verloren. Ohne laufenden Einsatz → dieselbe Referenz (idempotent).
+ * gehen verloren, auch getragene (HL-16). Ohne laufenden Einsatz → dieselbe Referenz (idempotent).
  */
 export function verbucheAbbruch(f: Fortschritt): Fortschritt {
   const lauf = f.laufenderEinsatz;
   if (lauf === null) {
     return f;
   }
-  return verbucheHeimkehr(f, {
+  return verbucheTod(f, {
     ...lauf,
     einsatzSold: todesGutschrift(lauf.einsatzSold),
-    brotbeutel: [],
   });
 }
 
@@ -168,9 +213,39 @@ function bereinigeLangwaffeV1(roh: unknown): AusruestungsRef {
   return { art: "gekauft", id: standardWaffe.id };
 }
 
+/** Gültiger Lager-Eintrag (bekannte Art, Zustand geklemmt) oder `null`. */
+function bereinigeEintrag(roh: unknown): LagerEintrag | null {
+  if (
+    !istObjekt(roh) ||
+    typeof roh.art !== "string" ||
+    !Object.hasOwn(FUND_AUSRUESTUNG, roh.art)
+  ) {
+    return null;
+  }
+  if (typeof roh.zustand !== "number" || !Number.isFinite(roh.zustand)) {
+    return null;
+  }
+  const z = Math.min(1, Math.max(0, roh.zustand));
+  return { art: roh.art as LagerEintrag["art"], zustand: z };
+}
+
+function bereinigeLager(roh: unknown): LagerEintrag[] {
+  if (!Array.isArray(roh)) {
+    return [];
+  }
+  const aus: LagerEintrag[] = [];
+  for (const x of roh) {
+    const e = bereinigeEintrag(x);
+    if (e !== null) {
+      aus.push(e);
+    }
+  }
+  return aus.slice(0, LAGER_PLAETZE);
+}
+
 /**
  * v2: ein Platz bleibt nur belegt, wenn die Id dorthin gehört und
- * freigeschaltet ist. Fund-Verweise werden geleert, solange es kein Lager gibt
+ * freigeschaltet ist, oder wenn ein gültiger Fund in seinem Platz liegt
  * (HL-16). Sonst leer.
  */
 function bereinigePlatz(
@@ -178,6 +253,12 @@ function bereinigePlatz(
   platz: Platz,
   f: Pick<Fortschritt, "upgrades">,
 ): AusruestungsRef | null {
+  if (istObjekt(roh) && roh.art === "fund") {
+    const e = bereinigeEintrag(roh.fund);
+    return e !== null && FUND_AUSRUESTUNG[e.art].platz === platz
+      ? { art: "fund", fund: e }
+      : null;
+  }
   if (
     istObjekt(roh) &&
     roh.art === "gekauft" &&
@@ -308,7 +389,7 @@ export function migriere(roh: unknown): Fortschritt | null {
     rekord: Math.floor(rekord),
     upgrades,
     ausruestung: bereinigeAusruestung(roh.ausruestung, version, { upgrades }),
-    lager: [],
+    lager: bereinigeLager(roh.lager),
     einstellungen: normalisiereEinstellungen(roh.einstellungen),
     laufenderEinsatz: bereinigeEinsatz(roh.laufenderEinsatz),
   };
@@ -341,40 +422,54 @@ export function normalisiereEinstellungen(roh: unknown): Einstellungen {
   };
 }
 
-/** Id eines gekauften Verweises, sonst `null` (leer oder Fund bis HL-16). */
-function gekaufteId(ref: AusruestungsRef | null): string | null {
-  return ref !== null && ref.art === "gekauft" ? ref.id : null;
+/** Id im Platz: gekauft oder die Def des Funds (HL-16); leer → `null`. */
+function refId(ref: AusruestungsRef | null): string | null {
+  if (ref === null) {
+    return null;
+  }
+  return ref.art === "gekauft" ? ref.id : FUND_AUSRUESTUNG[ref.fund.art].id;
 }
 
-/** Die gekaufte Def im Platz (aus `PLATZ_DEFS`); leer, Fund oder unbekannt → `null`. */
+/** Zustand im Platz: Fund → sein Zustand, Gekauftes und leer → 1 (§9). */
+export function platzZustand(a: Ausruestung, platz: Platz): number {
+  const r = a[platz];
+  return r !== null && r.art === "fund" ? r.fund.zustand : 1;
+}
+
+/** Liegt im Platz ein Fund? */
+export function istFund(a: Ausruestung, platz: Platz): boolean {
+  return a[platz]?.art === "fund";
+}
+
+/** Die Def im Platz (aus `PLATZ_DEFS`), auch für Funde; leer oder unbekannt → `null`. */
 function gekaufteDef<P extends Platz>(
   a: Ausruestung,
   platz: P,
 ): PlatzDefs[P][number] | null {
-  const id = gekaufteId(a[platz]);
+  const id = refId(a[platz]);
   const defs: readonly PlatzDefs[P][number][] = PLATZ_DEFS[platz];
   return defs.find((d) => d.id === id) ?? null;
 }
 
 /**
- * Leer/Fund/unbekannt → `null` (ohne Langwaffe, kein Rückfall auf die
+ * Leer/unbekannt → `null` (ohne Langwaffe, kein Rückfall auf die
  * Standardwaffe; Gewicht und Sim sehen dasselbe).
  */
 export function langwaffeDef(a: Ausruestung): WeaponDef | null {
   return gekaufteDef(a, "langwaffe");
 }
 
-/** Leer/Fund/unbekannt → `null`. */
+/** Leer/unbekannt → `null`. */
 export function nebenwaffeDef(a: Ausruestung): WeaponDef | null {
   return gekaufteDef(a, "nebenwaffe");
 }
 
-/** Leer/Fund/unbekannt → Grabenspaten (Nahkampf ist immer dabei, §8). */
+/** Leer/unbekannt → Grabenspaten (Nahkampf ist immer dabei, §8). */
 export function nahkampfDef(a: Ausruestung): NahkampfDef {
   return gekaufteDef(a, "nahkampf") ?? grabenspaten;
 }
 
-/** Leer/Fund/unbekannt → `null`. */
+/** Leer/unbekannt → `null`. */
 export function kopfDef(a: Ausruestung): KopfDef | null {
   return gekaufteDef(a, "kopf");
 }
@@ -392,8 +487,9 @@ export function freigeschaltet(
 }
 
 /**
- * Umrüsten im Unterstand: `id` in den Platz legen, `null` leert ihn. Falscher
- * Platz, unbekannte oder nicht freigeschaltete Id → dieselbe Referenz.
+ * Umrüsten im Unterstand: `id` in den Platz legen, `null` leert ihn. Ein
+ * getragener Fund geht zurück ins Lager (HL-16). Falscher Platz, unbekannte
+ * oder nicht freigeschaltete Id oder volles Lager → dieselbe Referenz.
  */
 export function ruesteUm(
   f: Fortschritt,
@@ -406,7 +502,15 @@ export function ruesteUm(
   ) {
     return f;
   }
+  const jetzt = f.ausruestung[platz];
+  let lager = f.lager;
+  if (jetzt !== null && jetzt.art === "fund") {
+    if (lager.length >= LAGER_PLAETZE) {
+      return f;
+    }
+    lager = [...lager, { ...jetzt.fund }];
+  }
   const ref: AusruestungsRef | null =
     id === null ? null : { art: "gekauft", id };
-  return { ...f, ausruestung: { ...f.ausruestung, [platz]: ref } };
+  return { ...f, lager, ausruestung: { ...f.ausruestung, [platz]: ref } };
 }

@@ -1,26 +1,31 @@
 # Halt die Linie – Arbeitsweise
 
-Claude baut selbstständig in der Cloud, Menschen spielen den Vorschau-Link und
-geben frei. Diese Datei enthält die Regeln; die Abläufe selbst stehen in
-`.claude/commands/` (`bauen.md`, `freigabe.md`, `verwalter.md`). Stand der
-Regeln: 15. Dezember 2026 (Umstellung auf sparsames Arbeiten).
+Claude und Codex bauen, Menschen spielen Vorschau-Links und geben frei.
+Überblick für jede KI: `AGENTS.md`. Diese Datei enthält die Regeln; die Abläufe
+von Claudes Läufen stehen in `.claude/commands/` (`bauen.md`, `freigabe.md`,
+`verwalter.md`). Stand der Regeln: 16. Dezember 2026 (Codex und Bündel).
 
 ## Rollen
 
-- **Maximilian (`kwe3rtz`):** Ideen, Spieltests, Abnahme. Setzt `bereit`,
-  entscheidet [M]-Regeln, neue Pakete und Ideen der Mitbauer.
+- **Maximilian (`kwe3rtz`):** Ideen, Spieltests (als Bündel), Abnahme. Setzt
+  `bereit`, entscheidet [M]-Regeln, neue Pakete und Ideen der Mitbauer, merged
+  Regel-PRs selbst.
 - **Mitbauer (z. B. `S4MW`):** testen ihre Pakete, geben selbst frei, bringen
   Ideen ein. Keine ITler.
-- **Claude:** baut mit Tests, öffnet den PR mit Vorschau-Link, merged nach
-  Freigabe, pflegt Issues, Labels, Zweige und `STATUS.md`. Menschen machen kein
-  Git.
-- **ChatGPT und Gemini (kostenlos):** helfen den Menschen beim Vordenken,
-  siehe `docs/KI-HELFER.md`. Sie bauen nichts im Repo.
+- **Claude:** baut mit Tests, öffnet den PR mit Vorschau-Link, prüft
+  Codex-PRs, schnürt Bündel, merged nach Freigabe, pflegt Issues, Labels,
+  Zweige und `STATUS.md`. Menschen machen kein Git.
+- **Codex (ChatGPT Plus):** baut Issues mit Label `codex` (Code und Bilder),
+  öffnet PRs, merged nie. Regeln: `AGENTS.md`.
+- **ChatGPT-Chat und Gemini:** helfen den Menschen beim Vordenken, siehe
+  `docs/KI-HELFER.md`. Sie bauen nichts im Repo.
 
 ## Wo was steht
 
 | Datei | Inhalt |
 | --- | --- |
+| `AGENTS.md` | Einstieg für jede KI: Rollen, Ablauf, Git, Regeln für Codex |
+| `CLAUDE.md` | Dauerregeln und Berichte für Claude |
 | `STATUS.md` | Stand, Arbeitsteilung, die letzten 5 Läufe |
 | `docs/design.md` | Spec von Version 1 (§-Nummern). [M] = Maximilian, [C] = Claude |
 | `docs/superpowers/plans/2026-12-08-version-1.md` | Plan mit den Paketen, Global Constraints |
@@ -37,7 +42,9 @@ Regeln: 15. Dezember 2026 (Umstellung auf sparsames Arbeiten).
 | `bereit` | Darf gebaut werden | Maximilian (oder Claude nach Absprache) |
 | `in-arbeit` | Wird gerade gebaut | Claude beim Übernehmen |
 | `frage` | Rückfrage, wartet auf einen Menschen | Claude |
-| `zum-testen` | PR steht, Vorschau wartet auf den Tester | Claude |
+| `zum-testen` | Bündel-PR bzw. Mitbauer-PR wartet auf den Tester | Claude |
+| `geprueft` | PR von Claude geprüft, wartet aufs nächste Bündel | Claude |
+| `codex` | Baut Codex, nicht Claude | Maximilian oder Claude |
 | `aufgabe-maximilian` | Maximilian muss selbst etwas tun | Claude |
 | `größe-S/M/L` | Ein, zwei, drei und mehr Läufe | Claude |
 | `bug` | Fehler | Jeder (Formular „Fehler melden“) |
@@ -67,9 +74,10 @@ dem gehört es.** `STATUS.md` fasst nur zusammen.
    mit zwei bis drei Antworten, @-Erwähnung des Menschen. Das Paket ruht dann.
    **Währenddessen darf eine neue Aufgabe begonnen werden**, solange sie nicht
    auf dem ruhenden Paket aufbaut.
-5. **Obergrenzen je Person:** höchstens ein Paket in Arbeit und höchstens zwei
-   PRs mit `zum-testen`. Ein Paket mit `frage` zählt nicht mit. Sind zwei zum
-   Testen offen, wird erst getestet, dann weitergebaut.
+5. **Obergrenzen je Person:** höchstens ein Paket in Arbeit und höchstens
+   sechs PRs mit `geprueft` (Maximilian: Claude und Codex zusammen). Ein
+   Paket mit `frage` zählt nicht mit. Bei sechs wird erst das Bündel getestet,
+   dann weitergebaut. Mitbauer (S4MW) testen weiter einzeln (`zum-testen`).
 6. **Abhängigkeiten:** Ein Paket startet erst, wenn alle „Abhängig von“-Pakete
    auf `main` sind (Ausnahme: Stapel-Modus, unten).
 7. **Gleiche Dateien:** Vor dem Start die offenen PRs der anderen prüfen
@@ -101,7 +109,42 @@ dem gehört es.** `STATUS.md` fasst nur zusammen.
 13. **Nur Maximilian entscheidet:** [M]-Regeln, das Label `bereit`, neue
     Pakete, Ideen, Rücknahme von Zuweisungen.
 
-## Aufgaben für ChatGPT
+## Bündel (Maximilian testet gesammelt)
+
+Maximilian testet nicht jeden PR einzeln, sondern Bündel.
+
+1. **Prüfen:** Fertige PRs von Claude (nach Selbstprüfung bzw. Review) und
+   Codex (nach Claudes Prüfung) bekommen `geprueft` statt `zum-testen`. Claude
+   prüft Codex-PRs: Diff gegen Issue, goldene Regel, CI. Mängel → Kommentar
+   mit `@codex` und konkreten Änderungen.
+2. **Schnüren:** Sobald **5** PRs `geprueft` sind, spätestens freitags bei
+   mindestens einem: Zweig `buendel-<n>` von `main`, alle `geprueft`-Zweige
+   per Merge-Commit hinein (Konflikte dort lösen), `npm run check` grün, PR
+   „Bündel <n>“ gegen `main` mit Label `zum-testen`. Text: **Vorher** (Stand
+   `main` in 2–3 Sätzen), **Neu** (je PR eine Zeile, mit Nummer), **Bitte
+   testen** (höchstens 6 Punkte, Vorschau-Link). Push-Nachricht an Maximilian.
+3. **Abnehmen:** „passt“ → Bündel-PR mergen (Merge-Commit). Die einzelnen PRs
+   gelten damit auf GitHub als gemergt; ihre Issues schließen. „Nein zu #x“ →
+   den Zweig von #x aus dem Bündel nehmen (neues Bündel ohne ihn), #x bekommt
+   die Rückmeldung, der Rest geht rein.
+4. Immer nur ein Bündel offen.
+
+## Codex (ChatGPT)
+
+Codex steckt in Maximilians ChatGPT Plus, ist mit dem Repo verbunden und
+arbeitet, wenn ein Issue oder PR `@codex` ruft. Regeln für Codex: `AGENTS.md`.
+
+- **Bilder:** Claude legt den Auftrag wie unten an, setzt zusätzlich das Label
+  `codex` und ruft im Issue `@codex`. Codex legt die Bilder per PR in
+  `eingang/` ab (zur Not als `.png.b64`). Claude prüft sie im PR, gibt mit
+  `@codex` Änderungswünsche, übernimmt sie dann (Schritt 4 unten) und schließt
+  den PR ohne Merge. Klappt das nicht, gilt der Chat-Weg unten.
+- **Code:** Pakete mit `paket` + `codex` baut Codex statt Claude (Zuweisung
+  bleibt `kwe3rtz`). Claude prüft, dann kommt der PR ins nächste
+  Bündel (siehe „Bündel“). Claude baut keine Issues mit Label `codex`.
+- **Wann Codex:** vor allem, wenn Claudes Wochenkontingent knapp ist, und für
+  alles mit Bildern.
+
 
 ChatGPT (Maximilians Abo, mit GitHub nur **lesend** verbunden) übernimmt, was
 Claude nicht kann oder was dort billiger ist: **Konzeptbilder, Bauvorlagen,
@@ -147,7 +190,7 @@ und Texte. Code, 3D-Modelle und alles im Repo bleiben bei Claude.
 - **Freigabe im Chat** („passt“, „freigegeben“): `.claude/commands/freigabe.md`.
 - **Stapel-Modus** (nur wenn Maximilian ihn ausruft): Pakete dürfen auf
   ungetesteten Vorgängern aufbauen. Zweig vom Zweig des Vorgängers, PR-Basis
-  `main`, erste PR-Zeile „Baut auf #<PR> auf“, Grenze von zwei `zum-testen`
+  `main`, erste PR-Zeile „Baut auf #<PR> auf“, die Obergrenze für `geprueft`
   gilt nicht. Gemergt wird von unten nach oben per Merge-Commit; Korrekturen
   unten werden nach oben gemergt.
 

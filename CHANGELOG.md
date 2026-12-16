@@ -6,6 +6,20 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Arbeitsweise** · **Ein Einstieg für jede KI.** `AGENTS.md` beschreibt
+  Rollen (Maximilian, Mitbauer, Claude, Codex, ChatGPT-Chat, Gemini), den
+  Ablauf Issue → PR → Prüfung → Bündel → Abnahme und die Git-Regeln; Hinweise
+  für Gemini (`GEMINI.md`) und Copilot verweisen darauf. `docs/KI-KONTEXT.md`
+  geändert: in ChatGPT und Gemini neu hinterlegen.
+- **HL-16** · #81 · **Gefundene Ausrüstung und Lager.** Gefundene P08,
+  Dolche und verbeulte Helme lassen sich am Stopp anlegen („wirkt zu 75 %
+  einer gekauften“), Wirkung × (0,5 + 0,5 × Zustand). Daheim Lager mit 12
+  Plätzen: anlegen, instand setzen bis 90 %, verkaufen; ist es voll, wird
+  verkauft. Getragene Funde sind beim Tod weg, Gekauftes nie.
+- **HL-14** · #67 · **Stacheldraht und Leuchtraketen.** Draht vor jeder Nische
+  (4 m tief): Tote werden um 40 % bzw. 55 % langsamer und verlieren 8 bzw. 12
+  LP/s (Spieltest S4MW). Leuchtrakete mit G: 2 je Etappe, 20 s Licht über dem
+  Vorfeld, HUD „G · Leuchtrakete 1/2“.
 - **HL-27b** · #77 · **Gepanzerte Tote.** Manche Tote tragen Stahlhelm,
   Brustplatte oder (ab Etappe 3) Grabenpanzer. Die Panzerung schluckt Schaden
   je Trefferzone und verbraucht Durchschlagskraft. Anteil 6 % je Etappe,

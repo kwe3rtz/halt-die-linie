@@ -7,6 +7,8 @@ egal wessen Konto.
 
 ## Wo was steht
 
+- **Überblick für jede KI** (Rollen Claude/Codex/ChatGPT/Gemini, Ablauf, Git):
+  `AGENTS.md`. Bei Widerspruch gilt diese Datei für Claude.
 - **Abläufe:** `.claude/commands/bauen.md` (Paket bauen), `freigabe.md`
   (mergen), `verwalter.md` (nur `kwe3rtz`). Geplante Läufe führen nur diese aus.
 - **Regeln für Aufgaben** (wer nimmt was, Rückfragen, Leerlauf, Übernahme,
@@ -15,7 +17,10 @@ egal wessen Konto.
 - **Stand:** `STATUS.md`. Spec: `docs/design.md` (nur die Abschnitte, die das
   Issue nennt). Externe KIs: `docs/KI-HELFER.md`.
 - **Bilder, Konzepte, Texturen, Icons:** nicht selbst erzeugen, sondern an
-  ChatGPT abgeben (`WORKFLOW.md` „Aufgaben für ChatGPT“). Offene `chatgpt`-Issues
+  Codex abgeben (Label `codex`, `WORKFLOW.md` „Codex“), sonst an den
+  ChatGPT-Chat (`WORKFLOW.md` „Aufgaben für ChatGPT“).
+- **Codex-PRs und Bündel:** prüfen und bündeln nach `WORKFLOW.md` „Bündel“;
+  Issues mit Label `codex` nie selbst bauen. Offene `chatgpt`-Issues
   mit „fertig“ beim passenden Paket abholen.
 
 ## Dauerregeln
