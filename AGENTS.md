@@ -41,6 +41,8 @@ nur, was für dich anders oder zusätzlich gilt.
   Vorder- und Seitenansicht. Texturen 1024 × 1024, **nahtlos kachelbar**, von
   oben, ohne Schatten und Perspektive. Icons 512 × 512, transparenter
   Hintergrund, klare Silhouette, auf 64 px noch lesbar. Hintergründe 1920 × 1080.
+- PRs gehen immer gegen `main`. Claude sammelt geprüfte PRs in Bündeln, die
+  Maximilian gemeinsam testet; du musst dafür nichts tun.
 - Im PR je Bild eine Zeile: Dateiname, was es zeigt, Abweichung vom Prompt.
 - Claude prüft die Bilder und antwortet im PR mit `@codex` und konkreten
   Änderungen. Dann denselben PR nachbessern, keinen neuen öffnen.
