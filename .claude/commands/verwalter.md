@@ -42,7 +42,9 @@ geändert und keine Erinnerung fällig (Punkt 4) → **still beenden**.
 5. **Stimmigkeit:** `in-arbeit` ohne Assignee, `bereit` mit offenen
    Abhängigkeiten, mehr als zwei `zum-testen` je Tester, PRs ohne „Closes #…“ →
    beheben, wenn eindeutig, sonst melden. „Arbeitsteilung“ in `STATUS.md` an die
-   Zuweisungen anpassen.
+   Zuweisungen anpassen. Im Tages-Sprint (`WORKFLOW.md` „Codex“): neue
+   `bereit`-Pakete von `kwe3rtz` ohne Kern in `src/sim/**` bekommen `codex`
+   und `@codex`.
 6. **Ideen und Ablauf:** Für jedes offene `idee`- und `ablauf`-Issue die
    Kommentare holen (`--jq '.[] | {u: .user.login, d: .created_at, b: .body}'`).
    - **Antwort von `kwe3rtz` vorhanden** (Kommentar beginnt mit „ja“ oder

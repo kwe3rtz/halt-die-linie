@@ -1,13 +1,14 @@
 ---
 description: Ein Bau-Lauf – Freigaben, Rückmeldungen, dann genau ein Paket bauen
-argument-hint: "[Issue-Nummer] [klein]"
+argument-hint: "[Issue-Nummer] [klein|pruefen]"
 ---
 
 # Bau-Lauf
 
 Regeln: `CLAUDE.md` (Dauerregeln) und `WORKFLOW.md` „Spielregeln für Aufgaben“.
 Hier steht nur der Ablauf. Argumente: $ARGUMENTS (eine Issue-Nummer geht der
-Reihenfolge vor; „klein“ = Kleiner Lauf, nur S-Pakete).
+Reihenfolge vor; „klein“ = Kleiner Lauf, nur S-Pakete; „pruefen“ = Prüf-Lauf im
+Tages-Sprint, nur Abschnitt 2 Punkt 1–2, baut nichts).
 
 ## 1. Wer bin ich, gibt es etwas zu tun? (ein bis zwei Abrufe)
 
@@ -37,7 +38,8 @@ Kommentare eines PRs nur bei Bedarf holen, gefiltert:
    der Zeile von `$ICH` unter „Arbeitsteilung“ in `STATUS.md` (nur diese Zeile
    lesen, z. B. `grep "@$ICH" STATUS.md`); steht dort keins, das niedrigste, Abhängigkeiten auf
    `main`, Obergrenzen (Regel 5) eingehalten. Übernehmen nach Regel 2.
-   Kleiner Lauf: nur Größe S.
+   Kleiner Lauf: nur Größe S. Prüf-Lauf: Punkt 3–5 entfallen. Nie Issues
+   mit Label `codex`.
 
 ## 3. Bauen
 
