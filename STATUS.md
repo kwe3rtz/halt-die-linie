@@ -11,7 +11,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** –
-- **Bündel 1 sammelt** (`geprueft`): HL-28 (#70), HL-23 (#89, Codex); HL-07 (#80) nach Kopfhöhen-Korrektur. Codex: HL-29 (#91 zur Prüfung), HL-30 (#66), Waffen-Bilder (#72), HL-32 Geschoss- und Schadensabfall (#93), Bilder A3–A7 (#94–#98), HL-35 Modell-Tabelle (#102).
+- **Bündel 1 sammelt** (`geprueft`): HL-28 (#70), HL-23 (#89, Codex); HL-07 (#80, Kopfhöhe korrigiert 16.12.). Codex: HL-29 (#91 zur Prüfung), HL-30 (#66), Waffen-Bilder (#72), HL-32 Geschoss- und Schadensabfall (#93), Bilder A3–A7 (#94–#98), HL-35 Modell-Tabelle (#102).
 - **Wartet auf Test durch Maximilian:** Bündel 1 (spätestens Fr., 18.12.)
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager` auf GitHub löschen (Seite „Branches“).
@@ -69,6 +69,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-16 | Chat Maximilian: HL-07 (#80) Kopfhöhe korrigiert (Brocken kleiner, Schlurfer weniger gebeugt), `geprueft`; #72, #94–#98 `bereit` für Codex |
 | 2026-12-16 | Verwalter: Idee #75 („Wertsachen später mehr wert“) von Maximilian mit „ja“ angenommen → Paket HL-31 (#82, größe-S, noch nicht bereit), #75 geschlossen |
 | 2026-12-15 | Chat S4MW: Freigabe („Passt“) → #81 (HL-16) gemergt, Issue #29 geschlossen; Zweig `hl-16-lager` muss von Hand gelöscht werden |
 | 2026-12-15 | Bau-Lauf S4MW (Chat, `/bauen 29`): HL-16 gebaut – gefundene P08, Dolche und Helme am Stopp anlegen („wirkt zu 75 % einer gekauften“), daheim Lager mit 12 Plätzen: anlegen, instand setzen (bis 90 %), verkaufen; getragene Funde sind beim Tod weg; ein Review, eine Nachbesserung; PR #81 zum Testen; Zweig `hl-16-lager` |
