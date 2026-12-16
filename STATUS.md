@@ -11,12 +11,12 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** –
-- **Bündel 1 sammelt** (`geprueft`): HL-28 (#70), HL-23 (#89, Codex); HL-07 (#80) nach Kopfhöhen-Korrektur. Codex: HL-29 (#91 zur Prüfung), HL-30 (#66), Waffen-Bilder (#72), HL-32 Geschoss- und Schadensabfall (#93), Bilder A3–A7 (#94–#98).
+- **Bündel 1 sammelt** (`geprueft`): HL-28 (#70), HL-23 (#89, Codex); HL-07 (#80) nach Kopfhöhen-Korrektur. Codex: HL-29 (#91 zur Prüfung), HL-30 (#66), Waffen-Bilder (#72), HL-32 Geschoss- und Schadensabfall (#93), Bilder A3–A7 (#94–#98), HL-35 Modell-Tabelle (#102).
 - **Wartet auf Test durch Maximilian:** Bündel 1 (spätestens Fr., 18.12.)
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** –
-- **Offene Fragen an Maximilian:** aus #45: Modell-Tabelle §16.3 ohne Dauer bei nicht haltbaren Etappen?
+- **Offene Fragen an Maximilian:** –
 - **Als Nächstes:** Claude für @kwe3rtz: HL-24 → HL-17 → HL-33 Trefferzonen (#100, nach Bündel 1) → HL-34 Kriecher (#101) (HL-23, HL-29, HL-30, HL-32 baut Codex); für @S4MW HL-31 Wertsachen (#82, zugewiesen 16.12.). HL-24 die Vorlagen aus #72 (ChatGPT).
 
 ## Arbeitsteilung (ab 14.12.2026)
