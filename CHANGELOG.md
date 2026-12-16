@@ -11,6 +11,10 @@ liegen in `tickets/erledigt/`.
   Ablauf Issue → PR → Prüfung → Bündel → Abnahme und die Git-Regeln; Hinweise
   für Gemini (`GEMINI.md`) und Copilot verweisen darauf. `docs/KI-KONTEXT.md`
   geändert: in ChatGPT und Gemini neu hinterlegen.
+- **HL-31** · #112 · **Wertsachen später mehr wert.** Ab Etappe 2 steigt der
+  Wert einer Wertsache je Etappe um 1 Prozentpunkt des Grundsolds, höchstens
+  um 10 (Etappe 1: 5–10 %, ab Etappe 11: 15–20 %). Etappe 8 bringt im Schnitt
+  28 statt 14 Sold. Das Rechenmodell zieht mit, Korridor unverändert.
 - **HL-16** · #81 · **Gefundene Ausrüstung und Lager.** Gefundene P08,
   Dolche und verbeulte Helme lassen sich am Stopp anlegen („wirkt zu 75 %
   einer gekauften“), Wirkung × (0,5 + 0,5 × Zustand). Daheim Lager mit 12
