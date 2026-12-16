@@ -37,6 +37,57 @@ Proportionen, die Texturen kommen direkt aufs Modell. Erzeuge **sechs Bilder**:
 3. Textur **Metall**: wie 5., aber „brünierter Stahl eines Gewehrlaufs von
    1916, leicht abgenutzte Kanten, feiner Flugrost, matt“.
 
+### A3 · Graben-Texturen · Ergebnis in #94 · für HL-17 Atmosphäre
+
+Angestoßen am 16.12.2026.
+
+Erzeuge **vier** Texturen, je 1024 × 1024, **nahtlos kachelbar**, Draufsicht, ohne Schatten und Perspektive:
+
+1. `erde` – nasse, zertretene Grabenerde mit Steinchen und Pfützenrändern
+2. `sandsack` – grobes Jutegewebe eines Sandsacks, schmutzig, leicht feucht
+3. `bretter` – Holzverschalung aus groben, verwitterten Brettern, senkrecht
+4. `laufrost` – Lattenrost (Duckboard) aus Holz über Schlamm
+   Stil: Westfront 1916, Nacht im Graben, gedeckte Farben (Feldgrau, Schlamm, Holz, Rost, getrocknetes Blut), leicht gemalt, für Low-Poly-Spielgrafik. Keine Schrift, Logos, Wasserzeichen, Rahmen, Abzeichen oder Hakenkreuze.
+
+Ablage: `eingang/94-<name>.png`.
+
+### A4 · Upgrade-Icons · Ergebnis in #95 · für Unterstand (Upgrades)
+
+Angestoßen am 16.12.2026.
+
+Erzeuge **zehn** Icons, je 512 × 512, transparenter Hintergrund, eine klare Silhouette, auf 64 px noch lesbar, einheitlicher Stil (wie gestempeltes Feldpost-Emblem, einfarbig Messing auf dunkel ist ok):
+`spitzgeschoss` (Gewehrpatrone mit Spitzgeschoss), `ladedrill` (Ladestreifen mit 5 Patronen), `p08` (Pistole P08), `grabendolch` (Grabendolch), `nahkampfdrill` (Grabenspaten gekreuzt mit Dolch), `bruestung` (Sandsackmauer), `stacheldraht` (Stacheldrahtrolle), `leuchtrakete` (Leuchtpistole mit Leuchtkugel), `stahlhelm` (Stahlhelm M1916), `ausdauer` (Feldflasche).
+Stil: Westfront 1916, Nacht im Graben, gedeckte Farben (Feldgrau, Schlamm, Holz, Rost, getrocknetes Blut), leicht gemalt, für Low-Poly-Spielgrafik. Keine Schrift, Logos, Wasserzeichen, Rahmen, Abzeichen oder Hakenkreuze.
+
+Ablage: `eingang/95-<name>.png`.
+
+### A5 · Hintergrund Hauptmenü · Ergebnis in #96 · für HL-29 Hauptmenü
+
+Angestoßen am 16.12.2026.
+
+Erzeuge **ein** Bild, 1920 × 1080: Blick über die Brüstung eines Grabens in der Nacht, Niemandsland mit Trichtern und Stacheldraht, eine Leuchtkugel am Himmel, in der Ferne Silhouetten von Toten. Linke Hälfte ruhig und dunkel (dort steht das Menü).
+Stil: Westfront 1916, Nacht im Graben, gedeckte Farben (Feldgrau, Schlamm, Holz, Rost, getrocknetes Blut), leicht gemalt, für Low-Poly-Spielgrafik. Keine Schrift, Logos, Wasserzeichen, Rahmen, Abzeichen oder Hakenkreuze.
+
+Ablage: `eingang/96-<name>.png`.
+
+### A6 · Blut- und Schlammspuren (Decals) · Ergebnis in #97 · für HL-17 Atmosphäre
+
+Angestoßen am 16.12.2026.
+
+Erzeuge **sechs** Decals, je 512 × 512, transparenter Hintergrund, Draufsicht: `blut-1`, `blut-2`, `blut-3` (dunkle, getrocknete Spritzer und Lachen, unterschiedlich groß), `schlamm-1`, `schlamm-2` (Stiefelabdrücke und Spritzer), `einschuss` (Einschussloch in Holz).
+Stil: Westfront 1916, Nacht im Graben, gedeckte Farben (Feldgrau, Schlamm, Holz, Rost, getrocknetes Blut), leicht gemalt, für Low-Poly-Spielgrafik. Keine Schrift, Logos, Wasserzeichen, Rahmen, Abzeichen oder Hakenkreuze.
+
+Ablage: `eingang/97-<name>.png`.
+
+### A7 · Hintergrund Unterstand · Ergebnis in #98 · für Unterstand (Menü)
+
+Angestoßen am 16.12.2026.
+
+Erzeuge **ein** Bild, 1920 × 1080: Inneres eines Unterstands im Graben, Holzbalken, Kerzen- und Laternenlicht, Feldbett, Munitionskisten, Gewehr an der Wand, warm gegen das kalte Dunkel draußen. Mitte etwas ruhiger (dort liegen die Upgrade-Karten).
+Stil: Westfront 1916, Nacht im Graben, gedeckte Farben (Feldgrau, Schlamm, Holz, Rost, getrocknetes Blut), leicht gemalt, für Low-Poly-Spielgrafik. Keine Schrift, Logos, Wasserzeichen, Rahmen, Abzeichen oder Hakenkreuze.
+
+Ablage: `eingang/98-<name>.png`.
+
 ## Erledigt
 
 ### A1 · Konzeptbogen der drei Toten · #71 · für HL-07
