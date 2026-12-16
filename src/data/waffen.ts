@@ -3,6 +3,9 @@
 // (AP2), Balancing kommt später. Orientierung: WAFFEN.md „v1-Arsenal".
 import type { NachladeArt, NahkampfDef, WeaponDef } from "./schema";
 
+export const FALLBESCHLEUNIGUNG = 9.81;
+export const BAHN_ABSCHNITT_M = 5;
+
 /**
  * Feuer-Puffer (#34): Ein Klick, während der Repetierer noch repetiert oder
  * nachlädt, wird so viele Sekunden vorgemerkt und löst aus, sobald die Waffe
@@ -39,6 +42,8 @@ export const langgewehrM98: WeaponDef = {
   nachladeArt: "ladestreifen",
   handling: {
     reichweiteOptimal: 60,
+    muendungsV: 420,
+    schadenAbfallMin: 0.8,
     reichweiteMax: 140,
     streuung: 0.03,
     rueckstoss: 0.5, // ALT/UNGENUTZT – maßgeblich ist gefuehl.rueckstoss
@@ -82,6 +87,8 @@ export const sturmMp18: WeaponDef = {
   nachladeArt: "magazin",
   handling: {
     reichweiteOptimal: 22,
+    muendungsV: 170,
+    schadenAbfallMin: 0.5,
     reichweiteMax: 55,
     streuung: 0.06,
     rueckstoss: 0.9, // ALT/UNGENUTZT – maßgeblich ist gefuehl.rueckstoss
@@ -134,6 +141,8 @@ export const tankgewehrM1918: WeaponDef = {
   nachladeS: 4, // Spieltest 14.12.: lang nachladen ist gewollt
   handling: {
     reichweiteOptimal: 80,
+    muendungsV: 380,
+    schadenAbfallMin: 0.9,
     reichweiteMax: 160,
     streuung: 0.02,
     rueckstoss: 2, // ALT/UNGENUTZT – maßgeblich ist gefuehl.rueckstoss
@@ -190,8 +199,10 @@ export const pistoleP08: WeaponDef = {
   nachladeArt: "magazin",
   nachladeS: 1.6,
   handling: {
-    reichweiteOptimal: 20,
-    reichweiteMax: 50,
+    reichweiteOptimal: 22,
+    muendungsV: 170,
+    schadenAbfallMin: 0.5,
+    reichweiteMax: 55,
     streuung: 0.05,
     rueckstoss: 0.4, // ALT/UNGENUTZT – maßgeblich ist gefuehl.rueckstoss
   },

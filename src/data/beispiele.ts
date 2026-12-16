@@ -18,6 +18,8 @@ export const langgewehrM98Stub: WeaponDef = {
   nachladeArt: "ladestreifen",
   handling: {
     reichweiteOptimal: 60,
+    muendungsV: 420,
+    schadenAbfallMin: 0.8,
     reichweiteMax: 140,
     streuung: 0.03,
     rueckstoss: 0.5,

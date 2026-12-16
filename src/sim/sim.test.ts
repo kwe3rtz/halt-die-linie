@@ -230,16 +230,20 @@ describe("first-person controller — weapon", () => {
     expect(shot.richtung.z).toBeCloseTo(erwartet.z, 6);
     expect(length(shot.richtung)).toBeCloseTo(1, 6);
 
-    // nach - pos ist parallel zur Richtung (Endpunkt liegt auf dem Strahl).
+    // Der Endpunkt liegt um den Abfall unter der Blickrichtung.
     const delta = {
       x: shot.nach.x - shot.pos.x,
       y: shot.nach.y - shot.pos.y,
       z: shot.nach.z - shot.pos.z,
     };
-    const dist = length(delta);
+    const dist =
+      Math.hypot(delta.x, delta.z) / Math.hypot(erwartet.x, erwartet.z);
     expect(dist).toBeGreaterThan(0);
     expect(delta.x / dist).toBeCloseTo(shot.richtung.x, 4);
-    expect(delta.y / dist).toBeCloseTo(shot.richtung.y, 4);
+    expect(delta.y).toBeCloseTo(
+      erwartet.y * dist - 0.5 * 9.81 * (dist / 420) ** 2,
+      3,
+    );
     expect(delta.z / dist).toBeCloseTo(shot.richtung.z, 4);
   });
 

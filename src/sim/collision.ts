@@ -349,6 +349,7 @@ export function raycast(
   origin: Vec3,
   richtung: Vec3,
   maxDistanz: number,
+  endeEinschliessen = false,
 ): RayHit | undefined {
   let nearest = maxDistanz;
   let hit = false;
@@ -389,7 +390,12 @@ export function raycast(
       }
     }
 
-    if (miss || tNear <= 0 || tNear >= nearest) {
+    if (
+      miss ||
+      tNear <= 0 ||
+      tNear > nearest ||
+      (tNear === nearest && (!endeEinschliessen || hit))
+    ) {
       continue;
     }
     nearest = tNear;
@@ -423,6 +429,7 @@ export function raycastCylinder(
   radius: number,
   height: number,
   maxDistanz: number,
+  abfall?: (distanz: number) => number,
 ): number | undefined {
   const ox = origin.x - feet.x;
   const oz = origin.z - feet.z;
@@ -457,7 +464,7 @@ export function raycastCylinder(
   if (t > maxDistanz) {
     return undefined;
   }
-  const y = origin.y + richtung.y * t;
+  const y = origin.y + richtung.y * t - (abfall?.(t) ?? 0);
   if (y < feet.y || y > feet.y + height) {
     return undefined;
   }

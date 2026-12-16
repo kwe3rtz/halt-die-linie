@@ -65,6 +65,7 @@ export function durchschlagsKette(
     enemyId: number;
     punkt: Vec3;
     zone: Zone;
+    distanz?: number;
     panzer?: ZonenSchutz | undefined;
   }[],
 ): KettenTreffer[] {
@@ -73,12 +74,23 @@ export function durchschlagsKette(
   for (const t of treffer) {
     if (rest <= 0 || ergebnis.length >= def.durchschlagZiele) break;
     const z = ZONEN[t.zone];
+    const { reichweiteOptimal, reichweiteMax, schadenAbfallMin } = def.handling;
+    const anteil = Math.max(
+      0,
+      Math.min(
+        1,
+        ((t.distanz ?? 0) - reichweiteOptimal) /
+          (reichweiteMax - reichweiteOptimal),
+      ),
+    );
+    const entfernungFaktor = 1 - anteil * (1 - schadenAbfallMin);
     ergebnis.push({
       enemyId: t.enemyId,
       zone: t.zone,
       schaden:
         def.basisSchaden *
         z.faktor *
+        entfernungFaktor *
         (rest / def.durchschlag) *
         (1 - (t.panzer?.schluck ?? 0)),
       punkt: t.punkt,
