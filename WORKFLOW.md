@@ -67,9 +67,10 @@ dem gehört es.** `STATUS.md` fasst nur zusammen.
    mit zwei bis drei Antworten, @-Erwähnung des Menschen. Das Paket ruht dann.
    **Währenddessen darf eine neue Aufgabe begonnen werden**, solange sie nicht
    auf dem ruhenden Paket aufbaut.
-5. **Obergrenzen je Person:** höchstens ein Paket in Arbeit und höchstens zwei
-   PRs mit `zum-testen`. Ein Paket mit `frage` zählt nicht mit. Sind zwei zum
-   Testen offen, wird erst getestet, dann weitergebaut.
+5. **Obergrenzen je Person:** höchstens ein Paket in Arbeit und höchstens
+   sechs PRs mit `geprueft` (Maximilian: Claude und Codex zusammen). Ein
+   Paket mit `frage` zählt nicht mit. Bei sechs wird erst das Bündel getestet,
+   dann weitergebaut. Mitbauer (S4MW) testen weiter einzeln (`zum-testen`).
 6. **Abhängigkeiten:** Ein Paket startet erst, wenn alle „Abhängig von“-Pakete
    auf `main` sind (Ausnahme: Stapel-Modus, unten).
 7. **Gleiche Dateien:** Vor dem Start die offenen PRs der anderen prüfen
@@ -101,6 +102,26 @@ dem gehört es.** `STATUS.md` fasst nur zusammen.
 13. **Nur Maximilian entscheidet:** [M]-Regeln, das Label `bereit`, neue
     Pakete, Ideen, Rücknahme von Zuweisungen.
 
+## Bündel (Maximilian testet gesammelt)
+
+Maximilian testet nicht jeden PR einzeln, sondern Bündel.
+
+1. **Prüfen:** Fertige PRs von Claude (nach Selbstprüfung bzw. Review) und
+   Codex (nach Claudes Prüfung) bekommen `geprueft` statt `zum-testen`. Claude
+   prüft Codex-PRs: Diff gegen Issue, goldene Regel, CI. Mängel → Kommentar
+   mit `@codex` und konkreten Änderungen.
+2. **Schnüren:** Sobald **5** PRs `geprueft` sind, spätestens freitags bei
+   mindestens einem: Zweig `buendel-<n>` von `main`, alle `geprueft`-Zweige
+   per Merge-Commit hinein (Konflikte dort lösen), `npm run check` grün, PR
+   „Bündel <n>“ gegen `main` mit Label `zum-testen`. Text: **Vorher** (Stand
+   `main` in 2–3 Sätzen), **Neu** (je PR eine Zeile, mit Nummer), **Bitte
+   testen** (höchstens 6 Punkte, Vorschau-Link). Push-Nachricht an Maximilian.
+3. **Abnehmen:** „passt“ → Bündel-PR mergen (Merge-Commit). Die einzelnen PRs
+   gelten damit auf GitHub als gemergt; ihre Issues schließen. „Nein zu #x“ →
+   den Zweig von #x aus dem Bündel nehmen (neues Bündel ohne ihn), #x bekommt
+   die Rückmeldung, der Rest geht rein.
+4. Immer nur ein Bündel offen.
+
 ## Codex (ChatGPT)
 
 Codex steckt in Maximilians ChatGPT Plus, ist mit dem Repo verbunden und
@@ -112,8 +133,8 @@ arbeitet, wenn ein Issue oder PR `@codex` ruft. Regeln für Codex: `AGENTS.md`.
   `@codex` Änderungswünsche, übernimmt sie dann (Schritt 4 unten) und schließt
   den PR ohne Merge. Klappt das nicht, gilt der Chat-Weg unten.
 - **Code:** Pakete mit `paket` + `codex` baut Codex statt Claude (Zuweisung
-  bleibt `kwe3rtz`). Maximilian testet die Vorschau und gibt frei; der nächste
-  Lauf merged wie jeden PR. Claude baut keine Issues mit Label `codex`.
+  bleibt `kwe3rtz`). Claude prüft, dann kommt der PR ins nächste
+  Bündel (siehe „Bündel“). Claude baut keine Issues mit Label `codex`.
 - **Wann Codex:** vor allem, wenn Claudes Wochenkontingent knapp ist, und für
   alles mit Bildern.
 
