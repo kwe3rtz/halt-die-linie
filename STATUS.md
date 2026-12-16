@@ -17,7 +17,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** –
 - **Offene Fragen an Maximilian:** –
-- **Als Nächstes:** Claude für @kwe3rtz: HL-24 → HL-17 (HL-23, HL-29, HL-30, HL-32 baut Codex); für @S4MW HL-13 Klettern (#26) → HL-33 Trefferzonen (#100) → HL-34 Kriecher (#101) (ab HL-13 erst, wenn Bündel 1 auf `main` ist; zugewiesen 16.12.). HL-24 die Vorlagen aus #72 (ChatGPT).
+- **Als Nächstes:** Claude für @kwe3rtz: prüfen und bündeln (Tages-Sprint, Regel-PR #113); Codex: HL-24 (#52), HL-17 (#30) (HL-23, HL-29, HL-30, HL-32 baut Codex); für @S4MW HL-13 Klettern (#26) → HL-33 Trefferzonen (#100) → HL-34 Kriecher (#101) (ab HL-13 erst, wenn Bündel 1 auf `main` ist; zugewiesen 16.12.). HL-24 die Vorlagen aus #72 (ChatGPT).
 
 ## Arbeitsteilung (ab 14.12.2026)
 
