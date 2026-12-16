@@ -1,15 +1,12 @@
-import { abhaengigkeiten, stand, tag } from "./stand";
-type Aufgabe = {
+import { abhaengigkeiten, stand, tag, type Eintrag } from "./stand";
+type Aufgabe = Eintrag & {
   number: number;
   title: string;
   body: string | null;
-  state: string;
-  closed_at: string | null;
   created_at: string;
   labels: { name: string }[];
   assignees: { login: string }[];
   user: { login: string } | null;
-  pull_request?: unknown;
 };
 const repo = "kwe3rtz/halt-die-linie";
 const info = document.querySelector<HTMLElement>("#stand")!;
@@ -49,7 +46,7 @@ async function laden() {
     .filter((a) => a.state === "open")
     .sort((a, b) => a.number - b.number);
   const jetzt = Date.now();
-  const { fertig, gesamt, tage } = stand(pakete, jetzt);
+  const { fertig, gesamt, tage } = stand(daten, jetzt);
   info.textContent = "";
   element(
     info,
@@ -81,10 +78,12 @@ async function laden() {
     );
   }
   function status(a: Aufgabe) {
-    if (hat(a, "zum-testen") || hat(a, "geprueft")) return "Zum Testen";
+    const pr = vorschau(a);
+    const testbereit = (eintrag: Aufgabe) =>
+      hat(eintrag, "zum-testen") || hat(eintrag, "geprueft");
+    if (testbereit(a) || (pr && testbereit(pr))) return "Zum Testen";
     if (hat(a, "frage")) return "Rückfrage";
-    if (a.assignees.length || hat(a, "in-arbeit") || vorschau(a))
-      return "Vergeben";
+    if (a.assignees.length || hat(a, "in-arbeit") || pr) return "Vergeben";
     return hat(a, "bereit") ? "Frei" : "In Planung";
   }
   const ideen = daten.filter(

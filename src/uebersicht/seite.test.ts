@@ -12,30 +12,61 @@ test("zeigt bei Netzfehler einen erneuten Versuch", async () => {
     expect(document.querySelector("button")?.textContent).toBe("Erneut laden"),
   );
 });
-test("verbindet Aufgaben mit der Vorschau auf der nächsten Seite", async () => {
-  const daten = {
-    number: 51,
-    title: "HL-23: Test",
-    labels: [{ name: "paket" }, { name: "zum-testen" }],
-    state: "open",
-    assignees: [{ login: "Max" }],
-  };
-  vi.stubGlobal(
-    "fetch",
-    vi
-      .fn()
-      .mockResolvedValueOnce(
-        Response.json([daten], { headers: { link: '<url>; rel="next"' } }),
-      )
-      .mockResolvedValueOnce(
-        Response.json([
-          { number: 89, state: "open", body: "Closes #51", pull_request: {} },
-        ]),
-      ),
-  );
-  await import("./seite");
-  await vi.waitFor(() =>
-    expect(document.querySelector('a[href$="/pr-89/"]')).toBeTruthy(),
-  );
-  expect(document.body.textContent).toContain("Max");
-});
+test.each([
+  ["zum-testen", ""],
+  ["geprueft", ""],
+  ["", "zum-testen"],
+  ["", "geprueft"],
+])(
+  "Zum Testen mit Issue-Label %s und PR-Label %s auf der nächsten Seite",
+  async (issueLabel, prLabel) => {
+    const daten = {
+      number: 51,
+      title: "HL-23: Test",
+      labels: [{ name: "paket" }, { name: issueLabel }],
+      state: "open",
+      assignees: [{ login: "Max" }],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json(
+            [
+              daten,
+              {
+                number: 38,
+                title: "Einstellungen",
+                state: "closed",
+                closed_at: null,
+                labels: [],
+                milestone: { title: "Version 1" },
+              },
+            ],
+            { headers: { link: '<url>; rel="next"' } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          Response.json([
+            {
+              number: 89,
+              state: "open",
+              body: "Closes #51",
+              pull_request: {},
+              labels: [{ name: prLabel }],
+            },
+          ]),
+        ),
+    );
+    await import("./seite");
+    await vi.waitFor(() =>
+      expect(document.querySelector('a[href$="/pr-89/"]')).toBeTruthy(),
+    );
+    expect(document.querySelector("nav")?.textContent).toContain(
+      "Zum Testen (1)",
+    );
+    expect(document.querySelector("#stand")?.textContent).toContain("1 von 1");
+    expect(document.body.textContent).toContain("Max");
+  },
+);
