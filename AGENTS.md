@@ -40,7 +40,7 @@ deine Aufgabe braucht.
    `https://kwe3rtz.github.io/halt-die-linie/pr-<nr>/`.
 4. **Prüfen:** Claude prüft Codex-PRs (Diff gegen Issue, goldene Regel, CI).
    Mängel → Kommentar mit `@codex`. Bestanden → Label `geprueft`.
-5. **Bündel:** Ab 5 geprüften PRs (spätestens freitags) fasst Claude sie im
+5. **Bündel:** Ab 3 geprüften PRs (oder wenn Maximilian es verlangt) fasst Claude sie im
    PR „Bündel <n>“ zusammen: Vorher, Neu, Bitte testen. Maximilian testet
    einmal.
 6. **Abnahme:** „passt“ → Claude merged das Bündel. „Nein zu #x“ → #x fliegt

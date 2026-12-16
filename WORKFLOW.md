@@ -117,8 +117,8 @@ Maximilian testet nicht jeden PR einzeln, sondern Bündel.
    Codex (nach Claudes Prüfung) bekommen `geprueft` statt `zum-testen`. Claude
    prüft Codex-PRs: Diff gegen Issue, goldene Regel, CI. Mängel → Kommentar
    mit `@codex` und konkreten Änderungen.
-2. **Schnüren:** Sobald **5** PRs `geprueft` sind, spätestens freitags bei
-   mindestens einem: Zweig `buendel-<n>` von `main`, alle `geprueft`-Zweige
+2. **Schnüren:** Sobald **3** PRs `geprueft` sind oder Maximilian im Chat
+   „Bündel bauen“ sagt (bei mindestens einem): Zweig `buendel-<n>` von `main`, alle `geprueft`-Zweige
    per Merge-Commit hinein (Konflikte dort lösen), `npm run check` grün, PR
    „Bündel <n>“ gegen `main` mit Label `zum-testen`. Text: **Vorher** (Stand
    `main` in 2–3 Sätzen), **Neu** (je PR eine Zeile, mit Nummer), **Bitte
@@ -143,7 +143,11 @@ arbeitet, wenn ein Issue oder PR `@codex` ruft. Regeln für Codex: `AGENTS.md`.
   bleibt `kwe3rtz`). Claude prüft, dann kommt der PR ins nächste
   Bündel (siehe „Bündel“). Claude baut keine Issues mit Label `codex`.
 - **Wann Codex:** vor allem, wenn Claudes Wochenkontingent knapp ist, und für
-  alles mit Bildern.
+  alles mit Bildern. **Im Tages-Sprint:** Maximilians Pakete, die nicht tief
+  in `src/sim/**` stecken (Darstellung, Menüs, Daten, Bilder, kleine Fehler),
+  bekommen `codex` und im Issue `@codex`. Claude für `kwe3rtz` baut selbst nur
+  Pakete mit Kern in `src/sim/**`, prüft, bündelt und leitet. Pakete der
+  Mitbauer bleiben bei deren Claude.
 
 
 ChatGPT (Maximilians Abo, mit GitHub nur **lesend** verbunden) übernimmt, was
@@ -181,11 +185,14 @@ und Texte. Code, 3D-Modelle und alles im Repo bleiben bei Claude.
 
 ## Läufe
 
-- **Bau-Lauf** (Maximilian Mo, Di, Do; Mitbauer nach eigenem Plan) und von Hand
-  gestartete Läufe: `.claude/commands/bauen.md`.
-- **Kleiner Lauf** (Maximilian Mi und Fr): wie der Bau-Lauf, aber nur
-  Freigaben, Rückmeldungen, Fehler und Pakete der Größe S (zwei S-Pakete dürfen
-  gebündelt werden). Nichts Kleines → sofort „Nichts Kleines bereit“.
+- **Tages-Sprint** (ab 16.12.2026 bis Ende von Maximilians ChatGPT Plus, etwa
+  Mitte Januar 2027): Maximilian ist tagsüber da und testet sofort. Gebaut wird
+  jeden Tag (Mo–So), Engpass ist nur das Claude-Kontingent. Danach gilt wieder
+  der alte Takt (Bau-Lauf Mo, Di, Do; Kleiner Lauf Mi, Fr; Bündel ab 5).
+- **Bau-Lauf** (Maximilian täglich mittags; Mitbauer nach eigenem Plan) und von
+  Hand gestartete Läufe: `.claude/commands/bauen.md`.
+- **Prüf-Lauf** (Maximilian täglich nachmittags, `bauen.md` mit „pruefen“):
+  Freigaben, Rückmeldungen, Codex-PRs prüfen, Bündel schnüren; baut nichts.
 - **Verwalter** (täglich früh, nur `kwe3rtz`): `.claude/commands/verwalter.md`.
 - **Freigabe im Chat** („passt“, „freigegeben“): `.claude/commands/freigabe.md`.
 - **Stapel-Modus** (nur wenn Maximilian ihn ausruft): Pakete dürfen auf
