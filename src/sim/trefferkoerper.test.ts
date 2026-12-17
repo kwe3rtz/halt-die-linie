@@ -234,13 +234,12 @@ describe("Schuss gegen den Trefferkörper (HL-33)", () => {
   const PRESS = { gedrueckt: true, flanke: true };
   // Kletternder Brocken (Mitte der Bahn) 10 m vor dem Schützen, Blick zu ihm.
   const gegner = {
-    def: { id: "brocken" },
     zustand: "klettern" as const,
     kletterRest: KLETTERN_S * 0.6,
     pos: { x: 0, y: 0.4, z: 10 },
     blick: SUED,
   };
-  const koerper = koerperVon(gegner);
+  const koerper = koerperVon("brocken", gegner);
   const kopf = koerper.find((k) => k.glied === "kopf");
   if (!kopf) throw new Error("kein Kopf");
   const mitte = {
@@ -270,7 +269,7 @@ describe("Schuss gegen den Trefferkörper (HL-33)", () => {
   });
 
   it("5 cm neben dem Kopf eines Gehenden: kein Treffer", () => {
-    const geht = koerperVon({ ...gegner, zustand: "anmarsch" });
+    const geht = koerperVon("brocken", { ...gegner, zustand: "anmarsch" });
     const k = geht.find((x) => x.glied === "kopf");
     if (!k) throw new Error("kein Kopf");
     const y = (k.a.y + k.b.y) / 2;
@@ -281,6 +280,6 @@ describe("Schuss gegen den Trefferkörper (HL-33)", () => {
   });
 
   it("Tote haben keinen Trefferkörper", () => {
-    expect(koerperVon({ ...gegner, zustand: "tot" })).toEqual([]);
+    expect(koerperVon("brocken", { ...gegner, zustand: "tot" })).toEqual([]);
   });
 });

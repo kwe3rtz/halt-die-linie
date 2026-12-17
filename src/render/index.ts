@@ -48,6 +48,7 @@ import {
   zucken,
 } from "./effekte";
 import { erzeugeKopfSplitter, erzeugeSchussEffekt } from "./effekte-szene";
+import { erzeugeTrefferKoerperDebug } from "./trefferkoerper-debug";
 import {
   animationFuer,
   ladeZombies,
@@ -111,6 +112,8 @@ export interface Renderer {
   setSichtfeld(grad: number): void;
   /** Draw Calls im letzten Bild (HL-13, Debug-Overlay). */
   drawCalls(): number;
+  /** HL-33: Trefferkörper als Drahtgitter zeigen (Cheat-Menü). */
+  setTrefferKoerper(an: boolean): void;
   dispose(): void;
 }
 
@@ -311,6 +314,7 @@ export function createRenderer(
   // Kopftreffer-Splitter — Babylon-Teil in `effekte-szene.ts`.
   const schussEffekt = erzeugeSchussEffekt(scene, GROUP_VIEWMODEL);
   const kopfSplitter = erzeugeKopfSplitter(scene);
+  const trefferKoerper = erzeugeTrefferKoerperDebug(scene, GROUP_WORLD);
 
   // Bildschirm-Effekt: roter Flash bei Schaden, Abdunkeln im Tod.
   const screenFxMat = new StandardMaterial("screenFx", scene);
@@ -1465,6 +1469,7 @@ export function createRenderer(
     kopfSplitter.aktualisieren(now);
 
     syncEnemies(state.enemies, now);
+    trefferKoerper.aktualisieren(state.enemies);
     syncBruestung(state.bruestung);
     syncStellung(state.stellung, now);
     syncMagazine(state.magazine);
@@ -1489,6 +1494,7 @@ export function createRenderer(
 
   return {
     drawCalls: () => letzteDrawCalls,
+    setTrefferKoerper: (an) => trefferKoerper.setAn(an),
     setSichtfeld: (grad) => {
       camera.fov = sichtfeldRad(grad);
     },
@@ -1505,6 +1511,7 @@ export function createRenderer(
       messung.dispose();
       schussEffekt.dispose();
       kopfSplitter.dispose();
+      trefferKoerper.dispose();
       viewmodel.material?.dispose();
       viewmodel.dispose();
       spatenStiel.dispose();

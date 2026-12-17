@@ -47,7 +47,9 @@ describe("Trefferkörper aus den Modellen (HL-33)", () => {
 
   it.each(ZOMBIE_ARTEN)("%s: Füße am Boden, Kopf oben", (art) => {
     const ks = TREFFER_KOERPER[art].gehen;
-    const tiefste = Math.min(...ks.flatMap((k) => [k.a[1] - k.r, k.b[1] - k.r]));
+    const tiefste = Math.min(
+      ...ks.flatMap((k) => [k.a[1] - k.r, k.b[1] - k.r]),
+    );
     expect(tiefste).toBeGreaterThan(-0.05);
     expect(tiefste).toBeLessThan(0.15);
     const kopf = ks.find((k) => k.g === "kopf");

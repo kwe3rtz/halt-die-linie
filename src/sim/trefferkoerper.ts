@@ -151,14 +151,16 @@ export function trefferImKoerper(
   return best;
 }
 
-/** Trefferkörper eines Gegners; Tote haben keinen. */
-export function koerperVon(e: {
-  def: { id: string };
-  zustand: EnemyZustand;
-  kletterRest: number;
-  pos: Vec3;
-  blick: { x: number; z: number };
-}): WeltKapsel[] {
-  const h = haltungFuer(e.def.id, e.zustand, e.kletterRest);
-  return h ? koerperInWelt(e.def.id, h, e.pos, e.blick) : [];
+/** Trefferkörper eines Gegners der Art `defId`; Tote haben keinen. */
+export function koerperVon(
+  defId: string,
+  e: {
+    zustand: EnemyZustand;
+    kletterRest: number;
+    pos: Vec3;
+    blick: { x: number; z: number };
+  },
+): WeltKapsel[] {
+  const h = haltungFuer(defId, e.zustand, e.kletterRest);
+  return h ? koerperInWelt(defId, h, e.pos, e.blick) : [];
 }

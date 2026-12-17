@@ -430,6 +430,10 @@ export interface EnemyView {
   wesen: Readonly<Wesen>;
   /** Gewürfelte Panzerung (HL-27b) oder `null`. */
   panzerung: Readonly<Panzerung> | null;
+  /** Blickrichtung (waagerecht, HL-33: dreht den Trefferkörper). */
+  blick: Readonly<{ x: number; z: number }>;
+  /** Sekunden Klettern, die noch fehlen (HL-33: Haltung beim Klettern). */
+  kletterRest: number;
 }
 
 /**
@@ -1212,7 +1216,7 @@ export function createSim(
           pos: e.pos,
           radius: ENEMY_RADIUS,
           height: ENEMY_HEIGHT,
-          koerper: koerperVon(e),
+          koerper: koerperVon(e.def.id, e),
         }));
       const shot = fire(
         weapon,
@@ -1700,6 +1704,8 @@ export function createSim(
             betaeubt: e.betaeubtRest > 0,
             drinnen: e.drinnen,
             nachzuegler: e.nachzuegler,
+            blick: Object.freeze({ ...e.blick }),
+            kletterRest: e.kletterRest,
           }),
         ),
       ),
