@@ -45,6 +45,7 @@ describe("Cheat-Panel", () => {
       munition: vi.fn(),
       unverwundbar: vi.fn(),
       etappeBeenden: vi.fn(),
+      lastprobe: vi.fn(),
     };
   });
   afterEach(() => {
@@ -96,6 +97,18 @@ describe("Cheat-Panel", () => {
     ort = { ort: "einsatz", phase: "stopp", unverwundbar: false };
     p.zeigen();
     expect(knopf("Etappe beenden").disabled).toBe(true);
+    p.dispose();
+  });
+
+  it("Lastprobe (HL-13): nur in der Etappe, ruft die Aktion", () => {
+    const p = createCheatPanel(root, a, () => ort);
+    p.zeigen();
+    expect(knopf("Lastprobe").disabled).toBe(true);
+    ort = { ort: "einsatz", phase: "etappe", unverwundbar: false };
+    p.zeigen();
+    expect(knopf("Lastprobe: 30 Tote").disabled).toBe(false);
+    knopf("Lastprobe").click();
+    expect(a.lastprobe).toHaveBeenCalledTimes(1);
     p.dispose();
   });
 

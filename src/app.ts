@@ -311,6 +311,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
         ablauf.sim()._setUnverwundbar(an);
       },
       etappeBeenden: () => ablauf.sim()._brichWelle(),
+      lastprobe: () => ablauf.sim()._lastprobe(),
     },
     () => ({
       ort: ablauf.ort(),

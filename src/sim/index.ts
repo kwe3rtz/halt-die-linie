@@ -114,7 +114,7 @@ import {
   type DruckGegner,
   type SegmentZustand,
 } from "./bruestung";
-import { FLICKEN_INTERVALL_S } from "../data/wirtschaft";
+import { FLICKEN_INTERVALL_S, MAX_LEBENDE_GEGNER } from "../data/wirtschaft";
 import {
   createEinsatzState,
   heimkehren,
@@ -499,6 +499,12 @@ export interface Sim {
    * nächste Tick wechselt den Einsatz in `stopp`.
    */
   _brichWelle: () => void;
+  /**
+   * HL-13-Lastprobe (Cheat): füllt sofort bis `MAX_LEBENDE_GEGNER` lebende
+   * Tote auf, abwechselnd Schlurfer, Läufer, Brocken, reihum an den
+   * Spawnpunkten. Zählen nicht zur Welle.
+   */
+  _lastprobe: () => void;
   /**
    * Heimkehren (HL-08): am Stopp mit dem vollen Einsatz-Sold, nach dem Tod mit
    * der Gutschrift nach der Verlustregel. In `etappe`/`uebergang` wirft es.
@@ -1776,6 +1782,20 @@ export function createSim(
       const e = enemies.find((x) => x.id === id);
       if (e) {
         damageEnemy(e, menge, tickCount);
+      }
+    },
+    _lastprobe: () => {
+      const arten = ["schlurfer", "laeufer", "brocken"];
+      let i = 0;
+      while (
+        zaehleLebende(enemies) < MAX_LEBENDE_GEGNER &&
+        enemySpawnPunkte.length > 0 &&
+        i < MAX_LEBENDE_GEGNER * 2
+      ) {
+        const p = enemySpawnPunkte[i % enemySpawnPunkte.length];
+        const art = arten[i % arten.length];
+        if (p && art) spawnEnemyById(art, p);
+        i += 1;
       }
     },
     _brichWelle: () => {
