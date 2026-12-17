@@ -14,6 +14,8 @@ egal wessen Konto.
 - **Regeln für Aufgaben** (wer nimmt was, Rückfragen, Leerlauf, Übernahme,
   Labels): `WORKFLOW.md`. Nur bei Bedarf lesen, nie ganz, sondern den
   passenden Abschnitt.
+- **Zentrale (Dashboard)** unter `…/zentrale/`: was sie zeigt, was Mitbauer
+  dort tun können, was Labels dafür brauchen: `docs/ZENTRALE.md`.
 - **Stand:** `STATUS.md`. Spec: `docs/design.md` (nur die Abschnitte, die das
   Issue nennt). Externe KIs: `docs/KI-HELFER.md`.
 - **Bilder, Konzepte, Texturen, Icons:** nicht selbst erzeugen, sondern an
