@@ -33,7 +33,7 @@ const view = (over: Partial<EnemyView>): EnemyView => ({
   wesen: NORMALES_WESEN,
   panzerung: null,
   blick: { x: 0, z: -1 },
-  kletterRest: 0,
+  bild: null,
   ...over,
 });
 

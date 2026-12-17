@@ -33,6 +33,7 @@ import {
   zoneDesTreffers,
 } from "./durchschlag";
 import { koerperVon } from "./trefferkoerper";
+import { neuesBild, schreibeBild, type KoerperBild } from "./koerperbild";
 import { GLIED_ZONE } from "../data/trefferkoerper-typen";
 import {
   LAERM_NAHKAMPF_M,
@@ -430,10 +431,14 @@ export interface EnemyView {
   wesen: Readonly<Wesen>;
   /** Gewürfelte Panzerung (HL-27b) oder `null`. */
   panzerung: Readonly<Panzerung> | null;
-  /** Blickrichtung (waagerecht, HL-33: dreht den Trefferkörper). */
+  /** Blickrichtung (waagerecht, HL-25). */
   blick: Readonly<{ x: number; z: number }>;
-  /** Sekunden Klettern, die noch fehlen (HL-33: Haltung beim Klettern). */
-  kletterRest: number;
+  /**
+   * Körperbild (HL-33): Bewegung, Drehung, Zucken, Taumeln. Der Renderer
+   * stellt die Figur genau so, die Trefferkörper folgen demselben Bild.
+   * `null` für Tote.
+   */
+  bild: Readonly<KoerperBild> | null;
 }
 
 /**
@@ -713,6 +718,25 @@ export function createSim(
   let naechsteMagazinId = 1;
   let nextEnemyId = 1;
   let enemies: EnemyEntity[] = [];
+  // HL-33: Körperbild je lebendem Toten (Id → Bild).
+  let bilder = new Map<number, KoerperBild>();
+  const bildQuelle = (e: EnemyEntity) => ({
+    defId: e.def.id,
+    zustand: e.zustand,
+    pos: e.pos,
+    blick: e.blick,
+    kletterRest: e.kletterRest,
+    betaeubtRest: e.betaeubtRest,
+    letzterTreffer: e.letzterTreffer,
+  });
+  const bildVon = (e: EnemyEntity): KoerperBild => {
+    let b = bilder.get(e.id);
+    if (!b) {
+      b = neuesBild(bildQuelle(e));
+      bilder.set(e.id, b);
+    }
+    return b;
+  };
   // Jede Schusswaffe hat ihren eigenen Zustand und ihre eigene Munition.
   let lang: WeaponState | null =
     langDef === null
@@ -1216,7 +1240,12 @@ export function createSim(
           pos: e.pos,
           radius: ENEMY_RADIUS,
           height: ENEMY_HEIGHT,
-          koerper: () => koerperVon(e.def.id, e),
+          koerper: () =>
+            koerperVon(e.def.id, {
+              zustand: e.zustand,
+              pos: e.pos,
+              bild: bildVon(e),
+            }),
         }));
       const shot = fire(
         weapon,
@@ -1465,6 +1494,16 @@ export function createSim(
       }
     }
 
+    // HL-33: Körperbilder fortschreiben; Tote und Verschwundene fallen raus.
+    const naechsteBilder = new Map<number, KoerperBild>();
+    for (const e of enemies) {
+      if (e.zustand === "tot") continue;
+      const b = bildVon(e);
+      schreibeBild(b, bildQuelle(e), player.pos, dt);
+      naechsteBilder.set(e.id, b);
+    }
+    bilder = naechsteBilder;
+
     // Segment in diesem Tick durchbrochen (HL-06): einmal melden.
     segmente.forEach((sg, i) => {
       const n = nischen[i];
@@ -1705,7 +1744,7 @@ export function createSim(
             drinnen: e.drinnen,
             nachzuegler: e.nachzuegler,
             blick: Object.freeze({ ...e.blick }),
-            kletterRest: e.kletterRest,
+            bild: e.zustand === "tot" ? null : Object.freeze({ ...bildVon(e) }),
           }),
         ),
       ),
