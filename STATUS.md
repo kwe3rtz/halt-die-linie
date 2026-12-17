@@ -10,11 +10,11 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Läuft:** –
+- **Läuft:** HL-13 Klettern, Zucken, Fallen (#26, S4MW) → PR #124 zum Testen
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
 - **Wartet auf Test durch Maximilian:** – (nächstes Bündel: PR #122 und was dazukommt)
-- **Wartet auf Test durch S4MW:** –
+- **Wartet auf Test durch S4MW:** HL-13 (#124): Klettern über die Brüstung, Zucken, drei Arten zu fallen, Lastprobe (Ü) mit FPS und Draw Calls (F3) auf dem Mac notieren
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** –
 - **Offene Fragen an Maximilian:** –
@@ -46,7 +46,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-10 | Erste Upgrades kaufen | auf `main` (#45) |
 | HL-11 | Gewicht, Ausdauer, Stahlhelm | auf `main` (#46) |
 | HL-12 | Der Grabenkämpfer | auf `main` (#47) |
-| HL-13 | Klettern, Zucken, Fallen | offen |
+| HL-13 | Klettern, Zucken, Fallen | zum Testen (#124) |
 | HL-14 | Stacheldraht und Leuchtraketen | auf `main` (#67) |
 | HL-15 | Plündern und Brotbeutel | auf `main` (#68) |
 | HL-16 | Gefundene Ausrüstung und Lager | offen |
@@ -70,14 +70,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-17 | Bau-Lauf S4MW (`/bauen 116` → HL-13): Bündel 1 war schon auf `main`; HL-13 gebaut – Klettern einmal über die Brüstung (1,5 s), Zucken 0,25 s als Schicht über der Bewegung, Sterben je nach Treffer (Kopf sackt zusammen, zum Schützen hin aufs Gesicht, sonst rücklings), Draw Calls im Debug-Overlay, Lastprobe „30 Tote“ im Cheat-Menü; ein Review (Zucken umgebaut); PR #124 zum Testen; Zweig `hl-13-klettern-zucken` |
 | 2026-12-17 | Chat Maximilian: „#118 ist ok“ → Bündel 1 per Merge-Commit auf `main` (Probe mit HL-30 grün, 910 Tests); 7 PRs und ihre Issues geschlossen, #116 erledigt; HL-13 (#26) frei für S4MW |
 | 2026-12-17 | Chat Maximilian: Freigabe „#123 bitte übernehmen“ → HL-30 Zentrale direkt auf `main` (Squash), #66 geschlossen |
 | 2026-12-17 | Chat Maximilian: Tester-Rückmeldung – ohne WebGL blieb die Seite leer, am Handy fängt „Weiter“ keine Maus → PR #122 (sichtbare Meldung, Hinweis „nur am PC“). HL-30 neu beauftragt (Zentrale) → PR #123, Codex-PR #103 geschlossen, `codex` an #66 entfernt |
 | 2026-12-16 | Bau-Lauf S4MW (`/bauen 116`): Bündel 1 geschnürt → PR #118 (`zum-testen`), 7 PRs per Merge-Commit; Konflikte in Munitionsanzeige, Waffen-Tests, Design (§16.3 neu gerechnet) und CREDITS gelöst; wartet auf „passt“ von Maximilian |
-| 2026-12-16 | Chat S4MW: Freigabe („Passt“) → #112 (HL-31) gemergt, Issue #82 geschlossen; Zweig `hl-31-wertsachen` muss von Hand gelöscht werden |
-| 2026-12-16 | Bau-Lauf S4MW (Chat, `/bauen`): HL-31 gebaut – Wertsachen ab Etappe 2 je Etappe +1 Prozentpunkt wert, höchstens +10 (Etappe 8: Ø 28 statt 14 Sold); Rechenmodell zieht mit, nur die Sold-Spalte §16.3 steigt; PR #112 zum Testen; Zweig `hl-31-wertsachen`. HL-13 wartet auf Bündel 1 |
-| 2026-12-16 | Chat Maximilian: HL-07 (#80) Kopfhöhe korrigiert (Brocken kleiner, Schlurfer weniger gebeugt), `geprueft`; #72, #94–#98 `bereit` für Codex |
-| 2026-12-16 | Verwalter: Idee #75 („Wertsachen später mehr wert“) von Maximilian mit „ja“ angenommen → Paket HL-31 (#82, größe-S, noch nicht bereit), #75 geschlossen |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
