@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-33** · #125 · **Trefferzonen folgen den Modellen.** Kopf, Rumpf,
+  Arme und Beine haben eigene Trefferkörper, die jede Bewegung der Figur
+  mitmachen (Gehen, Rennen, Schlagen, Klettern, Zucken, Taumeln). Getroffen
+  wird, was man sieht; knapp daneben ist daneben. Drahtgitter im Cheat-Menü
+  („Trefferkörper zeigen“). Dabei behoben: links und rechts waren vertauscht.
 - **HL-13** · #124 · **Klettern, Zucken, Fallen.** Die Toten klettern in einem
   Zug über die offene Brüstung (1,5 s), zucken bei jedem Treffer 0,25 s und
   laufen dabei weiter, und fallen je nach Treffer anders (Kopftreffer sackt

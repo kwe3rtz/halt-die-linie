@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 17. Dezember 2026 · Bündel 1 (#118) und HL-30 Zentrale (#123) auf `main`; PR #122 fürs nächste Bündel.
+**Stand:** 17. Dezember 2026 · Bündel 1 (#118), HL-30 Zentrale (#123) und HL-33 Trefferzonen (#125) auf `main`; PR #122 fürs nächste Bündel.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -14,11 +14,11 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
 - **Wartet auf Test durch Maximilian:** – (nächstes Bündel: PR #122 und was dazukommt)
-- **Wartet auf Test durch S4MW:** HL-33 Trefferzonen (PR #125): https://kwe3rtz.github.io/halt-die-linie/pr-125/
-- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken` auf GitHub löschen (Seite „Branches“).
+- **Wartet auf Test durch S4MW:** –
+- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** –
 - **Offene Fragen an Maximilian:** –
-- **Als Nächstes:** Claude für @kwe3rtz: prüfen und bündeln (Tages-Sprint, Regel-PR #113); Codex: HL-24 (#52), HL-17 (#30) (HL-23, HL-29, HL-30, HL-32 baut Codex); für @S4MW HL-34 Kriecher (#101), sobald HL-33 (#125) auf `main` ist. HL-24 die Vorlagen aus #72 (ChatGPT).
+- **Als Nächstes:** Claude für @kwe3rtz: prüfen und bündeln (Tages-Sprint, Regel-PR #113); Codex: HL-24 (#52), HL-17 (#30) (HL-23, HL-29, HL-30, HL-32 baut Codex); für @S4MW HL-34 Kriecher (#101), HL-33 ist auf `main`. HL-24 die Vorlagen aus #72 (ChatGPT).
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -26,7 +26,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Wer | Bereich | Pakete |
 | --- | --- | --- |
-| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, auf `main` #67) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) → HL-16 Gefundene Ausrüstung und Lager (#29, auf `main` #81) |
+| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, auf `main` #67) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) → HL-16 Gefundene Ausrüstung und Lager (#29, auf `main` #81) → HL-13 (#26, auf `main` #124) → HL-33 Trefferzonen (#100, auf `main` #125) → HL-34 Kriecher (#101) |
 | Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-07 (#20, zum Testen) → HL-23 (#51) → HL-24 (#52) → HL-29 (#65) → HL-30 (#66) → HL-17 (#30) |
 | Codex für @kwe3rtz | Bilder (`chatgpt`) und Pakete mit Label `codex` | – (Probelauf mit #72) |
 
@@ -70,6 +70,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-17 | Chat S4MW: Freigabe („Passt“) → #125 (HL-33) gemergt, Issue #100 geschlossen; Zweig `claude/cool-pasteur-er4lg5` muss von Hand gelöscht werden |
 | 2026-12-17 | Chat S4MW: HL-33 weiter → nachgemessen: Gitter und Figur liegen im Spiel übereinander (Rückmeldung kam vermutlich vor der neuen Vorschau); Hülle vor dem Trefferkörper (Tempo-Test auf dem Prüfrechner war knapp rot), neuer Test gegen die sichtbare Figur; PR #125 wieder zum Testen |
 | 2026-12-17 | Chat S4MW: „Die Hitboxen folgen noch immer nicht dem Model“ → HL-33 pausiert; Kommentar in #100 und #125, Label `zum-testen` entfernt; Zweig `claude/cool-pasteur-er4lg5` bleibt stehen (Stand: Körperbild in der Sim, Figur und Trefferkörper daraus) |
 | 2026-12-17 | Bau-Lauf S4MW (`/bauen` → HL-33): Trefferkörper je Art und Haltung (Kopf, Rumpf, Arme, Beine als Kapseln, aus den Modellmaßen erzeugt, Klettern in vier Abschnitten); Zone = getroffener Körperteil; Drahtgitter im Cheat-Menü; ein Review (Blick beim Klettern und im Stand angeglichen); PR #125 zum Testen; Zweig `claude/cool-pasteur-er4lg5` |
