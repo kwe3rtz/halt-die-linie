@@ -314,7 +314,7 @@ export function createRenderer(
   // Kopftreffer-Splitter — Babylon-Teil in `effekte-szene.ts`.
   const schussEffekt = erzeugeSchussEffekt(scene, GROUP_VIEWMODEL);
   const kopfSplitter = erzeugeKopfSplitter(scene);
-  const trefferKoerper = erzeugeTrefferKoerperDebug(scene, GROUP_WORLD);
+  const trefferKoerper = erzeugeTrefferKoerperDebug(scene);
 
   // Bildschirm-Effekt: roter Flash bei Schaden, Abdunkeln im Tod.
   const screenFxMat = new StandardMaterial("screenFx", scene);

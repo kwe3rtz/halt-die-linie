@@ -28,12 +28,38 @@ export interface TrefferKoerperDebug {
   dispose(): void;
 }
 
-export function erzeugeTrefferKoerperDebug(
-  scene: Scene,
-  renderingGroupId: number,
-): TrefferKoerperDebug {
+/**
+ * Eigene Zeichen-Ebene über allem (Tiefe vorher geleert): das Gitter ist auch
+ * hinter der Brüstung und im Nachtnebel zu sehen.
+ */
+const GROUP_DEBUG = 3;
+
+/** So viele Tote zeigt das Gitter höchstens (Lastprobe: 30). */
+const MAX_TOTE = 64;
+const KAPSELN_JE_TOTEN = 10;
+
+export function erzeugeTrefferKoerperDebug(scene: Scene): TrefferKoerperDebug {
+  scene.setRenderingAutoClearDepthStencil(GROUP_DEBUG, true, true, true);
   let an = false;
   let mesh: LinesMesh | null = null;
+  // Feste Größe: das Netz wird einmal gebaut und danach nur verschoben
+  // (`instance`), sonst fehlt es in Bildern, in denen es noch nicht bereit ist.
+  // Unbenutzte Linien fallen auf einen Punkt unter der Welt zusammen.
+  const vorlage = kapselLinien({
+    glied: "kopf",
+    a: { x: 0, y: 0, z: 0 },
+    b: { x: 0, y: 1, z: 0 },
+    r: 1,
+  });
+  const anzahl = MAX_TOTE * KAPSELN_JE_TOTEN;
+  const lines: Vector3[][] = [];
+  const colors: Color4[][] = [];
+  for (let i = 0; i < anzahl; i += 1) {
+    for (const l of vorlage) {
+      lines.push(l.map(() => new Vector3(0, -1000, 0)));
+      colors.push(l.map(() => FARBE.kopf));
+    }
+  }
   const weg = (): void => {
     mesh?.dispose();
     mesh = null;
@@ -41,29 +67,46 @@ export function erzeugeTrefferKoerperDebug(
   return {
     setAn: (wert) => {
       an = wert;
-      if (!an) weg();
+      mesh?.setEnabled(an);
     },
     aktualisieren: (enemies) => {
       if (!an) return;
-      weg();
-      const lines: Vector3[][] = [];
-      const colors: Color4[][] = [];
+      let i = 0;
       for (const e of enemies) {
         for (const k of koerperVon(e.defId, e)) {
+          if (i >= lines.length) break;
           for (const l of kapselLinien(k)) {
-            lines.push(l.map((p) => new Vector3(p.x, p.y, p.z)));
-            colors.push(l.map(() => FARBE[k.glied]));
+            const ziel = lines[i];
+            const farbe = colors[i];
+            i += 1;
+            if (!ziel || !farbe) continue;
+            l.forEach((p, j) => {
+              ziel[j]?.set(p.x, p.y, p.z);
+              farbe[j] = FARBE[k.glied];
+            });
           }
         }
       }
-      if (lines.length === 0) return;
-      mesh = MeshBuilder.CreateLineSystem(
-        "trefferkoerper_debug",
-        { lines, colors },
-        scene,
-      );
-      mesh.isPickable = false;
-      mesh.renderingGroupId = renderingGroupId;
+      for (let n = i; n < lines.length; n += 1) {
+        for (const v of lines[n] ?? []) v.set(0, -1000, 0);
+      }
+      if (!mesh) {
+        mesh = MeshBuilder.CreateLineSystem(
+          "trefferkoerper_debug",
+          { lines, colors, updatable: true },
+          scene,
+        );
+        mesh.isPickable = false;
+        mesh.applyFog = false;
+        mesh.alwaysSelectAsActiveMesh = true;
+        mesh.renderingGroupId = GROUP_DEBUG;
+      } else {
+        MeshBuilder.CreateLineSystem(
+          "trefferkoerper_debug",
+          { lines, colors, instance: mesh },
+          scene,
+        );
+      }
     },
     dispose: weg,
   };
