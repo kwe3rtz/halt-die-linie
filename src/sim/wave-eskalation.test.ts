@@ -191,6 +191,8 @@ describe("Etappe 1 headless mit idealisiertem Schützen (Seed 1, HL-05)", () => 
     const world = createCollisionWorld(sektorGreybox);
     const sim = createSim(1, sektorGreybox, { waves: true });
     const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    // Er zielt auf den Körper, den er sieht: einen Kriecher (HL-34) tiefer.
+    const zielHoehe = (e: { kriecht: boolean }) => (e.kriecht ? 0.3 : 1);
 
     const gesehen = new Map<number, { tot: boolean; zuletzt: number }>();
     const proWelle = new Map<number, number>();
@@ -239,7 +241,11 @@ describe("Etappe 1 headless mit idealisiertem Schützen (Seed 1, HL-05)", () => 
         if (
           d < zielD &&
           d < 45 &&
-          sichtlinie(world, eye, { x: e.pos.x, y: e.pos.y + 1, z: e.pos.z })
+          sichtlinie(world, eye, {
+            x: e.pos.x,
+            y: e.pos.y + zielHoehe(e),
+            z: e.pos.z,
+          })
         ) {
           ziel = e;
           zielD = d;
@@ -252,7 +258,7 @@ describe("Etappe 1 headless mit idealisiertem Schützen (Seed 1, HL-05)", () => 
       if (w.imLauf === 0 && !w.reloading) reload = true;
       if (ziel) {
         const dx = ziel.pos.x - eye.x;
-        const dy = ziel.pos.y + 1 - eye.y;
+        const dy = ziel.pos.y + zielHoehe(ziel) - eye.y;
         const dz = ziel.pos.z - eye.z;
         const len = Math.hypot(dx, dy, dz);
         look = {

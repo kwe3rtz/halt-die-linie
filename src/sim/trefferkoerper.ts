@@ -56,12 +56,13 @@ export function koerperInWelt(
 }
 
 /**
- * Hülle eines ganzen Trefferkörpers: Kugel um `HUELLE_MITTE_Y` über dem Fuß.
+ * Hülle eines ganzen Trefferkörpers: Kugel um `HUELLE_MITTE_Y` über dem Fuß
+ * (auch ein liegender Kriecher, HL-34, passt hinein).
  * Trifft ein Strahl sie nicht, trifft er keinen Körperteil – dann muss die
  * Haltung gar nicht erst berechnet werden (Leistung bei vielen Toten).
  */
 export const HUELLE_MITTE_Y = 1;
-export const HUELLE_RADIUS = 2;
+export const HUELLE_RADIUS = 2.3;
 
 /** Kann der Strahl den Körper mit Fuß `fuss` bis `maxDistanz` treffen? */
 export function strahlNaheKoerper(
@@ -156,12 +157,17 @@ export function koerperVon(
     zustand: EnemyZustand;
     pos: Vec3;
     bild: Readonly<KoerperBild> | null | undefined;
+    /** Abgeschossene Glieder (HL-34): sie sind nicht mehr zu treffen. */
+    verloren?: readonly Glied[] | undefined;
   },
 ): WeltKapsel[] {
   if (e.zustand === "tot" || !e.bild) return [];
   const art = artVon(defId);
+  const weg = e.verloren ?? [];
   return koerperInWelt(
-    kapselnImModell(art, bildStand(art, e.bild)),
+    kapselnImModell(art, bildStand(art, e.bild)).filter(
+      (k) => !weg.includes(k.glied),
+    ),
     e.pos,
     e.bild.dreh,
     bildRollen(e.bild),

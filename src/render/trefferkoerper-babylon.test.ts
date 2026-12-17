@@ -15,13 +15,17 @@ import "@babylonjs/loaders/glTF/2.0";
 import {
   BAU,
   GELENKE,
+  GLIED_GELENKE,
   gelenkStand,
   mitZuck,
   kapselnImModell,
   type GelenkStand,
+  type ZombieAnimation,
   type ZombieArt,
 } from "../sim/zombie-pose";
 import { koerperInWelt, type WeltKapsel } from "../sim/trefferkoerper";
+import { setzeStumpf } from "./zombies";
+import type { Gliedmasse } from "../data/kriecher";
 
 async function lade(art: ZombieArt) {
   const engine = new NullEngine();
@@ -141,7 +145,7 @@ function abstandZumKoerper(p: Vector3, ks: readonly WeltKapsel[]): number {
 
 describe("Die sichtbare Figur liegt in den Trefferkörpern (HL-33)", () => {
   it.each(["schlurfer", "laeufer", "brocken"] as const)(
-    "%s: verformtes Netz in Gang, Lauf, Schlag und Klettern",
+    "%s: verformtes Netz in Gang, Lauf, Schlag, Klettern und Kriechen (mit Stümpfen)",
     async (art) => {
       // Wie im Renderer: Kopie aus dem Container, Gelenke gestellt, Skelett
       // verformt das Netz; gezählt werden die Punkte der Figur.
@@ -173,7 +177,22 @@ describe("Die sichtbare Figur liegt in den Trefferkörpern (HL-33)", () => {
       kipp.position.set(fuss.x, fuss.y, fuss.z);
       kipp.rotation.set(0, dreh, 0);
 
-      for (const anim of ["gehen", "rennen", "schlagen", "klettern"] as const) {
+      const faelle: {
+        anim: ZombieAnimation;
+        verloren: readonly Gliedmasse[];
+      }[] = [
+        { anim: "gehen", verloren: [] },
+        { anim: "rennen", verloren: [] },
+        { anim: "schlagen", verloren: [] },
+        { anim: "klettern", verloren: [] },
+        // HL-34: Kriecher ohne Bein und Arm – Stumpf statt Glied.
+        { anim: "kriechen", verloren: ["beinL", "armR"] },
+        { anim: "kriechSchlag", verloren: ["beinR", "beinL", "armL"] },
+      ];
+      for (const { anim, verloren } of faelle) {
+        const karte = new Map(gelenke.map((k) => [k.name, k] as const));
+        for (const k of gelenke) k.scaling.setAll(1);
+        for (const g of verloren) setzeStumpf(karte, g);
         for (const zeit of [0, 0.3, 0.6, 0.9]) {
           const stand = gelenkStand(art, anim, zeit);
           stelle((name) => gelenke.find((k) => k.name === name)!, stand);
@@ -181,19 +200,55 @@ describe("Die sichtbare Figur liegt in den Trefferkörpern (HL-33)", () => {
           const punkte = netz.getPositionData(true, true);
           if (!punkte) throw new Error("keine Punkte");
           const welt = netz.computeWorldMatrix(true);
-          const ks = koerperInWelt(kapselnImModell(art, stand), fuss, dreh);
+          const ks = koerperInWelt(
+            kapselnImModell(art, stand).filter(
+              (k) => !(verloren as readonly string[]).includes(k.glied),
+            ),
+            fuss,
+            dreh,
+          );
+          // Je Punkt sein Gelenk (Reihenfolge der Knochen = `GELENKE`).
+          const gelenkNr = netz.getVerticesData("matricesIndices");
+          if (!gelenkNr) throw new Error("keine Gelenke");
+          const ansatz = new Set(
+            verloren.map((g) => GELENKE.indexOf(GLIED_GELENKE[g][0])),
+          );
+          const rest = new Set(
+            verloren.map((g) => GELENKE.indexOf(GLIED_GELENKE[g][1])),
+          );
           let aussen = 0;
+          let gezaehlt = 0;
+          const restPunkte = new Map<number, Vector3[]>();
           for (let i = 0; i < punkte.length; i += 3) {
             const p = Vector3.TransformCoordinates(
               new Vector3(punkte[i], punkte[i + 1], punkte[i + 2]),
               welt,
             );
+            const g = gelenkNr[(i / 3) * 4] ?? -1;
+            if (rest.has(g)) {
+              restPunkte.set(g, [...(restPunkte.get(g) ?? []), p]);
+              continue;
+            }
+            // Der Stumpf gehört nicht mehr zum Trefferkörper.
+            if (ansatz.has(g)) continue;
+            gezaehlt += 1;
             if (abstandZumKoerper(p, ks) > 0.05) aussen += 1;
           }
-          // Übrig bleiben Schuhspitzen, Finger und Helmrand.
-          expect(aussen / (punkte.length / 3), `${anim} ${zeit}`).toBeLessThan(
-            0.08,
-          );
+          // Übrig bleiben Schuhspitzen, Finger und Helmrand. Liegt der breite
+          // Brocken (Gasmaske, dicker Rumpf) am Boden, ragen Flanken und Maske
+          // weiter aus den Kapseln: Kriecher sind bewusst etwas schwerer zu
+          // treffen (Issue: „schwer, aber fair“).
+          const grenze = anim.startsWith("kriech") ? 0.16 : 0.08;
+          expect(aussen / gezaehlt, `${anim} ${zeit}`).toBeLessThan(grenze);
+          // Vom Rest eines verlorenen Glieds ist nichts zu sehen: ein Punkt.
+          for (const [g, ps] of restPunkte) {
+            const a = ps[0]!;
+            for (const p of ps) {
+              expect(Vector3.Distance(a, p), `${GELENKE[g]}`).toBeLessThan(
+                0.001,
+              );
+            }
+          }
         }
       }
       engine.dispose();

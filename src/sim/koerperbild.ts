@@ -15,10 +15,11 @@ import {
   type GelenkStand,
   type ZombieArt,
 } from "./zombie-pose";
-import { KLETTERN_S } from "../data/wirtschaft";
+import { KRIECH_STURZ_S } from "../data/kriecher";
 
 /** Bewegungen lebender Toter (nur diese haben einen Trefferkörper). */
-export type LebendAnimation = "gehen" | "rennen" | "schlagen" | "klettern";
+export type LebendAnimation =
+  "gehen" | "rennen" | "schlagen" | "klettern" | "kriechen" | "kriechSchlag";
 
 export interface KoerperBild {
   anim: LebendAnimation;
@@ -29,6 +30,8 @@ export interface KoerperBild {
   vorherZeit: number;
   /** Gewicht von `anim` gegenüber `vorher`, 0..1. */
   blende: number;
+  /** Dauer der laufenden Überblendung (s); der Sturz zum Kriecher ist länger. */
+  blendeDauer: number;
   /** Gemessenes, geglättetes Tempo (m/s). */
   tempo: number;
   /** Drehung um y (rad): das Modell blickt entlang (sin, cos). */
@@ -94,11 +97,20 @@ export function zucken(alterMs: number): number {
 /** Arten, die im Anmarsch rennen. */
 const RENNER: ReadonlySet<string> = new Set(["laeufer"]);
 
-/** Bewegung zum Zustand; `tot` → `null` (Sterben zeigt nur der Renderer). */
+/**
+ * Bewegung zum Zustand; `tot` → `null` (Sterben zeigt nur der Renderer). Ein
+ * Kriecher (HL-34) kriecht auch durch die Lücke und schlägt vom Boden aus.
+ */
 export function lebendAnimation(
   defId: string,
   zustand: EnemyZustand,
+  kriecht = false,
 ): LebendAnimation | null {
+  if (kriecht && zustand !== "tot") {
+    return zustand === "angriff" || zustand === "an_bruestung"
+      ? "kriechSchlag"
+      : "kriechen";
+  }
   switch (zustand) {
     case "tot":
       return null;
@@ -113,6 +125,9 @@ export function lebendAnimation(
   }
 }
 
+const istKriechen = (a: LebendAnimation): boolean =>
+  a === "kriechen" || a === "kriechSchlag";
+
 export function artVon(defId: string): ZombieArt {
   return defId === "laeufer" || defId === "brocken" ? defId : "schlurfer";
 }
@@ -126,18 +141,23 @@ export interface BildQuelle {
   pos: Vec3;
   blick: { x: number; z: number };
   kletterRest: number;
+  /** Dauer der Bahn über die Brüstung (`KLETTERN_S` bzw. Durchkriechen). */
+  kletterDauer: number;
+  kriecht: boolean;
   betaeubtRest: number;
   letzterTreffer: number;
 }
 
 /** Erstes Körperbild eines Toten (ohne Überblendung). */
 export function neuesBild(q: BildQuelle): KoerperBild {
+  const anim = lebendAnimation(q.defId, q.zustand, q.kriecht) ?? "gehen";
   return {
-    anim: lebendAnimation(q.defId, q.zustand) ?? "gehen",
-    zeit: q.zustand === "klettern" ? KLETTERN_S - q.kletterRest : 0,
+    anim,
+    zeit: anim === "klettern" ? q.kletterDauer - q.kletterRest : 0,
     vorher: null,
     vorherZeit: 0,
     blende: 1,
+    blendeDauer: UEBERBLENDUNG_S,
     tempo: 0,
     dreh: winkelVon(q.blick),
     seitTreffer: Infinity,
@@ -156,7 +176,7 @@ export function schreibeBild(
   spieler: Vec3,
   dt: number,
 ): void {
-  const ziel = lebendAnimation(q.defId, q.zustand);
+  const ziel = lebendAnimation(q.defId, q.zustand, q.kriecht);
   if (ziel === null || dt <= 0) return;
 
   // Tempo und Laufrichtung aus der Bewegung seit dem letzten Tick.
@@ -186,6 +206,9 @@ export function schreibeBild(
       b.vorher = b.anim;
       b.vorherZeit = b.zeit;
     }
+    // Wer zum Kriecher wird, bricht zusammen: langsamer überblenden.
+    const sturz = istKriechen(ziel) && !istKriechen(b.anim);
+    b.blendeDauer = sturz ? KRIECH_STURZ_S : UEBERBLENDUNG_S;
     b.anim = ziel;
     b.zeit = 0;
     b.blende = 0;
@@ -193,8 +216,8 @@ export function schreibeBild(
     const soll = ZOMBIE_SOLL_TEMPO[ziel];
     b.zeit += dt * (soll ? tempoFaktor(b.tempo, soll) : 1);
   }
-  if (ziel === "klettern") b.zeit = KLETTERN_S - q.kletterRest;
-  b.blende = Math.min(1, b.blende + dt / UEBERBLENDUNG_S);
+  if (ziel === "klettern") b.zeit = q.kletterDauer - q.kletterRest;
+  b.blende = Math.min(1, b.blende + dt / b.blendeDauer);
   if (b.blende >= 1) b.vorher = null;
 
   // Zucken nach einem Treffer, weg vom Spieler.

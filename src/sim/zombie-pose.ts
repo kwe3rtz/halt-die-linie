@@ -2,6 +2,7 @@
 // Modell-Skript (`tools/zombie-modelle.ts`), die Sim (Trefferkörper) und den
 // Renderer (Gelenke je Bild). Rein und deterministisch, ohne Babylon.
 // Koordinaten wie im Modell: blickt entlang +z, links ist +x, y oben.
+import type { Gliedmasse } from "../data/kriecher";
 import { KLETTERN_S } from "../data/wirtschaft";
 import type { Glied } from "../data/trefferkoerper-typen";
 
@@ -22,6 +23,8 @@ export const ZOMBIE_ANIMATIONEN = [
   "sterben",
   "sterbenVorn",
   "sterbenKopf",
+  "kriechen",
+  "kriechSchlag",
 ] as const;
 
 export type ZombieAnimation = (typeof ZOMBIE_ANIMATIONEN)[number];
@@ -42,6 +45,8 @@ export const ZOMBIE_DAUER_S: Readonly<Record<ZombieAnimation, number>> = {
   sterben: 1.0,
   sterbenVorn: 0.9,
   sterbenKopf: 0.8,
+  kriechen: 1.4,
+  kriechSchlag: 1.1,
 };
 
 /** Läuft in Schleife (sonst einmal und bleibt im letzten Bild stehen). */
@@ -54,6 +59,8 @@ export const ZOMBIE_SCHLEIFE: Readonly<Record<ZombieAnimation, boolean>> = {
   sterben: false,
   sterbenVorn: false,
   sterbenKopf: false,
+  kriechen: true,
+  kriechSchlag: true,
 };
 
 /**
@@ -65,6 +72,8 @@ export const ZOMBIE_SOLL_TEMPO: Readonly<
 > = {
   gehen: 2.6,
   rennen: 3.9,
+  // HL-34: Ein kriechender Schlurfer (2,6 × 0,35).
+  kriechen: 0.91,
 };
 
 /** Abspieltempo der Lauf-Animation: echtes Tempo / Tempo, auf das sie gebaut ist. */
@@ -127,6 +136,19 @@ export const ELTERN: Record<Gelenk, Gelenk | null> = {
   unterschenkelL: "oberschenkelL",
   oberschenkelR: "huefte",
   unterschenkelR: "oberschenkelR",
+};
+
+/**
+ * Abschießbare Glieder (HL-34) und ihre Gelenke; das erste ist der Ansatz am
+ * Körper (Schulter bzw. Hüfte).
+ */
+export const GLIED_GELENKE: Readonly<
+  Record<Gliedmasse, readonly [Gelenk, Gelenk]>
+> = {
+  armL: ["oberarmL", "unterarmL"],
+  armR: ["oberarmR", "unterarmR"],
+  beinL: ["oberschenkelL", "unterschenkelL"],
+  beinR: ["oberschenkelR", "unterschenkelR"],
 };
 
 /** Maße in Metern; das Modell schaut entlang +z, links ist +x. */
@@ -660,7 +682,53 @@ export function pose(
         },
       };
     }
+    case "kriechen":
+    case "kriechSchlag":
+      return kriechPose(anim === "kriechSchlag", b, t);
   }
+}
+
+/**
+ * Kriecher (HL-34): bäuchlings, die Brust etwas angehoben, der Kopf schaut
+ * nach vorn. Beim Kriechen greifen die Arme abwechselnd nach vorn und ziehen
+ * den Körper nach, die Beine schleifen. Beim Schlagen holt der rechte Arm vom
+ * Boden aus und hackt nach vorn. Alles bleibt unter `KRIECH_HOEHE_M`.
+ */
+function kriechPose(schlag: boolean, b: Bau, t: number): Pose {
+  const p = t * TAU;
+  // Hüfte knapp über dem Boden, etwas zurück, damit der Körper über dem
+  // Fußpunkt liegt.
+  const huefte: V3 = [0, 0.15 - b.hueftHoehe, -0.12];
+  const greifL = -152 - 22 * sin(p);
+  const greifR = -152 + 22 * sin(p);
+  const hackR = kurve(t, [
+    [0, -152],
+    [0.35, -160],
+    [0.55, -138],
+    [1, -152],
+  ]);
+  const ellR = kurve(t, [
+    [0, -25],
+    [0.35, -50],
+    [0.55, -15],
+    [1, -25],
+  ]);
+  return {
+    huefte,
+    rot: {
+      huefte: [84, schlag ? 0 : 5 * sin(p), schlag ? 0 : 4 * sin(p)],
+      rumpf: [-6, schlag ? 0 : -7 * sin(p), schlag ? 4 : 0],
+      kopf: [-62, schlag ? 0 : 6 * sin(p), 0],
+      oberarmL: [schlag ? -152 : greifL, 0, 14],
+      unterarmL: [schlag ? -30 : -20 - 22 * Math.max(0, Math.cos(p)), 0, 0],
+      oberarmR: [schlag ? hackR : greifR, 0, -14],
+      unterarmR: [schlag ? ellR : -20 - 22 * Math.max(0, -Math.cos(p)), 0, 0],
+      oberschenkelL: [4 + (schlag ? 0 : 6 * sin(p)), 0, 7],
+      unterschenkelL: [10 + (schlag ? 0 : 12 * Math.max(0, sin(p))), 0, 0],
+      oberschenkelR: [4 - (schlag ? 0 : 6 * sin(p)), 0, -7],
+      unterschenkelR: [10 + (schlag ? 0 : 12 * Math.max(0, -sin(p))), 0, 0],
+    },
+  };
 }
 
 export function quatAusEuler([x, y, z]: Euler): [
