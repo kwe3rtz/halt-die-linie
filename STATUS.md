@@ -10,12 +10,12 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Läuft:** HL-34 Gliedmaßen abschießen – Kriecher (PR #126), wartet auf Test
+- **Läuft:** –
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
 - **Wartet auf Test durch Maximilian:** – (nächstes Bündel: PR #122 und was dazukommt)
-- **Wartet auf Test durch S4MW:** HL-34 (#126): https://kwe3rtz.github.io/halt-die-linie/pr-126/
-- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken` auf GitHub löschen (`claude/cool-pasteur-er4lg5` erst nach #126) (Seite „Branches“).
+- **Wartet auf Test durch S4MW:** –
+- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** –
 - **Offene Fragen an Maximilian:** –
 - **Als Nächstes:** Claude für @kwe3rtz: prüfen und bündeln (Tages-Sprint, Regel-PR #113); Codex: HL-24 (#52), HL-17 (#30) (HL-23, HL-29, HL-30, HL-32 baut Codex); für @S4MW HL-34 Kriecher (#101), HL-33 ist auf `main`. HL-24 die Vorlagen aus #72 (ChatGPT).
@@ -70,9 +70,9 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-17 | Chat S4MW: Freigabe („passt“) → #126 (HL-34) gemergt, Issue #101 geschlossen; Zweig `claude/cool-pasteur-er4lg5` muss von Hand gelöscht werden |
 | 2026-12-17 | Bau-Lauf S4MW (`/bauen` → HL-34): Glieder haben eigene Trefferpunkte; Bein ab → Kriecher (langsam, niedrig, nur durch Lücken), Arm ab → weniger Schaden; Glied fällt zu Boden, Stumpf bleibt; ein Review (Tod im Sturz behoben); PR #126 zum Testen; Zweig `claude/cool-pasteur-er4lg5` |
 | 2026-12-17 | Chat S4MW: Freigabe („Passt“) → #125 (HL-33) gemergt, Issue #100 geschlossen; Zweig `claude/cool-pasteur-er4lg5` muss von Hand gelöscht werden |
-| 2026-12-17 | Chat S4MW: HL-33 weiter → nachgemessen: Gitter und Figur liegen im Spiel übereinander (Rückmeldung kam vermutlich vor der neuen Vorschau); Hülle vor dem Trefferkörper (Tempo-Test auf dem Prüfrechner war knapp rot), neuer Test gegen die sichtbare Figur; PR #125 wieder zum Testen |
 | 2026-12-17 | Chat S4MW: „Die Hitboxen folgen noch immer nicht dem Model“ → HL-33 pausiert; Kommentar in #100 und #125, Label `zum-testen` entfernt; Zweig `claude/cool-pasteur-er4lg5` bleibt stehen (Stand: Körperbild in der Sim, Figur und Trefferkörper daraus) |
 | 2026-12-17 | Bau-Lauf S4MW (`/bauen` → HL-33): Trefferkörper je Art und Haltung (Kopf, Rumpf, Arme, Beine als Kapseln, aus den Modellmaßen erzeugt, Klettern in vier Abschnitten); Zone = getroffener Körperteil; Drahtgitter im Cheat-Menü; ein Review (Blick beim Klettern und im Stand angeglichen); PR #125 zum Testen; Zweig `claude/cool-pasteur-er4lg5` |
 | 2026-12-17 | Bau-Lauf S4MW (`/bauen 116` → HL-13): Bündel 1 war schon auf `main`; HL-13 gebaut – Klettern einmal über die Brüstung (1,5 s), Zucken 0,25 s als Schicht über der Bewegung, Sterben je nach Treffer (Kopf sackt zusammen, zum Schützen hin aufs Gesicht, sonst rücklings), Draw Calls im Debug-Overlay, Lastprobe „30 Tote“ im Cheat-Menü; ein Review (Zucken umgebaut); PR #124 zum Testen; Zweig `hl-13-klettern-zucken` |
