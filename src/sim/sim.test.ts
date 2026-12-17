@@ -286,12 +286,14 @@ describe("first-person controller — weapon", () => {
       expect(sim.getState().player.weapon!.imLauf).toBe(0);
       sim.tick(command({ reload: true }), DT);
       expect(sim.getState().player.weapon!.reloading).toBe(true);
+      expect(sim.getState().player.weapon?.ladeFortschritt).toBeCloseTo(0, 1);
       let ticks = 1;
       while (sim.getState().player.weapon!.reloading && ticks < 1000) {
         sim.tick(command(), DT);
         ticks += 1;
       }
       expect(sim.getState().player.weapon!.imLauf).toBe(5);
+      expect(sim.getState().player.weapon?.ladeFortschritt).toBe(0);
       return ticks;
     };
     const ohne = nachladeTicks();

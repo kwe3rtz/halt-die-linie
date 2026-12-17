@@ -67,6 +67,7 @@ import {
   fire,
   reload,
   reserveEinheit,
+  nachladeBlockS,
   reservePackungen,
   type ReserveEinheit,
   type WeaponState,
@@ -272,6 +273,8 @@ export interface SimState {
       /** Einheit der Packungen für das HUD (HL-21). */
       einheit: ReserveEinheit;
       reloading: boolean;
+      /** Anteil des aktuellen Nachladeblocks, sonst 0. */
+      ladeFortschritt: number;
     } | null;
     /** Ausdauer (HL-11): `anteil` 0…1, `erschoepft` bis wieder 25 %. */
     ausdauer: { anteil: number; erschoepft: boolean };
@@ -1564,6 +1567,15 @@ export function createSim(
                 reservePackungen: reservePackungen(weapon, waffeAktiv.def),
                 einheit: reserveEinheit(waffeAktiv.def),
                 reloading: weapon.reloading,
+                ladeFortschritt: weapon.reloading
+                  ? Math.max(
+                      0,
+                      1 -
+                        weapon.reloadRest /
+                          (nachladeBlockS(waffeAktiv.def) *
+                            weapon.nachladeFaktor),
+                    )
+                  : 0,
               }),
         ausdauer: Object.freeze({
           anteil: ausdauer.anteil,

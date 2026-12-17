@@ -25,6 +25,7 @@ const sampleData: DebugData = {
       reservePackungen: 9,
       einheit: "streifen",
       reloading: false,
+      ladeFortschritt: 0,
     },
     ausdauer: { anteil: 1, erschoepft: false },
     schleicht: false,
