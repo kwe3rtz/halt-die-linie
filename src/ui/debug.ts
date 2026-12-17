@@ -10,6 +10,8 @@ export interface DebugData {
   command: InputCommand;
   /** Lebende Gegner im Sektor (AP5-04 — Messgröße für den Wellen-Druck). */
   lebendeGegner: number;
+  /** Draw Calls im letzten Bild (HL-13, Leistungsanzeige §13). */
+  drawCalls: number;
 }
 
 export interface DebugOverlay {
@@ -99,6 +101,7 @@ export function createDebugOverlay(
       el.textContent = [
         `tick    ${data.simTick}`,
         `fps     ${round(data.fps, 0)}`,
+        `draws   ${round(data.drawCalls, 0)}`,
         `pos     ${round(p.pos.x)} ${round(p.pos.y)} ${round(p.pos.z)}`,
         `yaw/pit ${round(p.yaw)} / ${round(p.pitch)}`,
         `ground  ${p.onGround ? "ja" : "nein"}`,

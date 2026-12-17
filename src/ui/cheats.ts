@@ -14,6 +14,8 @@ export interface CheatAktionen {
   munition(): void;
   unverwundbar(an: boolean): void;
   etappeBeenden(): void;
+  /** HL-13: sofort 30 lebende Tote (Leistung messen, F3 zeigt FPS und Draw Calls). */
+  lastprobe(): void;
 }
 
 export interface CheatPanel {
@@ -131,6 +133,9 @@ export function createCheatPanel(
     knopf("Munition auffüllen", imEinsatz, () => a.munition());
     knopf(`Unverwundbar: ${o.unverwundbar ? "an" : "aus"}`, true, () =>
       a.unverwundbar(!o.unverwundbar),
+    );
+    knopf("Lastprobe: 30 Tote", imEinsatz && o.phase === "etappe", () =>
+      a.lastprobe(),
     );
     knopf(
       "Etappe beenden (nach ‚Weiter‘)",

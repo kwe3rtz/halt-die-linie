@@ -5,6 +5,7 @@ import {
   Color3,
   LoadAssetContainerAsync,
   MeshBuilder,
+  Quaternion,
   StandardMaterial,
   TransformNode,
   type AnimationGroup,
@@ -15,12 +16,20 @@ import {
 } from "@babylonjs/core";
 import { registerBuiltInLoaders } from "@babylonjs/loaders/dynamic";
 import {
+  zuckLage,
+  zuckRuck,
+  ZUCK_SCHICHT,
+  ZUCKEN_S,
   ZOMBIE_ANIMATIONEN,
   ZOMBIE_SCHLEIFE,
   type ZombieAnimation,
 } from "./zombie-animation";
 
-export { animationFuer, type ZombieAnimation } from "./zombie-animation";
+export {
+  animationFuer,
+  type SterbeArt,
+  type ZombieAnimation,
+} from "./zombie-animation";
 
 export const ZOMBIE_ARTEN = ["schlurfer", "laeufer", "brocken"] as const;
 
@@ -40,7 +49,10 @@ export interface ZombieInstanz {
   leuchten: Color3;
   /** Wechselt die Grund-Animation (gleiche: nur Tempo anpassen). */
   spiele(anim: ZombieAnimation, tempo: number): void;
-  /** Kurzer Ruck bei Treffer, danach weiter mit der Grund-Animation. */
+  /**
+   * Kurzer Ruck bei Treffer (HL-13): eine Schicht über der laufenden
+   * Bewegung, `ZUCKEN_S` lang; die Grund-Animation läuft darunter weiter.
+   */
   zucke(): void;
   dispose(): void;
 }
@@ -65,6 +77,14 @@ export function ladeZombies(
   let entsorgt = false;
   let geladen = 0;
   fortschritt(0, ZOMBIE_ARTEN.length);
+  // Zuck-Schichten (HL-13): nach den Animationen eines Bildes auflegen.
+  const zuckende = new Set<ZuckSchicht>();
+  const nachAnimationen = scene.onAfterAnimationsObservable.add(() => {
+    const jetzt = performance.now();
+    for (const z of zuckende) {
+      if (!z.lege((jetzt - z.seit) / 1000)) zuckende.delete(z);
+    }
+  });
 
   const ladeEine = async (art: string): Promise<void> => {
     const c = await LoadAssetContainerAsync(
@@ -154,44 +174,33 @@ export function ladeZombies(
     for (const a of ZOMBIE_ANIMATIONEN) {
       if (!gruppen.has(a)) console.warn(`Animation „${a}“ fehlt im Modell`);
     }
+    const zuck = new ZuckSchicht(wurzel);
 
     let grund: ZombieAnimation | null = null;
-    let grundTempo = 1;
-    let zuckt = false;
-    const starte = (anim: ZombieAnimation, tempo: number): void => {
-      for (const g of gruppen.values()) if (g.isPlaying) g.stop();
-      gruppen.get(anim)?.start(ZOMBIE_SCHLEIFE[anim], tempo);
-    };
-
     return {
       wurzel,
       material,
       leuchten: LEUCHTEN,
       spiele(anim, tempo) {
         if (anim === grund) {
-          grundTempo = tempo;
           const g = gruppen.get(anim);
-          if (g && !zuckt) g.speedRatio = tempo;
+          if (g) g.speedRatio = tempo;
           return;
         }
         grund = anim;
-        grundTempo = tempo;
-        zuckt = false;
-        starte(anim, tempo);
+        for (const g of gruppen.values()) if (g.isPlaying) g.stop();
+        // Wer stirbt, zuckt nicht weiter.
+        if (!zuckLage(anim, 0).zucken) zuckende.delete(zuck);
+        gruppen.get(anim)?.start(ZOMBIE_SCHLEIFE[anim], tempo);
       },
       zucke() {
-        if (grund === "sterben" || zuckt) return;
-        const z = gruppen.get("zucken");
-        if (!z) return;
-        zuckt = true;
-        starte("zucken", 1);
-        z.onAnimationGroupEndObservable.addOnce(() => {
-          if (!zuckt) return;
-          zuckt = false;
-          if (grund) starte(grund, grundTempo);
-        });
+        if (grund === null || !zuckLage(grund, 0).zucken) return;
+        // Neuer Treffer: Schicht von vorn.
+        zuck.seit = performance.now();
+        zuckende.add(zuck);
       },
       dispose() {
+        zuckende.delete(zuck);
         kopie.dispose();
         material.dispose();
       },
@@ -205,11 +214,69 @@ export function ladeZombies(
     },
     dispose() {
       entsorgt = true;
+      nachAnimationen.remove();
+      zuckende.clear();
       bereit = false;
       for (const c of vorlagen.values()) c.dispose();
       vorlagen.clear();
     },
   };
+}
+
+/**
+ * Zuck-Schicht eines Toten (HL-13): dreht die Gelenke aus `ZUCK_SCHICHT`
+ * zusätzlich zur fertig berechneten Bewegung (Basis × Zusatz, wie eine
+ * additive Animation). Hat die Animation ein Gelenk in diesem Bild nicht neu
+ * gesetzt (z. B. am Ende einer einmaligen), steht dort noch unser Wert: dann
+ * erst die gemerkte Basis zurückholen, damit sich nichts aufschaukelt.
+ */
+class ZuckSchicht {
+  seit = -Infinity;
+  private readonly gelenke: {
+    knoten: TransformNode;
+    winkel: readonly [number, number, number];
+    basis: Quaternion;
+    geschrieben: Quaternion | null;
+  }[] = [];
+
+  constructor(wurzel: TransformNode) {
+    const grad = Math.PI / 180;
+    for (const k of wurzel.getChildTransformNodes(false)) {
+      const w = ZUCK_SCHICHT[k.name];
+      if (!w || !k.rotationQuaternion) continue;
+      this.gelenke.push({
+        knoten: k,
+        winkel: [w[0] * grad, w[1] * grad, w[2] * grad],
+        basis: new Quaternion(),
+        geschrieben: null,
+      });
+    }
+  }
+
+  /** Legt die Schicht für `alterS` auf; `false`, wenn sie vorbei ist. */
+  lege(alterS: number): boolean {
+    const ruck = zuckRuck(alterS);
+    const zusatz = new Quaternion();
+    for (const g of this.gelenke) {
+      const q = g.knoten.rotationQuaternion;
+      if (!q) continue;
+      if (g.geschrieben && q.equalsWithEpsilon(g.geschrieben, 1e-6)) {
+        q.copyFrom(g.basis);
+      }
+      g.basis.copyFrom(q);
+      if (ruck > 0) {
+        Quaternion.RotationYawPitchRollToRef(
+          g.winkel[1] * ruck,
+          g.winkel[0] * ruck,
+          g.winkel[2] * ruck,
+          zusatz,
+        );
+        g.basis.multiplyToRef(zusatz, q);
+      }
+      g.geschrieben = ruck > 0 ? q.clone() : null;
+    }
+    return alterS < ZUCKEN_S;
+  }
 }
 
 /** Ersatz, wenn kein Modell lädt: die alte Kapsel, ohne Animationen. */

@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { EnemyView } from "../sim";
 import { NORMALES_WESEN } from "../sim/wesen";
+import { KLETTERN_S } from "../data/wirtschaft";
 import {
   animationFuer,
   blickWinkel,
+  sterbeArt,
+  sterbeBlick,
   tempoFaktor,
+  zuckLage,
   ZOMBIE_ANIMATIONEN,
+  ZOMBIE_DAUER_S,
+  ZOMBIE_SCHLEIFE,
+  ZUCK_SCHICHT,
+  ZUCKEN_S,
+  zuckRuck,
 } from "./zombie-animation";
 
 const view = (over: Partial<EnemyView>): EnemyView => ({
@@ -56,10 +65,102 @@ describe("animationFuer (HL-07)", () => {
     expect(animationFuer(view({ defId: "gibtsnicht" }))).toBe("gehen");
   });
 
-  it("es gibt genau sechs Animationen", () => {
+  it("es gibt acht Animationen, drei davon zum Sterben (HL-13)", () => {
     expect([...ZOMBIE_ANIMATIONEN].sort()).toEqual(
-      ["gehen", "klettern", "rennen", "schlagen", "sterben", "zucken"].sort(),
+      [
+        "gehen",
+        "klettern",
+        "rennen",
+        "schlagen",
+        "sterben",
+        "sterbenKopf",
+        "sterbenVorn",
+        "zucken",
+      ].sort(),
     );
+  });
+
+  it("tot → die beim Kill gewählte Sterbe-Art (HL-13)", () => {
+    const tot = view({ zustand: "tot" });
+    expect(animationFuer(tot)).toBe("sterben");
+    expect(animationFuer(tot, "sterbenKopf")).toBe("sterbenKopf");
+    expect(animationFuer(tot, "sterbenVorn")).toBe("sterbenVorn");
+    // Lebende ignorieren die Sterbe-Art.
+    expect(animationFuer(view({ zustand: "klettern" }), "sterbenKopf")).toBe(
+      "klettern",
+    );
+  });
+});
+
+describe("Klettern (HL-13)", () => {
+  it("dauert so lange wie das Klettern der Sim und läuft einmal", () => {
+    expect(ZOMBIE_DAUER_S.klettern).toBe(KLETTERN_S);
+    expect(ZOMBIE_SCHLEIFE.klettern).toBe(false);
+  });
+});
+
+describe("zuckLage (HL-13)", () => {
+  it("Treffer-Ereignis → zucken für 0,25 s, danach vorige Animation", () => {
+    expect(ZUCKEN_S).toBe(0.25);
+    expect(zuckLage("gehen", null)).toEqual({ grund: "gehen", zucken: false });
+    expect(zuckLage("gehen", 0)).toEqual({ grund: "gehen", zucken: true });
+    expect(zuckLage("klettern", 0.24)).toEqual({
+      grund: "klettern",
+      zucken: true,
+    });
+    expect(zuckLage("gehen", 0.25)).toEqual({ grund: "gehen", zucken: false });
+    expect(zuckLage("schlagen", 3)).toEqual({
+      grund: "schlagen",
+      zucken: false,
+    });
+  });
+
+  it("Tote zucken nicht mehr", () => {
+    expect(zuckLage("sterben", 0.1).zucken).toBe(false);
+    expect(zuckLage("sterbenKopf", 0.1).zucken).toBe(false);
+    expect(zuckLage("sterbenVorn", 0.1).zucken).toBe(false);
+  });
+
+  it("die Zuck-Animation dauert 0,25 s", () => {
+    expect(ZOMBIE_DAUER_S.zucken).toBe(ZUCKEN_S);
+  });
+});
+
+describe("zuckRuck (HL-13)", () => {
+  it("0 vor und nach dem Zucken, voll nach einem Viertel", () => {
+    expect(zuckRuck(-0.01)).toBe(0);
+    expect(zuckRuck(0)).toBe(0);
+    expect(zuckRuck(ZUCKEN_S / 4)).toBeCloseTo(1);
+    expect(zuckRuck(ZUCKEN_S / 2)).toBeGreaterThan(0);
+    expect(zuckRuck(ZUCKEN_S / 2)).toBeLessThan(1);
+    expect(zuckRuck(ZUCKEN_S)).toBe(0);
+    expect(zuckRuck(1)).toBe(0);
+  });
+
+  it("die Schicht beugt Oberkörper und Kopf zurück", () => {
+    expect(ZUCK_SCHICHT.rumpf?.[0]).toBeLessThan(0);
+    expect(ZUCK_SCHICHT.kopf?.[0]).toBeLessThan(0);
+  });
+});
+
+describe("sterbeArt (HL-13)", () => {
+  it("Kopftreffer sackt zusammen, egal wohin er fällt", () => {
+    expect(sterbeArt(true, false)).toBe("sterbenKopf");
+    expect(sterbeArt(true, true)).toBe("sterbenKopf");
+  });
+
+  it("sonst: zum Schützen hin nach vorn, weg davon rücklings", () => {
+    expect(sterbeArt(false, true)).toBe("sterbenVorn");
+    expect(sterbeArt(false, false)).toBe("sterben");
+  });
+});
+
+describe("sterbeBlick (HL-13)", () => {
+  it("rücklings: Rücken zeigt in Fallrichtung; vorn und Kopf: Gesicht", () => {
+    const nachX = { x: 1, y: 0, z: 0 };
+    expect(sterbeBlick("sterben", nachX)).toBeCloseTo(-Math.PI / 2);
+    expect(sterbeBlick("sterbenVorn", nachX)).toBeCloseTo(Math.PI / 2);
+    expect(sterbeBlick("sterbenKopf", nachX)).toBeCloseTo(Math.PI / 2);
   });
 });
 

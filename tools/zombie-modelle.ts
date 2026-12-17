@@ -748,23 +748,103 @@ function pose(anim: ZombieAnimation, art: ZombieArt, b: Bau, t: number): Pose {
         },
       };
     }
-    case "klettern":
+    case "klettern": {
+      // Einmal über die Brüstung, so lang wie die Bahn der Sim (HL-13):
+      // greifen und hochziehen (bis ~0,35), Knie auf die Krone und hinüber
+      // (bis ~0,7), hinab auf den Feuertritt und abfangen.
+      const arm = (v: number): number =>
+        kurve(v, [
+          [0, -60],
+          [0.12, -165],
+          [0.4, -55],
+          [0.6, -15],
+          [0.8, -70],
+          [1, -45],
+        ]);
+      const ell = (v: number): number =>
+        kurve(v, [
+          [0, -30],
+          [0.12, -10],
+          [0.4, -95],
+          [0.6, -20],
+          [1, -35],
+        ]);
+      const bein = (v: number): number =>
+        kurve(v, [
+          [0, -10],
+          [0.3, -25],
+          [0.5, -105],
+          [0.7, -55],
+          [0.88, -35],
+          [1, -12],
+        ]);
+      const knie = (v: number): number =>
+        kurve(v, [
+          [0, 15],
+          [0.3, 40],
+          [0.5, 115],
+          [0.7, 70],
+          [0.88, 75],
+          [1, 20],
+        ]);
+      const nach = Math.max(0, t - 0.08); // rechte Seite folgt etwas später
       return {
-        huefte: [0, -0.08, 0],
+        huefte: [
+          0,
+          kurve(t, [
+            [0, -0.02],
+            [0.45, -0.14],
+            [0.88, -0.22],
+            [1, -0.04],
+          ]),
+          0,
+        ],
         rot: {
-          huefte: [10, 0, 6 * sin(p)],
-          rumpf: [h + 18, 0, 0],
-          kopf: [-30, 0, 0],
-          oberarmL: [-150 + 25 * sin(p), 0, 12],
-          unterarmL: [-35 - 15 * sin(p), 0, 0],
-          oberarmR: [-150 - 25 * sin(p), 0, -12],
-          unterarmR: [-35 + 15 * sin(p), 0, 0],
-          oberschenkelL: [-55 + 30 * sin(p), 0, 0],
-          unterschenkelL: [70 - 20 * sin(p), 0, 0],
-          oberschenkelR: [-55 - 30 * sin(p), 0, 0],
-          unterschenkelR: [70 + 20 * sin(p), 0, 0],
+          huefte: [
+            kurve(t, [
+              [0, 5],
+              [0.5, 25],
+              [1, 5],
+            ]),
+            0,
+            kurve(t, [
+              [0, 0],
+              [0.5, 10],
+              [1, 0],
+            ]),
+          ],
+          rumpf: [
+            h +
+              kurve(t, [
+                [0, 5],
+                [0.4, 30],
+                [0.6, 42],
+                [0.88, 20],
+                [1, 0],
+              ]),
+            0,
+            0,
+          ],
+          kopf: [
+            kurve(t, [
+              [0, -35],
+              [0.5, -20],
+              [1, -h * 0.6],
+            ]),
+            0,
+            0,
+          ],
+          oberarmL: [arm(t), 0, 12],
+          unterarmL: [ell(t), 0, 0],
+          oberarmR: [arm(nach), 0, -12],
+          unterarmR: [ell(nach), 0, 0],
+          oberschenkelL: [bein(t), 0, 4],
+          unterschenkelL: [knie(t), 0, 0],
+          oberschenkelR: [bein(nach), 0, -4],
+          unterschenkelR: [knie(nach), 0, 0],
         },
       };
+    }
     case "zucken": {
       const ruck = kurve(t, [
         [0, 0],
@@ -841,6 +921,130 @@ function pose(anim: ZombieAnimation, art: ZombieArt, b: Bau, t: number): Pose {
           oberarmL: [-60 * schlaff, 0, 50 * schlaff],
           unterarmL: [-30 * schlaff, 0, 0],
           oberarmR: [-20 * schlaff, 0, -65 * schlaff],
+          unterarmR: [-10 * schlaff, 0, 0],
+        },
+      };
+    }
+    case "sterbenVorn": {
+      // Aufs Gesicht (HL-13): Knie geben nach, Oberkörper kippt nach vorn,
+      // die Arme fangen den Sturz halb ab.
+      const kipp = kurve(t, [
+        [0, 0],
+        [0.25, 10],
+        [0.75, 80],
+        [1, 86],
+      ]);
+      const sinkt = kurve(t, [
+        [0, 0],
+        [0.25, -0.15],
+        [0.75, -0.78],
+        [1, -0.84],
+      ]);
+      const vor = kurve(t, [
+        [0, 0],
+        [0.75, 0.42],
+        [1, 0.48],
+      ]);
+      const schlaff = kurve(t, [
+        [0, 0],
+        [0.7, 0.6],
+        [1, 1],
+      ]);
+      return {
+        huefte: [0, sinkt * (b.hueftHoehe / 0.95), vor],
+        rot: {
+          huefte: [kipp, 0, 6 * schlaff],
+          rumpf: [h * (1 - schlaff) + 8 * schlaff, 0, 0],
+          kopf: [-20 * schlaff, -25 * schlaff, 0],
+          oberschenkelL: [
+            kurve(t, [
+              [0, 0],
+              [0.3, -30],
+              [1, -4],
+            ]),
+            0,
+            6 * schlaff,
+          ],
+          unterschenkelL: [
+            kurve(t, [
+              [0, 0],
+              [0.3, 60],
+              [1, 8],
+            ]),
+            0,
+            0,
+          ],
+          oberschenkelR: [
+            kurve(t, [
+              [0, 0],
+              [0.35, -15],
+              [1, -10],
+            ]),
+            0,
+            -10 * schlaff,
+          ],
+          unterschenkelR: [
+            kurve(t, [
+              [0, 0],
+              [0.35, 45],
+              [1, 25],
+            ]),
+            0,
+            0,
+          ],
+          oberarmL: [-100 * schlaff, 0, 30 * schlaff],
+          unterarmL: [-40 * schlaff, 0, 0],
+          oberarmR: [-140 * schlaff, 0, -20 * schlaff],
+          unterarmR: [-20 * schlaff, 0, 0],
+        },
+      };
+    }
+    case "sterbenKopf": {
+      // Kopftreffer (HL-13): sackt auf der Stelle in sich zusammen — Knie
+      // knicken ein, der Oberkörper fällt schlaff nach vorn auf die Knie.
+      const sinkt = kurve(t, [
+        [0, 0],
+        [0.15, -0.05],
+        [0.55, -0.55],
+        [1, -0.82],
+      ]);
+      const knick = kurve(t, [
+        [0, 0],
+        [0.55, 115],
+        [1, 130],
+      ]);
+      const schlaff = kurve(t, [
+        [0, 0],
+        [0.4, 0.7],
+        [1, 1],
+      ]);
+      const kipp = kurve(t, [
+        [0, 0],
+        [0.55, 10],
+        [1, 55],
+      ]);
+      return {
+        huefte: [0, sinkt * (b.hueftHoehe / 0.95), 0.25 * schlaff],
+        rot: {
+          huefte: [kipp, 0, 12 * schlaff],
+          rumpf: [h + 30 * schlaff, 0, 8 * schlaff],
+          kopf: [
+            kurve(t, [
+              [0, 0],
+              [0.1, -35],
+              [0.5, 40],
+              [1, 45],
+            ]),
+            20 * schlaff,
+            0,
+          ],
+          oberschenkelL: [-knick * 0.75 - kipp * 0.5, 0, 8 * schlaff],
+          unterschenkelL: [knick, 0, 0],
+          oberschenkelR: [-knick * 0.65 - kipp * 0.5, 0, -12 * schlaff],
+          unterschenkelR: [knick * 0.95, 0, 0],
+          oberarmL: [-15 * schlaff, 0, 10 * schlaff],
+          unterarmL: [-15 * schlaff, 0, 0],
+          oberarmR: [-25 * schlaff, 0, -8 * schlaff],
           unterarmR: [-10 * schlaff, 0, 0],
         },
       };
