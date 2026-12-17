@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 15. Dezember 2026 · HL-26 (#63) auf `main`, HL-14 (#67) auf `main`, HL-28 (#70) und HL-07 (#80) bei Maximilian, HL-27b (#77) auf `main`, HL-16 (#81) auf `main`.
+**Stand:** 17. Dezember 2026 · Bündel 1 (#118) und HL-30 Zentrale (#123) auf `main`; PR #122 fürs nächste Bündel.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -12,10 +12,10 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 - **Läuft:** –
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
-- **Bündel 1 geschnürt:** PR #118 (`zum-testen`) mit HL-28 (#70), HL-23 (#89), HL-07 (#80), HL-29 (#91), HL-32 (#104), HL-35 (#111), Bilder (#115). Mergen nach „passt“ von Maximilian (#116).
-- **Wartet auf Test durch Maximilian:** Bündel 1 (spätestens Fr., 18.12.)
+- **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
+- **Wartet auf Test durch Maximilian:** – (nächstes Bündel: PR #122 und was dazukommt)
 - **Wartet auf Test durch S4MW:** –
-- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht` auf GitHub löschen (Seite „Branches“).
+- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** –
 - **Offene Fragen an Maximilian:** –
 - **Als Nächstes:** Claude für @kwe3rtz: prüfen und bündeln (Tages-Sprint, Regel-PR #113); Codex: HL-24 (#52), HL-17 (#30) (HL-23, HL-29, HL-30, HL-32 baut Codex); für @S4MW HL-13 Klettern (#26) → HL-33 Trefferzonen (#100) → HL-34 Kriecher (#101) (ab HL-13 erst, wenn Bündel 1 auf `main` ist; zugewiesen 16.12.). HL-24 die Vorlagen aus #72 (ChatGPT).
@@ -40,7 +40,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-04 | Der Grabenspaten | auf `main` (#39) |
 | HL-05 | Die Etappe: vier Wellen, dann bricht sie | auf `main` (#41) |
 | HL-06 | Die Brüstung | auf `main` (#42) |
-| HL-07 | Die Toten bekommen Körper | zum Testen (#80) |
+| HL-07 | Die Toten bekommen Körper | auf `main` (#80, Bündel 1) |
 | HL-08 | Stopp-Bildschirm und Vorrücken | auf `main` (#43) |
 | HL-09 | Der Unterstand und der Spielstand | auf `main` (#44) |
 | HL-10 | Erste Upgrades kaufen | auf `main` (#45) |
@@ -55,13 +55,13 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-20 | Cheat-Menü zum Testen (Wunsch 14.12., fliegt in HL-19 raus) | auf `main` (#54) |
 | HL-21 | Hardcore-Nachladen (Wunsch 14.12.) | auf `main` (#57) |
 | HL-22 | Nahkampf zahlt besser (Wunsch 14.12.) | auf `main` (#59) |
-| HL-23 | Pistole und Dolch zugleich (Wunsch 14.12.) | offen (#51) |
+| HL-23 | Pistole und Dolch zugleich (Wunsch 14.12.) | auf `main` (#89, Bündel 1) |
 | HL-24 | Waffen bekommen Gestalt (Wunsch 14.12.) | offen (#52) |
 | HL-25 | Die Toten jagen – Zombie-KI (Wunsch 14.12.) | auf `main` (#60) |
 | HL-26 | Durchschlag und Trefferzonen, Tankgewehr (Wunsch 14.12.) | auf `main` (#63) |
 | HL-27 | Neue Arten von Toten, Panzerung (Wunsch 14.12.) | geteilt: HL-27a (#61, auf `main` #64), HL-27b (#62, auf `main` #77) |
-| HL-28 | Magazine fallen lassen und aufheben (Wunsch 14.12.) | zum Testen (#70) |
-| HL-29 | Hauptmenü und Einstellungen (Wunsch 15.12.) | offen (#65) |
+| HL-28 | Magazine fallen lassen und aufheben (Wunsch 14.12.) | auf `main` (#70, Bündel 1) |
+| HL-29 | Hauptmenü und Einstellungen (Wunsch 15.12.) | auf `main` (#91, Bündel 1) |
 | HL-30 | Projekt-Übersicht (Wunsch 15.12., Werkzeug) | auf `main` (#123) |
 | HL-19 | Abnahme Version 1 | offen |
 | #38 | Einstellungen-Menü (Wunsch 10.12.) | auf `main` (#40) |
@@ -70,6 +70,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-17 | Chat Maximilian: „#118 ist ok“ → Bündel 1 per Merge-Commit auf `main` (Probe mit HL-30 grün, 910 Tests); 7 PRs und ihre Issues geschlossen, #116 erledigt; HL-13 (#26) frei für S4MW |
 | 2026-12-17 | Chat Maximilian: Freigabe „#123 bitte übernehmen“ → HL-30 Zentrale direkt auf `main` (Squash), #66 geschlossen |
 | 2026-12-17 | Chat Maximilian: Tester-Rückmeldung – ohne WebGL blieb die Seite leer, am Handy fängt „Weiter“ keine Maus → PR #122 (sichtbare Meldung, Hinweis „nur am PC“). HL-30 neu beauftragt (Zentrale) → PR #123, Codex-PR #103 geschlossen, `codex` an #66 entfernt |
 | 2026-12-16 | Bau-Lauf S4MW (`/bauen 116`): Bündel 1 geschnürt → PR #118 (`zum-testen`), 7 PRs per Merge-Commit; Konflikte in Munitionsanzeige, Waffen-Tests, Design (§16.3 neu gerechnet) und CREDITS gelöst; wartet auf „passt“ von Maximilian |

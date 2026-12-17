@@ -6,6 +6,19 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Bündel 1** · #118 · Auf `main` am 17.12.2026:
+  - **HL-28** · #70 · Magazine und Ladestreifen fallen beim Nachladen zu
+    Boden, mit E wieder aufheben; Anzeige „im Magazin · gesamt · Magazine“.
+  - **HL-23** · #89 · Pistole und Dolch zugleich auf Taste 2.
+  - **HL-07** · #80 · Die drei Toten bekommen Körper (Modelle, Laufen,
+    Umfallen).
+  - **HL-29** · #91 · Hauptmenü und Einstellungen (Fadenkreuz, Farben, Größe).
+  - **HL-32** · #104 · Geschosse sinken und verlieren Schaden über die
+    Entfernung.
+  - **HL-35** · #111 · Rechenmodell-Tabelle zeigt bei nicht haltbaren Etappen
+    keine Dauer.
+  - **Bilder** · #115 · Waffen-Vorlagen, Icons, Spuren, Hintergründe
+    übernommen (im Spiel noch nicht sichtbar).
 - **HL-30** · #123 · **Zentrale.** Projekt-Übersicht unter `/zentrale/`:
   Version-1-Fortschritt, Radar (wartet auf Maximilian, Leerlauf,
   Abhängigkeiten, Stau), Brett mit vier Spalten und Filtern, KI-Export
