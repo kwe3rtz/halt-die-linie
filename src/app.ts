@@ -58,6 +58,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // HL-20 (nur zum Testen): gilt für jede Sim, auch für neu gebaute; muss vor
   // `starteSpielablauf` stehen, weil `neueSim` dort schon läuft.
   let unverwundbar = false;
+  let trefferKoerper = false;
   // Jeder Einsatz ist eine frische Sim (HL-08) mit eigenem Seed; der Ablauf
   // baut sie beim Betreten des Unterstands (vorbereiteter nächster Einsatz).
   const ablauf = await starteSpielablauf({
@@ -312,11 +313,16 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       },
       etappeBeenden: () => ablauf.sim()._brichWelle(),
       lastprobe: () => ablauf.sim()._lastprobe(),
+      trefferKoerper: (an) => {
+        trefferKoerper = an;
+        renderer.setTrefferKoerper(an);
+      },
     },
     () => ({
       ort: ablauf.ort(),
       phase: ablauf.sim().getState().einsatz.phase,
       unverwundbar,
+      trefferKoerper,
     }),
     () => document.pointerLockElement === el,
   );

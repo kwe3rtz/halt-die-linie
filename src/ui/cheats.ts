@@ -6,6 +6,8 @@ export interface CheatOrt {
   ort: "unterstand" | "einsatz";
   phase: EinsatzPhase;
   unverwundbar: boolean;
+  /** HL-33: Trefferkörper als Drahtgitter sichtbar. */
+  trefferKoerper: boolean;
 }
 
 export interface CheatAktionen {
@@ -16,6 +18,8 @@ export interface CheatAktionen {
   etappeBeenden(): void;
   /** HL-13: sofort 30 lebende Tote (Leistung messen, F3 zeigt FPS und Draw Calls). */
   lastprobe(): void;
+  /** HL-33: Trefferkörper als Drahtgitter ein- oder ausblenden. */
+  trefferKoerper(an: boolean): void;
 }
 
 export interface CheatPanel {
@@ -133,6 +137,11 @@ export function createCheatPanel(
     knopf("Munition auffüllen", imEinsatz, () => a.munition());
     knopf(`Unverwundbar: ${o.unverwundbar ? "an" : "aus"}`, true, () =>
       a.unverwundbar(!o.unverwundbar),
+    );
+    knopf(
+      `Trefferkörper zeigen: ${o.trefferKoerper ? "an" : "aus"}`,
+      true,
+      () => a.trefferKoerper(!o.trefferKoerper),
     );
     knopf("Lastprobe: 30 Tote", imEinsatz && o.phase === "etappe", () =>
       a.lastprobe(),

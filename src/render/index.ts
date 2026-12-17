@@ -38,9 +38,7 @@ import {
   handhaltung,
   kippRichtung,
   pitchMitStoss,
-  naechsteTaumelStaerke,
   spatenSchwung,
-  taumelWinkel,
   umfallRichtung,
   umfallTempo,
   viewmodelMass,
@@ -48,19 +46,15 @@ import {
   zucken,
 } from "./effekte";
 import { erzeugeKopfSplitter, erzeugeSchussEffekt } from "./effekte-szene";
+import { erzeugeTrefferKoerperDebug } from "./trefferkoerper-debug";
 import {
   animationFuer,
   ladeZombies,
   type SterbeArt,
   type ZombieInstanz,
 } from "./zombies";
-import {
-  blickWinkel,
-  sterbeArt,
-  sterbeBlick,
-  tempoFaktor,
-  ZOMBIE_SOLL_TEMPO,
-} from "./zombie-animation";
+import { sterbeArt, sterbeBlick } from "./zombie-animation";
+import { artVon, bildRollen, bildStand, bildVersatz } from "../sim/koerperbild";
 import { ZIEHEN_S } from "../data/mann";
 import { grabendolch, grabenspaten, standardWaffe } from "../data/waffen";
 import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
@@ -77,10 +71,6 @@ const farbe3 = (c: Rgb): Color3 => new Color3(c[0], c[1], c[2]);
 // rötlich, beim Treffer kurz hell. Grundleuchten: `ZombieInstanz.leuchten`.
 const ENEMY_ANGRIFF_GLUEHEN = new Color3(0.42, 0.16, 0.12);
 const ENEMY_TREFFER_GLUEHEN = new Color3(0.9, 0.9, 0.9);
-/** Wie schnell sich ein Toter zur neuen Laufrichtung dreht (Anteil je 100 ms). */
-const DREH_ANTEIL_100MS = 0.35;
-/** Glättung des gemessenen Tempos (Anteil je 100 ms). */
-const TEMPO_ANTEIL_100MS = 0.3;
 
 // Gegner-HP-Balken: Maße in Weltmetern, Höhe über dem Kopf.
 const BAR_W = 0.9;
@@ -111,6 +101,8 @@ export interface Renderer {
   setSichtfeld(grad: number): void;
   /** Draw Calls im letzten Bild (HL-13, Debug-Overlay). */
   drawCalls(): number;
+  /** HL-33: Trefferkörper als Drahtgitter zeigen (Cheat-Menü). */
+  setTrefferKoerper(an: boolean): void;
   dispose(): void;
 }
 
@@ -311,6 +303,7 @@ export function createRenderer(
   // Kopftreffer-Splitter — Babylon-Teil in `effekte-szene.ts`.
   const schussEffekt = erzeugeSchussEffekt(scene, GROUP_VIEWMODEL);
   const kopfSplitter = erzeugeKopfSplitter(scene);
+  const trefferKoerper = erzeugeTrefferKoerperDebug(scene);
 
   // Bildschirm-Effekt: roter Flash bei Schaden, Abdunkeln im Tod.
   const screenFxMat = new StandardMaterial("screenFx", scene);
@@ -341,11 +334,7 @@ export function createRenderer(
     kipp: TransformNode;
     /** Animiertes Modell (HL-07). */
     modell: ZombieInstanz;
-    /** Fußpunkt im letzten Frame (Laufrichtung und Tempo). */
-    letztePos: Vec3 | null;
-    /** Geglättetes Tempo in m/s. */
-    tempo: number;
-    /** Blickrichtung (Drehung um y). */
+    /** Blickrichtung (Drehung um y), zuletzt aus dem Körperbild. */
     blick: number;
     barBg: Mesh;
     barFill: Mesh;
@@ -354,10 +343,6 @@ export function createRenderer(
     flashUntil: number;
     /** Zeitpunkt des letzten `treffer` (Zucken). */
     zuckSeit: number;
-    /** HL-04: Beginn der laufenden Betäubung (eigene Taumel-Phase). */
-    taumelSeit: number;
-    /** HL-04: Taumel-Stärke 0..1, blendet weich ein und aus. */
-    taumelStaerke: number;
     /** Waagerechte Richtung weg vom Schützen (Zucken und Umfallen). */
     richtung: Vec3 | null;
     /** Erster Frame mit `zustand: "tot"` (Umfallen), sonst null. */
@@ -437,8 +422,6 @@ export function createRenderer(
     return {
       kipp,
       modell,
-      letztePos: null,
-      tempo: 0,
       blick: 0,
       barBg,
       barFill,
@@ -446,8 +429,6 @@ export function createRenderer(
       lastHitTick: -1,
       flashUntil: 0,
       zuckSeit: -Infinity,
-      taumelSeit: 0,
-      taumelStaerke: 0,
       richtung: null,
       fall: null,
       sterben: "sterben",
@@ -463,12 +444,7 @@ export function createRenderer(
     v.barBg.dispose(true); // Kind (barFill) ist schon weg -> nicht rekursiv
   };
 
-  let letzterSyncNow = -Infinity;
   const syncEnemies = (list: readonly EnemyView[], now: number): void => {
-    // Frame-Abstand für die Taumel-Überblendung; erster Frame bzw. lange
-    // Pause zählen höchstens 100 ms.
-    const frameDtMs = Math.min(100, Math.max(0, now - letzterSyncNow));
-    letzterSyncNow = now;
     const alive = new Set<number>();
     for (const e of list) {
       alive.add(e.id);
@@ -489,64 +465,31 @@ export function createRenderer(
         v.richtung = richtung; // Zuckrichtung einfrieren
         v.fall ??= wuerfleFall(richtung);
       }
-      const zuck = zucken(now - v.zuckSeit);
-      v.kipp.position.set(
-        e.pos.x + richtung.x * zuck,
-        e.pos.y,
-        e.pos.z + richtung.z * zuck,
-      );
-      // HL-07: Blick in Laufrichtung (im Angriff zum Spieler), Tempo gemessen
-      // und geglättet — es stellt die Schrittfrequenz der Lauf-Animation.
-      const dtS = frameDtMs / 1000;
-      if (v.letztePos && dtS > 0 && !tot) {
-        const dx = e.pos.x - v.letztePos.x;
-        const dz = e.pos.z - v.letztePos.z;
-        const weg = Math.hypot(dx, dz);
-        const anteilT = Math.min(1, (TEMPO_ANTEIL_100MS * frameDtMs) / 100);
-        v.tempo += (weg / dtS - v.tempo) * anteilT;
-        const ziel =
-          e.zustand === "angriff"
-            ? blickWinkel({
-                x: camera.position.x - e.pos.x,
-                z: camera.position.z - e.pos.z,
-              })
-            : weg > 0.002
-              ? blickWinkel({ x: dx, z: dz })
-              : v.blick;
-        const diff = Math.atan2(
-          Math.sin(ziel - v.blick),
-          Math.cos(ziel - v.blick),
+      // HL-33: Lebende stellt das Körperbild der Sim – Ort samt Zucken,
+      // Drehung, Taumeln und jedes Gelenk. Die Trefferkörper entstehen aus
+      // demselben Bild und liegen deshalb immer auf der Figur.
+      const bild = e.bild;
+      if (!tot && bild) {
+        const versatz = bildVersatz(bild);
+        v.kipp.position.set(e.pos.x + versatz.x, e.pos.y, e.pos.z + versatz.z);
+        v.kipp.rotation.set(0, bild.dreh, bildRollen(bild));
+        v.modell.stelle(bildStand(artVon(e.defId), bild));
+        v.blick = bild.dreh;
+      } else {
+        const zuck = zucken(now - v.zuckSeit);
+        v.kipp.position.set(
+          e.pos.x + richtung.x * zuck,
+          e.pos.y,
+          e.pos.z + richtung.z * zuck,
         );
-        v.blick += diff * Math.min(1, (DREH_ANTEIL_100MS * frameDtMs) / 100);
+        // Sterbe-Animation (HL-13): rücklings zeigt der Rücken in die
+        // gewürfelte Fallrichtung, nach vorn und beim Zusammensacken das Gesicht.
+        const kippNach = v.fall?.richtung ?? richtung;
+        const blick = v.fall ? sterbeBlick(v.sterben, kippNach) : v.blick;
+        v.kipp.rotation.set(0, blick, 0);
+        const anim = animationFuer(e, v.sterben);
+        v.modell.spiele(anim, tot ? (v.fall?.tempo ?? 1) : 1);
       }
-      v.letztePos = { x: e.pos.x, y: e.pos.y, z: e.pos.z };
-      // Sterbe-Animation (HL-13): rücklings zeigt der Rücken in die
-      // gewürfelte Fallrichtung, nach vorn und beim Zusammensacken das Gesicht.
-      const kippNach = v.fall?.richtung ?? richtung;
-      const blick = tot && v.fall ? sterbeBlick(v.sterben, kippNach) : v.blick;
-      // HL-04: Betäubte Gegner taumeln (seitliches Schwanken um die
-      // Blickachse), solange die Sim `betaeubt` meldet. Phase je Gegner ab
-      // Betäubungsbeginn, Stärke weich überblendet (kein Sprung).
-      const betaeubt = !tot && e.betaeubt;
-      if (betaeubt && v.taumelStaerke === 0) {
-        v.taumelSeit = now;
-      }
-      v.taumelStaerke = naechsteTaumelStaerke(
-        v.taumelStaerke,
-        betaeubt,
-        frameDtMs,
-      );
-      v.kipp.rotation.set(
-        0,
-        blick,
-        v.taumelStaerke * taumelWinkel(now - v.taumelSeit),
-      );
-      const anim = animationFuer(e, v.sterben);
-      const soll = ZOMBIE_SOLL_TEMPO[anim];
-      v.modell.spiele(
-        anim,
-        tot ? (v.fall?.tempo ?? 1) : soll ? tempoFaktor(v.tempo, soll) : 1,
-      );
 
       v.barBg.setEnabled(!tot);
       v.barFill.setEnabled(!tot);
@@ -1404,7 +1347,6 @@ export function createRenderer(
       if (e.art === "treffer") {
         if (v) {
           v.zuckSeit = now;
-          v.modell.zucke();
         }
         if (e.kopf) {
           kopfSplitter.ausloesen(e.pos, richtung, now);
@@ -1465,6 +1407,7 @@ export function createRenderer(
     kopfSplitter.aktualisieren(now);
 
     syncEnemies(state.enemies, now);
+    trefferKoerper.aktualisieren(state.enemies);
     syncBruestung(state.bruestung);
     syncStellung(state.stellung, now);
     syncMagazine(state.magazine);
@@ -1489,6 +1432,7 @@ export function createRenderer(
 
   return {
     drawCalls: () => letzteDrawCalls,
+    setTrefferKoerper: (an) => trefferKoerper.setAn(an),
     setSichtfeld: (grad) => {
       camera.fov = sichtfeldRad(grad);
     },
@@ -1505,6 +1449,7 @@ export function createRenderer(
       messung.dispose();
       schussEffekt.dispose();
       kopfSplitter.dispose();
+      trefferKoerper.dispose();
       viewmodel.material?.dispose();
       viewmodel.dispose();
       spatenStiel.dispose();

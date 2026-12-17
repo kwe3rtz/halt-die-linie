@@ -14,7 +14,7 @@ import {
 import type { NavGraph, NischeDef } from "./sektor";
 import { schlurfer } from "../data/gegner";
 import { abstandZurLinie, createBruestung } from "./bruestung";
-import { BRUESTUNG_SCHADEN_PRO_S } from "../data/wirtschaft";
+import { BRUESTUNG_SCHADEN_PRO_S, KLETTERN_S } from "../data/wirtschaft";
 import { sektorGreybox } from "../data/sektor";
 
 const DT = 1 / 60;
@@ -978,5 +978,41 @@ describe("enemies — an der Brüstung (HL-06)", () => {
       ).toBeLessThanOrEqual(3);
     }
     expect(list.some((e) => e.zustand === "an_bruestung")).toBe(true);
+  });
+
+  it("HL-33: beim Klettern blickt der Tote in Kletterrichtung, nicht zum Spieler", () => {
+    const welt = createCollisionWorld(sektorGreybox);
+    const meta = sektorGreybox.meta;
+    const n = 2;
+    const nische = meta.nischen[n]!;
+    const start = {
+      x: (nische.kroneAussen.a.x + nische.kroneAussen.b.x) / 2,
+      y: 0.05,
+      z: nische.kroneAussen.a.z + 0.6,
+    };
+    const e = spawnEnemy(schlurfer, 1, start, 1, n);
+    e.zustand = "klettern";
+    e.kletterRest = KLETTERN_S;
+    e.kletterVon = { ...start };
+    e.blick = { x: 1, z: 0 }; // schaute an der Brüstung seitlich zum Spieler
+    const b: BruestungsKontext = {
+      nischen: meta.nischen,
+      segmente: createBruestung(meta.nischen, 1),
+      spielerAmSegment: meta.nischen.map(() => false),
+    };
+    b.segmente[n]!.hp = 0;
+    updateEnemies(
+      [e],
+      welt,
+      { x: start.x + 3, y: -0.8, z: 23.8 },
+      true,
+      () => {},
+      1 / 60,
+      undefined,
+      b,
+    );
+    expect(e.zustand).toBe("klettern");
+    // Die Bahn führt von draußen in den Graben (−z).
+    expect(e.blick.z).toBeLessThan(-0.9);
   });
 });

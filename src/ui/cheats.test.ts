@@ -38,7 +38,12 @@ describe("Cheat-Panel", () => {
   beforeEach(() => {
     root = document.createElement("div");
     document.body.appendChild(root);
-    ort = { ort: "unterstand", phase: "etappe", unverwundbar: false };
+    ort = {
+      ort: "unterstand",
+      phase: "etappe",
+      unverwundbar: false,
+      trefferKoerper: false,
+    };
     a = {
       sold: vi.fn(),
       freischalten: vi.fn(),
@@ -46,6 +51,7 @@ describe("Cheat-Panel", () => {
       unverwundbar: vi.fn(),
       etappeBeenden: vi.fn(),
       lastprobe: vi.fn(),
+      trefferKoerper: vi.fn(),
     };
   });
   afterEach(() => {
@@ -87,14 +93,24 @@ describe("Cheat-Panel", () => {
     expect(knopf("Munition").disabled).toBe(true);
     expect(knopf("Etappe beenden").disabled).toBe(true);
     expect(knopf("Unverwundbar").disabled).toBe(false);
-    ort = { ort: "einsatz", phase: "etappe", unverwundbar: false };
+    ort = {
+      ort: "einsatz",
+      phase: "etappe",
+      unverwundbar: false,
+      trefferKoerper: false,
+    };
     p.zeigen();
     expect(knopf("+500 Sold").disabled).toBe(true);
     expect(knopf("Alles freischalten").disabled).toBe(true);
     expect(knopf("Munition").disabled).toBe(false);
     expect(knopf("Etappe beenden").disabled).toBe(false);
     expect(knopf("Unverwundbar").disabled).toBe(false);
-    ort = { ort: "einsatz", phase: "stopp", unverwundbar: false };
+    ort = {
+      ort: "einsatz",
+      phase: "stopp",
+      unverwundbar: false,
+      trefferKoerper: false,
+    };
     p.zeigen();
     expect(knopf("Etappe beenden").disabled).toBe(true);
     p.dispose();
@@ -104,7 +120,12 @@ describe("Cheat-Panel", () => {
     const p = createCheatPanel(root, a, () => ort);
     p.zeigen();
     expect(knopf("Lastprobe").disabled).toBe(true);
-    ort = { ort: "einsatz", phase: "etappe", unverwundbar: false };
+    ort = {
+      ort: "einsatz",
+      phase: "etappe",
+      unverwundbar: false,
+      trefferKoerper: false,
+    };
     p.zeigen();
     expect(knopf("Lastprobe: 30 Tote").disabled).toBe(false);
     knopf("Lastprobe").click();
@@ -113,7 +134,12 @@ describe("Cheat-Panel", () => {
   });
 
   it("Klicks rufen die Aktionen, Unverwundbar zeigt an/aus", () => {
-    ort = { ort: "einsatz", phase: "etappe", unverwundbar: false };
+    ort = {
+      ort: "einsatz",
+      phase: "etappe",
+      unverwundbar: false,
+      trefferKoerper: false,
+    };
     const p = createCheatPanel(root, a, () => ort);
     p.zeigen();
     expect(knopf("Unverwundbar").textContent).toContain("aus");
@@ -128,12 +154,32 @@ describe("Cheat-Panel", () => {
     expect(knopf("Unverwundbar").textContent).toContain("an");
     knopf("Unverwundbar").click();
     expect(a.unverwundbar).toHaveBeenLastCalledWith(false);
-    ort = { ort: "unterstand", phase: "etappe", unverwundbar: true };
+    ort = {
+      ort: "unterstand",
+      phase: "etappe",
+      unverwundbar: true,
+      trefferKoerper: false,
+    };
     p.zeigen();
     knopf("+500 Sold").click();
     expect(a.sold).toHaveBeenCalledTimes(1);
     knopf("Alles freischalten").click();
     expect(a.freischalten).toHaveBeenCalledTimes(1);
+    p.dispose();
+  });
+
+  it("Trefferkörper (HL-33): an/aus, überall schaltbar", () => {
+    const p = createCheatPanel(root, a, () => ort);
+    p.zeigen();
+    expect(knopf("Trefferkörper").textContent).toContain("aus");
+    expect((knopf("Trefferkörper") as HTMLButtonElement).disabled).toBe(false);
+    knopf("Trefferkörper").click();
+    expect(a.trefferKoerper).toHaveBeenCalledWith(true);
+    ort = { ...ort, trefferKoerper: true };
+    p.zeigen();
+    expect(knopf("Trefferkörper").textContent).toContain("an");
+    knopf("Trefferkörper").click();
+    expect(a.trefferKoerper).toHaveBeenLastCalledWith(false);
     p.dispose();
   });
 

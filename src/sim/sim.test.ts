@@ -1410,7 +1410,9 @@ describe("Durchschlag in der Sim (HL-26)", () => {
   });
 
   it("P08 streift den vorderen seitlich (Arm): der hintere wird getroffen", () => {
-    const sim = schussAuf(pistoleP08, [[0.3, 8], 9], 34);
+    // HL-33: Ein Unterarm des Schlurfers schwingt gut 0,3 m neben der Achse
+    // (der Tote läuft bis zum Schuss heran und blickt zum Schützen).
+    const sim = schussAuf(pistoleP08, [[0.32, 8], 9], 34);
     const t = treffer(sim) as { schaden: number }[];
     expect(t).toHaveLength(2);
     // Arm: Restkraft 35 − 30 = 5 → 5/35 des Schadens.

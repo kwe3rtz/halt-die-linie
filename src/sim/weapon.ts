@@ -6,6 +6,12 @@
 // Der Waffenzustand wird in-place fortgeschrieben (ein Objekt pro Spieler).
 import type { Vec3 } from "./math";
 import { raycast, raycastCylinder, type CollisionWorld } from "./collision";
+import {
+  strahlNaheKoerper,
+  trefferImKoerper,
+  type WeltKapsel,
+} from "./trefferkoerper";
+import type { Glied } from "../data/trefferkoerper-typen";
 import type { NachladeArt, WeaponDef } from "../data/schema";
 import {
   FALLBESCHLEUNIGUNG,
@@ -224,6 +230,11 @@ export interface AimTarget {
   pos: Vec3;
   radius: number;
   height: number;
+  /**
+   * HL-33: Trefferkörper (Kapseln je Körperteil), erst beim Schuss berechnet.
+   * Fehlt er, gilt die Säule aus `radius` und `height`.
+   */
+  koerper?: () => readonly WeltKapsel[];
 }
 
 export interface WeaponHit {
@@ -231,6 +242,8 @@ export interface WeaponHit {
   distanz: number;
   /** Getroffene Ziel-Id, falls ein Ziel näher war als die Level-Geometrie. */
   enemyId?: number;
+  /** HL-33: getroffener Körperteil (nur mit Trefferkörper). */
+  glied?: Glied;
 }
 
 export interface FireResult {
@@ -247,6 +260,41 @@ export interface FireResult {
    * einmal je Tastendruck, die Vormerkung allein zählt nicht.
    */
   leer?: true;
+}
+
+/**
+ * HL-33: Strahl gegen die Kapseln eines Ziels. Den Geschossabfall nimmt die
+ * Prüfung als festen Versatz in der Entfernung des Ziels (auf einem Meter
+ * Körpertiefe ändert er sich kaum).
+ */
+function koerperTreffer(
+  origin: Vec3,
+  richtung: Vec3,
+  z: { id: number; pos: Vec3 },
+  koerper: () => readonly WeltKapsel[],
+  bestDist: number,
+  def: WeaponDef,
+): WeaponHit | undefined {
+  const naeherung = Math.max(
+    0,
+    (z.pos.x - origin.x) * richtung.x + (z.pos.z - origin.z) * richtung.z,
+  );
+  const fall = abfall(def, naeherung);
+  const o = { x: origin.x, y: origin.y - fall, z: origin.z };
+  // Erst die Hülle: die Haltung nur für Tote nahe der Schusslinie rechnen.
+  if (!strahlNaheKoerper(o, richtung, z.pos, bestDist)) return undefined;
+  const k = trefferImKoerper(o, richtung, koerper(), bestDist);
+  if (!k || k.distanz >= bestDist) return undefined;
+  return {
+    punkt: {
+      x: o.x + richtung.x * k.distanz,
+      y: o.y + richtung.y * k.distanz,
+      z: o.z + richtung.z * k.distanz,
+    },
+    distanz: k.distanz,
+    enemyId: z.id,
+    glied: k.glied,
+  };
 }
 
 /**
@@ -346,6 +394,11 @@ export function fire(
 
   const gegnerTreffer: WeaponHit[] = [];
   for (const z of ziele) {
+    if (z.koerper) {
+      const k = koerperTreffer(origin, richtung, z, z.koerper, bestDist, def);
+      if (k) gegnerTreffer.push(k);
+      continue;
+    }
     const t = raycastCylinder(
       origin,
       richtung,
