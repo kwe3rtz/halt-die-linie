@@ -791,7 +791,7 @@ export const LICHTSTIMMUNGEN: readonly Lichtstimmung[] = [
     nebelfarbe: [0.16, 0.17, 0.19],
     himmel: 0.95,
     mond: 0.9,
-    nebelEnde: 0.6,
+    nebelEnde: 0.9,
   },
   {
     id: "wolkig",
