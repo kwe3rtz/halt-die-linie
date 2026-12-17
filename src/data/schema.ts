@@ -52,6 +52,10 @@ export interface WeaponHandling {
   reichweiteOptimal: number;
   /** Meter, ab denen der Schaden am Minimum ist. */
   reichweiteMax: number;
+  /** Geschwindigkeit im Spiel (m/s). */
+  muendungsV: number;
+  /** Anteil des Schadens an der Reichweitengrenze (0..1). */
+  schadenAbfallMin: number;
   /** Grobe Streuung 0..1 (0 = punktgenau). */
   streuung: number;
   /**

@@ -132,9 +132,12 @@ describe("Rechenmodell: Etappen-Tabelle (design.md §16.3)", () => {
     expect(z?.start.ld).toBeLessThanOrEqual(1.7);
   });
 
-  it("dauer ist null, wenn die Etappe nicht haltbar ist", () => {
-    const zeilen = etappenTabelle(REFERENZ_KOENNEN, 6);
-    expect(zeilen).toHaveLength(6);
+  it("Dauer entfällt nur bei nicht haltbaren Etappen (§16.3)", () => {
+    const zeilen = etappenTabelle(REFERENZ_KOENNEN, 12);
+    expect(zeilen).toHaveLength(12);
+    expect(zeilen.some((z) => z.voll.ld < 1)).toBe(true);
+    expect(Math.round(zeilen[0]?.start.dauerS ?? 0)).toBe(147);
+    expect(zeilen[0]?.voll.dauerS).toBe(135);
     for (const z of zeilen) {
       expect(z.start.dauerS === null).toBe(z.start.ld < 1);
       expect(z.voll.dauerS === null).toBe(z.voll.ld < 1);

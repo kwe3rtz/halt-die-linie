@@ -1,3 +1,8 @@
+import {
+  STANDARD_EINSTELLUNGEN,
+  type Einstellungen,
+} from "../data/einstellungen";
+import { zeichneFadenkreuz } from "./fadenkreuz";
 // Minimales HUD: reines DOM + CSS über dem Canvas (kein Babylon-GUI), getrennt
 // vom F3-Debug-Overlay. Bekommt den Sim-State pro Frame übergeben (`update`),
 // pollt nichts selbst. Sichtbar auch bei aktivem Pointer-Lock. HL-11:
@@ -31,7 +36,6 @@ export function haendeZeile(
   }));
 }
 
-/** Munitionsanzeige (HL-21): Reserve in Streifen, Magazinen bzw. Schuss. */
 /** Zeile der Leuchtraketen (HL-14): „G · Leuchtrakete 1/2“, brennend mit „(brennt)“. */
 export function leuchtText(
   uebrig: number,
@@ -41,20 +45,25 @@ export function leuchtText(
   return `G · Leuchtrakete ${uebrig}/${jeEtappe}${brennt ? " (brennt)" : ""}`;
 }
 
+/**
+ * Munitionsanzeige (HL-28): Kugeln im Magazin · Kugeln gesamt · Magazine in der
+ * Reserve, z. B. `3 · 43 · 8 Magazine`. Einzeln ladende Waffen zählen nur
+ * Schuss: `1 · 21`.
+ */
 export function munitionText(
   imLauf: number,
+  gesamt: number,
   packungen: number,
   einheit: ReserveEinheit,
 ): string {
+  if (einheit === "schuss") return `${imLauf} · ${gesamt}`;
   const name =
     einheit === "streifen"
       ? "Streifen"
-      : einheit === "magazin"
-        ? packungen === 1
-          ? "Magazin"
-          : "Magazine"
-        : "Schuss";
-  return `${imLauf} / ${packungen} ${name}`;
+      : packungen === 1
+        ? "Magazin"
+        : "Magazine";
+  return `${imLauf} · ${gesamt} · ${packungen} ${name}`;
 }
 
 export interface HudData {
@@ -67,6 +76,8 @@ export interface HudData {
   weapon: {
     imLauf: number;
     reservePackungen: number;
+    /** Kugeln gesamt (HL-28): im Magazin plus Reserve. */
+    kugelnGesamt: number;
     einheit: ReserveEinheit;
     reloading: boolean;
   } | null;
@@ -90,6 +101,8 @@ export interface HudData {
   ereignisse: readonly SimEreignis[];
   /** Munitionsdepot in Reichweite (AP5-02): Linien-Id oder null. Optional. */
   depotInReichweite?: string | null;
+  /** Aufhebbares Magazin in Reichweite (HL-28). Fehlt/null: kein Hinweis. */
+  magazinInReichweite?: SimState["player"]["magazinInReichweite"];
   /** Brüstungs-Segmente West → Ost (HL-06). Fehlt/leer: kein Panel. */
   bruestung?: SimState["bruestung"];
   /** Flicken am Segment (HL-06). Fehlt/null: kein Hinweis. */
@@ -107,6 +120,7 @@ const FUND_MELDUNG_MS = 2000;
 const HITMARKER_MS = 120;
 
 export interface Hud {
+  einstellen(e: Einstellungen): void;
   update(data: HudData): void;
   dispose(): void;
 }
@@ -122,7 +136,7 @@ const CSS = `
   pointer-events: none;
   user-select: none;
   font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: #e6ece0;
+  color: var(--hud,#e6ece0);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
 .hdl-hud__panel {
@@ -206,21 +220,9 @@ const CSS = `
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 20px;
-  height: 20px;
+  filter: drop-shadow(0 0 1px #000);
   transform: translate(-50%, -50%);
 }
-.hdl-hud__crosshair::before,
-.hdl-hud__crosshair::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  background: rgba(230, 236, 224, 0.82);
-  box-shadow: 0 0 1px rgba(0, 0, 0, 0.85);
-}
-.hdl-hud__crosshair::before { width: 2px; height: 20px; transform: translate(-50%, -50%); }
-.hdl-hud__crosshair::after { width: 20px; height: 2px; transform: translate(-50%, -50%); }
 .hdl-hud__crosshair--hidden { display: none; }
 .hdl-hud__hit {
   position: absolute;
@@ -380,6 +382,11 @@ export function createHud(parent: HTMLElement = document.body): Hud {
 
   // Fadenkreuz + Trefferbestätigung (exakte Bildmitte)
   const crosshair = el("div", "hdl-hud__crosshair");
+  const einstellen = (e: Einstellungen) => {
+    root.style.setProperty("--hud", e.hudFarbe);
+    zeichneFadenkreuz(crosshair, e);
+  };
+  einstellen(STANDARD_EINSTELLUNGEN);
   const hit = el("div", "hdl-hud__hit");
   hit.append(el("span"), el("span"), el("span"), el("span"));
 
@@ -500,6 +507,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   };
 
   return {
+    einstellen,
     update: (data) => {
       const hpRatio = data.maxHp > 0 ? clamp01(data.hp / data.maxHp) : 0;
       hpText.textContent = `${Math.ceil(data.hp)} / ${data.maxHp}`;
@@ -524,6 +532,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       if (waffe !== null) {
         ammoCount.textContent = munitionText(
           waffe.imLauf,
+          waffe.kugelnGesamt,
           waffe.reservePackungen,
           waffe.einheit,
         );
@@ -531,8 +540,11 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       }
       zeigeHaende(data.haende ?? []);
       const depot = data.depotInReichweite ?? null;
-      depotHinweis.hidden = depot === null;
-      if (depot !== null) {
+      const magazin = data.magazinInReichweite ?? null;
+      depotHinweis.hidden = depot === null && magazin === null;
+      if (magazin !== null) {
+        depotHinweis.textContent = `E · Magazin aufheben (${magazin.kugeln} Schuss)`;
+      } else if (depot !== null) {
         depotHinweis.textContent = `E · Munition auffüllen (Depot ${depot})`;
       }
 

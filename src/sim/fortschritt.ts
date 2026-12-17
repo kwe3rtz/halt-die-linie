@@ -2,6 +2,7 @@
 // Ausrüstung, Einstellungen und ein ggf. laufender Einsatz. Reine Buchungen
 // und Migration; Speichern/Laden (localStorage) liegt außerhalb von `sim`.
 import {
+  FORMEN,
   GRENZEN,
   STANDARD_EINSTELLUNGEN,
   type Einstellungen,
@@ -411,7 +412,31 @@ export function normalisiereEinstellungen(roh: unknown): Einstellungen {
     typeof roh === "object" && roh !== null
       ? (roh as Record<string, unknown>)
       : {};
+  const standard = STANDARD_EINSTELLUNGEN;
+  const farbe = (feld: "farbe" | "akzent" | "hudFarbe") => {
+    const wert = o[feld];
+    return typeof wert === "string" && /^#[0-9a-f]{6}$/i.test(wert)
+      ? wert
+      : standard[feld];
+  };
+  // Alte Regler behalten die bisherige Begrenzung. Neue Werte müssen auf dem Raster liegen.
+  const regler = (feld: "groesse" | "dicke" | "abstand" | "skalierung") => {
+    const wert = zahl(o[feld], feld);
+    const g = GRENZEN[feld];
+    return wert === o[feld] && (wert - g.min) % g.schritt === 0
+      ? wert
+      : standard[feld];
+  };
   return {
+    form: FORMEN.find((f) => f === o.form) ?? standard.form,
+    groesse: regler("groesse"),
+    dicke: regler("dicke"),
+    abstand: regler("abstand"),
+    skalierung: regler("skalierung"),
+    punkt: typeof o.punkt === "boolean" ? o.punkt : standard.punkt,
+    farbe: farbe("farbe"),
+    akzent: farbe("akzent"),
+    hudFarbe: farbe("hudFarbe"),
     empfindlichkeit: zahl(o.empfindlichkeit, "empfindlichkeit"),
     yUmkehren:
       typeof o.yUmkehren === "boolean"

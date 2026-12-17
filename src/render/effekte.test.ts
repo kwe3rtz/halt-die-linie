@@ -9,6 +9,7 @@ import {
   bildschirmRuck,
   DOLCH_STICH_MS,
   dolchStich,
+  handhaltung,
   muendungFuer,
   viewmodelMass,
   ziehenVersatz,
@@ -600,5 +601,34 @@ describe("Umfallrichtung (Spieltest 10.12.)", () => {
     expect(umfallTempo(0)).toBeCloseTo(0.8, 9);
     expect(umfallTempo(0.999999)).toBeLessThanOrEqual(1.3);
     expect(umfallTempo(0.5)).toBeCloseTo(1.05, 9);
+  });
+});
+
+describe("HL-23: P08 rechts und Dolch links", () => {
+  it("hält beide im Bild, auch beim Stich während des Ziehens", () => {
+    expect(
+      handhaltung("nebenwaffe", pistoleP08.id, "grabendolch", 0, 0),
+    ).toEqual({ dolchSichtbar: true, dolchSenkung: 0, schusswaffenSenkung: 0 });
+    expect(
+      handhaltung("nebenwaffe", pistoleP08.id, "grabendolch", 1, 0.1),
+    ).toEqual({
+      dolchSichtbar: true,
+      dolchSenkung: 0,
+      schusswaffenSenkung: 0.1,
+    });
+  });
+  it("zeigt keinen Spaten als Dolch und senkt das Gewehr beim schnellen Stich", () => {
+    expect(
+      handhaltung("nebenwaffe", pistoleP08.id, "grabenspaten", 0, 0)
+        .dolchSichtbar,
+    ).toBe(false);
+    expect(
+      handhaltung("langwaffe", langgewehrM98.id, "grabendolch", 0, 0)
+        .dolchSichtbar,
+    ).toBe(false);
+    expect(
+      handhaltung("langwaffe", langgewehrM98.id, "grabendolch", 1, 0)
+        .schusswaffenSenkung,
+    ).toBeGreaterThan(0);
   });
 });

@@ -5,6 +5,9 @@ import {
   brichNachladenAb,
   createWeaponState,
   fire,
+  fuelleReserve,
+  hebeMagazinAuf,
+  kugelnGesamt,
   nachladeBlockS,
   nachladeVollS,
   packungGroesse,
@@ -39,6 +42,8 @@ function makeDef(over: Partial<WeaponDef> = {}): WeaponDef {
     nachladeArt: "ladestreifen",
     handling: {
       reichweiteOptimal: 30,
+      muendungsV: 420,
+      schadenAbfallMin: 0.8,
       reichweiteMax: 100,
       streuung: 0,
       rueckstoss: 0,
@@ -736,4 +741,140 @@ describe("weapon — Tankgewehr M1918 (HL-26)", () => {
     );
     expect(alleSchusswaffen).toContain(tankgewehrM1918);
   });
+});
+
+describe("Magazine fallen lassen (HL-28)", () => {
+  function nachladenFertig(
+    state: ReturnType<typeof createWeaponState>,
+    def: WeaponDef,
+  ): void {
+    reload(state, def);
+    for (let i = 0; i < 600 && state.reloading; i++)
+      advanceWeapon(state, def, DT);
+  }
+
+  it("M98 mit 2 Kugeln: Streifen mit 2 fällt, Reserve hat einen Streifen weniger", () => {
+    const state = createWeaponState(langgewehrM98);
+    state.imLauf = 2;
+    nachladenFertig(state, langgewehrM98);
+    expect(state.abwurf).toEqual([2]);
+    expect(state.imLauf).toBe(5);
+    expect(state.reserve).toBe(40);
+    expect(reservePackungen(state, langgewehrM98)).toBe(8);
+  });
+
+  it("Aufheben: Reserve hat zusätzlich einen Streifen mit 2", () => {
+    const state = createWeaponState(langgewehrM98);
+    state.imLauf = 2;
+    nachladenFertig(state, langgewehrM98);
+    hebeMagazinAuf(state, langgewehrM98, 2);
+    expect(state.reserve).toBe(42);
+    expect(reservePackungen(state, langgewehrM98)).toBe(9);
+    expect(kugelnGesamt(state)).toBe(47);
+  });
+
+  it("P08 mit 3 Kugeln: Magazin mit 3 fällt; leeres fällt auch", () => {
+    const state = createWeaponState(pistoleP08);
+    state.imLauf = 3;
+    nachladenFertig(state, pistoleP08);
+    state.imLauf = 0;
+    nachladenFertig(state, pistoleP08);
+    expect(state.abwurf).toEqual([3, 0]);
+  });
+
+  it("Nachladen nimmt das vollste Magazin", () => {
+    const state = createWeaponState(pistoleP08);
+    state.imLauf = 0;
+    hebeMagazinAuf(state, pistoleP08, 3);
+    nachladenFertig(state, pistoleP08);
+    expect(state.imLauf).toBe(8);
+    expect(state.teilMagazine).toEqual([3]);
+    // Sind nur noch angebrochene da, kommt das vollste davon dran.
+    state.reserve = 3 + 5;
+    state.teilMagazine = [3, 5];
+    state.imLauf = 0;
+    nachladenFertig(state, pistoleP08);
+    expect(state.imLauf).toBe(5);
+    expect(state.teilMagazine).toEqual([3]);
+    expect(state.reserve).toBe(3);
+  });
+
+  it("Abbruch lässt nichts fallen", () => {
+    const state = createWeaponState(langgewehrM98);
+    state.imLauf = 2;
+    reload(state, langgewehrM98);
+    advanceWeapon(state, langgewehrM98, DT);
+    brichNachladenAb(state);
+    expect(state.abwurf).toEqual([]);
+    expect(state.imLauf).toBe(2);
+  });
+
+  it("Einzelladen wirft nichts ab", () => {
+    const state = createWeaponState(tankgewehrM1918);
+    state.imLauf = 0;
+    nachladenFertig(state, tankgewehrM1918);
+    expect(state.abwurf).toEqual([]);
+    expect(state.imLauf).toBe(1);
+  });
+
+  it("Depot füllt auf volle Magazine auf", () => {
+    const state = createWeaponState(pistoleP08);
+    hebeMagazinAuf(state, pistoleP08, 3);
+    state.reserve = 10;
+    fuelleReserve(state, pistoleP08);
+    expect(state.reserve).toBe(48);
+    expect(state.teilMagazine).toEqual([]);
+    expect(reservePackungen(state, pistoleP08)).toBe(6);
+  });
+});
+
+describe("Entfernung im Spiel (HL-32)", () => {
+  for (const def of [pistoleP08, langgewehrM98]) {
+    it(def.id + " prüft die abgesenkte Trefferhöhe bei 40 m", () => {
+      const ziel = {
+        id: 1,
+        pos: { x: 0, y: -1.6, z: 40.35 },
+        radius: 0.35,
+        height: def === pistoleP08 ? 1.4 : 1.8,
+      };
+      const treffer = fire(
+        createWeaponState(def),
+        emptyWorld,
+        origin,
+        forward,
+        def,
+        PRESS,
+        [ziel],
+      ).treffer;
+      expect(treffer?.enemyId).toBe(1);
+      expect(treffer?.punkt.y).toBeCloseTo(
+        def === pistoleP08 ? -0.272 : -0.0445,
+        3,
+      );
+    });
+  }
+});
+
+it("eine niedrige Deckung fängt die abgesenkte Flugbahn ab", () => {
+  const welt = createCollisionWorld({
+    boxes: [{ center: { x: 0, y: -0.7, z: 40.5 }, size: { x: 2, y: 1, z: 1 } }],
+    spawnPoints: [],
+  });
+  const ziel = {
+    id: 1,
+    pos: { x: 0, y: -1.6, z: 45 },
+    radius: 0.35,
+    height: 1.8,
+  };
+  const r = fire(
+    createWeaponState(pistoleP08),
+    welt,
+    origin,
+    forward,
+    pistoleP08,
+    PRESS,
+    [ziel],
+  );
+  expect(r.treffer?.distanz).toBeCloseTo(40);
+  expect(r.gegnerTreffer).toBeUndefined();
 });

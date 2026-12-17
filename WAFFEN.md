@@ -121,7 +121,7 @@ Nicht-vertraute Waffen sind voll nutzbar — nur ohne den Handhabungs-Bonus.
 | Art | Verhalten | Waffen |
 |---|---|---|
 | `ladestreifen` | Streifen à 5, teilweises Nachladen möglich (Streifen für Streifen), langsam pro Streifen, unterbrechbar | Langgewehr M98, Enfeld (2 Streifen), Karabiner M98 |
-| `magazin` | kompletter Wechsel, **Restmunition im alten Magazin verfällt** | Sturm-MP 18, Maser-Selbstlader, Fjodorow, P08 |
+| `magazin` | kompletter Wechsel, **altes Magazin fällt samt Rest zu Boden und lässt sich aufheben (HL-28)** | Sturm-MP 18, Maser-Selbstlader, Fjodorow, P08 |
 | `trommel` | wie Magazin, aber sehr langsam | Lewin-MG |
 | `gurt` | MG-Gurt, sehr langsam, am besten in Deckung | MG 15 |
 | `revolver` | 6 einzeln, oder alle mit Schnelllader-Perk | Webbley Mk VI |

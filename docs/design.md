@@ -168,8 +168,9 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 - Werte des M98 wie in `data/waffen.ts`. Andere Zahlen sind Startwerte. **[C]**
 - Die Sturm-MP 18 bleibt als Testwaffe nur im Debug-Pfad. Als Wandwaffe kommt sie in Version 2. **[C]**
 - Nahkampf ist immer dabei. Ist kein Nahkampf-Platz belegt, gilt der Spaten. **[C]**
-- **Hardcore-Nachladen** **[M]** (Gespräch 14.12.2026): Das M98 lädt mit **5er-Ladestreifen**. Wer nachlädt, solange noch Patronen im Gewehr sind, verliert sie (sie müssen erst heraus). Pistole und MP: Das alte Magazin fällt weg, samt den Patronen darin. Die Reserve zählt in Ladestreifen bzw. Magazinen. **[C]** Der Verlust fällt am Ende des Nachlade-Blocks an (Patronen heraus, Streifen bzw. Magazin hinein); wer vorher abbricht (Sprint, Klick), verliert nichts. Dauer unverändert (M98-Streifen 1,6 s, P08-Magazin 1,6 s, MP 2,2 s). Die Anzeige zeigt Streifen bzw. Magazine („5 / 9 Streifen“, „8 / 6 Magazine“). Das Rechenmodell nimmt an, dass der Durchschnittsspieler mit 5 % Rest im Magazin nachlädt und ihn verliert.
-- **Magazine fallen lassen** **[M]** (Gespräch 14.12.2026, ergänzt das Hardcore-Nachladen): Beim Nachladen fällt der Ladestreifen, das Magazin oder die Trommel zu Boden, samt den Kugeln darin. Leere fallen genauso. Ein Magazin mit Rest ist nicht verloren: Man hebt es auf und kann es wieder benutzen. Das HUD zeigt Kugeln im Magazin, Kugeln gesamt und Magazine gesamt. **[C]** Einzelheiten (Aufheben, welches Magazin geladen wird) legt das Paket fest.
+- **Hardcore-Nachladen** **[M]** (Gespräch 14.12.2026): Das M98 lädt mit **5er-Ladestreifen**. Wer nachlädt, solange noch Patronen im Gewehr sind, verliert sie (sie müssen erst heraus). Pistole und MP: Das alte Magazin fällt weg, samt den Patronen darin. Die Reserve zählt in Ladestreifen bzw. Magazinen. **[C]** Der Verlust fällt am Ende des Nachlade-Blocks an (Patronen heraus, Streifen bzw. Magazin hinein); wer vorher abbricht (Sprint, Klick), verliert nichts. Dauer unverändert (M98-Streifen 1,6 s, P08-Magazin 1,6 s, MP 2,2 s). Die Anzeige zeigt Kugeln im Magazin · Kugeln gesamt · Streifen bzw. Magazine („5 · 50 · 9 Streifen“, „8 · 56 · 6 Magazine“; seit HL-28). Das Rechenmodell nimmt an, dass der Durchschnittsspieler mit 5 % Rest im Magazin nachlädt und ihn verliert.
+- **Magazine fallen lassen** **[M]** (Gespräch 14.12.2026, ergänzt das Hardcore-Nachladen): Beim Nachladen fällt der Ladestreifen, das Magazin oder die Trommel zu Boden, samt den Kugeln darin. Leere fallen genauso. Ein Magazin mit Rest ist nicht verloren: Man hebt es auf und kann es wieder benutzen. Das HUD zeigt Kugeln im Magazin, Kugeln gesamt und Magazine gesamt. **[C]** Setzungen (HL-28): Die Reserve besteht aus vollen und angebrochenen Magazinen; Nachladen nimmt das vollste. Das alte Magazin fällt am Ende des Nachlade-Blocks (wer vorher abbricht, lässt nichts fallen) 0,7 m vor den Spieler und liegt bis zum Ende der Etappe. Mit E hebt man es innerhalb 1,8 m auf (geht dem Depot vor); leere Magazine liegen nur da und lassen sich nicht aufheben. Das Depot füllt auf volle Magazine auf. „Kugeln gesamt“ zählt Magazin plus Reserve. Einzeln ladende Waffen (Tankgewehr) lassen nichts fallen, ihre Anzeige zeigt nur „Kugeln im Gewehr · gesamt“.
+- **Entfernung (HL-32)** **[C]** Im Spiel sinkt der Treffpunkt um 0,5 × 9,81 × (Entfernung / muendungsV)². Bis zur optimalen Reichweite gilt voller Schaden, danach sinkt er linear bis zum Mindestanteil an der maximalen Reichweite. Bei der P08 liegen die Grenzen bei 22 und 55 m. Dieser Faktor gilt pro Ziel zusätzlich zur Restkraft. Spielwerte für Geschwindigkeit und Mindestanteil sind M98 420 m/s und 80 %, P08 und Debug-MP 170 m/s und 50 %, Tankgewehr 380 m/s und 90 %.
 - **Durchschlag** **[M]** (Gespräch 14.12.2026): Ein Geschoss kann durch einen Toten hindurch den nächsten treffen. Wie weit, hängt von der Waffe ab. Das M98 schießt durch einen Kopf und trifft den Toten dahinter. Die P08 kommt höchstens durch einen Arm. Ein schweres, langsames **Tankgewehr** trifft auch 2 bis 3 Tote hintereinander. Dazu kommen Trefferzonen (Kopf, Rumpf, Arme, Beine) mit eigener Dicke, und Panzerung bremst. **[C]** Das Modell ist eine Durchschlagskraft je Waffe, die jede durchschlagene Zone verbraucht. Der Schaden nimmt mit der Restkraft ab. **[C]** Setzungen: Zonen nach Trefferhöhe und seitlichem Abstand (Kopf ab 1,55 m, Beine unter 0,8 m, Arm bei Abstand ≥ 0,6 × Radius, sonst Rumpf); Dicke Kopf 40, Rumpf 120, Arm 30, Bein 60; Schadensfaktor Kopf ×2, sonst ×1. Durchschlagskraft M98 100, P08 35, MP 18 30, Tankgewehr 300. Höchstens so viele Tote je Schuss: Tankgewehr 3, alle anderen 2. Ein Treffer gelingt, solange die Restkraft > 0; er kostet die Zonendicke, der Schaden ist Basis × Zonenfaktor × (Restkraft vor dem Treffer ÷ Durchschlagskraft). Die Kette endet an der Level-Geometrie, Leichen sind kein Ziel, jeder getötete Tote gibt seinen Kill-Sold. Das Rechenmodell rechnet ohne Durchschlag (vorsichtig).
 - **Pistole und Dolch zugleich** **[M]** (Gespräch 14.12.2026): Mit P08 im Nebenwaffen-Platz und Dolch im Nahkampf-Platz nimmt Taste 2 beides: Pistole rechts, Dolch links, beide im Bild. Linksklick schießt, Rechtsklick sticht sofort ohne Ziehen, auch im Sprint.
 - **Regeln** **[M]** (Spieltest 10.12.2026): Während des Nachladens kann man nicht schlagen. Sprinten (Sprinttaste und Bewegung) bricht das Nachladen ab, bereits geladene Patronen bleiben; im Sprint beginnt kein Nachladen. Spatenreichweite 1,8 → 2,2 m.
@@ -346,24 +347,28 @@ haltbar        wenn L/D ≥ 1; „knapp“ wenn 1 ≤ L/D < 1,2
 Dauer T(n)     = 75 s + max(G(n) × 2,5 s, Gegner-HP / L)
 ```
 
+Nicht haltbar → keine Dauer.
+
 Annahmen für einen Durchschnittsspieler (Können 1,0): Trefferquote M98 70 % mit 25 % Kopftreffern, P08 60 % mit 20 % Kopftreffern, Nahkampf 85 %. Weil Nahkampf den Spieler aussetzt, fließt der Spaten nur zu 55 % und der Dolch nur zu 60 % in die Rechnung ein. Geometrie, Gewicht und Laufwege bildet das Modell nicht ab. Dafür gibt es die Spieltests.
 
 **Referenzspieler:** Er rückt vor, solange die nächste Etappe bequem haltbar ist. Eine knappe Etappe wagt er noch, dort fällt er mit 25 % Wahrscheinlichkeit. Danach kehrt er um und kauft in fester Reihenfolge (P08 → Brüstung I → Spitzgeschoss I → Dolch → Helm → Ausdauer I → Draht I → Spitzgeschoss II → …). Gerechnet wird mit Erwartungswerten, deshalb ist das Ergebnis deterministisch.
 
 ### 16.3 Ergebnis
 
-| Etappe | Gegner | HP-Faktor | Sold | Start: L/D | Dauer Start | Vollausbau: L/D | Dauer voll |
-| ------ | ------ | --------- | ---- | ---------- | ----------- | --------------- | ---------- |
-| 1      | 24     | 1,0       | 79   | 1,67       | 2:27        | 7,4             | 2:15       |
-| 2      | 30     | 1,2       | 100  | 1,56       | 2:32        | 5,9             | 2:30       |
-| 3      | 36     | 1,4       | 124  | 1,30       | 2:47        | 3,6             | 2:45       |
-| 4      | 42     | 1,6       | 152  | 0,84       | 3:37        | 2,9             | 3:00       |
-| 5      | 48     | 1,8       | 185  | 0,61       | –           | 2,5             | 3:15       |
-| 6      | 54     | 2,0       | 225  | –          | –           | 2,1             | 3:30       |
-| 7      | 60     | 2,2       | 274  | –          | –           | 1,6             | 3:45       |
-| 8      | 66     | 2,4       | 333  | –          | –           | 1,4             | 4:00       |
-| 9      | 72     | 2,6       | 406  | –          | –           | 1,06            | 4:32       |
-| 10     | 78     | 2,8       | 496  | –          | –           | 0,96            | 4:51       |
+| Etappe | Gegner | HP-Faktor | Sold | Start: L/D | Dauer Start | Vollausbau: L/D      | Dauer voll |
+| ------ | ------ | --------- | ---- | ---------- | ----------- | -------------------- | ---------- |
+| 1      | 24     | 1,0       | 79   | 1,67       | 2:27        | 7,43 (Schütze)       | 2:15       |
+| 2      | 30     | 1,2       | 100  | 1,56       | 2:32        | 5,94 (Schütze)       | 2:30       |
+| 3      | 36     | 1,4       | 124  | 1,25       | 2:51        | 3,63 (Grabenkämpfer) | 2:45       |
+| 4      | 42     | 1,6       | 152  | 0,84       | –           | 2,88 (Grabenkämpfer) | 3:00       |
+| 5      | 48     | 1,8       | 185  | 0,61       | –           | 2,47 (Schütze)       | 3:15       |
+| 6      | 54     | 2,0       | 225  | 0,53       | –           | 2,11 (Schütze)       | 3:30       |
+| 7      | 60     | 2,2       | 274  | 0,46       | –           | 1,56 (Schütze)       | 3:45       |
+| 8      | 66     | 2,4       | 333  | 0,40       | –           | 1,41 (Schütze)       | 4:00       |
+| 9      | 72     | 2,6       | 406  | 0,33       | –           | 1,06 (Schütze)       | 4:32       |
+| 10     | 78     | 2,8       | 496  | 0,26       | –           | 0,96 (Schütze)       | –          |
+| 11     | 84     | 3,0       | 607  | 0,24       | –           | 0,89 (Schütze)       | –          |
+| 12     | 90     | 3,2       | 738  | 0,23       | –           | 0,79 (Schütze)       | –          |
 
 - **Start** (M98 und Spaten) hält Etappe 1 bis 3. Der Repetierer bleibt zäh, so wie gewollt. **[M]**
 - **Vollausbau** hält etwa Etappe 8 bis 9, das ist der erwartbare Rekord in Version 1.

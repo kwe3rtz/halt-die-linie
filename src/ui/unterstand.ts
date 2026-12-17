@@ -293,8 +293,8 @@ const CSS = `
 /* Das HUD (z 2147483646) läge sonst samt Fadenkreuz über der Tafel. */
 body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
 .hdl-bildschirm--unterstand .hdl-bildschirm__panel {
-  width: min(720px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
+  width: min(720px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
   overflow-y: auto;
 }
 .hdl-unterstand__spalten {

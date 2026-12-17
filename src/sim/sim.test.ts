@@ -9,7 +9,12 @@ import { add, dirFromYawPitch, length, scale, vec3 } from "./math";
 import { createRng } from "./rng";
 import { sektorGreybox } from "../data/sektor";
 import { ETAPPE_AUFBAU_S } from "../data/wirtschaft";
-import { langgewehrM98, pistoleP08, tankgewehrM1918 } from "../data/waffen";
+import {
+  grabendolch,
+  langgewehrM98,
+  pistoleP08,
+  tankgewehrM1918,
+} from "../data/waffen";
 
 const DT = 1 / 60;
 
@@ -230,16 +235,20 @@ describe("first-person controller — weapon", () => {
     expect(shot.richtung.z).toBeCloseTo(erwartet.z, 6);
     expect(length(shot.richtung)).toBeCloseTo(1, 6);
 
-    // nach - pos ist parallel zur Richtung (Endpunkt liegt auf dem Strahl).
+    // Der Endpunkt liegt um den Abfall unter der Blickrichtung.
     const delta = {
       x: shot.nach.x - shot.pos.x,
       y: shot.nach.y - shot.pos.y,
       z: shot.nach.z - shot.pos.z,
     };
-    const dist = length(delta);
+    const dist =
+      Math.hypot(delta.x, delta.z) / Math.hypot(erwartet.x, erwartet.z);
     expect(dist).toBeGreaterThan(0);
     expect(delta.x / dist).toBeCloseTo(shot.richtung.x, 4);
-    expect(delta.y / dist).toBeCloseTo(shot.richtung.y, 4);
+    expect(delta.y).toBeCloseTo(
+      erwartet.y * dist - 0.5 * 9.81 * (dist / 420) ** 2,
+      3,
+    );
     expect(delta.z / dist).toBeCloseTo(shot.richtung.z, 4);
   });
 
@@ -1106,6 +1115,30 @@ describe("Waffenwechsel (HL-12)", () => {
     }
     return ticks;
   }
+
+  it("HL-23: sofortiger Stich im Sprint beim Wechsel auf 2, danach Schuss ohne Handwechsel", () => {
+    const sim = gelandet(
+      createSim(1, testWorld, {
+        nebenwaffe: pistoleP08,
+        nahkampf: grabendolch,
+      }),
+    );
+    const cmd = mitWechsel(
+      "nebenwaffe",
+      command({ sprint: true, move: { x: 0, y: 1 } }),
+    );
+    cmd.buttons.nahkampf = true;
+    sim.tick(cmd, DT);
+    expect(sim.getState().ereignisse).toContainEqual({
+      art: "schlag",
+      waffe: grabendolch.id,
+    });
+    expect(sim.getState().player.hand).toBe("nebenwaffe");
+    gelandet(sim);
+    sim.tick(command({ fire: true }), DT);
+    expect(schussIm(sim)).toBeDefined();
+    expect(arten(sim)).not.toContain("schlag");
+  });
 
   it("wechsel auf die nebenwaffe: 0,3 s ziehen, vormerkung greift", () => {
     const sim = mitP08();
