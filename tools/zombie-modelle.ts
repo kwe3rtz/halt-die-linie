@@ -7,6 +7,7 @@ import {
   BAU,
   ELTERN,
   GELENKE,
+  GLIED_GELENKE,
   gelenkVersatz,
   pose,
   quatAusEuler,
@@ -504,6 +505,33 @@ function teileFuer(art: ZombieArt, b: Bau): Teil[] {
   return teile;
 }
 
+// ── Abtrennbare Glieder (HL-34) ──────────────────────────────────────────────
+/**
+ * Die Dreiecke eines Glieds aus dem fertigen Körper, um seinen Ansatz
+ * verschoben (Ruhelage). Daraus wird das Teil, das nach dem Abschuss zu
+ * Boden fällt; dieselben Ecken wie am Körper, also dasselbe Aussehen.
+ */
+function gliedNetz(netz: Netz, gelenke: readonly Gelenk[], ansatz: V3): Netz {
+  const nummern = new Set(gelenke.map((g) => GELENKE.indexOf(g)));
+  const teil = new Netz();
+  for (let i = 0; i < netz.gel.length; i++) {
+    if (!nummern.has(netz.gel[i] as number)) continue;
+    teil.pos.push(
+      (netz.pos[i * 3] as number) - ansatz[0],
+      (netz.pos[i * 3 + 1] as number) - ansatz[1],
+      (netz.pos[i * 3 + 2] as number) - ansatz[2],
+    );
+    teil.nor.push(
+      netz.nor[i * 3] as number,
+      netz.nor[i * 3 + 1] as number,
+      netz.nor[i * 3 + 2] as number,
+    );
+    teil.uv.push(netz.uv[i * 2] as number, netz.uv[i * 2 + 1] as number);
+    teil.gel.push(netz.gel[i] as number);
+  }
+  return teil;
+}
+
 // ── Zusammenbau ──────────────────────────────────────────────────────────────
 const SEED: Record<ZombieArt, number> = {
   schlurfer: 7,
@@ -557,6 +585,40 @@ export function baueZombie(art: ZombieArt, png: Uint8Array): Uint8Array {
       },
     },
   ];
+  // HL-34: je Glied ein festes Teil (ohne Skelett), Ursprung am Ansatz.
+  const teile = Object.entries(GLIED_GELENKE).map(([glied, gelenke]) => {
+    const t = gliedNetz(netz, gelenke, welt[gelenke[0]]);
+    const n = t.pos.length / 3;
+    return {
+      glied,
+      mesh: {
+        name: `${art}_teil_${glied}`,
+        primitives: [
+          {
+            attributes: {
+              POSITION: bau.accessor(new Float32Array(t.pos), "VEC3", {
+                target: 34962,
+                minMax: true,
+              }),
+              NORMAL: bau.accessor(new Float32Array(t.nor), "VEC3", {
+                target: 34962,
+              }),
+              TEXCOORD_0: bau.accessor(new Float32Array(t.uv), "VEC2", {
+                target: 34962,
+              }),
+            },
+            indices: bau.accessor(
+              new Uint16Array(n).map((_, i) => i),
+              "SCALAR",
+              { target: 34963 },
+            ),
+            material: 0,
+          },
+        ],
+      },
+    };
+  });
+
   j.meshes = [
     {
       name: art,
@@ -574,12 +636,14 @@ export function baueZombie(art: ZombieArt, png: Uint8Array): Uint8Array {
         },
       ],
     },
+    ...teile.map((t) => t.mesh),
   ];
 
-  // Knoten: 0 = Wurzel, 1 = Körper (Netz), 2.. = Gelenke
+  // Knoten: 0 = Wurzel, 1 = Körper (Netz), 2.. = Gelenke, dann die Teile.
   const knoten = (g: Gelenk): number => 2 + GELENKE.indexOf(g);
+  const teilKnoten = teile.map((_, i) => 2 + GELENKE.length + i);
   j.nodes = [
-    { name: art, children: [knoten("huefte"), 1] },
+    { name: art, children: [knoten("huefte"), 1, ...teilKnoten] },
     { name: `${art}_koerper`, mesh: 0, skin: 0 },
     ...GELENKE.map((g) => {
       const kinder = GELENKE.filter((k) => ELTERN[k] === g).map(knoten);
@@ -589,6 +653,7 @@ export function baueZombie(art: ZombieArt, png: Uint8Array): Uint8Array {
         ...(kinder.length ? { children: kinder } : {}),
       };
     }),
+    ...teile.map((t, i) => ({ name: `${art}_teil_${t.glied}`, mesh: 1 + i })),
   ];
   const ibm = new Float32Array(GELENKE.length * 16);
   GELENKE.forEach((g, i) => {

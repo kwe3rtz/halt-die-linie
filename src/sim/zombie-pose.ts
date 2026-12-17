@@ -2,6 +2,7 @@
 // Modell-Skript (`tools/zombie-modelle.ts`), die Sim (Trefferkörper) und den
 // Renderer (Gelenke je Bild). Rein und deterministisch, ohne Babylon.
 // Koordinaten wie im Modell: blickt entlang +z, links ist +x, y oben.
+import type { Gliedmasse } from "../data/kriecher";
 import { KLETTERN_S } from "../data/wirtschaft";
 import type { Glied } from "../data/trefferkoerper-typen";
 
@@ -135,6 +136,19 @@ export const ELTERN: Record<Gelenk, Gelenk | null> = {
   unterschenkelL: "oberschenkelL",
   oberschenkelR: "huefte",
   unterschenkelR: "oberschenkelR",
+};
+
+/**
+ * Abschießbare Glieder (HL-34) und ihre Gelenke; das erste ist der Ansatz am
+ * Körper (Schulter bzw. Hüfte).
+ */
+export const GLIED_GELENKE: Readonly<
+  Record<Gliedmasse, readonly [Gelenk, Gelenk]>
+> = {
+  armL: ["oberarmL", "unterarmL"],
+  armR: ["oberarmR", "unterarmR"],
+  beinL: ["oberschenkelL", "unterschenkelL"],
+  beinR: ["oberschenkelR", "unterschenkelR"],
 };
 
 /** Maße in Metern; das Modell schaut entlang +z, links ist +x. */

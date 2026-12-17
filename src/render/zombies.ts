@@ -9,6 +9,8 @@ import {
   Quaternion,
   StandardMaterial,
   TransformNode,
+  Vector3,
+  type AbstractMesh,
   type AnimationGroup,
   type AssetContainer,
   type BaseTexture,
@@ -21,7 +23,8 @@ import {
   ZOMBIE_SCHLEIFE,
   type ZombieAnimation,
 } from "./zombie-animation";
-import { GELENKE, type GelenkStand } from "../sim/zombie-pose";
+import { GELENKE, GLIED_GELENKE, type GelenkStand } from "../sim/zombie-pose";
+import type { Gliedmasse } from "../data/kriecher";
 
 export {
   animationFuer,
@@ -38,6 +41,15 @@ export const ZOMBIE_ARTEN = ["schlurfer", "laeufer", "brocken"] as const;
 const LEUCHTEN = new Color3(0.36, 0.36, 0.36);
 /** Überblendung zwischen zwei Animationen (Anteil je Bild). */
 const UEBERBLENDUNG = 0.12;
+/** HL-34: So viel vom Ansatz eines abgeschossenen Glieds bleibt als Stumpf. */
+const STUMPF = 0.3;
+/** So lange (s) liegt ein abgeschossenes Glied, bevor es verschwindet. */
+const GLIED_LIEGT_S = 8;
+/** So weit (m) fällt es seitlich vom Körper weg. */
+const GLIED_WEG_M = 0.35;
+const FALL_G = 9.81;
+/** Fast null (Gelenke ganz zusammenschrumpfen, ohne entartete Matrix). */
+const WINZIG = 1e-4;
 
 export interface ZombieInstanz {
   /** Wurzel des Modells; der Renderer hängt sie an seinen Kipp-Knoten. */
@@ -55,6 +67,11 @@ export interface ZombieInstanz {
    * (lebende Tote) – dieselbe Haltung, aus der die Trefferkörper entstehen.
    */
   stelle(stand: GelenkStand): void;
+  /**
+   * HL-34: Das Glied ist ab. Am Körper bleibt ein Stumpf; eine Kopie fällt
+   * von seiner jetzigen Lage zu Boden (`nowMs`: Zeit des Renderers).
+   */
+  verliere(glied: Gliedmasse, nowMs: number): void;
   dispose(): void;
 }
 
@@ -62,7 +79,21 @@ export interface ZombieVorlagen {
   /** `null`, solange die Modelle laden. Unbekannte Arten nehmen den Schlurfer. */
   erzeuge(defId: string): ZombieInstanz | null;
   readonly bereit: boolean;
+  /** Lässt abgeschossene Glieder fallen, liegen und verschwinden (HL-34). */
+  aktualisiere(nowMs: number): void;
   dispose(): void;
+}
+
+/** Ein abgeschossenes Glied auf dem Weg zum Boden und danach liegend. */
+interface FallendesGlied {
+  traeger: TransformNode;
+  teil: AbstractMesh;
+  start: number;
+  dauerS: number;
+  von: Vector3;
+  nach: Vector3;
+  drehVon: Quaternion;
+  drehNach: Quaternion;
 }
 
 export function ladeZombies(
@@ -77,6 +108,11 @@ export function ladeZombies(
   let notfall = false;
   let entsorgt = false;
   let geladen = 0;
+  const fallende: FallendesGlied[] = [];
+  const weg = (f: FallendesGlied): void => {
+    f.teil.dispose();
+    f.traeger.dispose();
+  };
   fortschritt(0, ZOMBIE_ARTEN.length);
   const ladeEine = async (art: string): Promise<void> => {
     const c = await LoadAssetContainerAsync(
@@ -151,9 +187,16 @@ export function ladeZombies(
     material.emissiveColor = LEUCHTEN.clone();
     material.specularColor = new Color3(0, 0, 0);
     material.backFaceCulling = false;
+    // HL-34: Die festen Glied-Teile sind Vorlagen für abgeschossene Glieder.
+    const teile = new Map<string, AbstractMesh>();
     for (const m of wurzel.getChildMeshes(false)) {
       m.isPickable = false;
       m.material = material;
+      const t = /_teil_(armL|armR|beinL|beinR)/.exec(m.name);
+      if (t?.[1]) {
+        teile.set(t[1], m);
+        m.setEnabled(false);
+      }
     }
 
     const gruppen = new Map<string, AnimationGroup>();
@@ -205,6 +248,70 @@ export function ladeZombies(
           }
         }
       },
+      verliere(glied, nowMs) {
+        const [ansatzName, restName] = GLIED_GELENKE[glied];
+        const ansatz = gelenke.get(ansatzName);
+        const rest = gelenke.get(restName);
+        if (!ansatz || !rest) return;
+        // Weltlage des Ansatzes jetzt (Kette von oben her neu rechnen).
+        const kette: TransformNode[] = [];
+        for (let n: TransformNode | null = ansatz; n;) {
+          kette.unshift(n);
+          n = n.parent as TransformNode | null;
+        }
+        for (const n of kette) n.computeWorldMatrix(true);
+        const teilVorlage = teile.get(glied);
+        if (teilVorlage) {
+          const groesse = new Vector3();
+          const dreh = new Quaternion();
+          const ort = new Vector3();
+          ansatz.getWorldMatrix().decompose(groesse, dreh, ort);
+          const traeger = new TransformNode(`gliedFall_${glied}`, scene);
+          traeger.position.copyFrom(ort);
+          traeger.rotationQuaternion = dreh.clone();
+          const teil = teilVorlage.clone(`gliedFall_${glied}`, traeger);
+          if (teil) {
+            // Material der Vorlage: das des Toten verschwindet mit ihm.
+            teil.material = vorlage ?? material;
+            teil.setEnabled(true);
+            teil.position.setAll(0);
+            teil.rotationQuaternion = null;
+            teil.rotation.setAll(0);
+            teil.scaling.copyFrom(groesse);
+            // Zu Boden, etwas weg vom Körper, und flach hinlegen.
+            const fuss = kette[0]?.getAbsolutePosition() ?? ort;
+            const seit = new Vector3(ort.x - fuss.x, 0, ort.z - fuss.z);
+            if (seit.length() < 1e-3) seit.set(1, 0, 0);
+            seit.normalize().scaleInPlace(GLIED_WEG_M);
+            const nach = new Vector3(
+              ort.x + seit.x,
+              fuss.y + 0.06,
+              ort.z + seit.z,
+            );
+            const fallHoehe = Math.max(0.05, ort.y - nach.y);
+            fallende.push({
+              traeger,
+              teil,
+              start: nowMs,
+              dauerS: Math.min(
+                0.6,
+                Math.max(0.15, Math.sqrt((2 * fallHoehe) / FALL_G)),
+              ),
+              von: ort.clone(),
+              nach,
+              drehVon: dreh.clone(),
+              drehNach: Quaternion.RotationYawPitchRoll(
+                Math.atan2(seit.x, seit.z),
+                0,
+                Math.PI / 2,
+              ),
+            });
+          } else {
+            traeger.dispose();
+          }
+        }
+        setzeStumpf(gelenke, glied);
+      },
       dispose() {
         kopie.dispose();
         material.dispose();
@@ -212,18 +319,57 @@ export function ladeZombies(
     };
   };
 
+  const aktualisiere = (nowMs: number): void => {
+    for (let i = fallende.length - 1; i >= 0; i--) {
+      const f = fallende[i] as FallendesGlied;
+      const s = (nowMs - f.start) / 1000;
+      if (s > f.dauerS + GLIED_LIEGT_S) {
+        weg(f);
+        fallende.splice(i, 1);
+        continue;
+      }
+      const k = Math.min(1, Math.max(0, s / f.dauerS));
+      f.traeger.position.set(
+        f.von.x + (f.nach.x - f.von.x) * k,
+        f.von.y + (f.nach.y - f.von.y) * k * k,
+        f.von.z + (f.nach.z - f.von.z) * k,
+      );
+      Quaternion.SlerpToRef(
+        f.drehVon,
+        f.drehNach,
+        k,
+        f.traeger.rotationQuaternion as Quaternion,
+      );
+    }
+  };
   return {
     erzeuge,
+    aktualisiere,
     get bereit() {
       return bereit;
     },
     dispose() {
       entsorgt = true;
       bereit = false;
+      for (const f of fallende) weg(f);
+      fallende.length = 0;
       for (const c of vorlagen.values()) c.dispose();
       vorlagen.clear();
     },
   };
+}
+
+/**
+ * HL-34: Am Körper bleibt vom Glied ein Stumpf (ein Teil des Ansatzes); der
+ * Rest schrumpft zu einem Punkt und ist nicht mehr zu sehen.
+ */
+export function setzeStumpf(
+  gelenke: ReadonlyMap<string, TransformNode>,
+  glied: Gliedmasse,
+): void {
+  const [ansatz, rest] = GLIED_GELENKE[glied];
+  gelenke.get(ansatz)?.scaling.set(1, STUMPF, 1);
+  gelenke.get(rest)?.scaling.setAll(WINZIG);
 }
 
 /** Ersatz, wenn kein Modell lädt: die alte Kapsel, ohne Animationen. */
@@ -247,6 +393,7 @@ function ersatzKapsel(scene: Scene): ZombieInstanz {
     leuchten: new Color3(0, 0, 0),
     spiele() {},
     stelle() {},
+    verliere() {},
     dispose() {
       kapsel.dispose();
       wurzel.dispose();

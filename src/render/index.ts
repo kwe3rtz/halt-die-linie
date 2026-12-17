@@ -354,6 +354,8 @@ export function createRenderer(
     fall: { richtung: Vec3; tempo: number } | null;
     /** HL-13: Wie er fällt (Kopftreffer sackt, zum Schützen hin aufs Gesicht). */
     sterben: SterbeArt;
+    /** HL-34: Schon abgefallene Glieder (Stumpf gesetzt, Teil gefallen). */
+    verloren: Set<string>;
   }
   const enemyVisuals = new Map<number, EnemyVisual>();
   // Zufall nur im Client (Darstellung), die Sim bleibt deterministisch.
@@ -428,6 +430,7 @@ export function createRenderer(
       barFillMat,
       lastHitTick: -1,
       flashUntil: 0,
+      verloren: new Set(),
       zuckSeit: -Infinity,
       richtung: null,
       fall: null,
@@ -475,6 +478,14 @@ export function createRenderer(
         v.kipp.rotation.set(0, bild.dreh, bildRollen(bild));
         v.modell.stelle(bildStand(artVon(e.defId), bild));
         v.blick = bild.dreh;
+        // HL-34: Ein Glied ist ab – Stumpf am Körper, das Glied fällt.
+        for (const g of e.verloren) {
+          if (v.verloren.has(g)) continue;
+          v.verloren.add(g);
+          v.modell.verliere(g, now);
+        }
+      } else if (tot && e.kriecht) {
+        // HL-34: Ein toter Kriecher liegt schon – er bleibt, wie er war.
       } else {
         const zuck = zucken(now - v.zuckSeit);
         v.kipp.position.set(
@@ -1407,6 +1418,7 @@ export function createRenderer(
     kopfSplitter.aktualisieren(now);
 
     syncEnemies(state.enemies, now);
+    zombies.aktualisiere(now);
     trefferKoerper.aktualisieren(state.enemies);
     syncBruestung(state.bruestung);
     syncStellung(state.stellung, now);

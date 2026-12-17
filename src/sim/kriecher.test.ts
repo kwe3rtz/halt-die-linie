@@ -23,8 +23,12 @@ import {
 import { BRUESTUNG_SCHADEN_PRO_S } from "../data/wirtschaft";
 import { langgewehrM98 } from "../data/waffen";
 import type { Glied } from "../data/trefferkoerper-typen";
-import type { LevelData } from "../data/schema";
-import { createSim, type InputCommand, type Sim } from "./index";
+import {
+  createSim,
+  type InputCommand,
+  type LevelData,
+  type Sim,
+} from "./index";
 import { koerperVon } from "./trefferkoerper";
 
 const DT = 1 / 60;
