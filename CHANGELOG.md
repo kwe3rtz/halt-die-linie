@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-30** · #123 · **Zentrale.** Projekt-Übersicht unter `/zentrale/`:
+  Version-1-Fortschritt, Radar (wartet auf Maximilian, Leerlauf,
+  Abhängigkeiten, Stau), Brett mit vier Spalten und Filtern, KI-Export
+  (`#ki-radar-summary`). Mit eigenem Token: Ideen entscheiden und
+  Schnell-Tickets. Beschreibung in `docs/ZENTRALE.md`.
 - **Arbeitsweise** · **Ein Einstieg für jede KI.** `AGENTS.md` beschreibt
   Rollen (Maximilian, Mitbauer, Claude, Codex, ChatGPT-Chat, Gemini), den
   Ablauf Issue → PR → Prüfung → Bündel → Abnahme und die Git-Regeln; Hinweise
