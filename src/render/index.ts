@@ -27,8 +27,8 @@ import { PITCH_LIMIT, zoneAt } from "../sim";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { schlurfer, laeufer, brocken } from "../data/gegner";
-import { NACHT, leuchtBahn, nebelEndeFuer, type Rgb } from "./nachtlicht";
-import { LICHTSTIMMUNGEN } from "../data/sektor";
+import { NACHT, leuchtBahn, type Rgb } from "./nachtlicht";
+import { atmosphaere } from "./atmosphaere";
 import { erzeugeSpielerKamera, richteKamera } from "./kamera";
 import { sichtfeldRad } from "./sichtfeld";
 import { createVerlauf } from "./verlauf";
@@ -892,13 +892,12 @@ export function createRenderer(
       mesh.renderingGroupId = GROUP_WORLD;
       requisitMeshes.push(mesh);
     });
-    const licht =
-      LICHTSTIMMUNGEN.find((l) => l.id === wurf.licht) ?? LICHTSTIMMUNGEN[0];
-    if (licht) {
-      sky.intensity = NACHT.himmelIntensitaet * licht.himmel;
-      sun.intensity = NACHT.mondIntensitaet * licht.mond;
-      scene.fogEnd = nebelEndeFuer(licht);
-    }
+    const licht = atmosphaere(wurf.licht);
+    sky.intensity = licht.himmel;
+    sun.intensity = licht.mond;
+    scene.fogEnd = licht.ende;
+    scene.fogColor = new Color3(...licht.farbe);
+    scene.clearColor = new Color4(...licht.farbe, 1);
   };
 
   // Fundstellen (HL-15): Leiche, Kiste, Tornister als Greybox-Meshes ohne

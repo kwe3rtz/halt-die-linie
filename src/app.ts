@@ -340,6 +340,14 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       });
       zeigeHud(state, frame.ereignisse);
       audio.ereignisse(frame.ereignisse);
+      audio.umgebung(
+        document.pointerLockElement === el &&
+          ablauf.ort() === "einsatz" &&
+          (state.einsatz.phase === "etappe" ||
+            state.einsatz.phase === "uebergang")
+          ? state
+          : null,
+      );
     },
   });
 
@@ -356,8 +364,12 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     istGesperrt: () => document.pointerLockElement === el,
     sperren: () => el.requestPointerLock(),
     aufSperrwechsel: (cb) => {
-      document.addEventListener("pointerlockchange", cb);
-      return () => document.removeEventListener("pointerlockchange", cb);
+      const wechsel = () => {
+        if (document.pointerLockElement !== el) audio.umgebung(null);
+        cb();
+      };
+      document.addEventListener("pointerlockchange", wechsel);
+      return () => document.removeEventListener("pointerlockchange", wechsel);
     },
     // Auch der abgelehnte Mausfang per Canvas-Klick meldet sich hier.
     aufSperrfehler: (cb) => {
