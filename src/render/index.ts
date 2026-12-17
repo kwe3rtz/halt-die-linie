@@ -540,11 +540,7 @@ export function createRenderer(
       const soll = ZOMBIE_SOLL_TEMPO[anim];
       v.modell.spiele(
         anim,
-        tot
-          ? (v.fall?.tempo ?? 1)
-          : soll
-            ? tempoFaktor(v.tempo, soll)
-            : 1,
+        tot ? (v.fall?.tempo ?? 1) : soll ? tempoFaktor(v.tempo, soll) : 1,
       );
 
       v.barBg.setEnabled(!tot);
