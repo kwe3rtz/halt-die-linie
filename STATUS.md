@@ -11,6 +11,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** –
+- **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), PR #123 HL-30 Zentrale (`/zentrale/`, löst #103 ab). Beide fürs nächste Bündel.
 - **Bündel 1 geschnürt:** PR #118 (`zum-testen`) mit HL-28 (#70), HL-23 (#89), HL-07 (#80), HL-29 (#91), HL-32 (#104), HL-35 (#111), Bilder (#115). Mergen nach „passt“ von Maximilian (#116).
 - **Wartet auf Test durch Maximilian:** Bündel 1 (spätestens Fr., 18.12.)
 - **Wartet auf Test durch S4MW:** –
@@ -69,6 +70,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-17 | Chat Maximilian: Tester-Rückmeldung – ohne WebGL blieb die Seite leer, am Handy fängt „Weiter“ keine Maus → PR #122 (sichtbare Meldung, Hinweis „nur am PC“). HL-30 neu beauftragt (Zentrale) → PR #123, Codex-PR #103 geschlossen, `codex` an #66 entfernt |
 | 2026-12-16 | Bau-Lauf S4MW (`/bauen 116`): Bündel 1 geschnürt → PR #118 (`zum-testen`), 7 PRs per Merge-Commit; Konflikte in Munitionsanzeige, Waffen-Tests, Design (§16.3 neu gerechnet) und CREDITS gelöst; wartet auf „passt“ von Maximilian |
 | 2026-12-16 | Chat S4MW: Freigabe („Passt“) → #112 (HL-31) gemergt, Issue #82 geschlossen; Zweig `hl-31-wertsachen` muss von Hand gelöscht werden |
 | 2026-12-16 | Bau-Lauf S4MW (Chat, `/bauen`): HL-31 gebaut – Wertsachen ab Etappe 2 je Etappe +1 Prozentpunkt wert, höchstens +10 (Etappe 8: Ø 28 statt 14 Sold); Rechenmodell zieht mit, nur die Sold-Spalte §16.3 steigt; PR #112 zum Testen; Zweig `hl-31-wertsachen`. HL-13 wartet auf Bündel 1 |
