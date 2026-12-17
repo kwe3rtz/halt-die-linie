@@ -34,7 +34,8 @@ import {
 } from "./durchschlag";
 import { koerperVon } from "./trefferkoerper";
 import { neuesBild, schreibeBild, type KoerperBild } from "./koerperbild";
-import { GLIED_ZONE } from "../data/trefferkoerper-typen";
+import { GLIED_ZONE, type Glied } from "../data/trefferkoerper-typen";
+import { KRIECH_HOEHE_M, type Gliedmasse } from "../data/kriecher";
 import {
   LAERM_NAHKAMPF_M,
   schrittLaerm,
@@ -87,6 +88,8 @@ import {
 } from "./player";
 import {
   damageEnemy,
+  trifftGlied,
+  verloreneGlieder,
   ENEMY_HEIGHT,
   ENEMY_RADIUS,
   spawnEnemy,
@@ -439,6 +442,10 @@ export interface EnemyView {
    * `null` für Tote.
    */
   bild: Readonly<KoerperBild> | null;
+  /** Kriecht, weil ein Bein ab ist (HL-34); bleibt auch im Tod gesetzt. */
+  kriecht: boolean;
+  /** Abgeschossene Glieder (HL-34). */
+  verloren: readonly Gliedmasse[];
 }
 
 /**
@@ -726,6 +733,8 @@ export function createSim(
     pos: e.pos,
     blick: e.blick,
     kletterRest: e.kletterRest,
+    kletterDauer: e.kletterDauer,
+    kriecht: e.kriecht,
     betaeubtRest: e.betaeubtRest,
     letzterTreffer: e.letzterTreffer,
   });
@@ -1239,12 +1248,13 @@ export function createSim(
           id: e.id,
           pos: e.pos,
           radius: ENEMY_RADIUS,
-          height: ENEMY_HEIGHT,
+          height: e.kriecht ? KRIECH_HOEHE_M : ENEMY_HEIGHT,
           koerper: () =>
             koerperVon(e.def.id, {
               zustand: e.zustand,
               pos: e.pos,
               bild: bildVon(e),
+              verloren: verloreneGlieder(e),
             }),
         }));
       const shot = fire(
@@ -1290,6 +1300,7 @@ export function createSim(
           punkt: Vec3;
           zone: Zone;
           panzer?: ZonenSchutz | undefined;
+          glied?: Glied | undefined;
         }[] = [];
         for (const t of shot.gegnerTreffer ?? []) {
           const g =
@@ -1311,13 +1322,19 @@ export function createSim(
             punkt: t.punkt,
             zone,
             panzer: g.panzerung?.schutz[zone],
+            glied: t.glied,
           });
         }
-        for (const k of durchschlagsKette(weaponDef, kandidaten)) {
+        // Die Kette liefert ihre Treffer in derselben Reihenfolge.
+        const kette = durchschlagsKette(weaponDef, kandidaten);
+        kette.forEach((k, i) => {
           const getroffen = enemies.find((e) => e.id === k.enemyId);
-          if (!getroffen) continue;
+          if (!getroffen) return;
           const kopf = k.zone === "kopf";
           const toedlich = damageEnemy(getroffen, k.schaden, tickCount);
+          // HL-34: Arme und Beine lassen sich abschießen.
+          const glied = kandidaten[i]?.glied;
+          if (!toedlich && glied) trifftGlied(getroffen, glied, k.schaden);
           neu({
             art: "treffer",
             gegnerId: getroffen.id,
@@ -1336,7 +1353,7 @@ export function createSim(
               pos: { ...getroffen.pos },
             });
           }
-        }
+        });
       }
     }
     // Flanke nie über den Tod hinweg aufstauen.
@@ -1745,6 +1762,8 @@ export function createSim(
             nachzuegler: e.nachzuegler,
             blick: Object.freeze({ ...e.blick }),
             bild: e.zustand === "tot" ? null : Object.freeze({ ...bildVon(e) }),
+            kriecht: e.kriecht,
+            verloren: Object.freeze(verloreneGlieder(e)),
           }),
         ),
       ),

@@ -34,6 +34,8 @@ const view = (over: Partial<EnemyView>): EnemyView => ({
   panzerung: null,
   blick: { x: 0, z: -1 },
   bild: null,
+  kriecht: false,
+  verloren: [],
   ...over,
 });
 
@@ -67,7 +69,7 @@ describe("animationFuer (HL-07)", () => {
     expect(animationFuer(view({ defId: "gibtsnicht" }))).toBe("gehen");
   });
 
-  it("es gibt acht Animationen, drei davon zum Sterben (HL-13)", () => {
+  it("es gibt zehn Animationen, drei davon zum Sterben (HL-13), zwei zum Kriechen (HL-34)", () => {
     expect([...ZOMBIE_ANIMATIONEN].sort()).toEqual(
       [
         "gehen",
@@ -78,6 +80,8 @@ describe("animationFuer (HL-07)", () => {
         "sterbenKopf",
         "sterbenVorn",
         "zucken",
+        "kriechen",
+        "kriechSchlag",
       ].sort(),
     );
   });

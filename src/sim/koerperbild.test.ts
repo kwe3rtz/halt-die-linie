@@ -22,6 +22,8 @@ function quelle(teil: Partial<BildQuelle> = {}): BildQuelle {
     pos: { x: 0, y: 0, z: 10 },
     blick: { x: 0, z: -1 },
     kletterRest: 0,
+    kletterDauer: KLETTERN_S,
+    kriecht: false,
     betaeubtRest: 0,
     letzterTreffer: -1,
     ...teil,

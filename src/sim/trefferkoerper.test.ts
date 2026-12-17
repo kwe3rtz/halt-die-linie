@@ -222,7 +222,7 @@ describe("Hülle des Trefferkörpers (HL-33)", () => {
   it("umschließt jeden Körperteil in jeder Bewegung, mit Platz für Zucken und Taumeln", () => {
     let weitester = 0;
     for (const art of ZOMBIE_ARTEN) {
-      for (const anim of LEBEND) {
+      for (const anim of [...LEBEND, "kriechen", "kriechSchlag"] as const) {
         for (let n = 0; n < 40; n += 1) {
           for (const k of koerper(art, anim, n / 40)) {
             for (const p of [k.a, k.b]) {
@@ -258,6 +258,8 @@ describe("Schuss gegen den Trefferkörper (HL-33)", () => {
     pos: { x: 0, y: 0, z: 10 },
     blick: { x: 0, z: -1 },
     kletterRest: 0,
+    kletterDauer: 1.5,
+    kriecht: false,
     betaeubtRest: 0,
     letzterTreffer: -1,
   };

@@ -26,6 +26,16 @@ import { nimmtWahr, type WahrnehmungsKontext } from "./wahrnehmung";
 import { jagdTempo, NORMALES_WESEN, type Wesen } from "./wesen";
 import type { Panzerung } from "./panzerung";
 import {
+  ARM_VERLUST_SCHADEN,
+  GLIED_HP_ANTEIL,
+  GLIEDMASSEN,
+  KRIECH_DURCH_S,
+  KRIECH_STURZ_S,
+  KRIECH_TEMPO,
+  type Gliedmasse,
+} from "../data/kriecher";
+import type { Glied } from "../data/trefferkoerper-typen";
+import {
   ANGRIFF_UEBER_BRUESTUNG_M,
   BRUESTUNG_SCHADEN_PRO_S,
   KLETTERN_S,
@@ -63,6 +73,20 @@ export interface EnemyEntity {
   kletterRest: number;
   /** Startpunkt der Kletterbahn (Fußpunkt beim Beginn des Kletterns). */
   kletterVon: Vec3;
+  /**
+   * Dauer der Bahn über die Brüstung (s): `KLETTERN_S`, für einen Kriecher
+   * `KRIECH_DURCH_S` – er klettert nicht, er kriecht durch die Lücke (HL-34).
+   */
+  kletterDauer: number;
+  /**
+   * Trefferpunkte je Gliedmaße (HL-34); bei 0 ist das Glied ab. Arme und
+   * Beine zählen getrennt von den Lebenspunkten.
+   */
+  gliedHp: Record<Gliedmasse, number>;
+  /** Ein Bein ist ab: er kriecht (Tempo ×`KRIECH_TEMPO`, niedriges Ziel). */
+  kriecht: boolean;
+  /** Sekunden, die er nach dem Verlust eines Beins noch zusammenbricht. */
+  sturzRest: number;
   /** Aktuelle Ziel-Knoten-Id im Nav-Graphen ("" = noch keins). */
   ziel: string;
   /** Wegpunkt-Kette (Knoten-Ids) zum Ziel. */
@@ -262,6 +286,15 @@ export function spawnEnemy(
     nachzuegler: false,
     kletterRest: 0,
     kletterVon: { x: pos.x, y: pos.y, z: pos.z },
+    kletterDauer: KLETTERN_S,
+    gliedHp: {
+      armL: Math.round(hp * GLIED_HP_ANTEIL.arm),
+      armR: Math.round(hp * GLIED_HP_ANTEIL.arm),
+      beinL: Math.round(hp * GLIED_HP_ANTEIL.bein),
+      beinR: Math.round(hp * GLIED_HP_ANTEIL.bein),
+    },
+    kriecht: false,
+    sturzRest: 0,
     ziel: "",
     pfad: [],
     pfadIndex: 0,
@@ -326,6 +359,49 @@ export function damageEnemy(
     return true;
   }
   return false;
+}
+
+const istGliedmasse = (g: Glied): g is Gliedmasse =>
+  (GLIEDMASSEN as readonly string[]).includes(g);
+
+/**
+ * Treffer auf ein Glied (HL-34): zieht `menge` von seinen Trefferpunkten ab.
+ * Liefert `true`, wenn das Glied dabei abfällt. Fällt ein Bein, bricht der
+ * Tote zusammen und kriecht von da an. Kopf und Rumpf sind keine Glieder.
+ * Mutiert `e`.
+ */
+export function trifftGlied(
+  e: EnemyEntity,
+  glied: Glied,
+  menge: number,
+): boolean {
+  if (!istGliedmasse(glied) || e.zustand === "tot" || menge <= 0) return false;
+  if (e.gliedHp[glied] <= 0) return false;
+  e.gliedHp[glied] = Math.max(0, e.gliedHp[glied] - menge);
+  if (e.gliedHp[glied] > 0) return false;
+  if ((glied === "beinL" || glied === "beinR") && !e.kriecht) {
+    e.kriecht = true;
+    e.sturzRest = KRIECH_STURZ_S;
+    e.vel.x = 0;
+    e.vel.z = 0;
+  }
+  return true;
+}
+
+/** Abgeschossene Glieder (HL-34), in fester Reihenfolge. */
+export function verloreneGlieder(e: EnemyEntity): Gliedmasse[] {
+  return GLIEDMASSEN.filter((g) => e.gliedHp[g] <= 0);
+}
+
+/** Faktor auf Schläge: je verlorenem Arm ×`ARM_VERLUST_SCHADEN` (HL-34). */
+function armFaktor(e: EnemyEntity): number {
+  const arme = (e.gliedHp.armL <= 0 ? 1 : 0) + (e.gliedHp.armR <= 0 ? 1 : 0);
+  return ARM_VERLUST_SCHADEN ** arme;
+}
+
+/** Schaden eines Schlags auf den Spieler (HL-34: weniger ohne Arm). */
+export function schlagSchaden(e: EnemyEntity): number {
+  return e.def.schaden * armFaktor(e);
 }
 
 /**
@@ -547,7 +623,7 @@ function klettere(
     const bahn = [e.kletterVon, a, k, l];
     const laengen = [0, 1, 2].map((i) => abstand3(bahn[i]!, bahn[i + 1]!));
     const gesamt = laengen[0]! + laengen[1]! + laengen[2]!;
-    let rest = (1 - e.kletterRest / KLETTERN_S) * gesamt;
+    let rest = (1 - e.kletterRest / e.kletterDauer) * gesamt;
     for (let i = 0; i < 3; i += 1) {
       const len = laengen[i]!;
       if (rest <= len || i === 2) {
@@ -646,7 +722,7 @@ export function updateEnemies(
     // Gestoßen/betäubt (HL-04): kein eigener Antrieb, kein Angriff, keine
     // Separation — nur der Rückstoß (Wände halten über `moveCapsule`) und die
     // Schwerkraft. Angriffs-Cooldown und Watchdog ruhen.
-    if (e.stossRest > 0 || e.betaeubtRest > 0) {
+    if (e.stossRest > 0 || e.betaeubtRest > 0 || e.sturzRest > 0) {
       const anteil = e.stossRest > 0 ? Math.min(dt, e.stossRest) / dt : 0;
       e.vel.x = e.stossVel.x * anteil;
       e.vel.z = e.stossVel.z * anteil;
@@ -670,6 +746,7 @@ export function updateEnemies(
         e.ziel = "";
       }
       e.betaeubtRest = e.betaeubtRest - dt < 1e-9 ? 0 : e.betaeubtRest - dt;
+      e.sturzRest = e.sturzRest - dt < 1e-9 ? 0 : e.sturzRest - dt;
       survivors.push(e);
       continue;
     }
@@ -826,32 +903,37 @@ export function updateEnemies(
         // Offen und frei: hinüberklettern (ab dem nächsten Tick).
         kletterBelegt[e.nische] = true;
         e.zustand = "klettern";
-        e.kletterRest = KLETTERN_S;
+        // HL-34: Ein Kriecher klettert nicht, er kriecht durch die Lücke.
+        e.kletterDauer = e.kriecht ? KRIECH_DURCH_S : KLETTERN_S;
+        e.kletterRest = e.kletterDauer;
         e.kletterVon = { x: e.pos.x, y: e.pos.y, z: e.pos.z };
         e.stillstand = 0;
         survivors.push(e);
         continue;
       }
       if (
+        // HL-34: Vom Boden aus reicht ein Kriecher nicht über die Brüstung.
+        !e.kriecht &&
         bruestung.spielerAmSegment[e.nische] === true &&
         dist <= ANGRIFF_UEBER_BRUESTUNG_M
       ) {
         // Der Spieler steht dahinter und in Reichweite: über die Brüstung auf
         // ihn, die Sandsäcke bleiben heil.
         if (e.angriffCooldown <= 0 && spielerLebt) {
-          onHitPlayer(e.def.schaden);
+          onHitPlayer(schlagSchaden(e));
           e.angriffCooldown = e.def.schlagIntervall;
         }
       } else {
-        // Schaden aufs Segment: n Tote → n × BRUESTUNG_SCHADEN_PRO_S.
-        schadeSegment(segment, BRUESTUNG_SCHADEN_PRO_S * dt);
+        // Schaden aufs Segment: n Tote → n × BRUESTUNG_SCHADEN_PRO_S (HL-34:
+        // weniger ohne Arm).
+        schadeSegment(segment, BRUESTUNG_SCHADEN_PRO_S * armFaktor(e) * dt);
       }
     } else if (dist <= NAHKAMPF_REICHWEITE && direkt && jagt) {
       e.zustand = "angriff";
       e.vel.x = 0;
       e.vel.z = 0;
       if (e.angriffCooldown <= 0 && spielerLebt) {
-        onHitPlayer(e.def.schaden);
+        onHitPlayer(schlagSchaden(e));
         e.angriffCooldown = e.def.schlagIntervall;
       }
     } else {
@@ -893,6 +975,7 @@ export function updateEnemies(
         e.def.tempo *
         e.tempoFaktor *
         e.drahtFaktor *
+        (e.kriecht ? KRIECH_TEMPO : 1) *
         (sinne && jagt ? jagdTempo(e.wesen) : 1);
       if (zd > 1e-6) {
         e.vel.x = (zdx / zd) * speed;
@@ -979,7 +1062,12 @@ export function updateEnemies(
     // aber nie nach draußen, sondern entfernt ihn nach der Neuplanung.
     if (nav && laeuft && !wartet) {
       const soll =
-        BASIS_TEMPO * e.def.tempo * e.tempoFaktor * e.drahtFaktor * dt;
+        BASIS_TEMPO *
+        e.def.tempo *
+        e.tempoFaktor *
+        e.drahtFaktor *
+        (e.kriecht ? KRIECH_TEMPO : 1) *
+        dt;
       const ist = Math.hypot(moved.pos.x - e.pos.x, moved.pos.z - e.pos.z);
       e.stillstand = ist < FEST_MIN_FORTSCHRITT * soll ? e.stillstand + dt : 0;
     } else {
