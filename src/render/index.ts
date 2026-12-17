@@ -15,6 +15,7 @@ import {
   StandardMaterial,
   TransformNode,
   Vector3,
+  SceneInstrumentation,
 } from "@babylonjs/core";
 import type {
   EnemyView,
@@ -47,9 +48,16 @@ import {
   zucken,
 } from "./effekte";
 import { erzeugeKopfSplitter, erzeugeSchussEffekt } from "./effekte-szene";
-import { animationFuer, ladeZombies, type ZombieInstanz } from "./zombies";
+import {
+  animationFuer,
+  ladeZombies,
+  type SterbeArt,
+  type ZombieInstanz,
+} from "./zombies";
 import {
   blickWinkel,
+  sterbeArt,
+  sterbeBlick,
   tempoFaktor,
   ZOMBIE_SOLL_TEMPO,
 } from "./zombie-animation";
@@ -101,6 +109,8 @@ export interface Renderer {
   springen(state: Readonly<SimState>): void;
   /** Vertikales Sichtfeld in Grad (#38). */
   setSichtfeld(grad: number): void;
+  /** Draw Calls im letzten Bild (HL-13, Debug-Overlay). */
+  drawCalls(): number;
   dispose(): void;
 }
 
@@ -147,6 +157,8 @@ export function createRenderer(
 ): Renderer {
   const engine = new Engine(canvas, true, { stencil: true });
   const scene = new Scene(engine);
+  // Leistungsanzeige (HL-13): Draw Calls fürs Debug-Overlay.
+  const messung = new SceneInstrumentation(scene);
   // #34: Die Scene hängt sich sonst selbst an den Canvas und unterdrückt per
   // preventDefault auf pointerdown die Maus-Ereignisse – Linksklicks gingen
   // verloren. Eingaben liest allein `src/input`.
@@ -350,6 +362,8 @@ export function createRenderer(
      * weg vom Schützen, manchmal seitlich oder nach vorn. Beim Kill gesetzt.
      */
     fall: { richtung: Vec3; tempo: number } | null;
+    /** HL-13: Wie er fällt (Kopftreffer sackt, zum Schützen hin aufs Gesicht). */
+    sterben: SterbeArt;
   }
   const enemyVisuals = new Map<number, EnemyVisual>();
   // Zufall nur im Client (Darstellung), die Sim bleibt deterministisch.
@@ -431,6 +445,7 @@ export function createRenderer(
       taumelStaerke: 0,
       richtung: null,
       fall: null,
+      sterben: "sterben",
       totSeit: null,
     };
   };
@@ -500,13 +515,10 @@ export function createRenderer(
         v.blick += diff * Math.min(1, (DREH_ANTEIL_100MS * frameDtMs) / 100);
       }
       v.letztePos = { x: e.pos.x, y: e.pos.y, z: e.pos.z };
-      // Die Sterbe-Animation fällt rücklings (−z des Modells): so drehen,
-      // dass der Rücken in die gewürfelte Fallrichtung zeigt.
+      // Sterbe-Animation (HL-13): rücklings zeigt der Rücken in die
+      // gewürfelte Fallrichtung, nach vorn und beim Zusammensacken das Gesicht.
       const kippNach = v.fall?.richtung ?? richtung;
-      const blick =
-        tot && v.fall
-          ? blickWinkel({ x: -kippNach.x, z: -kippNach.z })
-          : v.blick;
+      const blick = tot && v.fall ? sterbeBlick(v.sterben, kippNach) : v.blick;
       // HL-04: Betäubte Gegner taumeln (seitliches Schwanken um die
       // Blickachse), solange die Sim `betaeubt` meldet. Phase je Gegner ab
       // Betäubungsbeginn, Stärke weich überblendet (kein Sprung).
@@ -524,11 +536,11 @@ export function createRenderer(
         blick,
         v.taumelStaerke * taumelWinkel(now - v.taumelSeit),
       );
-      const anim = animationFuer(e);
+      const anim = animationFuer(e, v.sterben);
       const soll = ZOMBIE_SOLL_TEMPO[anim];
       v.modell.spiele(
         anim,
-        anim === "sterben"
+        tot
           ? (v.fall?.tempo ?? 1)
           : soll
             ? tempoFaktor(v.tempo, soll)
@@ -1380,7 +1392,12 @@ export function createRenderer(
       if (v && v.totSeit === null) {
         v.richtung = richtung;
         if (e.art === "kill") {
-          v.fall = wuerfleFall(richtung);
+          const fall = wuerfleFall(richtung);
+          v.fall = fall;
+          // Kippt er zum Schützen hin, fällt er aufs Gesicht.
+          const zumSchuetzen =
+            fall.richtung.x * richtung.x + fall.richtung.z * richtung.z < 0;
+          v.sterben = sterbeArt(e.kopf, zumSchuetzen);
         }
       }
       if (e.art === "treffer") {
@@ -1470,6 +1487,7 @@ export function createRenderer(
   };
 
   return {
+    drawCalls: () => messung.drawCallsCounter.lastSecAverage,
     setSichtfeld: (grad) => {
       camera.fov = sichtfeldRad(grad);
     },
@@ -1482,6 +1500,7 @@ export function createRenderer(
       window.removeEventListener("resize", resize);
       engine.stopRenderLoop();
       ladeanzeige.remove();
+      messung.dispose();
       schussEffekt.dispose();
       kopfSplitter.dispose();
       viewmodel.material?.dispose();

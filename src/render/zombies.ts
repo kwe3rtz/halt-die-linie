@@ -2,12 +2,12 @@
 // mit eigenem Skelett und eigenen Animationen. Keine Spiellogik — welche
 // Animation läuft, entscheidet `animationFuer` aus dem Sim-Zustand.
 import {
+  AnimationGroup,
   Color3,
   LoadAssetContainerAsync,
   MeshBuilder,
   StandardMaterial,
   TransformNode,
-  type AnimationGroup,
   type AssetContainer,
   type BaseTexture,
   type PBRMaterial,
@@ -15,12 +15,17 @@ import {
 } from "@babylonjs/core";
 import { registerBuiltInLoaders } from "@babylonjs/loaders/dynamic";
 import {
+  zuckLage,
   ZOMBIE_ANIMATIONEN,
   ZOMBIE_SCHLEIFE,
   type ZombieAnimation,
 } from "./zombie-animation";
 
-export { animationFuer, type ZombieAnimation } from "./zombie-animation";
+export {
+  animationFuer,
+  type SterbeArt,
+  type ZombieAnimation,
+} from "./zombie-animation";
 
 export const ZOMBIE_ARTEN = ["schlurfer", "laeufer", "brocken"] as const;
 
@@ -40,7 +45,10 @@ export interface ZombieInstanz {
   leuchten: Color3;
   /** Wechselt die Grund-Animation (gleiche: nur Tempo anpassen). */
   spiele(anim: ZombieAnimation, tempo: number): void;
-  /** Kurzer Ruck bei Treffer, danach weiter mit der Grund-Animation. */
+  /**
+   * Kurzer Ruck bei Treffer (HL-13): eine additive Schicht über der laufenden
+   * Bewegung, `ZUCKEN_S` lang; die Grund-Animation läuft darunter weiter.
+   */
   zucke(): void;
   dispose(): void;
 }
@@ -100,6 +108,10 @@ export function ladeZombies(
       pbr.dispose(false, false);
     }
     for (const g of c.animationGroups) g.stop();
+    // Zucken als Schicht (HL-13): einmal je Vorlage relativ zum ersten Bild
+    // umrechnen; die Kopien teilen sich diese Schlüsselbilder.
+    const zuck = c.animationGroups.find((g) => g.name === "zucken");
+    if (zuck) AnimationGroup.MakeAnimationAdditive(zuck, { referenceFrame: 0 });
     vorlagen.set(art, c);
     geladen++;
     fortschritt(geladen, ZOMBIE_ARTEN.length);
@@ -147,49 +159,41 @@ export function ladeZombies(
     const gruppen = new Map<string, AnimationGroup>();
     for (const g of kopie.animationGroups) {
       g.stop();
-      g.enableBlending = true;
+      g.enableBlending = g.name !== "zucken";
       g.blendingSpeed = UEBERBLENDUNG;
       gruppen.set(g.name, g);
     }
     for (const a of ZOMBIE_ANIMATIONEN) {
       if (!gruppen.has(a)) console.warn(`Animation „${a}“ fehlt im Modell`);
     }
+    const zuckGruppe = gruppen.get("zucken");
 
     let grund: ZombieAnimation | null = null;
-    let grundTempo = 1;
-    let zuckt = false;
-    const starte = (anim: ZombieAnimation, tempo: number): void => {
-      for (const g of gruppen.values()) if (g.isPlaying) g.stop();
-      gruppen.get(anim)?.start(ZOMBIE_SCHLEIFE[anim], tempo);
-    };
-
     return {
       wurzel,
       material,
       leuchten: LEUCHTEN,
       spiele(anim, tempo) {
         if (anim === grund) {
-          grundTempo = tempo;
           const g = gruppen.get(anim);
-          if (g && !zuckt) g.speedRatio = tempo;
+          if (g) g.speedRatio = tempo;
           return;
         }
         grund = anim;
-        grundTempo = tempo;
-        zuckt = false;
-        starte(anim, tempo);
+        for (const g of gruppen.values()) {
+          if (g !== zuckGruppe && g.isPlaying) g.stop();
+        }
+        // Wer stirbt, zuckt nicht weiter.
+        if (!zuckLage(anim, 0).zucken) zuckGruppe?.stop();
+        gruppen.get(anim)?.start(ZOMBIE_SCHLEIFE[anim], tempo);
       },
       zucke() {
-        if (grund === "sterben" || zuckt) return;
-        const z = gruppen.get("zucken");
-        if (!z) return;
-        zuckt = true;
-        starte("zucken", 1);
-        z.onAnimationGroupEndObservable.addOnce(() => {
-          if (!zuckt) return;
-          zuckt = false;
-          if (grund) starte(grund, grundTempo);
-        });
+        if (!zuckGruppe || grund === null || !zuckLage(grund, 0).zucken) {
+          return;
+        }
+        // Neuer Treffer: Schicht von vorn (läuft einmal, endet von selbst).
+        zuckGruppe.stop();
+        zuckGruppe.start(false, 1, zuckGruppe.from, zuckGruppe.to, true);
       },
       dispose() {
         kopie.dispose();

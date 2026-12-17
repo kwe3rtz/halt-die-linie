@@ -51,6 +51,7 @@ const sampleData: DebugData = {
     },
   },
   lebendeGegner: 7,
+  drawCalls: 212,
 };
 
 function pressF3(): void {
@@ -89,6 +90,7 @@ describe("debug overlay", () => {
     expect(text).toContain("pos     1.23 0.00 -3.46");
     expect(text).toContain("ground  ja");
     expect(text).toContain("gegner  7 lebend");
+    expect(text).toContain("draws   212");
     expect(text).toContain("btn     sprint");
   });
 

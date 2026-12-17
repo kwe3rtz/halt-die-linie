@@ -346,6 +346,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
         player: state.player,
         command: frame.command,
         lebendeGegner: state.enemies.filter((e) => e.zustand !== "tot").length,
+        drawCalls: renderer.drawCalls(),
       });
       zeigeHud(state, frame.ereignisse);
       audio.ereignisse(frame.ereignisse);
