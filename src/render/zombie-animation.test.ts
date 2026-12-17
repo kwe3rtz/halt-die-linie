@@ -12,7 +12,9 @@ import {
   ZOMBIE_ANIMATIONEN,
   ZOMBIE_DAUER_S,
   ZOMBIE_SCHLEIFE,
+  ZUCK_SCHICHT,
   ZUCKEN_S,
+  zuckRuck,
 } from "./zombie-animation";
 
 const view = (over: Partial<EnemyView>): EnemyView => ({
@@ -121,6 +123,23 @@ describe("zuckLage (HL-13)", () => {
 
   it("die Zuck-Animation dauert 0,25 s", () => {
     expect(ZOMBIE_DAUER_S.zucken).toBe(ZUCKEN_S);
+  });
+});
+
+describe("zuckRuck (HL-13)", () => {
+  it("0 vor und nach dem Zucken, voll nach einem Viertel", () => {
+    expect(zuckRuck(-0.01)).toBe(0);
+    expect(zuckRuck(0)).toBe(0);
+    expect(zuckRuck(ZUCKEN_S / 4)).toBeCloseTo(1);
+    expect(zuckRuck(ZUCKEN_S / 2)).toBeGreaterThan(0);
+    expect(zuckRuck(ZUCKEN_S / 2)).toBeLessThan(1);
+    expect(zuckRuck(ZUCKEN_S)).toBe(0);
+    expect(zuckRuck(1)).toBe(0);
+  });
+
+  it("die Schicht beugt Oberkörper und Kopf zurück", () => {
+    expect(ZUCK_SCHICHT.rumpf?.[0]).toBeLessThan(0);
+    expect(ZUCK_SCHICHT.kopf?.[0]).toBeLessThan(0);
   });
 });
 

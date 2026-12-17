@@ -502,7 +502,8 @@ export interface Sim {
   /**
    * HL-13-Lastprobe (Cheat): füllt sofort bis `MAX_LEBENDE_GEGNER` lebende
    * Tote auf, abwechselnd Schlurfer, Läufer, Brocken, reihum an den
-   * Spawnpunkten. Zählen nicht zur Welle.
+   * Spawnpunkten. Nur zum Messen: sie zählen nicht zu „noch X“, belegen
+   * aber die 30er-Grenze — solange sie leben, spawnt die Welle nicht nach.
    */
   _lastprobe: () => void;
   /**

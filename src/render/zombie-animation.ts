@@ -122,6 +122,33 @@ export function zuckLage(
 }
 
 /**
+ * Stärke des Rucks (HL-13), 0..1: steigt im ersten Viertel von `ZUCKEN_S`
+ * weich auf 1 und klingt bis `ZUCKEN_S` auf 0 ab (wie die Zuck-Pose im
+ * Modell-Skript).
+ */
+export function zuckRuck(alterS: number): number {
+  if (!(alterS > 0) || alterS >= ZUCKEN_S) return 0;
+  const t = alterS / ZUCKEN_S;
+  const glatt = (a: number): number => a * a * (3 - 2 * a);
+  return t <= 0.25 ? glatt(t / 0.25) : 1 - glatt((t - 0.25) / 0.75);
+}
+
+/**
+ * Zuck-Schicht (HL-13): Zusatzdrehung je Gelenk bei vollem Ruck, in Grad
+ * (x, y, z wie im Modell-Skript). Der Renderer legt sie auf die fertig
+ * berechnete Bewegung, die darunter weiterläuft.
+ */
+export const ZUCK_SCHICHT: Readonly<
+  Record<string, readonly [number, number, number]>
+> = {
+  huefte: [-8, 0, 0],
+  rumpf: [-28, 0, 6],
+  kopf: [-30, 0, 10],
+  oberarmL: [30, 0, 20],
+  oberarmR: [20, 0, -20],
+};
+
+/**
  * Sterbe-Art aus dem tödlichen Treffer (HL-13): Kopftreffer sackt zusammen;
  * sonst fällt er aufs Gesicht, wenn er zum Schützen hin kippt, sonst rücklings.
  */
