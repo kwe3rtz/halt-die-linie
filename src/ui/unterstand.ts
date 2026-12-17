@@ -246,9 +246,9 @@ export function hinweisText(h: StartHinweis): string {
       return `Der letzte Einsatz wurde abgebrochen und zählt als gefallen (Etappe ${h.etappe}): ${h.gutschrift} Sold gutgeschrieben, Funde verloren.`;
     case "heimkehr": {
       const teile = [`Heimgekehrt: +${h.einsatzSold} Sold aus dem Einsatz`];
-      if (h.wertsachenAnzahl > 0) {
+      if (h.einzelwerte.length > 0) {
         teile.push(
-          `+${h.wertsachen} Sold aus ${h.wertsachenAnzahl === 1 ? "einer Wertsache" : `${h.wertsachenAnzahl} Wertsachen`}`,
+          `+${h.wertsachen} Sold aus ${h.einzelwerte.length === 1 ? "einer Wertsache" : `${h.einzelwerte.length} Wertsachen`}`,
         );
       }
       let text = `${teile.join(", ")}.`;
@@ -257,7 +257,10 @@ export function hinweisText(h: StartHinweis): string {
       } else if (h.ausruestung > 0) {
         text += ` Gefundene Ausrüstung (${h.ausruestung}) kam heim; das Lager war voll, ${h.verkauft === 1 ? "ein Fund wurde" : `${h.verkauft} Funde wurden`} für ${h.verkauftSold} Sold verkauft.`;
       }
-      return text;
+      return [
+        text,
+        ...h.einzelwerte.map((w) => w.name + " · " + w.sold + " Sold"),
+      ].join("\n");
     }
     case "defekt":
       return "Der Spielstand war beschädigt. Du beginnst neu, der alte Stand ist im Browser gesichert.";
@@ -391,6 +394,7 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
 .hdl-unterstand__hinweise { margin-top: 12px; }
 .hdl-unterstand__hinweise:empty { display: none; }
 .hdl-unterstand__hinweis {
+  white-space: pre-line;
   margin-bottom: 6px;
   padding: 6px 8px;
   font-size: 12px;
