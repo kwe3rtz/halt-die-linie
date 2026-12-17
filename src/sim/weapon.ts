@@ -6,7 +6,11 @@
 // Der Waffenzustand wird in-place fortgeschrieben (ein Objekt pro Spieler).
 import type { Vec3 } from "./math";
 import { raycast, raycastCylinder, type CollisionWorld } from "./collision";
-import { trefferImKoerper, type WeltKapsel } from "./trefferkoerper";
+import {
+  strahlNaheKoerper,
+  trefferImKoerper,
+  type WeltKapsel,
+} from "./trefferkoerper";
 import type { Glied } from "../data/trefferkoerper-typen";
 import type { NachladeArt, WeaponDef } from "../data/schema";
 import {
@@ -267,7 +271,7 @@ function koerperTreffer(
   origin: Vec3,
   richtung: Vec3,
   z: { id: number; pos: Vec3 },
-  koerper: readonly WeltKapsel[],
+  koerper: () => readonly WeltKapsel[],
   bestDist: number,
   def: WeaponDef,
 ): WeaponHit | undefined {
@@ -277,7 +281,9 @@ function koerperTreffer(
   );
   const fall = abfall(def, naeherung);
   const o = { x: origin.x, y: origin.y - fall, z: origin.z };
-  const k = trefferImKoerper(o, richtung, koerper, bestDist);
+  // Erst die Hülle: die Haltung nur für Tote nahe der Schusslinie rechnen.
+  if (!strahlNaheKoerper(o, richtung, z.pos, bestDist)) return undefined;
+  const k = trefferImKoerper(o, richtung, koerper(), bestDist);
   if (!k || k.distanz >= bestDist) return undefined;
   return {
     punkt: {
@@ -389,7 +395,7 @@ export function fire(
   const gegnerTreffer: WeaponHit[] = [];
   for (const z of ziele) {
     if (z.koerper) {
-      const k = koerperTreffer(origin, richtung, z, z.koerper(), bestDist, def);
+      const k = koerperTreffer(origin, richtung, z, z.koerper, bestDist, def);
       if (k) gegnerTreffer.push(k);
       continue;
     }

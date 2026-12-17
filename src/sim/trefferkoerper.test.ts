@@ -6,9 +6,12 @@ import { neuesBild, type BildQuelle, type KoerperBild } from "./koerperbild";
 import type { Vec3 } from "./math";
 import { createWeaponState, fire } from "./weapon";
 import {
+  HUELLE_MITTE_Y,
+  HUELLE_RADIUS,
   koerperInWelt,
   koerperVon,
   strahlKapsel,
+  strahlNaheKoerper,
   trefferImKoerper,
   type WeltKapsel,
 } from "./trefferkoerper";
@@ -212,6 +215,37 @@ describe("Trefferkörper aus der Haltung (HL-33)", () => {
     const t = trefferImKoerper(o, d, ks, 50);
     expect(t?.distanz).toBeGreaterThan(5.5);
     expect(t?.distanz).toBeLessThan(6);
+  });
+});
+
+describe("Hülle des Trefferkörpers (HL-33)", () => {
+  it("umschließt jeden Körperteil in jeder Bewegung, mit Platz für Zucken und Taumeln", () => {
+    let weitester = 0;
+    for (const art of ZOMBIE_ARTEN) {
+      for (const anim of LEBEND) {
+        for (let n = 0; n < 40; n += 1) {
+          for (const k of koerper(art, anim, n / 40)) {
+            for (const p of [k.a, k.b]) {
+              const d = Math.hypot(p.x, p.y - HUELLE_MITTE_Y, p.z) + k.r;
+              weitester = Math.max(weitester, d);
+            }
+          }
+        }
+      }
+    }
+    // Zucken versetzt um höchstens 0,12 m, Taumeln kippt um höchstens 0,18 rad.
+    expect(weitester + 0.12 + 0.18 * 2).toBeLessThan(HUELLE_RADIUS);
+  });
+
+  it("Strahl nahe dem Körper ja, weit daneben, dahinter oder zu weit weg nein", () => {
+    const fuss = { x: 0, y: 0, z: 10 };
+    const d = { x: 0, y: 0, z: 1 };
+    expect(strahlNaheKoerper({ x: 1.5, y: 1.6, z: 0 }, d, fuss, 50)).toBe(true);
+    expect(strahlNaheKoerper({ x: 2.5, y: 1.6, z: 0 }, d, fuss, 50)).toBe(
+      false,
+    );
+    expect(strahlNaheKoerper({ x: 0, y: 1.6, z: 13 }, d, fuss, 50)).toBe(false);
+    expect(strahlNaheKoerper({ x: 0, y: 1.6, z: 0 }, d, fuss, 7)).toBe(false);
   });
 });
 

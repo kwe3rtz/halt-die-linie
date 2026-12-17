@@ -56,6 +56,29 @@ export function koerperInWelt(
 }
 
 /**
+ * Hülle eines ganzen Trefferkörpers: Kugel um `HUELLE_MITTE_Y` über dem Fuß.
+ * Trifft ein Strahl sie nicht, trifft er keinen Körperteil – dann muss die
+ * Haltung gar nicht erst berechnet werden (Leistung bei vielen Toten).
+ */
+export const HUELLE_MITTE_Y = 1;
+export const HUELLE_RADIUS = 2;
+
+/** Kann der Strahl den Körper mit Fuß `fuss` bis `maxDistanz` treffen? */
+export function strahlNaheKoerper(
+  o: Vec3,
+  d: Vec3,
+  fuss: Vec3,
+  maxDistanz: number,
+): boolean {
+  const cx = fuss.x - o.x;
+  const cy = fuss.y + HUELLE_MITTE_Y - o.y;
+  const cz = fuss.z - o.z;
+  const t = cx * d.x + cy * d.y + cz * d.z;
+  if (t < -HUELLE_RADIUS || t - HUELLE_RADIUS > maxDistanz) return false;
+  return cx * cx + cy * cy + cz * cz - t * t <= HUELLE_RADIUS * HUELLE_RADIUS;
+}
+
+/**
  * Eintrittsdistanz eines Strahls (`o`, normierte Richtung `d`) in die Kapsel
  * `a`–`b` mit Radius `r`, oder `undefined`. Startet der Strahl in der Kapsel
  * oder liegt sie hinter ihm, zählt das nicht.
