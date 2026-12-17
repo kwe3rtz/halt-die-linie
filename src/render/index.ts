@@ -516,7 +516,8 @@ export function createRenderer(
               })
             : weg > 0.002
               ? blickWinkel({ x: dx, z: dz })
-              : v.blick;
+              : // HL-33: im Stand dem Blick der Sim folgen (Trefferkörper).
+                blickWinkel(e.blick);
         const diff = Math.atan2(
           Math.sin(ziel - v.blick),
           Math.cos(ziel - v.blick),

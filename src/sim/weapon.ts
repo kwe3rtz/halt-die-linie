@@ -227,10 +227,10 @@ export interface AimTarget {
   radius: number;
   height: number;
   /**
-   * HL-33: Trefferkörper (Kapseln je Körperteil). Fehlt er, gilt die Säule
-   * aus `radius` und `height`.
+   * HL-33: Trefferkörper (Kapseln je Körperteil), erst beim Schuss berechnet.
+   * Fehlt er, gilt die Säule aus `radius` und `height`.
    */
-  koerper?: readonly WeltKapsel[];
+  koerper?: () => readonly WeltKapsel[];
 }
 
 export interface WeaponHit {
@@ -389,7 +389,7 @@ export function fire(
   const gegnerTreffer: WeaponHit[] = [];
   for (const z of ziele) {
     if (z.koerper) {
-      const k = koerperTreffer(origin, richtung, z, z.koerper, bestDist, def);
+      const k = koerperTreffer(origin, richtung, z, z.koerper(), bestDist, def);
       if (k) gegnerTreffer.push(k);
       continue;
     }

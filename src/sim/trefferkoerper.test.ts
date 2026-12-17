@@ -255,7 +255,15 @@ describe("Schuss gegen den Trefferkörper (HL-33)", () => {
       // ohne Geschossabfall, damit die Höhe exakt bleibt
       { ...pistoleP08, handling: { ...pistoleP08.handling, muendungsV: 1e9 } },
       PRESS,
-      [{ id: 7, pos: gegner.pos, radius: 0.35, height: 1.8, koerper: ks }],
+      [
+        {
+          id: 7,
+          pos: gegner.pos,
+          radius: 0.35,
+          height: 1.8,
+          koerper: () => ks,
+        },
+      ],
     );
 
   it("Kopf eines Kletternden: Treffer mit Körperteil „kopf“", () => {

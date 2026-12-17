@@ -537,6 +537,12 @@ function klettere(
   const a = naechstePunktAufLinie(e.kletterVon, n.kroneAussen);
   const k = naechstePunktAufLinie(a, n.bruestungsLinie);
   const l: Vec3 = { x: k.x, y: n.landePunkt.y, z: n.landePunkt.z };
+  // HL-33: Blick in Kletterrichtung (waagerecht vom Start zur Landung) – so
+  // steht auch der Trefferkörper wie die Figur über der Brüstung.
+  const bx = l.x - e.kletterVon.x;
+  const bz = l.z - e.kletterVon.z;
+  const bl = Math.hypot(bx, bz);
+  if (bl > 1e-6) e.blick = { x: bx / bl, z: bz / bl };
   if (e.kletterRest > 0) {
     const bahn = [e.kletterVon, a, k, l];
     const laengen = [0, 1, 2].map((i) => abstand3(bahn[i]!, bahn[i + 1]!));

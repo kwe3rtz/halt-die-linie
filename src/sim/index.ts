@@ -1216,7 +1216,7 @@ export function createSim(
           pos: e.pos,
           radius: ENEMY_RADIUS,
           height: ENEMY_HEIGHT,
-          koerper: koerperVon(e.def.id, e),
+          koerper: () => koerperVon(e.def.id, e),
         }));
       const shot = fire(
         weapon,

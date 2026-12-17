@@ -1,5 +1,6 @@
 // HL-33: Debug-Ansicht der Trefferkörper (Cheat-Menü). Zeichnet die Kapseln
-// der lebenden Toten als Drahtgitter: Kopf rot, Rumpf gelb, Glieder grün.
+// der lebenden Toten als Drahtgitter: Kopf rot, Rumpf gelb, Arme grün,
+// Beine blau.
 import {
   Color4,
   MeshBuilder,

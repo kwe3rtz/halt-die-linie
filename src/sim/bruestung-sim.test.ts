@@ -320,6 +320,26 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
     expect(sim.getState().bruestung[2]!.hp).toBe(300);
   });
 
+  it("HL-33: beim Klettern blickt der Tote in Kletterrichtung (Trefferkörper)", () => {
+    // Spieler seitlich versetzt: an der Brüstung schaut der Tote zu ihm.
+    const sim = sektorSim({ ...AN_DER_WAND, x: AN_DER_WAND.x + 2.5 });
+    sim._setSegmentHp(2, 0);
+    sim.spawnEnemy("schlurfer", anLinie(6), 2);
+    let geprueft = 0;
+    let vorher: Vec3 | undefined;
+    for (let i = 0; i < 200; i += 1) {
+      sim.tick(cmd(), DT);
+      const e = gegner(sim, 1)!;
+      if (e.zustand === "klettern") {
+        vorher ??= { ...e.pos };
+        // Die Bahn führt von draußen in den Graben (−z).
+        expect(e.blick.z).toBeLessThan(-0.9);
+        geprueft += 1;
+      } else if (vorher) break;
+    }
+    expect(geprueft).toBeGreaterThan(80);
+  });
+
   it("flicken während des Kletterns: der Kletterer landet auf dem Feuertritt, der nächste klettert nicht", () => {
     const sim = sektorSim();
     sim._setSegmentHp(2, 0);
