@@ -157,8 +157,13 @@ export function createRenderer(
 ): Renderer {
   const engine = new Engine(canvas, true, { stencil: true });
   const scene = new Scene(engine);
-  // Leistungsanzeige (HL-13): Draw Calls fürs Debug-Overlay.
+  // Leistungsanzeige (HL-13): Draw Calls fürs Debug-Overlay. Der Zähler
+  // beginnt je Bild bei 0; nach dem Zeichnen steht dort das ganze Bild.
   const messung = new SceneInstrumentation(scene);
+  let letzteDrawCalls = 0;
+  const nachDemBild = scene.onAfterRenderObservable.add(() => {
+    letzteDrawCalls = messung.drawCallsCounter.current;
+  });
   // #34: Die Scene hängt sich sonst selbst an den Canvas und unterdrückt per
   // preventDefault auf pointerdown die Maus-Ereignisse – Linksklicks gingen
   // verloren. Eingaben liest allein `src/input`.
@@ -1483,7 +1488,7 @@ export function createRenderer(
   };
 
   return {
-    drawCalls: () => messung.drawCallsCounter.lastSecAverage,
+    drawCalls: () => letzteDrawCalls,
     setSichtfeld: (grad) => {
       camera.fov = sichtfeldRad(grad);
     },
@@ -1496,6 +1501,7 @@ export function createRenderer(
       window.removeEventListener("resize", resize);
       engine.stopRenderLoop();
       ladeanzeige.remove();
+      nachDemBild.remove();
       messung.dispose();
       schussEffekt.dispose();
       kopfSplitter.dispose();

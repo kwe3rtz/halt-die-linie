@@ -960,7 +960,7 @@ function pose(anim: ZombieAnimation, art: ZombieArt, b: Bau, t: number): Pose {
             kurve(t, [
               [0, 0],
               [0.3, -30],
-              [1, -kipp * 0.9],
+              [1, -4],
             ]),
             0,
             6 * schlaff,
@@ -969,7 +969,7 @@ function pose(anim: ZombieAnimation, art: ZombieArt, b: Bau, t: number): Pose {
             kurve(t, [
               [0, 0],
               [0.3, 60],
-              [1, 20],
+              [1, 8],
             ]),
             0,
             0,
@@ -978,7 +978,7 @@ function pose(anim: ZombieAnimation, art: ZombieArt, b: Bau, t: number): Pose {
             kurve(t, [
               [0, 0],
               [0.35, -15],
-              [1, -kipp * 0.8],
+              [1, -10],
             ]),
             0,
             -10 * schlaff,
@@ -987,7 +987,7 @@ function pose(anim: ZombieAnimation, art: ZombieArt, b: Bau, t: number): Pose {
             kurve(t, [
               [0, 0],
               [0.35, 45],
-              [1, 35],
+              [1, 25],
             ]),
             0,
             0,
