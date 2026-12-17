@@ -6,6 +6,10 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-34** · #126 · **Gliedmaßen abschießen – Kriecher.** Arme und Beine
+  halten eigene Treffer aus. Bein ab: der Tote bricht zusammen und kriecht
+  (langsam, niedrig, nur noch durch Lücken in der Brüstung). Arm ab: weniger
+  Schaden. Das Glied fällt zu Boden, am Körper bleibt ein Stumpf.
 - **HL-33** · #125 · **Trefferzonen folgen den Modellen.** Kopf, Rumpf,
   Arme und Beine haben eigene Trefferkörper, die jede Bewegung der Figur
   mitmachen (Gehen, Rennen, Schlagen, Klettern, Zucken, Taumeln). Getroffen
