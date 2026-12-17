@@ -9,6 +9,11 @@ import {
   ZOMBIE_SCHLEIFE,
   type ZombieAnimation,
 } from "../src/render/zombie-animation";
+import type {
+  Glied,
+  TrefferHaltung,
+  TrefferKapsel,
+} from "../src/data/trefferkoerper-typen";
 
 export type ZombieArt = "schlurfer" | "laeufer" | "brocken";
 export const ZOMBIE_ARTEN: readonly ZombieArt[] = [
@@ -1065,6 +1070,163 @@ function quatAusEuler([x, y, z]: Euler): [number, number, number, number] {
     cy * cx * cz + sy * sx * sz,
   ];
 }
+
+// ── Trefferkörper (HL-33) ────────────────────────────────────────────────────
+type Quat = [number, number, number, number];
+
+function quatMal(a: Quat, b: Quat): Quat {
+  const [ax, ay, az, aw] = a;
+  const [bx, by, bz, bw] = b;
+  return [
+    aw * bx + ax * bw + ay * bz - az * by,
+    aw * by - ax * bz + ay * bw + az * bx,
+    aw * bz + ax * by - ay * bx + az * bw,
+    aw * bw - ax * bx - ay * by - az * bz,
+  ];
+}
+
+function dreheVektor(q: Quat, v: V3): V3 {
+  const [x, y, z, w] = q;
+  // v' = v + 2w(q×v) + 2 q×(q×v)
+  const tx = 2 * (y * v[2] - z * v[1]);
+  const ty = 2 * (z * v[0] - x * v[2]);
+  const tz = 2 * (x * v[1] - y * v[0]);
+  return [
+    v[0] + w * tx + (y * tz - z * ty),
+    v[1] + w * ty + (z * tx - x * tz),
+    v[2] + w * tz + (x * ty - y * tx),
+  ];
+}
+
+/** Lage (Ort und Drehung) jedes Gelenks in einer Pose, relativ zum Fuß. */
+function gelenkLagen(
+  b: Bau,
+  ps: Pose,
+): Record<Gelenk, { ort: V3; dreh: Quat }> {
+  const v = gelenkVersatz(b);
+  const out = {} as Record<Gelenk, { ort: V3; dreh: Quat }>;
+  for (const g of GELENKE) {
+    const e = ELTERN[g];
+    const lokal: V3 =
+      g === "huefte"
+        ? [
+            v.huefte[0] + (ps.huefte?.[0] ?? 0),
+            v.huefte[1] + (ps.huefte?.[1] ?? 0),
+            v.huefte[2] + (ps.huefte?.[2] ?? 0),
+          ]
+        : v[g];
+    const eigen = quatAusEuler(ps.rot[g] ?? [0, 0, 0]);
+    if (!e) {
+      out[g] = { ort: lokal, dreh: eigen };
+      continue;
+    }
+    const p = out[e];
+    const d = dreheVektor(p.dreh, lokal);
+    out[g] = {
+      ort: [p.ort[0] + d[0], p.ort[1] + d[1], p.ort[2] + d[2]],
+      dreh: quatMal(p.dreh, eigen),
+    };
+  }
+  return out;
+}
+
+/** Kopfkapsel je Art (Gelenk-Koordinaten): deckt Helm, Haar bzw. Maske. */
+const KOPF_KAPSEL: Record<ZombieArt, { von: number; bis: number; r: number }> =
+  {
+    schlurfer: { von: 0.05, bis: 0.19, r: 0.13 },
+    laeufer: { von: 0.05, bis: 0.18, r: 0.11 },
+    brocken: { von: 0.03, bis: 0.18, r: 0.115 },
+  };
+
+const r3 = (x: number): number => Math.round(x * 1000) / 1000 + 0; // ohne -0
+
+/**
+ * Trefferkörper eines Modells in einer Pose (HL-33): Kapseln für Kopf, Rumpf,
+ * je zwei für Arme und Beine, relativ zum Fuß (Modell blickt entlang +z).
+ * Werte auf Millimeter gerundet.
+ */
+export function trefferKoerperAusModell(
+  art: ZombieArt,
+  anim: ZombieAnimation,
+  t: number,
+): TrefferKapsel[] {
+  const b = BAU[art];
+  const d = b.dicke;
+  const lagen = gelenkLagen(b, pose(anim, art, b, t));
+  const welt = (g: Gelenk, p: V3): V3 => {
+    const l = lagen[g];
+    const q = dreheVektor(l.dreh, p);
+    return [r3(l.ort[0] + q[0]), r3(l.ort[1] + q[1]), r3(l.ort[2] + q[2])];
+  };
+  const kapsel = (
+    glied: Glied,
+    gelenk: Gelenk,
+    von: V3,
+    bis: V3,
+    r: number,
+  ): TrefferKapsel => ({
+    g: glied,
+    a: welt(gelenk, von),
+    b: welt(gelenk, bis),
+    r: r3(r),
+  });
+  const k = KOPF_KAPSEL[art];
+  const us = unterschenkelLaenge(b);
+  const out: TrefferKapsel[] = [
+    kapsel("kopf", "kopf", [0, k.von, 0.015], [0, k.bis, 0.015], k.r),
+    kapsel("rumpf", "rumpf", [0, -0.02, 0], [0, b.rumpf - 0.04, 0], 0.15 * d),
+  ];
+  for (const s of ["L", "R"] as const) {
+    out.push(
+      kapsel(
+        `arm${s}`,
+        `oberarm${s}`,
+        [0, 0, 0],
+        [0, -b.oberarm, 0],
+        0.055 * d,
+      ),
+      kapsel(
+        `arm${s}`,
+        `unterarm${s}`,
+        [0, 0, 0],
+        [0, -b.unterarm - 0.08 * b.hand, 0],
+        0.05 * d,
+      ),
+    );
+  }
+  for (const s of ["L", "R"] as const) {
+    out.push(
+      kapsel(
+        `bein${s}`,
+        `oberschenkel${s}`,
+        [0, 0, 0],
+        [0, -b.oberschenkel, 0],
+        0.09 * d,
+      ),
+      kapsel(
+        `bein${s}`,
+        `unterschenkel${s}`,
+        [0, 0, 0],
+        [0, -us + 0.05, 0],
+        0.065 * d,
+      ),
+    );
+  }
+  return out;
+}
+
+/** Welche Animation und welcher Zeitpunkt zu einer Haltung der Sim gehören. */
+export const HALTUNG_POSE: Readonly<
+  Record<TrefferHaltung, { anim: ZombieAnimation; t: number }>
+> = {
+  gehen: { anim: "gehen", t: 0 },
+  rennen: { anim: "rennen", t: 0 },
+  schlagen: { anim: "schlagen", t: 0 },
+  klettern1: { anim: "klettern", t: 0.125 },
+  klettern2: { anim: "klettern", t: 0.375 },
+  klettern3: { anim: "klettern", t: 0.625 },
+  klettern4: { anim: "klettern", t: 0.875 },
+};
 
 // ── Zusammenbau ──────────────────────────────────────────────────────────────
 const SEED: Record<ZombieArt, number> = {

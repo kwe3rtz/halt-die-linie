@@ -22,7 +22,8 @@
     "fix": "prettier --write . --log-level warn && eslint . --fix",
     "check": "npm run lint && npm run format:check && npm test && npm run build",
     "assets:zombies": "vite-node tools/zombies-bauen.ts",
-    "assets:pruefen": "vite-node tools/assets-pruefen.ts"
+    "assets:pruefen": "vite-node tools/assets-pruefen.ts",
+    "assets:trefferkoerper": "vite-node tools/trefferkoerper-bauen.ts"
   },
   "dependencies": {
     "@babylonjs/core": "9.23.0",
