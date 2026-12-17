@@ -32,6 +32,8 @@ import {
   seitlicherAbstand,
   zoneDesTreffers,
 } from "./durchschlag";
+import { koerperVon } from "./trefferkoerper";
+import { GLIED_ZONE } from "../data/trefferkoerper-typen";
 import {
   LAERM_NAHKAMPF_M,
   schrittLaerm,
@@ -1210,6 +1212,7 @@ export function createSim(
           pos: e.pos,
           radius: ENEMY_RADIUS,
           height: ENEMY_HEIGHT,
+          koerper: koerperVon(e),
         }));
       const shot = fire(
         weapon,
@@ -1261,11 +1264,14 @@ export function createSim(
               ? enemies.find((e) => e.id === t.enemyId)
               : undefined;
           if (!g) continue;
-          const zone = zoneDesTreffers(
-            t.punkt.y,
-            g.pos.y,
-            seitlicherAbstand(eye, dir, g.pos),
-          );
+          // HL-33: Zone = getroffener Körperteil des Trefferkörpers.
+          const zone = t.glied
+            ? GLIED_ZONE[t.glied]
+            : zoneDesTreffers(
+                t.punkt.y,
+                g.pos.y,
+                seitlicherAbstand(eye, dir, g.pos),
+              );
           kandidaten.push({
             distanz: t.distanz,
             enemyId: g.id,

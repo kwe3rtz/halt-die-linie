@@ -6,10 +6,14 @@ import {
   type TrefferKoerperArt,
 } from "../data/trefferkoerper-typen";
 import { KLETTERN_S } from "../data/wirtschaft";
+import { pistoleP08 } from "../data/waffen";
+import { createCollisionWorld } from "./collision";
 import type { Vec3 } from "./math";
+import { createWeaponState, fire } from "./weapon";
 import {
   haltungFuer,
   koerperInWelt,
+  koerperVon,
   strahlKapsel,
   trefferImKoerper,
 } from "./trefferkoerper";
@@ -222,5 +226,61 @@ describe("Trefferkörper (HL-33)", () => {
     const t = trefferImKoerper(o, { x: 0, y: 0, z: 1 }, ks, 50);
     expect(t?.distanz).toBeGreaterThan(5);
     expect(t?.distanz).toBeLessThan(6.2);
+  });
+});
+
+describe("Schuss gegen den Trefferkörper (HL-33)", () => {
+  const welt = createCollisionWorld({ boxes: [], spawnPoints: [] });
+  const PRESS = { gedrueckt: true, flanke: true };
+  // Kletternder Brocken (Mitte der Bahn) 10 m vor dem Schützen, Blick zu ihm.
+  const gegner = {
+    def: { id: "brocken" },
+    zustand: "klettern" as const,
+    kletterRest: KLETTERN_S * 0.6,
+    pos: { x: 0, y: 0.4, z: 10 },
+    blick: SUED,
+  };
+  const koerper = koerperVon(gegner);
+  const kopf = koerper.find((k) => k.glied === "kopf");
+  if (!kopf) throw new Error("kein Kopf");
+  const mitte = {
+    x: (kopf.a.x + kopf.b.x) / 2,
+    y: (kopf.a.y + kopf.b.y) / 2,
+  };
+  const schuss = (x: number, ks = koerper, y = mitte.y) =>
+    fire(
+      createWeaponState(pistoleP08),
+      welt,
+      { x, y, z: 0 },
+      { x: 0, y: 0, z: 1 },
+      // ohne Geschossabfall, damit die Höhe exakt bleibt
+      { ...pistoleP08, handling: { ...pistoleP08.handling, muendungsV: 1e9 } },
+      PRESS,
+      [{ id: 7, pos: gegner.pos, radius: 0.35, height: 1.8, koerper: ks }],
+    );
+
+  it("Kopf eines Kletternden: Treffer mit Körperteil „kopf“", () => {
+    const r = schuss(mitte.x);
+    expect(r.gegnerTreffer?.[0]).toMatchObject({ enemyId: 7, glied: "kopf" });
+  });
+
+  it("5 cm neben dem Kopf: beim Klettern höchstens der Arm daneben", () => {
+    const r = schuss(mitte.x + kopf.r + 0.05);
+    expect(r.gegnerTreffer?.[0]?.glied).not.toBe("kopf");
+  });
+
+  it("5 cm neben dem Kopf eines Gehenden: kein Treffer", () => {
+    const geht = koerperVon({ ...gegner, zustand: "anmarsch" });
+    const k = geht.find((x) => x.glied === "kopf");
+    if (!k) throw new Error("kein Kopf");
+    const y = (k.a.y + k.b.y) / 2;
+    const x = (k.a.x + k.b.x) / 2;
+    expect(schuss(x, geht, y).gegnerTreffer?.[0]?.glied).toBe("kopf");
+    const rechts = Math.max(k.a.x, k.b.x) + k.r + 0.05;
+    expect(schuss(rechts, geht, y).gegnerTreffer).toBeUndefined();
+  });
+
+  it("Tote haben keinen Trefferkörper", () => {
+    expect(koerperVon({ ...gegner, zustand: "tot" })).toEqual([]);
   });
 });
