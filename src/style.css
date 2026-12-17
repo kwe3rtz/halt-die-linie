@@ -29,3 +29,36 @@ body {
   height: 100vh;
   background: #1f2937;
 }
+
+/* Startfehler und Touch-Hinweis (src/ui/starthinweis.ts) */
+.hdl-starthinweis {
+  position: fixed;
+  z-index: 1000;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(92vw, 34rem);
+  padding: 1rem 1.25rem;
+  border-radius: 10px;
+  background: #1f2937;
+  color: #f3f4f6;
+  border: 1px solid #f59e0b;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 45%);
+  line-height: 1.45;
+}
+
+.hdl-starthinweis p {
+  margin: 0.4rem 0 0;
+  color: #d1d5db;
+}
+
+.hdl-starthinweis--fehler {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-color: #ef4444;
+}
+
+.hdl-starthinweis--touch {
+  top: 0.75rem;
+  cursor: pointer;
+}
