@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-13** · #124 · **Klettern, Zucken, Fallen.** Die Toten klettern in einem
+  Zug über die offene Brüstung (1,5 s), zucken bei jedem Treffer 0,25 s und
+  laufen dabei weiter, und fallen je nach Treffer anders (Kopftreffer sackt
+  zusammen, zum Schützen hin aufs Gesicht, sonst rücklings). Debug-Overlay
+  mit Draw Calls, Cheat „Lastprobe: 30 Tote“ (Mac: 144 FPS, 125 Draw Calls).
 - **Bündel 1** · #118 · Auf `main` am 17.12.2026:
   - **HL-28** · #70 · Magazine und Ladestreifen fallen beim Nachladen zu
     Boden, mit E wieder aufheben; Anzeige „im Magazin · gesamt · Magazine“.
