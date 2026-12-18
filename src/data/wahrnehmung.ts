@@ -88,3 +88,23 @@ export const SINNE_MAX = 1.25;
  */
 export const FEINE_NASE_CHANCE = 0.08;
 export const FEINE_NASE_M = 30;
+
+// --- Zombie-KI im Niemandsland (HL-40, src/sim/ki.ts) --------------------------
+
+/** Tempo beim Schlurfen (niemand bemerkt), Faktor aufs Marschtempo. **[C]** */
+export const SCHLURF_TEMPO = 0.6;
+/** Chance je Sekunde, dass ein Schlurfer stehen bleibt und sich umdreht. **[C]** */
+export const SCHLURF_PAUSE_JE_S = 0.12;
+/** Dauer so einer Pause (s), gleichverteilt. **[C]** */
+export const SCHLURF_PAUSE_MIN_S = 1;
+export const SCHLURF_PAUSE_MAX_S = 2.5;
+/** Wer den Spieler sieht, ruft die anderen in diesem Umkreis (m) mit. **[C]** */
+export const RUF_M = 10;
+/** Ab dieser Etappe kommen ab und zu Trupps von den Flanken. **[C]** */
+export const FLANKE_AB_ETAPPE = 3;
+/** Chance je Trupp, dass er von einer Flanke kommt (ab `FLANKE_AB_ETAPPE`). **[C]** */
+export const FLANKE_CHANCE = 0.1;
+/** Größter Trupp je Spawn (1 bis so viele, gleichverteilt). **[C]** */
+export const SPAWN_TRUPP_MAX = 3;
+/** Seitlicher Abstand (m) der Toten eines Trupps beim Spawn. **[C]** */
+export const SPAWN_TRUPP_ABSTAND_M = 1.2;

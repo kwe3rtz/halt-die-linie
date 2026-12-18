@@ -43,6 +43,7 @@ describe("Cheat-Panel", () => {
       phase: "etappe",
       unverwundbar: false,
       trefferKoerper: false,
+      kiAnzeige: false,
     };
     a = {
       sold: vi.fn(),
@@ -52,6 +53,7 @@ describe("Cheat-Panel", () => {
       etappeBeenden: vi.fn(),
       lastprobe: vi.fn(),
       trefferKoerper: vi.fn(),
+      kiAnzeige: vi.fn(),
     };
   });
   afterEach(() => {
@@ -98,6 +100,7 @@ describe("Cheat-Panel", () => {
       phase: "etappe",
       unverwundbar: false,
       trefferKoerper: false,
+      kiAnzeige: false,
     };
     p.zeigen();
     expect(knopf("+500 Sold").disabled).toBe(true);
@@ -110,6 +113,7 @@ describe("Cheat-Panel", () => {
       phase: "stopp",
       unverwundbar: false,
       trefferKoerper: false,
+      kiAnzeige: false,
     };
     p.zeigen();
     expect(knopf("Etappe beenden").disabled).toBe(true);
@@ -125,6 +129,7 @@ describe("Cheat-Panel", () => {
       phase: "etappe",
       unverwundbar: false,
       trefferKoerper: false,
+      kiAnzeige: false,
     };
     p.zeigen();
     expect(knopf("Lastprobe: 30 Tote").disabled).toBe(false);
@@ -139,6 +144,7 @@ describe("Cheat-Panel", () => {
       phase: "etappe",
       unverwundbar: false,
       trefferKoerper: false,
+      kiAnzeige: false,
     };
     const p = createCheatPanel(root, a, () => ort);
     p.zeigen();
@@ -159,6 +165,7 @@ describe("Cheat-Panel", () => {
       phase: "etappe",
       unverwundbar: true,
       trefferKoerper: false,
+      kiAnzeige: false,
     };
     p.zeigen();
     knopf("+500 Sold").click();
@@ -180,6 +187,20 @@ describe("Cheat-Panel", () => {
     expect(knopf("Trefferkörper").textContent).toContain("an");
     knopf("Trefferkörper").click();
     expect(a.trefferKoerper).toHaveBeenLastCalledWith(false);
+    p.dispose();
+  });
+
+  it("Was die Toten denken (HL-40): an/aus mit Farblegende", () => {
+    const p = createCheatPanel(root, a, () => ort);
+    p.zeigen();
+    expect(knopf("Was die Toten denken").textContent).toContain("aus");
+    expect(root.textContent).not.toContain("gelb aufmerksam");
+    knopf("Was die Toten denken").click();
+    expect(a.kiAnzeige).toHaveBeenCalledWith(true);
+    ort = { ...ort, kiAnzeige: true };
+    p.zeigen();
+    expect(knopf("Was die Toten denken").textContent).toContain("an");
+    expect(document.body.textContent).toContain("gelb aufmerksam");
     p.dispose();
   });
 

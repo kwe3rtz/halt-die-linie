@@ -71,12 +71,82 @@ export function schrittLaerm(
 export { LAERM_NAHKAMPF_M };
 
 /**
- * Bemerkt ein Toter (Fußpunkt `pos`, Blickrichtung `blick` waagerecht) den
- * Spieler (Fußpunkt `spieler`)? Geruch wirkt rundum und durch Wände, Lärm
- * ebenso bis zu seinem Radius, Sicht nur im Blickwinkel, bis `SICHT_M` und
- * mit freier Sichtlinie auf Augenhöhe. Das `wesen` des Toten (HL-27a) setzt
- * seine Riechweite und schärft oder stumpft Augen und Ohren.
+ * Was ein Toter bemerkt hat (HL-40): den Spieler selbst (Sicht oder Geruch,
+ * `ort` = Spieler) oder nur ein Geräusch (`ort` = die Lärmquelle).
  */
+export interface Bemerkt {
+  art: "sicht" | "geruch" | "laerm";
+  ort: Vec3;
+}
+
+/**
+ * Bemerkt ein Toter (Fußpunkt `pos`, Blickrichtung `blick` waagerecht) den
+ * Spieler (Fußpunkt `spieler`) oder ein Geräusch? Geruch wirkt rundum und
+ * durch Wände, Lärm ebenso bis zu seinem Radius, Sicht nur im Blickwinkel,
+ * bis `SICHT_M` und mit freier Sichtlinie auf Augenhöhe. Das `wesen` des
+ * Toten (HL-27a) setzt seine Riechweite und schärft oder stumpft Augen und
+ * Ohren. Reihenfolge: Geruch, Sicht, dann das nächste hörbare Geräusch.
+ */
+export function bemerkt(
+  pos: Vec3,
+  blick: { x: number; z: number },
+  spieler: Vec3,
+  world: CollisionWorld,
+  k: WahrnehmungsKontext,
+  wesen: Readonly<Wesen> = NORMALES_WESEN,
+): Bemerkt | null {
+  const f = k.faktor;
+  const fs = f * wesen.sinne;
+  const dx = spieler.x - pos.x;
+  const dz = spieler.z - pos.z;
+  const d = Math.hypot(dx, dz);
+  if (d <= wesen.geruchM * f) {
+    return { art: "geruch", ort: { ...spieler } };
+  }
+  if (siehtSpieler(pos, blick, spieler, world, d, SICHT_M * fs)) {
+    return { art: "sicht", ort: { ...spieler } };
+  }
+  let naechstes: Laerm | null = null;
+  let naechsteD = Infinity;
+  for (const l of k.laerm) {
+    const ld = Math.hypot(l.pos.x - pos.x, l.pos.z - pos.z);
+    if (ld <= l.radius * fs && ld < naechsteD) {
+      naechstes = l;
+      naechsteD = ld;
+    }
+  }
+  return naechstes ? { art: "laerm", ort: { ...naechstes.pos } } : null;
+}
+
+function siehtSpieler(
+  pos: Vec3,
+  blick: { x: number; z: number },
+  spieler: Vec3,
+  world: CollisionWorld,
+  d: number,
+  weite: number,
+): boolean {
+  if (d > weite) {
+    return false;
+  }
+  const dx = spieler.x - pos.x;
+  const dz = spieler.z - pos.z;
+  const bl = Math.hypot(blick.x, blick.z);
+  if (
+    d > 1e-6 &&
+    bl > 1e-6 &&
+    (dx * blick.x + dz * blick.z) / (d * bl) < COS_HALBWINKEL
+  ) {
+    return false;
+  }
+  return sichtlinie(
+    world,
+    { x: pos.x, y: pos.y + AUGE, z: pos.z },
+    { x: spieler.x, y: spieler.y + AUGE, z: spieler.z },
+  );
+}
+
+/** Bemerkt der Tote irgendetwas (Spieler oder Geräusch)? Siehe `bemerkt`. */
 export function nimmtWahr(
   pos: Vec3,
   blick: { x: number; z: number },
@@ -85,29 +155,5 @@ export function nimmtWahr(
   k: WahrnehmungsKontext,
   wesen: Readonly<Wesen> = NORMALES_WESEN,
 ): boolean {
-  const f = k.faktor;
-  const fs = f * wesen.sinne;
-  const dx = spieler.x - pos.x;
-  const dz = spieler.z - pos.z;
-  const d = Math.hypot(dx, dz);
-  if (d <= wesen.geruchM * f) {
-    return true;
-  }
-  for (const l of k.laerm) {
-    if (Math.hypot(l.pos.x - pos.x, l.pos.z - pos.z) <= l.radius * fs) {
-      return true;
-    }
-  }
-  if (d > SICHT_M * fs) {
-    return false;
-  }
-  const bl = Math.hypot(blick.x, blick.z);
-  if (bl > 1e-6 && (dx * blick.x + dz * blick.z) / (d * bl) < COS_HALBWINKEL) {
-    return false;
-  }
-  return sichtlinie(
-    world,
-    { x: pos.x, y: pos.y + AUGE, z: pos.z },
-    { x: spieler.x, y: spieler.y + AUGE, z: spieler.z },
-  );
+  return bemerkt(pos, blick, spieler, world, k, wesen) !== null;
 }
