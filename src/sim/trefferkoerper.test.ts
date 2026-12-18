@@ -300,6 +300,18 @@ describe("Schuss gegen den Trefferkörper (HL-33)", () => {
     expect(schuss(x).gegnerTreffer).toBeUndefined();
   });
 
+  it("ohne Bein bleibt die Rockhälfte treffbar und zählt als Rumpf (HL-44)", () => {
+    const voll = koerperVon("schlurfer", gegner);
+    const ohne = koerperVon("schlurfer", { ...gegner, verloren: ["beinR"] });
+    expect(ohne.some((k) => k.glied === "beinR")).toBe(false);
+    // Unterschenkel, Oberschenkel und Stiefel weg, der Rock bleibt.
+    const beinR = voll.filter((k) => k.glied === "beinR").length;
+    expect(ohne.length).toBe(voll.length - beinR + 1);
+    expect(ohne.filter((k) => k.glied === "rumpf").length).toBe(
+      voll.filter((k) => k.glied === "rumpf").length + 1,
+    );
+  });
+
   it("Tote und Gegner ohne Körperbild haben keinen Trefferkörper", () => {
     expect(koerperVon("brocken", { ...gegner, zustand: "tot" })).toEqual([]);
     expect(koerperVon("brocken", { ...gegner, bild: null })).toEqual([]);

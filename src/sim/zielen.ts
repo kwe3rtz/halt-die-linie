@@ -20,10 +20,11 @@ export const ZIEL_STREUUNG_FAKTOR = 0.4;
 export const ZIEL_TEMPO_FAKTOR = 0.6;
 /**
  * Hüftstreuung in rad je Einheit `handling.streuung` [C]: größter
- * Abweichungswinkel eines Schusses. M98 (0,03) → 0,015 rad ≈ 0,9°, P08
- * (0,06) → 0,03 rad ≈ 1,7°.
+ * Abweichungswinkel eines Schusses. M98 (0,03) → 0,005 rad ≈ 0,29°, P08
+ * (0,06) → 0,01 rad ≈ 0,57°. HL-44: vorher 0,5 – auf 20 m ging aus der Hüfte
+ * fast jeder zweite Schuss auf die Brust daneben („drauf, aber kein Treffer“).
  */
-export const STREUUNG_RAD_JE_EINHEIT = 0.5;
+export const STREUUNG_RAD_JE_EINHEIT = 1 / 6;
 
 export interface ZielState {
   /** Will zielen (gehalten bzw. eingeschaltet und nicht blockiert). */

@@ -171,7 +171,7 @@ describe("Zielen in der Sim (HL-39)", () => {
       return summe / n;
     };
     const huefte = mittel(false);
-    expect(huefte).toBeGreaterThan(0.004);
+    expect(huefte).toBeGreaterThan(0.002);
     expect(mittel(true) / huefte).toBeLessThan(0.6);
   });
 
