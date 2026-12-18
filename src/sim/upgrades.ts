@@ -25,6 +25,7 @@ import {
   type UpgradeId,
 } from "../data/upgrades";
 import {
+  faeuste,
   grabendolch,
   grabenspaten,
   langgewehrM98,
@@ -180,7 +181,7 @@ export interface SchussWerte {
 export interface NahkampfWerte {
   /** Wirksame Def (Schaden, Intervall). */
   def: NahkampfDef;
-  risikoArt: "spaten" | "dolch";
+  risikoArt: "faeuste" | "spaten" | "dolch";
 }
 
 export interface Kampfwerte {
@@ -190,7 +191,7 @@ export interface Kampfwerte {
   langwaffe: SchussWerte | null;
   /** P08, wenn sie im Nebenwaffen-Platz liegt und gekauft oder gefunden ist, sonst `null`. */
   nebenwaffe: SchussWerte | null;
-  /** Die Waffe im Nahkampf-Platz; leer oder nicht gekauft → Spaten. */
+  /** Die Waffe im Nahkampf-Platz; leer → Fäuste, nicht gekauft → Spaten. */
   nahkampf: NahkampfWerte;
   /** Brüstung verstärken: 1 + 0,30 · Stufe. */
   bruestungHpFaktor: number;
@@ -281,8 +282,11 @@ export function kampfwerte(
       : null;
   const imPlatz = nahkampfDef(a);
   const nahFund = istFund(a, "nahkampf");
+  // HL-43: Leerer Platz → Fäuste, die braucht man nicht zu kaufen.
   const nahDef =
-    nahFund || freigeschaltet(f, imPlatz.id) ? imPlatz : grabenspaten;
+    nahFund || imPlatz.id === faeuste.id || freigeschaltet(f, imPlatz.id)
+      ? imPlatz
+      : grabenspaten;
   const nahFaktor = nahFund ? zustandsFaktor(platzZustand(a, "nahkampf")) : 1;
   const nahDrill: NahkampfDef =
     s.nahkampfdrill === 0 && nahFaktor === 1
@@ -312,7 +316,12 @@ export function kampfwerte(
     nebenwaffe,
     nahkampf: {
       def: nahDrill,
-      risikoArt: nahDef.id === grabendolch.id ? "dolch" : "spaten",
+      risikoArt:
+        nahDef.id === grabendolch.id
+          ? "dolch"
+          : nahDef.id === faeuste.id
+            ? "faeuste"
+            : "spaten",
     },
     bruestungHpFaktor: 1 + BRUESTUNG_HP_JE_STUFE * s.bruestung,
     drahtTempoFaktor: DRAHT_TEMPO[s.stacheldraht] ?? 1,

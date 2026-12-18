@@ -20,7 +20,6 @@ export type InputAction =
   | "ability"
   | "jump"
   | "reload"
-  | "nahkampf"
   | "leuchtrakete"
   | "waffe1"
   | "waffe2"
@@ -41,8 +40,6 @@ export const defaultBindings: KeyBindings = {
   ability: "KeyQ",
   jump: "Space",
   reload: "KeyR",
-  // Spatenschlag (HL-04), zusätzlich zur rechten Maustaste.
-  nahkampf: "KeyV",
   // Leuchtrakete (HL-14, design.md §20).
   leuchtrakete: "KeyG",
   // Waffenwechsel (HL-12): Langwaffe, Nebenwaffe, Nahkampf.
@@ -67,7 +64,8 @@ const RAD_SPERRE_MS = 180;
 
 /**
  * Maustasten sind fest verdrahtet (nicht per `code` umbelegbar):
- * linke Taste = feuern, rechte Taste = Spatenschlag (HL-04). Zielen (`aim`)
+ * linke Taste = feuern, rechte Taste = Schlag (HL-04; wirkt nur mit dem
+ * Nahkampf in der Hand oder P08 mit Dolch, HL-43). Zielen (`aim`)
  * bleibt im Kommando, ist aber vorerst immer false (Setzung HL-04).
  */
 const MOUSE_BUTTON_FIRE = 0;
@@ -118,8 +116,8 @@ export function createInput(target: HTMLElement): Input {
   // wieder losgelassen sind. So geht ein kurzer Klick zwischen zwei Ticks nicht
   // verloren; die Sim wertet nur die Flanke aus.
   const seitPollGedrueckt = new Set<number>();
-  // Dasselbe für Tasten (`KeyboardEvent.code`): ein kurzer Druck auf V
-  // zwischen zwei Ticks löst den Schlag trotzdem aus.
+  // Dasselbe für Tasten (`KeyboardEvent.code`): ein kurzer Druck auf G
+  // zwischen zwei Ticks löst die Leuchtrakete trotzdem aus.
   const seitPollTasten = new Set<string>();
   let lookDx = 0;
   let lookDy = 0;
@@ -177,7 +175,7 @@ export function createInput(target: HTMLElement): Input {
     gleicheTastenAb(event);
   };
   const onContextMenu = (event: Event) => {
-    // Rechtsklick = Spatenschlag, kein Browser-Kontextmenü über dem Canvas.
+    // Rechtsklick = Schlag, kein Browser-Kontextmenü über dem Canvas.
     event.preventDefault();
   };
   const onPointerMove = (event: MouseEvent) => {
@@ -275,11 +273,10 @@ export function createInput(target: HTMLElement): Input {
           ability: pressedKeys.has(bindings.ability),
           jump: pressedKeys.has(bindings.jump),
           reload: pressedKeys.has(bindings.reload),
+          // HL-43: Taste V entfällt, nur noch der Rechtsklick.
           nahkampf:
             pressedMouseButtons.has(MOUSE_BUTTON_NAHKAMPF) ||
-            seitPollGedrueckt.has(MOUSE_BUTTON_NAHKAMPF) ||
-            pressedKeys.has(bindings.nahkampf) ||
-            seitPollTasten.has(bindings.nahkampf),
+            seitPollGedrueckt.has(MOUSE_BUTTON_NAHKAMPF),
           leuchtrakete:
             pressedKeys.has(bindings.leuchtrakete) ||
             seitPollTasten.has(bindings.leuchtrakete),

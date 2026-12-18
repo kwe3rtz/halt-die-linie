@@ -72,8 +72,8 @@ export const ZIEHEN_S: Readonly<Record<Hand, number>> = {
 /**
  * Hand-Faktor (HL-41, [C]): was in der Hand ist, macht schneller oder
  * langsamer. Wird mit dem Tempo-Faktor aus dem Gewicht malgenommen und gilt
- * für Gehen und Sprint. Nahkampf (auch die „leere Hand“, denn der Spaten ist
- * immer dabei) ×1,08 · P08 ×1,00 · jede Langwaffe ×0,92.
+ * für Gehen und Sprint. Nahkampf (auch die Fäuste bei leerem Platz, HL-43)
+ * ×1,08 · P08 ×1,00 · jede Langwaffe ×0,92.
  */
 export const HAND_TEMPO: Readonly<Record<Hand, number>> = {
   langwaffe: 0.92,

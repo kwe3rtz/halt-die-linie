@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { stahlhelm } from "../data/mann";
 import { UPGRADES } from "../data/upgrades";
+import { NAHKAMPF_RISIKO } from "../data/rechenmodell";
 import {
+  faeuste,
   grabendolch,
   grabenspaten,
   langgewehrM98,
@@ -426,10 +428,20 @@ describe("Grabenkämpfer (HL-12)", () => {
     const spaten = kampfwerte({ upgrades: { grabendolch: 1 } }, M98).nahkampf;
     expect(spaten.def).toBe(grabenspaten);
     expect(spaten.risikoArt).toBe("spaten");
-    // Leerer Nahkampf-Platz → Spaten.
-    expect(
-      kampfwerte({ upgrades: {} }, { ...M98, nahkampf: null }).nahkampf.def,
-    ).toBe(grabenspaten);
+    // Leerer Nahkampf-Platz → Fäuste (HL-43), schwächste Nahkampfwaffe.
+    const faust = kampfwerte(
+      { upgrades: {} },
+      { ...M98, nahkampf: null },
+    ).nahkampf;
+    expect(faust.def).toBe(faeuste);
+    expect(faust.risikoArt).toBe("faeuste");
+    expect(NAHKAMPF_RISIKO.faeuste).toBeLessThan(NAHKAMPF_RISIKO.spaten);
+    expect(faeuste.schaden / faeuste.intervall).toBeLessThan(
+      Math.min(
+        grabenspaten.schaden / grabenspaten.intervall,
+        grabendolch.schaden / grabendolch.intervall,
+      ),
+    );
   });
 
   it("kaufe rüstet das gekaufte aus, wenn der platz frei ist", () => {

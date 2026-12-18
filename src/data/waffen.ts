@@ -236,7 +236,7 @@ export const alleSchusswaffen: readonly WeaponDef[] = [
 export const standardWaffe: WeaponDef = langgewehrM98;
 
 /**
- * Grabenspaten — die Nahkampfwaffe, immer dabei (design.md §6, HL-04). Ein
+ * Grabenspaten — die Nahkampfwaffe zum Start (design.md §6, HL-04). Ein
  * Schlag pro 0,8 s, 1,8 m Reichweite; ein überlebender Gegner wird 1,5 m
  * zurückgestoßen und 0,4 s betäubt.
  */
@@ -264,6 +264,22 @@ export const grabendolch: NahkampfDef = {
   gewichtKg: 0.3,
 };
 
+/**
+ * Fäuste (HL-43, [C]): Taste 3 ohne Nahkampfwaffe im Platz. Ein Schlag pro
+ * 0,6 s, 1,2 m Reichweite, stößt einen überlebenden Gegner 0,5 m zurück (ohne
+ * Betäubung, Setzung); kein Gewicht. Nicht kaufbar und kein Platz-Inhalt,
+ * darum nicht in `nahkampfwaffen`.
+ */
+export const faeuste: NahkampfDef = {
+  id: "faeuste",
+  name: "Fäuste",
+  schaden: 15,
+  intervall: 0.6,
+  reichweite: 1.2,
+  wucht: { rueckstoss: 0.5, betaeubung: 0 },
+  gewichtKg: 0,
+};
+
 /** Alle Nahkampfwaffen mit Id (HL-12). */
 export const nahkampfwaffen: readonly NahkampfDef[] = [
   grabenspaten,
@@ -275,7 +291,7 @@ export function waffenName(id: string): string {
   return (
     alleSchusswaffen.find((w) => w.id === id)?.name ??
     nahkampfwaffen.find((w) => w.id === id)?.name ??
-    id
+    (id === faeuste.id ? faeuste.name : id)
   );
 }
 

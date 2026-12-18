@@ -24,11 +24,15 @@ import {
   waehleZiel,
 } from "./nahkampf";
 import {
+  faeuste,
   grabendolch,
   grabenspaten,
   NAHKAMPF_KEGEL_GRAD,
+  pistoleP08,
   WUCHT_DAUER_S,
 } from "../data/waffen";
+import { nahkampfDef, startAusruestung } from "./fortschritt";
+import { gewicht } from "./gewicht";
 
 const DT = 1 / 60;
 const SPATEN_COOLDOWN_TICKS = 48; // 0,8 s
@@ -36,10 +40,12 @@ const SPATEN_COOLDOWN_TICKS = 48; // 0,8 s
 interface CommandParts {
   nahkampf?: boolean;
   fire?: boolean;
+  wechsel?: InputCommand["wechsel"];
 }
 
 function command(parts: CommandParts = {}): InputCommand {
   return {
+    wechsel: parts.wechsel ?? null,
     move: { x: 0, y: 0 },
     look: { dx: 0, dy: 0 },
     buttons: {
@@ -78,15 +84,19 @@ function mitWand(zVorn: number, dicke = 0.2): LevelData {
 
 /**
  * Sim mit gelandetem Spieler; die Gegner werden erst danach gesetzt (relativ
- * zum Spieler), damit sie beim Landen nicht schon anlaufen.
+ * zum Spieler), damit sie beim Landen nicht schon anlaufen. Ab HL-43 schlägt
+ * nur der Nahkampf in der Hand: Standard ist darum Taste 3 beim Landen
+ * (`hand: null` lässt die Start-Hand).
  */
 function sim(
   gegner: { defId: string; x?: number; z: number }[],
   level: LevelData = ebene,
   options: SimOptions = {},
+  hand: InputCommand["wechsel"] = "nahkampf",
 ): Sim {
   const s = createSim(1, level, options);
-  for (let i = 0; i < 40; i += 1) s.tick(command(), DT);
+  s.tick(command({ wechsel: hand }), DT);
+  for (let i = 1; i < 40; i += 1) s.tick(command(), DT);
   const p = s.getState().player.pos;
   for (const g of gegner) {
     s.spawnEnemy(g.defId, { x: p.x + (g.x ?? 0), y: p.y, z: p.z + g.z });
@@ -305,12 +315,14 @@ describe("Grabenspaten in der Sim", () => {
     expect(s.getState().enemies[0]?.hp).toBe(180);
   });
 
-  it("schlag und schuss im selben tick sind unabhängig", () => {
+  it("linksklick mit dem nahkampf in der hand schlägt", () => {
     const s = sim([{ defId: "brocken", z: 1.7 }]);
-    s.tick(command({ nahkampf: true, fire: true }), DT);
-    const a = arten(s.getState().ereignisse);
-    expect(a).toContain("schuss");
-    expect(a).toContain("schlag");
+    s.tick(command({ fire: true }), DT);
+    expect(arten(s.getState().ereignisse)).toEqual([
+      "schlag",
+      "treffer",
+      "wucht",
+    ]);
   });
 });
 
@@ -398,8 +410,15 @@ describe("Regeln Nachladen, Sprint, Schlag (Spieltest 10.12.)", () => {
     expect(s.getState().player.weapon!.reloading).toBe(true);
   }
 
-  it("kein spatenschlag während des nachladens", () => {
-    const s = sim([{ defId: "brocken", z: 1.5 }]);
+  // P08 mit Dolch (HL-23): der Rechtsklick sticht, aber nicht beim Nachladen.
+  const P08_DOLCH: SimOptions = {
+    weapon: null,
+    nebenwaffe: pistoleP08,
+    nahkampf: grabendolch,
+  };
+
+  it("kein dolchstich, während die P08 nachlädt", () => {
+    const s = sim([{ defId: "brocken", z: 1.2 }], ebene, P08_DOLCH, null);
     imNachladen(s);
     s.tick(SCHLAG, DT);
     expect(arten(s.getState().ereignisse)).not.toContain("schlag");
@@ -407,7 +426,7 @@ describe("Regeln Nachladen, Sprint, Schlag (Spieltest 10.12.)", () => {
   });
 
   it("sprinten bricht das nachladen ab", () => {
-    const s = sim([]);
+    const s = sim([], ebene, {}, null);
     imNachladen(s);
     s.tick(cmd({ sprint: true, vor: true }), DT);
     expect(s.getState().player.weapon!.reloading).toBe(false);
@@ -416,14 +435,14 @@ describe("Regeln Nachladen, Sprint, Schlag (Spieltest 10.12.)", () => {
   });
 
   it("sprint-taste im stand bricht nicht ab", () => {
-    const s = sim([]);
+    const s = sim([], ebene, {}, null);
     imNachladen(s);
     s.tick(cmd({ sprint: true }), DT);
     expect(s.getState().player.weapon!.reloading).toBe(true);
   });
 
   it("im sprint startet kein nachladen", () => {
-    const s = sim([]);
+    const s = sim([], ebene, {}, null);
     s.tick(cmd({ fire: true }), DT);
     s.tick(cmd({ sprint: true, vor: true }), DT);
     s.tick(cmd({ sprint: true, vor: true, reload: true }), DT);
@@ -431,8 +450,8 @@ describe("Regeln Nachladen, Sprint, Schlag (Spieltest 10.12.)", () => {
     expect(arten(s.getState().ereignisse)).not.toContain("nachladen");
   });
 
-  it("nach dem abbruch geht der schlag wieder", () => {
-    const s = sim([{ defId: "brocken", z: 1.5 }]);
+  it("nach dem abbruch geht der stich wieder", () => {
+    const s = sim([{ defId: "brocken", z: 1.2 }], ebene, P08_DOLCH, null);
     imNachladen(s);
     s.tick(cmd({ sprint: true, vor: true }), DT);
     s.tick(SCHLAG, DT);
@@ -476,5 +495,94 @@ describe("Grabendolch und Nahkampf-Option (HL-12)", () => {
     expect(arten(e)).toEqual(["schlag", "treffer", "wucht"]);
     expect(e[0]).toEqual({ art: "schlag", waffe: "grabenspaten" });
     expect(e[1]).toMatchObject({ art: "treffer", schaden: 70 });
+  });
+});
+
+describe("Nahkampf nur über Platz 3, sonst Fäuste (HL-43)", () => {
+  it("Fäuste: 15 Schaden, alle 0,6 s, 1,2 m, 0,5 m Rückstoß, kein Gewicht", () => {
+    expect(faeuste).toMatchObject({
+      id: "faeuste",
+      name: "Fäuste",
+      schaden: 15,
+      intervall: 0.6,
+      reichweite: 1.2,
+      gewichtKg: 0,
+    });
+    expect(faeuste.wucht?.rueckstoss).toBe(0.5);
+  });
+
+  it("leerer nahkampf-platz → fäuste, ohne gewicht", () => {
+    const leer = { ...startAusruestung(), nahkampf: null };
+    expect(nahkampfDef(leer).id).toBe("faeuste");
+    expect(nahkampfDef(startAusruestung()).id).toBe("grabenspaten");
+    expect(gewicht(leer)).toBeCloseTo(
+      gewicht(startAusruestung()) - grabenspaten.gewichtKg,
+      9,
+    );
+  });
+
+  it("mit dem M98 in der hand: kein schlag, weder rechtsklick noch linksklick", () => {
+    const s = sim([{ defId: "brocken", z: 1.2 }], ebene, {}, null);
+    expect(s.getState().player.hand).toBe("langwaffe");
+    s.tick(SCHLAG, DT);
+    expect(arten(s.getState().ereignisse)).toEqual([]);
+    s.tick(command({ fire: true, nahkampf: true }), DT);
+    const a = arten(s.getState().ereignisse);
+    expect(a).toContain("schuss");
+    expect(a).not.toContain("schlag");
+  });
+
+  it("mit der P08 ohne dolch: rechtsklick tut nichts", () => {
+    const s = sim(
+      [{ defId: "brocken", z: 1.2 }],
+      ebene,
+      { weapon: null, nebenwaffe: pistoleP08 },
+      null,
+    );
+    expect(s.getState().player.hand).toBe("nebenwaffe");
+    s.tick(SCHLAG, DT);
+    expect(arten(s.getState().ereignisse)).toEqual([]);
+  });
+
+  it("P08 mit dolch: rechtsklick sticht weiter (HL-23)", () => {
+    const s = sim(
+      [{ defId: "schlurfer", z: 1.2 }],
+      ebene,
+      { weapon: null, nebenwaffe: pistoleP08, nahkampf: grabendolch },
+      null,
+    );
+    expect(s.getState().player.hand).toBe("nebenwaffe");
+    s.tick(SCHLAG, DT);
+    const e = s.getState().ereignisse;
+    expect(e[0]).toEqual({ art: "schlag", waffe: "grabendolch" });
+    expect(e[1]).toMatchObject({ art: "treffer", schaden: 45 });
+  });
+
+  it("fäuste auf taste 3: linksklick 15 schaden, 0,5 m rückstoß, alle 0,6 s", () => {
+    const FAUST = { nahkampf: faeuste };
+    const s = sim([{ defId: "brocken", z: 1.1 }], ebene, FAUST);
+    expect(s.getState().player.hand).toBe("nahkampf");
+    const vorher = abstand(s, 1);
+    s.tick(command({ fire: true }), DT);
+    const e = s.getState().ereignisse;
+    expect(arten(e)).toEqual(["schlag", "treffer", "wucht"]);
+    expect(e[0]).toEqual({ art: "schlag", waffe: "faeuste" });
+    expect(e[1]).toMatchObject({ art: "treffer", schaden: 15 });
+    for (let i = 0; i < 20; i += 1) s.tick(command(), DT);
+    expect(abstand(s, 1)).toBeGreaterThan(vorher + 0.4);
+
+    // Außer Reichweite (1,3 m) ins Leere.
+    const fern = sim([{ defId: "brocken", z: 1.3 }], ebene, FAUST);
+    fern.tick(command({ fire: true }), DT);
+    expect(arten(fern.getState().ereignisse)).toEqual(["schlag"]);
+
+    // Gehalten: der nächste Schlag nach 36 Ticks (0,6 s).
+    const leer = sim([], ebene, FAUST);
+    const ticks: number[] = [];
+    for (let i = 0; i < 40; i += 1) {
+      leer.tick(command({ fire: true }), DT);
+      if (arten(leer.getState().ereignisse).includes("schlag")) ticks.push(i);
+    }
+    expect(ticks).toEqual([0, 36]);
   });
 });

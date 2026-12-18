@@ -131,7 +131,9 @@ describe("unterstandTexte", () => {
         platz: "nahkampf",
         titel: "Nahkampf",
         inhalt: "Grabenspaten · 1,4 kg",
-        knopf: null,
+        // HL-43: Den Spaten kann man immer ablegen (dann Fäuste).
+        knopf: { text: "ablegen", ziel: null },
+        zweiterKnopf: null,
       },
       { platz: "kopf", titel: "Kopf", inhalt: "–", knopf: null },
     ]);
@@ -186,10 +188,10 @@ describe("unterstandTexte", () => {
 
   it("nebenwaffe und nahkampf umrüsten, sobald gekauft", () => {
     const start = neuerFortschritt().ausruestung;
-    // Ohne Kauf kein Knopf (wie HL-11).
+    // Ohne Kauf kein Knopf (wie HL-11); den Spaten kann man ablegen (HL-43).
     const ohne = unterstandTexte(fortschritt(), []).ausruestung;
     expect(ohne[1]?.knopf).toBeNull();
-    expect(ohne[2]?.knopf).toBeNull();
+    expect(ohne[2]?.knopf).toEqual({ text: "ablegen", ziel: null });
 
     // P08 gekauft, Platz leer → „mitnehmen“.
     const leer = unterstandTexte(
@@ -229,8 +231,21 @@ describe("unterstandTexte", () => {
       titel: "Nahkampf",
       inhalt: "Grabenspaten · 1,4 kg",
       knopf: { text: "Dolch nehmen", ziel: "grabendolch" },
+      zweiterKnopf: { text: "ablegen", ziel: null },
     });
-    // Leerer Nahkampf-Platz zählt wie der Spaten.
+    // Leerer Nahkampf-Platz = Fäuste (HL-43); „Spaten nehmen“ führt zurück,
+    // mit gekauftem Dolch auch „Dolch nehmen“.
+    const faustOhneDolch = unterstandTexte(
+      fortschritt({ ausruestung: { ...start, nahkampf: null } }),
+      [],
+    ).ausruestung;
+    expect(faustOhneDolch[2]).toEqual({
+      platz: "nahkampf",
+      titel: "Nahkampf",
+      inhalt: "Fäuste · 0,0 kg",
+      knopf: { text: "Spaten nehmen", ziel: "grabenspaten" },
+      zweiterKnopf: null,
+    });
     const nahLeer = unterstandTexte(
       fortschritt({
         upgrades: { grabendolch: 1 },
@@ -239,6 +254,10 @@ describe("unterstandTexte", () => {
       [],
     ).ausruestung;
     expect(nahLeer[2]?.knopf).toEqual({
+      text: "Spaten nehmen",
+      ziel: "grabenspaten",
+    });
+    expect(nahLeer[2]?.zweiterKnopf).toEqual({
       text: "Dolch nehmen",
       ziel: "grabendolch",
     });
@@ -257,6 +276,7 @@ describe("unterstandTexte", () => {
       titel: "Nahkampf",
       inhalt: "Grabendolch · 0,3 kg",
       knopf: { text: "Spaten nehmen", ziel: "grabenspaten" },
+      zweiterKnopf: { text: "ablegen", ziel: null },
     });
   });
 
@@ -663,10 +683,46 @@ describe("createUnterstand", () => {
     mit.click();
     expect(onUmruesten).toHaveBeenLastCalledWith("langwaffe", "langgewehr-m98");
     expect(onUmruesten).toHaveBeenCalledTimes(2);
-    // Plätze ohne Knopf haben keinen.
+    // Plätze ohne Knopf haben keinen; der Spaten hat „ablegen“ (HL-43).
     expect(
       document.querySelectorAll(".hdl-unterstand__platz button"),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
+  });
+
+  it("HL-43: dolch und spaten gekauft – „ablegen“ macht den platz leer (fäuste)", () => {
+    const onUmruesten = vi.fn();
+    b = createUnterstand(document.body, {
+      onInDenGraben: vi.fn(),
+      onEinstellungen: vi.fn(),
+      onKaufen: vi.fn(),
+      onUmruesten,
+    });
+    b.zeigen(
+      unterstandTexte(
+        fortschritt({
+          upgrades: { grabendolch: 1 },
+          ausruestung: {
+            ...neuerFortschritt().ausruestung,
+            nahkampf: { art: "gekauft", id: "grabendolch" },
+          },
+        }),
+        [],
+      ),
+    );
+    const zeile = document.querySelector(
+      '.hdl-unterstand__platz[data-platz="nahkampf"]',
+    );
+    const texte = [...(zeile?.querySelectorAll("button") ?? [])].map(
+      (k) => k.textContent,
+    );
+    expect(texte).toEqual(["Spaten nehmen", "ablegen"]);
+    const weg = [...(zeile?.querySelectorAll("button") ?? [])][1]!;
+    weg.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    expect(onUmruesten).toHaveBeenCalledWith("nahkampf", null);
+    // Beide Knöpfe der Zeile sind bis zum nächsten `zeigen` gesperrt.
+    expect(
+      [...(zeile?.querySelectorAll("button") ?? [])].every((k) => k.disabled),
+    ).toBe(true);
   });
 
   it("klick „Dolch nehmen“ ruft onUmruesten einmal (Doppelklick)", () => {

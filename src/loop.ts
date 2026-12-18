@@ -149,7 +149,7 @@ export function createLoop({
       if (!running) {
         running = true;
       }
-      // Was während Pause oder Bildschirm gedrückt wurde (z. B. V, Klick),
+      // Was während Pause oder Bildschirm gedrückt wurde (z. B. G, Klick),
       // darf nach dem Fortsetzen keine Flanke mehr auslösen (HL-08).
       if (paused) {
         input.verwerfeMerker?.();
