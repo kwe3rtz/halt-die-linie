@@ -369,6 +369,16 @@ describe("hud", () => {
     expect(cross?.classList.contains("hdl-hud__crosshair--hidden")).toBe(false);
   });
 
+  it("Fadenkreuz aus beim Zielen über Kimme und Korn (HL-39)", () => {
+    const cross = q(".hdl-hud__crosshair");
+    hud.update({ ...base, zielen: 0.3 });
+    expect(cross?.classList.contains("hdl-hud__crosshair--hidden")).toBe(false);
+    hud.update({ ...base, zielen: 1 });
+    expect(cross?.classList.contains("hdl-hud__crosshair--hidden")).toBe(true);
+    hud.update({ ...base, zielen: 0 });
+    expect(cross?.classList.contains("hdl-hud__crosshair--hidden")).toBe(false);
+  });
+
   it("Trefferbestätigung toggelt auf ein Gegner-Treffer-Signal, nicht auf Wand", () => {
     const marker = q(".hdl-hud__hit");
     expect(marker?.classList.contains("hdl-hud__hit--on")).toBe(false);

@@ -1,0 +1,144 @@
+// Zielen über Kimme und Korn (HL-39). Rechtsklick mit Schusswaffe in der
+// Hand: Halten (Standard) oder Umschalten. Sprint, Nachladen und
+// Waffenwechsel beenden das Zielen. Beim Zielen sinken Streuung und
+// Gehtempo; Sichtfeld, Fadenkreuz und Waffenlage macht die Darstellung aus
+// `anteil`.
+import type { Vec3 } from "./math";
+import type { Rng } from "./rng";
+import type { Hand } from "../data/mann";
+import type { WeaponDef } from "../data/schema";
+import { grabendolch, pistoleP08 } from "../data/waffen";
+
+import type { ZielModus } from "../data/einstellungen";
+export type { ZielModus } from "../data/einstellungen";
+
+/** Einblenden und Ausblenden des Zielens, s [C]. */
+export const ZIELEN_EINBLENDEN_S = 0.2;
+/** Streuung beim Zielen gegenüber der Hüfte [C]. */
+export const ZIEL_STREUUNG_FAKTOR = 0.4;
+/** Gehtempo beim Zielen [C]. */
+export const ZIEL_TEMPO_FAKTOR = 0.6;
+/**
+ * Hüftstreuung in rad je Einheit `handling.streuung` [C]: größter
+ * Abweichungswinkel eines Schusses. M98 (0,03) → 0,015 rad ≈ 0,9°, P08
+ * (0,06) → 0,03 rad ≈ 1,7°.
+ */
+export const STREUUNG_RAD_JE_EINHEIT = 0.5;
+
+export interface ZielState {
+  /** Will zielen (gehalten bzw. eingeschaltet und nicht blockiert). */
+  zielt: boolean;
+  /** 0 = Hüfte, 1 = voll über Kimme und Korn. */
+  anteil: number;
+  tastePrev: boolean;
+}
+
+export function createZielState(): ZielState {
+  return { zielt: false, anteil: 0, tastePrev: false };
+}
+
+export interface ZielEingabe {
+  /** Rechte Maustaste gedrückt. */
+  taste: boolean;
+  modus: ZielModus;
+  /** Schusswaffe in der Hand, lebendig, nicht P08 mit Dolch. */
+  moeglich: boolean;
+  /** Sprintet oder lädt nach. */
+  blockiert: boolean;
+  /** In diesem Tick die Waffe gewechselt. */
+  wechsel: boolean;
+}
+
+/**
+ * Halten: Zielen, solange die Taste gehalten wird und nichts blockiert; nach
+ * Sprint oder Nachladen geht es mit gehaltener Taste von selbst weiter [C].
+ * Umschalten: jeder Druck schaltet um; Sprint, Nachladen und Wechsel
+ * schalten aus, bis wieder gedrückt wird.
+ */
+export function advanceZielen(s: ZielState, e: ZielEingabe, dt: number): void {
+  const flanke = e.taste && !s.tastePrev;
+  s.tastePrev = e.taste;
+  const frei = e.moeglich && !e.blockiert;
+  if (e.modus === "halten") {
+    s.zielt = e.taste && frei;
+  } else if (!frei || e.wechsel) {
+    s.zielt = false;
+  } else if (flanke) {
+    s.zielt = !s.zielt;
+  }
+  if (e.wechsel) {
+    // Die gezogene Waffe kommt von unten; das Zielen beginnt neu.
+    s.anteil = 0;
+    return;
+  }
+  const schritt = dt / ZIELEN_EINBLENDEN_S;
+  s.anteil = s.zielt
+    ? Math.min(1, s.anteil + schritt)
+    : Math.max(0, s.anteil - schritt);
+}
+
+/**
+ * Zielen geht mit jeder Schusswaffe in der Hand, außer P08 mit Dolch
+ * (HL-23): Dort sticht der Rechtsklick weiter [C].
+ */
+export function zielenMoeglich(
+  hand: Hand,
+  waffenId: string | undefined,
+  nahId: string,
+): boolean {
+  if (hand === "nahkampf" || waffenId === undefined) {
+    return false;
+  }
+  const beide =
+    hand === "nebenwaffe" &&
+    waffenId === pistoleP08.id &&
+    nahId === grabendolch.id;
+  return !beide;
+}
+
+/** Größter Abweichungswinkel eines Schusses in rad, linear zur Hüfte. */
+export function streuWinkel(def: WeaponDef, anteil: number): number {
+  const huefte = def.handling.streuung * STREUUNG_RAD_JE_EINHEIT;
+  return huefte * (1 - (1 - ZIEL_STREUUNG_FAKTOR) * anteil);
+}
+
+/** Faktor aufs Gehtempo, linear zur Hüfte. */
+export function zielTempo(anteil: number): number {
+  return 1 - (1 - ZIEL_TEMPO_FAKTOR) * anteil;
+}
+
+/**
+ * Lenkt die (normierte) Richtung gleichverteilt innerhalb eines Kegels mit
+ * dem halben Öffnungswinkel `winkel` ab. Winkel 0: unverändert, ohne
+ * Zufallszahl.
+ */
+export function streueRichtung(dir: Vec3, winkel: number, rng: Rng): Vec3 {
+  if (winkel <= 0) {
+    return dir;
+  }
+  // Gleichverteilt über die Kreisfläche des Kegels (Abweichung ~ √u).
+  const ab = winkel * Math.sqrt(rng.next());
+  const um = 2 * Math.PI * rng.next();
+  // Zwei Achsen senkrecht zur Richtung.
+  const hilf =
+    Math.abs(dir.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 };
+  let ax = hilf.y * dir.z - hilf.z * dir.y;
+  let ay = hilf.z * dir.x - hilf.x * dir.z;
+  let az = hilf.x * dir.y - hilf.y * dir.x;
+  const al = Math.hypot(ax, ay, az);
+  ax /= al;
+  ay /= al;
+  az /= al;
+  const bx = dir.y * az - dir.z * ay;
+  const by = dir.z * ax - dir.x * az;
+  const bz = dir.x * ay - dir.y * ax;
+  const s = Math.sin(ab);
+  const c = Math.cos(ab);
+  const cu = Math.cos(um);
+  const su = Math.sin(um);
+  const x = dir.x * c + (ax * cu + bx * su) * s;
+  const y = dir.y * c + (ay * cu + by * su) * s;
+  const z = dir.z * c + (az * cu + bz * su) * s;
+  const l = Math.hypot(x, y, z);
+  return { x: x / l, y: y / l, z: z / l };
+}

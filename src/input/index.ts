@@ -41,7 +41,7 @@ export const defaultBindings: KeyBindings = {
   ability: "KeyQ",
   jump: "Space",
   reload: "KeyR",
-  // Spatenschlag (HL-04), zusätzlich zur rechten Maustaste.
+  // Schlag mit der Nahkampfwaffe (HL-04); der Rechtsklick zielt (HL-39).
   nahkampf: "KeyV",
   // Leuchtrakete (HL-14, design.md §20).
   leuchtrakete: "KeyG",
@@ -67,11 +67,12 @@ const RAD_SPERRE_MS = 180;
 
 /**
  * Maustasten sind fest verdrahtet (nicht per `code` umbelegbar):
- * linke Taste = feuern, rechte Taste = Spatenschlag (HL-04). Zielen (`aim`)
- * bleibt im Kommando, ist aber vorerst immer false (Setzung HL-04).
+ * linke Taste = feuern, rechte Taste = `aim` (HL-39). Ob der Rechtsklick
+ * zielt oder schlägt (Nahkampf in der Hand, P08 mit Dolch), entscheidet die
+ * Sim; Halten oder Umschalten ebenso.
  */
 const MOUSE_BUTTON_FIRE = 0;
-const MOUSE_BUTTON_NAHKAMPF = 2;
+const MOUSE_BUTTON_RECHTS = 2;
 
 export interface Input {
   /** Schnappschuss des aktuellen Zustands; setzt die `look`-Deltas zurück. */
@@ -157,7 +158,7 @@ export function createInput(target: HTMLElement): Input {
   const gleicheTastenAb = (event: MouseEvent) => {
     const tasten: ReadonlyArray<[number, number]> = [
       [1, MOUSE_BUTTON_FIRE],
-      [2, MOUSE_BUTTON_NAHKAMPF],
+      [2, MOUSE_BUTTON_RECHTS],
     ];
     for (const [bit, taste] of tasten) {
       if ((event.buttons & bit) !== 0) {
@@ -177,7 +178,7 @@ export function createInput(target: HTMLElement): Input {
     gleicheTastenAb(event);
   };
   const onContextMenu = (event: Event) => {
-    // Rechtsklick = Spatenschlag, kein Browser-Kontextmenü über dem Canvas.
+    // Rechtsklick = Zielen oder Schlag, kein Browser-Kontextmenü über dem Canvas.
     event.preventDefault();
   };
   const onPointerMove = (event: MouseEvent) => {
@@ -267,8 +268,11 @@ export function createInput(target: HTMLElement): Input {
           fire:
             pressedMouseButtons.has(MOUSE_BUTTON_FIRE) ||
             seitPollGedrueckt.has(MOUSE_BUTTON_FIRE),
-          // Zielen gibt es vorerst nicht (Setzung HL-04).
-          aim: false,
+          // Rechte Maustaste (HL-39): gehalten oder seit dem letzten poll()
+          // gedrückt, damit ein kurzer Klick (Umschalten, Stich) ankommt.
+          aim:
+            pressedMouseButtons.has(MOUSE_BUTTON_RECHTS) ||
+            seitPollGedrueckt.has(MOUSE_BUTTON_RECHTS),
           sprint: pressedKeys.has(bindings.sprint),
           schleichen: pressedKeys.has(bindings.schleichen),
           interact: pressedKeys.has(bindings.interact),
@@ -276,8 +280,6 @@ export function createInput(target: HTMLElement): Input {
           jump: pressedKeys.has(bindings.jump),
           reload: pressedKeys.has(bindings.reload),
           nahkampf:
-            pressedMouseButtons.has(MOUSE_BUTTON_NAHKAMPF) ||
-            seitPollGedrueckt.has(MOUSE_BUTTON_NAHKAMPF) ||
             pressedKeys.has(bindings.nahkampf) ||
             seitPollTasten.has(bindings.nahkampf),
           leuchtrakete:

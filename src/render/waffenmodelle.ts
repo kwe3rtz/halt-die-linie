@@ -11,6 +11,17 @@ import {
 } from "@babylonjs/core";
 import { pistoleP08, langgewehrM98 } from "../data/waffen";
 import { viewmodelMass } from "./effekte";
+import { weich } from "./sichtfeld";
+
+/**
+ * Oberkante des Korns im Modell (HL-39): Beim Zielen liegt sie genau auf der
+ * Sichtlinie der Kamera, die Kimme knapp darüber.
+ */
+const KORN_GEWEHR = { y: 0.035, h: 0.026 };
+// P08: Korn höher, damit die Sichtlinie über den Gelenkbolzen geht und auf
+// der Kerbe der Kimme am Kniegelenk liegt (Oberkante 0,058).
+const KORN_PISTOLE = { y: 0.045, h: 0.026 };
+const kornOben = (k: { y: number; h: number }) => k.y + k.h / 2;
 
 function rampe(t: number, a: number, b: number) {
   const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
@@ -120,7 +131,13 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   for (const z of [0.075, 0.27]) {
     block("Laufring", gewehr, stahl, [0, -0.01, z], [0.06, 0.076, 0.018]);
   }
-  block("Korn", gewehr, dunkel, [0, 0.035, 0.416], [0.008, 0.026, 0.014]);
+  block(
+    "Korn",
+    gewehr,
+    dunkel,
+    [0, KORN_GEWEHR.y, 0.416],
+    [0.008, KORN_GEWEHR.h, 0.014],
+  );
   block("Visierbasis", gewehr, stahl, [0, 0.027, 0.014], [0.043, 0.021, 0.09]);
   for (const x of [-0.015, 0.015])
     block("Kimme", gewehr, kante, [x, 0.045, -0.022], [0.012, 0.016, 0.012]);
@@ -156,7 +173,13 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   // P08 mit schrägen Griffschalen, schmalem Lauf und Kniegelenk.
   block("Rahmen", pistole, stahl, [0, 0, -0.027], [0.058, 0.064, 0.175]);
   lauf(pistole, [0, 0.012, 0.098], 0.034, 0.14);
-  block("Korn", pistole, dunkel, [0, 0.036, 0.152], [0.007, 0.019, 0.012]);
+  block(
+    "Korn",
+    pistole,
+    dunkel,
+    [0, KORN_PISTOLE.y, 0.152],
+    [0.007, KORN_PISTOLE.h, 0.012],
+  );
   const heft = knoten("Griff", pistole);
   heft.position.set(0, -0.02, -0.078);
   heft.rotation.x = 0.39;
@@ -184,7 +207,9 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   block("Gelenk", knie, stahl, [0, 0, -0.061], [0.041, 0.024, 0.122]);
   rund("Gelenkbolzen", knie, dunkel, [0, 0, -0.081], 0.039, 0.079).rotation.z =
     Math.PI / 2;
-  block("Kimme", knie, kante, [0, 0.016, -0.113], [0.029, 0.008, 0.01]);
+  // Kimme mit Kerbe (HL-39): zwei Backen, Oberkante auf der Sichtlinie.
+  for (const x of [-0.01, 0.01])
+    block("Kimme", knie, kante, [x, 0.02, -0.113], [0.009, 0.012, 0.01]);
   // Der Dolch bekommt eine facettierte Spitze und zwei helle Schneiden.
   rund("Knauf", dolch, stahl, [0, 0.235, 0], 0.051, 0.022);
   rund("Holzgriff", dolch, holz, [0, 0.31, 0], 0.043, 0.135, 0.038);
@@ -217,6 +242,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     senkung: number,
     alter: number,
     laden: number,
+    zielen = 0,
   ) {
     const aktiv = !id
       ? null
@@ -230,9 +256,23 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     if (!aktiv || !id) return;
     const { x, z } = viewmodelMass(id);
     const { hub, weg, ladung } = bewegung(alter, laden);
-    aktiv.position.set(x, -0.15 - senkung - 0.055 * ladung, z);
+    // HL-39: Beim Zielen wandert die Waffe in die Bildmitte, das Korn auf
+    // die Sichtlinie.
+    const a = weich(zielen);
+    const huefte = -0.15 - 0.055 * ladung;
+    const visier =
+      aktiv === pistole
+        ? -kornOben(KORN_PISTOLE)
+        : aktiv === gewehr
+          ? -kornOben(KORN_GEWEHR)
+          : -viewmodelMass(id).hoehe / 2;
+    aktiv.position.set(
+      x * (1 - a),
+      huefte + (visier - huefte) * a - senkung,
+      z,
+    );
     aktiv.rotation.z = ladung * 0.36;
-    aktiv.rotation.y = aktiv === ersatz ? 0 : -0.12;
+    aktiv.rotation.y = aktiv === ersatz ? 0 : -0.12 * (1 - a);
     kammer.rotation.z = hub * 1.12;
     kammer.position.z = -0.16 - 0.108 * weg;
     streifen.setEnabled(laden > 0.32 && laden < 0.75);

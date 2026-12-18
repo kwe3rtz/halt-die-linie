@@ -30,7 +30,7 @@ import type { Vec3 } from "../sim/math";
 import { NACHT, leuchtBahn, type Rgb } from "./nachtlicht";
 import { atmosphaere } from "./atmosphaere";
 import { erzeugeSpielerKamera, richteKamera } from "./kamera";
-import { sichtfeldRad } from "./sichtfeld";
+import { sichtfeldRad, zielSichtfeld } from "./sichtfeld";
 import { createVerlauf } from "./verlauf";
 import {
   bildschirmRuck,
@@ -194,6 +194,8 @@ export function createRenderer(
   const camera = erzeugeSpielerKamera(scene, EYE_HEIGHT);
   camera.minZ = 0.1;
   camera.fov = 1.15;
+  // Eingestelltes Sichtfeld (#38); beim Zielen wird es enger (HL-39).
+  let sichtfeldGrad = 66;
 
   // Tiefenpuffer vor Gruppe 1 (Viewmodel) und 2 (Screen-FX) leeren, damit das
   // Viewmodel nie in Wänden steckt und der Screen-FX zuverlässig obenauf liegt.
@@ -1352,6 +1354,12 @@ export function createRenderer(
       haltung.schusswaffenSenkung,
       waffe?.defId === schussWaffe ? now - schussSeit : Infinity,
       waffe?.ladeFortschritt ?? 0,
+      state.player.zielen,
+    );
+    camera.fov = zielSichtfeld(
+      sichtfeldGrad,
+      waffe?.defId,
+      state.player.zielen,
     );
     schussEffekt.aktualisieren(now);
     kopfSplitter.aktualisieren(now);
@@ -1385,6 +1393,7 @@ export function createRenderer(
     drawCalls: () => letzteDrawCalls,
     setTrefferKoerper: (an) => trefferKoerper.setAn(an),
     setSichtfeld: (grad) => {
+      sichtfeldGrad = grad;
       camera.fov = sichtfeldRad(grad);
     },
     sync,
