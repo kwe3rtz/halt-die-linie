@@ -19,8 +19,11 @@ const AN_DER_WAND: Vec3 = { x: 7, y: -0.8, z: 23.85 };
 /** Vorderkante des Feuertritts: 2,05 m von der Linie — zählt nicht. */
 const VORDERKANTE: Vec3 = { x: 7, y: -1.75, z: 22.15 };
 
+// HL-43: Geschlagen wird nur mit dem Nahkampf in der Hand – darum hält der
+// Spieler hier immer Taste 3 (geschossen wird in diesen Tests nicht).
 function cmd(b: { interact?: boolean; nahkampf?: boolean } = {}): InputCommand {
   return {
+    wechsel: "nahkampf",
     move: { x: 0, y: 0 },
     look: { dx: 0, dy: 0 },
     buttons: {

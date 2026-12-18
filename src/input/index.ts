@@ -20,7 +20,6 @@ export type InputAction =
   | "ability"
   | "jump"
   | "reload"
-  | "nahkampf"
   | "leuchtrakete"
   | "waffe1"
   | "waffe2"
@@ -41,8 +40,6 @@ export const defaultBindings: KeyBindings = {
   ability: "KeyQ",
   jump: "Space",
   reload: "KeyR",
-  // Schlag mit der Nahkampfwaffe (HL-04); der Rechtsklick zielt (HL-39).
-  nahkampf: "KeyV",
   // Leuchtrakete (HL-14, design.md §20).
   leuchtrakete: "KeyG",
   // Waffenwechsel (HL-12): Langwaffe, Nebenwaffe, Nahkampf.
@@ -68,8 +65,8 @@ const RAD_SPERRE_MS = 180;
 /**
  * Maustasten sind fest verdrahtet (nicht per `code` umbelegbar):
  * linke Taste = feuern, rechte Taste = `aim` (HL-39). Ob der Rechtsklick
- * zielt oder schlägt (Nahkampf in der Hand, P08 mit Dolch), entscheidet die
- * Sim; Halten oder Umschalten ebenso.
+ * zielt oder schlägt (Nahkampf in der Hand oder P08 mit Dolch, HL-43),
+ * entscheidet die Sim; Halten oder Umschalten ebenso.
  */
 const MOUSE_BUTTON_FIRE = 0;
 const MOUSE_BUTTON_RECHTS = 2;
@@ -119,8 +116,8 @@ export function createInput(target: HTMLElement): Input {
   // wieder losgelassen sind. So geht ein kurzer Klick zwischen zwei Ticks nicht
   // verloren; die Sim wertet nur die Flanke aus.
   const seitPollGedrueckt = new Set<number>();
-  // Dasselbe für Tasten (`KeyboardEvent.code`): ein kurzer Druck auf V
-  // zwischen zwei Ticks löst den Schlag trotzdem aus.
+  // Dasselbe für Tasten (`KeyboardEvent.code`): ein kurzer Druck auf G
+  // zwischen zwei Ticks löst die Leuchtrakete trotzdem aus.
   const seitPollTasten = new Set<string>();
   let lookDx = 0;
   let lookDy = 0;
@@ -279,9 +276,9 @@ export function createInput(target: HTMLElement): Input {
           ability: pressedKeys.has(bindings.ability),
           jump: pressedKeys.has(bindings.jump),
           reload: pressedKeys.has(bindings.reload),
-          nahkampf:
-            pressedKeys.has(bindings.nahkampf) ||
-            seitPollTasten.has(bindings.nahkampf),
+          // HL-43: Taste V entfällt; der Rechtsklick kommt als `aim` und die
+          // Sim macht daraus den Schlag (HL-39).
+          nahkampf: false,
           leuchtrakete:
             pressedKeys.has(bindings.leuchtrakete) ||
             seitPollTasten.has(bindings.leuchtrakete),

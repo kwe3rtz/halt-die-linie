@@ -19,7 +19,7 @@ import {
 } from "../data/mann";
 import type { NahkampfDef, WeaponDef } from "../data/schema";
 import { UPGRADES, type UpgradeId } from "../data/upgrades";
-import { grabenspaten, standardWaffe } from "../data/waffen";
+import { faeuste, grabenspaten, standardWaffe } from "../data/waffen";
 import { rekordNach, type EinsatzStand } from "./einsatz";
 import { BROTBEUTEL_PLAETZE, LAGER_PLAETZE } from "../data/funde";
 import {
@@ -491,9 +491,9 @@ export function nebenwaffeDef(a: Ausruestung): WeaponDef | null {
   return gekaufteDef(a, "nebenwaffe");
 }
 
-/** Leer/unbekannt → Grabenspaten (Nahkampf ist immer dabei, §8). */
+/** Leer/unbekannt → Fäuste (HL-43): Taste 3 hat immer etwas. */
 export function nahkampfDef(a: Ausruestung): NahkampfDef {
-  return gekaufteDef(a, "nahkampf") ?? grabenspaten;
+  return gekaufteDef(a, "nahkampf") ?? faeuste;
 }
 
 /** Leer/unbekannt → `null`. */

@@ -6,6 +6,15 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-43** · #150 · **Nahkampf nur über Platz 3, sonst Fäuste.** Mit Gewehr
+  oder Pistole in der Hand gibt es keinen Schlag mehr, Taste V ist weg. Auf
+  Taste 3 schlägt man mit Spaten oder Dolch; wer im Unterstand „ablegen“
+  drückt, boxt mit den Fäusten (schwach, kurz, schubst etwas zurück). Pistole
+  mit Dolch sticht weiter per Rechtsklick.
+- **HL-41** · #146 · **Tempo nach Waffe in der Hand.** Mit Spaten oder Dolch
+  rennt man am schnellsten, mit der P08 etwas langsamer, mit einer Langwaffe
+  am langsamsten; das kommt zum Gewicht dazu und wirkt sofort beim Wechsel.
+  Der Unterstand zeigt das Tempo je Waffe.
 - **Bündel 2** · #130 · Auf `main` am 18.12.2026:
   - **HL-24** · #120 · **Waffen bekommen Gestalt.** M98, P08, Dolch und Spaten
     aus Holz- und Metallteilen; Kammerstängel und Kniegelenk bewegen sich, beim

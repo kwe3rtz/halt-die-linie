@@ -58,7 +58,7 @@ import { sterbeArt, sterbeBlick } from "./zombie-animation";
 import { artVon, bildRollen, bildStand, bildVersatz } from "../sim/koerperbild";
 import { ZIEHEN_S } from "../data/mann";
 import { baueWaffen } from "./waffenmodelle";
-import { grabendolch, grabenspaten } from "../data/waffen";
+import { faeuste, grabendolch, grabenspaten } from "../data/waffen";
 import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
 import { PARAPET_OBERKANTE } from "../data/module";
 
@@ -207,7 +207,7 @@ export function createRenderer(
   scene.setRenderingAutoClearDepthStencil(GROUP_SCREENFX, true, true, true);
 
   const modelle = baueWaffen(scene, camera, GROUP_VIEWMODEL);
-  const { spaten: spatenDreh, dolch: dolchDreh } = modelle;
+  const { spaten: spatenDreh, dolch: dolchDreh, faust: faustDreh } = modelle;
   let schussSeit = -Infinity;
   let schussWaffe = "";
   /** Ziehen (HL-12): das Viewmodel taucht von unten auf. */
@@ -235,6 +235,17 @@ export function createRenderer(
   dolchDreh.setEnabled(false);
   let stichSeit = -Infinity;
   let ruckSeit = -Infinity;
+
+  // Fäuste (HL-43): eine Faust unten rechts, sie stößt beim Schlag gerade
+  // nach vorn (gleiche Kurve wie der Dolchstich).
+  const FAUST_X = 0.16;
+  const FAUST_Y = -0.52;
+  const FAUST_Z = 0.5;
+  const FAUST_STOSS_WEG = 0.3;
+  faustDreh.position.set(FAUST_X, FAUST_Y, FAUST_Z);
+  faustDreh.rotation.set(1.1, 0, -0.15);
+  faustDreh.setEnabled(false);
+  let faustSeit = -Infinity;
 
   // Treffer-Effekte (HL-03): Schuss (Blitz, Tracer, Mündungslicht, Stoß) und
   // Kopftreffer-Splitter — Babylon-Teil in `effekte-szene.ts`.
@@ -1296,6 +1307,8 @@ export function createRenderer(
       if (e.art === "schlag") {
         if (e.waffe === grabendolch.id) {
           stichSeit = now;
+        } else if (e.waffe === faeuste.id) {
+          faustSeit = now;
         } else {
           schlagSeit = now;
         }
@@ -1377,6 +1390,12 @@ export function createRenderer(
     dolchDreh.setEnabled(haltung.dolchSichtbar);
     dolchDreh.position.y = DOLCH_Y - haltung.dolchSenkung;
     dolchDreh.position.z = DOLCH_Z + DOLCH_STICH_WEG * stich;
+
+    // Faustschlag (HL-43): nur mit den Fäusten in der Hand sichtbar.
+    const faustStoss = dolchStich(now - faustSeit);
+    faustDreh.setEnabled(nahHand && nahId === faeuste.id);
+    faustDreh.position.y = FAUST_Y - zieh + 0.08 * faustStoss;
+    faustDreh.position.z = FAUST_Z + FAUST_STOSS_WEG * faustStoss;
 
     // HL-11: Ohne Schusswaffe in der Hand kein Viewmodel (nur der Nahkampf).
     const waffe = state.player.weapon;

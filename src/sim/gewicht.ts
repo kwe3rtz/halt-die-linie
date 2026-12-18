@@ -1,6 +1,13 @@
 // Gewicht und Tempo-Faktor (HL-11, design.md §7): was der Mann trägt, macht
 // ihn langsamer. Zahlen aus `src/data/mann.ts`.
-import { TEMPO_BASIS, TEMPO_JE_KG, TEMPO_MAX, TEMPO_MIN } from "../data/mann";
+import {
+  HAND_TEMPO,
+  TEMPO_BASIS,
+  TEMPO_JE_KG,
+  TEMPO_MAX,
+  TEMPO_MIN,
+  type Hand,
+} from "../data/mann";
 import {
   kopfDef,
   langwaffeDef,
@@ -15,6 +22,11 @@ export function tempoFaktor(gewichtKg: number): number {
     TEMPO_MAX,
     Math.max(TEMPO_MIN, TEMPO_BASIS - TEMPO_JE_KG * gewichtKg),
   );
+}
+
+/** Tempo mit `hand` in der Hand: Gewichts-Faktor × Hand-Faktor (HL-41). */
+export function tempoMitHand(gewichtKg: number, hand: Hand): number {
+  return tempoFaktor(gewichtKg) * HAND_TEMPO[hand];
 }
 
 /**

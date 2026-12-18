@@ -8,7 +8,12 @@ import {
   type CollisionWorld,
   type LevelData,
 } from "./collision";
-import { grabenspaten, standardWaffe } from "../data/waffen";
+import {
+  grabendolch,
+  grabenspaten,
+  pistoleP08,
+  standardWaffe,
+} from "../data/waffen";
 import { GEHEN_M_S, SPRINT_M_S, ZIEHEN_S, type Hand } from "../data/mann";
 import { startHand, waehleHand, type Wechsel } from "./hand";
 import type { KiKontext, KiZustand } from "./ki";
@@ -242,7 +247,7 @@ export {
   vollausbau,
 } from "./upgrades";
 export type { Kampfwerte, UpgradeStufen } from "./upgrades";
-export { gewicht, tempoFaktor } from "./gewicht";
+export { gewicht, tempoFaktor, tempoMitHand } from "./gewicht";
 export { ausdauerWerte } from "./ausdauer";
 export type { AusdauerState, AusdauerWerte } from "./ausdauer";
 // Stopp-Hinweis „⚠ empfohlen: …“ (HL-10).
@@ -493,8 +498,9 @@ export interface InputCommand {
     /** Leuchtrakete schießen (HL-14, Taste G). Fehlt = nein. */
     leuchtrakete?: boolean;
     /**
-     * Schneller Schlag (HL-04) mit der Waffe im Nahkampf-Platz (ab HL-12
-     * Spaten oder Dolch): gehalten = Schlag, sobald sie bereit ist.
+     * Rechte Maustaste (HL-04): Schlag mit der Waffe im Nahkampf-Platz, aber
+     * nur mit dem Nahkampf in der Hand oder P08 mit Dolch (HL-43); gehalten =
+     * Schlag, sobald sie bereit ist.
      */
     nahkampf: boolean;
   };
@@ -692,6 +698,11 @@ export interface SimOptions {
   bruestungHpFaktor?: number;
   /** HL-11 (Gewicht): Faktor auf Geh- und Sprinttempo. Standard 1. */
   tempoFaktor?: number;
+  /**
+   * HL-41: Faktor auf Geh- und Sprinttempo je Hand (`HAND_TEMPO`), wirkt mal
+   * `tempoFaktor`. Standard 1 für jede Hand.
+   */
+  handTempo?: Readonly<Record<Hand, number>>;
   /** HL-11: Takt der Ausdauer. Standard `ausdauerWerte(0)` (6 s / 4 s / ×1). */
   ausdauer?: AusdauerWerte;
   /** HL-11 (Stahlhelm): Faktor auf jeden erlittenen Schaden. Standard 1. */
@@ -726,6 +737,7 @@ export function createSim(
   let nebenDef: WeaponDef | null = options.nebenwaffe ?? null;
   let nahDef: NahkampfDef = options.nahkampf ?? grabenspaten;
   let tempoFaktor = options.tempoFaktor ?? 1;
+  const handTempo = options.handTempo;
   let ausdauerTakt: AusdauerWerte = options.ausdauer ?? ausdauerWerte(0);
   let erlittenFaktor = options.erlittenFaktor ?? 1;
   // HL-14: Stacheldraht und Leuchtraketen.
@@ -1184,7 +1196,8 @@ export function createSim(
     const speed =
       (sprintet ? SPRINT_SPEED : WALK_SPEED * zielTempo(ziel.anteil)) *
       (schleicht ? SCHLEICH_TEMPO : 1) *
-      tempoFaktor;
+      tempoFaktor *
+      (handTempo?.[hand] ?? 1);
     player.vel.x = wishX * speed;
     player.vel.z = wishZ * speed;
 
@@ -1457,15 +1470,21 @@ export function createSim(
     // Flanke nie über den Tod hinweg aufstauen.
     firePrev = cmd.buttons.fire;
 
-    // Nahkampf (HL-04, ab HL-12 Spaten oder Dolch): V schlägt immer, der
-    // Linksklick nur mit dem Nahkampf in der Hand. Unabhängig vom Schuss, aber
-    // nicht, während die Waffe in der Hand nachlädt (Spieltest 10.12.).
-    // HL-39: Der Rechtsklick schlägt nur, wenn er nicht zielt (Nahkampf in
-    // der Hand, P08 mit Dolch).
+    // Nahkampf (HL-04; HL-12 Spaten oder Dolch; HL-43 sonst Fäuste): nur mit
+    // dem Nahkampf in der Hand (Links- oder Rechtsklick). Einzige Ausnahme ist
+    // P08 mit Dolch (HL-23): Rechtsklick sticht. Mit Schusswaffe in der Hand
+    // zielt der Rechtsklick (HL-39). Nicht, während die Waffe in der Hand
+    // nachlädt (Spieltest 10.12.). Ein Rechtsklick, der gezielt hat, schlägt
+    // nach einem Wechsel erst nach dem Loslassen.
+    const p08MitDolch =
+      hand === "nebenwaffe" &&
+      nebenDef?.id === pistoleP08.id &&
+      nahDef.id === grabendolch.id;
+    const rechtsSchlag =
+      cmd.buttons.nahkampf || (cmd.buttons.aim && !rechtsGesperrt);
     const schlagWunsch =
-      cmd.buttons.nahkampf ||
-      (hand === "nahkampf" && cmd.buttons.fire) ||
-      (cmd.buttons.aim && !kannZielen && !rechtsGesperrt);
+      (hand === "nahkampf" && (cmd.buttons.fire || rechtsSchlag)) ||
+      (p08MitDolch && rechtsSchlag);
     if (
       alive &&
       schlage(

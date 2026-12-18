@@ -20,7 +20,7 @@ describe("unterstandTexte", () => {
       titel: "Unterstand",
       kopf: "Sold 340 · Rekord: Etappe 6",
       ausruestung: expect.any(Array) as unknown,
-      gewicht: "Gewicht 5,5 kg · Tempo 0,94",
+      gewicht: "Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86",
       hinweise: [],
       upgrades: expect.any(Array) as unknown,
       lagerTitel: "Lager 0/12",
@@ -131,11 +131,15 @@ describe("unterstandTexte", () => {
         platz: "nahkampf",
         titel: "Nahkampf",
         inhalt: "Grabenspaten · 1,4 kg",
-        knopf: null,
+        // HL-43: Den Spaten kann man immer ablegen (dann Fäuste).
+        knopf: { text: "ablegen", ziel: null },
+        zweiterKnopf: null,
       },
       { platz: "kopf", titel: "Kopf", inhalt: "–", knopf: null },
     ]);
-    expect(start.gewicht).toBe("Gewicht 5,5 kg · Tempo 0,94");
+    expect(start.gewicht).toBe(
+      "Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86",
+    );
 
     const ohne = fortschritt({
       ausruestung: { ...neuerFortschritt().ausruestung, langwaffe: null },
@@ -147,7 +151,7 @@ describe("unterstandTexte", () => {
       inhalt: "–",
       knopf: { text: "mitnehmen", ziel: "langgewehr-m98" },
     });
-    expect(t.gewicht).toBe("Gewicht 1,4 kg · Tempo 1,06");
+    expect(t.gewicht).toBe("Gewicht 1,4 kg · Tempo mit Spaten 1,14");
 
     // Gekauft, aber abgesetzt: „aufsetzen“.
     const abgesetzt = unterstandTexte(
@@ -177,15 +181,17 @@ describe("unterstandTexte", () => {
       inhalt: "Stahlhelm · 1,3 kg",
       knopf: { text: "absetzen", ziel: null },
     });
-    expect(helm.gewicht).toBe("Gewicht 6,8 kg · Tempo 0,90");
+    expect(helm.gewicht).toBe(
+      "Gewicht 6,8 kg · Tempo mit Spaten 0,97 / M98 0,82",
+    );
   });
 
   it("nebenwaffe und nahkampf umrüsten, sobald gekauft", () => {
     const start = neuerFortschritt().ausruestung;
-    // Ohne Kauf kein Knopf (wie HL-11).
+    // Ohne Kauf kein Knopf (wie HL-11); den Spaten kann man ablegen (HL-43).
     const ohne = unterstandTexte(fortschritt(), []).ausruestung;
     expect(ohne[1]?.knopf).toBeNull();
-    expect(ohne[2]?.knopf).toBeNull();
+    expect(ohne[2]?.knopf).toEqual({ text: "ablegen", ziel: null });
 
     // P08 gekauft, Platz leer → „mitnehmen“.
     const leer = unterstandTexte(
@@ -225,8 +231,21 @@ describe("unterstandTexte", () => {
       titel: "Nahkampf",
       inhalt: "Grabenspaten · 1,4 kg",
       knopf: { text: "Dolch nehmen", ziel: "grabendolch" },
+      zweiterKnopf: { text: "ablegen", ziel: null },
     });
-    // Leerer Nahkampf-Platz zählt wie der Spaten.
+    // Leerer Nahkampf-Platz = Fäuste (HL-43); „Spaten nehmen“ führt zurück,
+    // mit gekauftem Dolch auch „Dolch nehmen“.
+    const faustOhneDolch = unterstandTexte(
+      fortschritt({ ausruestung: { ...start, nahkampf: null } }),
+      [],
+    ).ausruestung;
+    expect(faustOhneDolch[2]).toEqual({
+      platz: "nahkampf",
+      titel: "Nahkampf",
+      inhalt: "Fäuste · 0,0 kg",
+      knopf: { text: "Spaten nehmen", ziel: "grabenspaten" },
+      zweiterKnopf: null,
+    });
     const nahLeer = unterstandTexte(
       fortschritt({
         upgrades: { grabendolch: 1 },
@@ -235,6 +254,10 @@ describe("unterstandTexte", () => {
       [],
     ).ausruestung;
     expect(nahLeer[2]?.knopf).toEqual({
+      text: "Spaten nehmen",
+      ziel: "grabenspaten",
+    });
+    expect(nahLeer[2]?.zweiterKnopf).toEqual({
       text: "Dolch nehmen",
       ziel: "grabendolch",
     });
@@ -253,6 +276,7 @@ describe("unterstandTexte", () => {
       titel: "Nahkampf",
       inhalt: "Grabendolch · 0,3 kg",
       knopf: { text: "Spaten nehmen", ziel: "grabenspaten" },
+      zweiterKnopf: { text: "ablegen", ziel: null },
     });
   });
 
@@ -269,7 +293,24 @@ describe("unterstandTexte", () => {
       }),
       [],
     );
-    expect(t.gewicht).toBe("Gewicht 2,5 kg · Tempo 1,03");
+    expect(t.gewicht).toBe("Gewicht 2,5 kg · Tempo mit Dolch 1,11 / P08 1,03");
+  });
+
+  it("HL-41: Tempo je Hand für alles, was mitgeht (Spaten / P08 / M98)", () => {
+    const t = unterstandTexte(
+      fortschritt({
+        upgrades: { pistole: 1 },
+        ausruestung: {
+          ...neuerFortschritt().ausruestung,
+          nebenwaffe: { art: "gekauft", id: "pistole-p08" },
+        },
+      }),
+      [],
+    );
+    // 6,4 kg → 0,908: × 1,08 / × 1,00 / × 0,92
+    expect(t.gewicht).toBe(
+      "Gewicht 6,4 kg · Tempo mit Spaten 0,98 / P08 0,91 / M98 0,84",
+    );
   });
 
   it("Pistole, Dolch und Drill sind kaufbar", () => {
@@ -453,7 +494,7 @@ describe("createUnterstand", () => {
     expect(text).toContain("Unterstand");
     expect(text).toContain("Sold 340 · Rekord: Etappe 6");
     expect(text).toContain("Langgewehr M98 · 4,1 kg");
-    expect(text).toContain("Gewicht 5,5 kg · Tempo 0,94");
+    expect(text).toContain("Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86");
     expect(document.querySelectorAll(".hdl-unterstand__hinweis")).toHaveLength(
       1,
     );
@@ -617,7 +658,9 @@ describe("createUnterstand", () => {
       (z) => z.textContent,
     );
     expect(zeilen).toHaveLength(4);
-    expect(document.body.textContent).toContain("Gewicht 5,5 kg · Tempo 0,94");
+    expect(document.body.textContent).toContain(
+      "Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86",
+    );
     const k = knopf("ablegen");
     k.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
     k.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
@@ -640,10 +683,46 @@ describe("createUnterstand", () => {
     mit.click();
     expect(onUmruesten).toHaveBeenLastCalledWith("langwaffe", "langgewehr-m98");
     expect(onUmruesten).toHaveBeenCalledTimes(2);
-    // Plätze ohne Knopf haben keinen.
+    // Plätze ohne Knopf haben keinen; der Spaten hat „ablegen“ (HL-43).
     expect(
       document.querySelectorAll(".hdl-unterstand__platz button"),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
+  });
+
+  it("HL-43: dolch und spaten gekauft – „ablegen“ macht den platz leer (fäuste)", () => {
+    const onUmruesten = vi.fn();
+    b = createUnterstand(document.body, {
+      onInDenGraben: vi.fn(),
+      onEinstellungen: vi.fn(),
+      onKaufen: vi.fn(),
+      onUmruesten,
+    });
+    b.zeigen(
+      unterstandTexte(
+        fortschritt({
+          upgrades: { grabendolch: 1 },
+          ausruestung: {
+            ...neuerFortschritt().ausruestung,
+            nahkampf: { art: "gekauft", id: "grabendolch" },
+          },
+        }),
+        [],
+      ),
+    );
+    const zeile = document.querySelector(
+      '.hdl-unterstand__platz[data-platz="nahkampf"]',
+    );
+    const texte = [...(zeile?.querySelectorAll("button") ?? [])].map(
+      (k) => k.textContent,
+    );
+    expect(texte).toEqual(["Spaten nehmen", "ablegen"]);
+    const weg = [...(zeile?.querySelectorAll("button") ?? [])][1]!;
+    weg.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    expect(onUmruesten).toHaveBeenCalledWith("nahkampf", null);
+    // Beide Knöpfe der Zeile sind bis zum nächsten `zeigen` gesperrt.
+    expect(
+      [...(zeile?.querySelectorAll("button") ?? [])].every((k) => k.disabled),
+    ).toBe(true);
   });
 
   it("klick „Dolch nehmen“ ruft onUmruesten einmal (Doppelklick)", () => {

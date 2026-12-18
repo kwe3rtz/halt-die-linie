@@ -57,6 +57,9 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   const kante = material("Blankstahl", "#919899", 0.48);
   const dunkel = material("Eisen", "#242628", 0.12);
   const messing = material("Messing", "#B28946", 0.38);
+  // HL-43: Fäuste – Haut und feldgrauer Ärmel, einfache Formen.
+  const haut = material("Haut", "#C89A7A", 0.04);
+  const tuch = material("Feldgrau", "#5E6250", 0.02);
   type Punkt = [number, number, number];
   function teil(m: Mesh, p: Node, mat: StandardMaterial, ort: Punkt) {
     m.parent = p;
@@ -107,7 +110,8 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   const gewehr = knoten("M98"),
     pistole = knoten("P08"),
     dolch = knoten("Dolch"),
-    spaten = knoten("Spaten");
+    spaten = knoten("Spaten"),
+    faust = knoten("Faust");
   const ersatz = knoten("Übrige Langwaffen");
   const mass = viewmodelMass(langgewehrM98.id);
   block(
@@ -236,6 +240,12 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   for (const x of [-0.067, 0.067])
     rund("Niet", spaten, kante, [x, 0.427, -0.01], 0.014, 0.01).rotation.x =
       Math.PI / 2;
+  // Faust (HL-43): Ärmel von unten, darauf die geballte Hand mit Knöcheln.
+  rund("Ärmel", faust, tuch, [0, 0.08, 0], 0.11, 0.2, 0.095);
+  rund("Handgelenk", faust, haut, [0, 0.2, 0], 0.07, 0.05, 0.068);
+  block("Hand", faust, haut, [0, 0.27, 0], [0.095, 0.1, 0.075]);
+  block("Knöchel", faust, haut, [0, 0.325, 0.01], [0.1, 0.025, 0.07]);
+  block("Daumen", faust, haut, [0.045, 0.27, 0.03], [0.025, 0.07, 0.03]);
   const modelle = [gewehr, pistole, ersatz];
   function zeige(
     id: string | null,
@@ -287,10 +297,20 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     pistole,
     dolch,
     spaten,
+    faust,
     zeige,
     dispose() {
-      for (const m of [...modelle, dolch, spaten]) m.dispose();
-      for (const mat of [stahl, holz, griff, dunkel, kante, messing])
+      for (const m of [...modelle, dolch, spaten, faust]) m.dispose();
+      for (const mat of [
+        stahl,
+        holz,
+        griff,
+        dunkel,
+        kante,
+        messing,
+        haut,
+        tuch,
+      ])
         mat.dispose();
     },
   };

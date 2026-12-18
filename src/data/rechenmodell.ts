@@ -30,7 +30,11 @@ export const MODELL_SCHUSS: Readonly<Record<string, ModellSchuss>> = {
 export const NAHKAMPF_TREFFER = 0.85;
 
 /** Nahkampf setzt den Spieler aus: nur dieser Anteil zählt. */
-export const NAHKAMPF_RISIKO: Readonly<Record<"spaten" | "dolch", number>> = {
+export const NAHKAMPF_RISIKO: Readonly<
+  Record<"faeuste" | "spaten" | "dolch", number>
+> = {
+  // HL-43: Fäuste sind am kürzesten, also am riskantesten (Setzung).
+  faeuste: 0.5,
   spaten: 0.55,
   dolch: 0.6,
 };
