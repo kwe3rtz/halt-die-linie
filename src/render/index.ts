@@ -196,6 +196,7 @@ export function createRenderer(
   camera.minZ = 0.1;
   camera.fov = 1.15;
   let basisFov = camera.fov;
+  let letzterZielAbzug = 0;
 
   // Tiefenpuffer vor Gruppe 1 (Viewmodel) und 2 (Screen-FX) leeren, damit das
   // Viewmodel nie in Wänden steckt und der Screen-FX zuverlässig obenauf liegt.
@@ -1357,10 +1358,12 @@ export function createRenderer(
       state.player.zielen,
     );
     // HL-39: beim Zielen enger Blick, je Waffe verschieden.
+    // Beim Ausblenden nach dem Wechsel gilt noch der Wert der letzten Waffe.
+    if (waffe) letzterZielAbzug = sichtfeldMinus(waffe.defId);
     camera.fov = zielSichtfeldRad(
       basisFov,
       state.player.zielen,
-      waffe ? sichtfeldMinus(waffe.defId) : 0,
+      letzterZielAbzug,
     );
     schussEffekt.aktualisieren(now);
     kopfSplitter.aktualisieren(now);
