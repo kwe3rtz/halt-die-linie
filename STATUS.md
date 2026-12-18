@@ -13,12 +13,12 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Läuft:** –
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
-- **Wartet auf Test durch Maximilian:** – (nächstes Bündel: PR #122 und was dazukommt)
+- **Wartet auf Test durch Maximilian:** – (nächstes Bündel: #119, #120, #121 und #122 sind `geprueft` bzw. bereit; Texturen #106 geprüft, zu übernehmen)
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** –
 - **Offene Fragen an Maximilian:** –
-- **Als Nächstes:** Claude für @kwe3rtz: prüfen und bündeln (Tages-Sprint, Regel-PR #113); Codex: HL-24 (#52), HL-17 (#30) (HL-23, HL-29, HL-30, HL-32 baut Codex); für @S4MW HL-34 Kriecher (#101), HL-33 ist auf `main`. HL-24 die Vorlagen aus #72 (ChatGPT).
+- **Als Nächstes:** Claude für @kwe3rtz: Bündel 2 schnüren (#119, #120, #121, #122) und Texturen aus #106 übernehmen; für @S4MW: nichts zugewiesen, Maximilian muss ein Paket zuweisen.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -70,15 +70,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-18 | Bau-Lauf S4MW (`/bauen` → #127): Codex-PRs geprüft – #119 (HL-36), #120 (HL-24), #121 (HL-17), #106 (Graben-Texturen, Naht behoben) alle `geprueft`; Hinweise fürs Bündel in den PRs (Konflikte #120/#121 mit `main` in `render/index.ts`, FPS-Messung zu HL-17 offen); #127 geschlossen |
 | 2026-12-18 | Chat Maximilian: Zentrale-Ausbau → PR #128 (Spalte 3 mit allen PRs, Live-Changelog, Details/Checkliste, Lebenszeichen, Schnell-Ticket An wen/Meilenstein); Meilenstein „Version 1.1“ angelegt; Dependabot #10/#13 geschlossen (alt, Konflikte); #127 bleibt bei S4MW |
 | 2026-12-17 | Chat S4MW: Freigabe („passt“) → #126 (HL-34) gemergt, Issue #101 geschlossen; Zweig `claude/cool-pasteur-er4lg5` muss von Hand gelöscht werden |
 | 2026-12-17 | Bau-Lauf S4MW (`/bauen` → HL-34): Glieder haben eigene Trefferpunkte; Bein ab → Kriecher (langsam, niedrig, nur durch Lücken), Arm ab → weniger Schaden; Glied fällt zu Boden, Stumpf bleibt; ein Review (Tod im Sturz behoben); PR #126 zum Testen; Zweig `claude/cool-pasteur-er4lg5` |
 | 2026-12-17 | Chat S4MW: Freigabe („Passt“) → #125 (HL-33) gemergt, Issue #100 geschlossen; Zweig `claude/cool-pasteur-er4lg5` muss von Hand gelöscht werden |
-| 2026-12-17 | Chat S4MW: „Die Hitboxen folgen noch immer nicht dem Model“ → HL-33 pausiert; Kommentar in #100 und #125, Label `zum-testen` entfernt; Zweig `claude/cool-pasteur-er4lg5` bleibt stehen (Stand: Körperbild in der Sim, Figur und Trefferkörper daraus) |
-| 2026-12-17 | Bau-Lauf S4MW (`/bauen` → HL-33): Trefferkörper je Art und Haltung (Kopf, Rumpf, Arme, Beine als Kapseln, aus den Modellmaßen erzeugt, Klettern in vier Abschnitten); Zone = getroffener Körperteil; Drahtgitter im Cheat-Menü; ein Review (Blick beim Klettern und im Stand angeglichen); PR #125 zum Testen; Zweig `claude/cool-pasteur-er4lg5` |
-| 2026-12-17 | Bau-Lauf S4MW (`/bauen 116` → HL-13): Bündel 1 war schon auf `main`; HL-13 gebaut – Klettern einmal über die Brüstung (1,5 s), Zucken 0,25 s als Schicht über der Bewegung, Sterben je nach Treffer (Kopf sackt zusammen, zum Schützen hin aufs Gesicht, sonst rücklings), Draw Calls im Debug-Overlay, Lastprobe „30 Tote“ im Cheat-Menü; ein Review (Zucken umgebaut); PR #124 zum Testen; Zweig `hl-13-klettern-zucken` |
-| 2026-12-17 | Chat Maximilian: „#118 ist ok“ → Bündel 1 per Merge-Commit auf `main` (Probe mit HL-30 grün, 910 Tests); 7 PRs und ihre Issues geschlossen, #116 erledigt; HL-13 (#26) frei für S4MW |
-| 2026-12-17 | Chat Maximilian: Freigabe „#123 bitte übernehmen“ → HL-30 Zentrale direkt auf `main` (Squash), #66 geschlossen |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
