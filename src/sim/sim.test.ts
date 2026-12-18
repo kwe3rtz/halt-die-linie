@@ -5,6 +5,7 @@ import {
   type InputCommand,
   type LevelData,
 } from "./index";
+import { HAND_TEMPO, type Hand } from "../data/mann";
 import { add, dirFromYawPitch, length, scale, vec3 } from "./math";
 import { createRng } from "./rng";
 import { sektorGreybox } from "../data/sektor";
@@ -909,6 +910,39 @@ describe("Ausdauer, Tempo, Schutz und Spielen ohne Langwaffe (HL-11)", () => {
       );
       expect(langsam).toBeCloseTo(0.9 * normal, 3);
     }
+  });
+
+  it("HL-41: Hand-Faktor — M98 ×0,92, P08 ×1,00, Nahkampf ×1,08, Wechsel wirkt sofort", () => {
+    const erwartet: Record<Hand, number> = {
+      langwaffe: 0.92,
+      nebenwaffe: 1,
+      nahkampf: 1.08,
+    };
+    for (const sprint of [false, true]) {
+      const cmd = command({ move: ZURUECK, sprint });
+      const normal = strecke(createSim(1, ebene), cmd, 60);
+      for (const hand of ["langwaffe", "nebenwaffe", "nahkampf"] as const) {
+        const sim = createSim(1, ebene, {
+          nebenwaffe: pistoleP08,
+          tempoFaktor: 0.9,
+          handTempo: HAND_TEMPO,
+        });
+        sim.tick({ ...command(), wechsel: hand }, DT);
+        expect(sim.getState().player.hand).toBe(hand);
+        expect(strecke(sim, cmd, 60)).toBeCloseTo(
+          0.9 * erwartet[hand] * normal,
+          3,
+        );
+      }
+    }
+  });
+
+  it("HL-41: ohne handTempo kein Hand-Faktor (Standard 1)", () => {
+    const cmd = command({ move: ZURUECK });
+    const normal = strecke(createSim(1, ebene), cmd, 60);
+    const sim = createSim(1, ebene, { nebenwaffe: pistoleP08 });
+    sim.tick({ ...command(), wechsel: "nahkampf" }, DT);
+    expect(strecke(sim, cmd, 60)).toBeCloseTo(normal, 6);
   });
 
   it("sprint endet nach 6 s Ausdauer", () => {

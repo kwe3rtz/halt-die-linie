@@ -20,7 +20,7 @@ describe("unterstandTexte", () => {
       titel: "Unterstand",
       kopf: "Sold 340 · Rekord: Etappe 6",
       ausruestung: expect.any(Array) as unknown,
-      gewicht: "Gewicht 5,5 kg · Tempo 0,94",
+      gewicht: "Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86",
       hinweise: [],
       upgrades: expect.any(Array) as unknown,
       lagerTitel: "Lager 0/12",
@@ -135,7 +135,9 @@ describe("unterstandTexte", () => {
       },
       { platz: "kopf", titel: "Kopf", inhalt: "–", knopf: null },
     ]);
-    expect(start.gewicht).toBe("Gewicht 5,5 kg · Tempo 0,94");
+    expect(start.gewicht).toBe(
+      "Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86",
+    );
 
     const ohne = fortschritt({
       ausruestung: { ...neuerFortschritt().ausruestung, langwaffe: null },
@@ -147,7 +149,7 @@ describe("unterstandTexte", () => {
       inhalt: "–",
       knopf: { text: "mitnehmen", ziel: "langgewehr-m98" },
     });
-    expect(t.gewicht).toBe("Gewicht 1,4 kg · Tempo 1,06");
+    expect(t.gewicht).toBe("Gewicht 1,4 kg · Tempo mit Spaten 1,14");
 
     // Gekauft, aber abgesetzt: „aufsetzen“.
     const abgesetzt = unterstandTexte(
@@ -177,7 +179,9 @@ describe("unterstandTexte", () => {
       inhalt: "Stahlhelm · 1,3 kg",
       knopf: { text: "absetzen", ziel: null },
     });
-    expect(helm.gewicht).toBe("Gewicht 6,8 kg · Tempo 0,90");
+    expect(helm.gewicht).toBe(
+      "Gewicht 6,8 kg · Tempo mit Spaten 0,97 / M98 0,82",
+    );
   });
 
   it("nebenwaffe und nahkampf umrüsten, sobald gekauft", () => {
@@ -269,7 +273,24 @@ describe("unterstandTexte", () => {
       }),
       [],
     );
-    expect(t.gewicht).toBe("Gewicht 2,5 kg · Tempo 1,03");
+    expect(t.gewicht).toBe("Gewicht 2,5 kg · Tempo mit Dolch 1,11 / P08 1,03");
+  });
+
+  it("HL-41: Tempo je Hand für alles, was mitgeht (Spaten / P08 / M98)", () => {
+    const t = unterstandTexte(
+      fortschritt({
+        upgrades: { pistole: 1 },
+        ausruestung: {
+          ...neuerFortschritt().ausruestung,
+          nebenwaffe: { art: "gekauft", id: "pistole-p08" },
+        },
+      }),
+      [],
+    );
+    // 6,4 kg → 0,908: × 1,08 / × 1,00 / × 0,92
+    expect(t.gewicht).toBe(
+      "Gewicht 6,4 kg · Tempo mit Spaten 0,98 / P08 0,91 / M98 0,84",
+    );
   });
 
   it("Pistole, Dolch und Drill sind kaufbar", () => {
@@ -453,7 +474,7 @@ describe("createUnterstand", () => {
     expect(text).toContain("Unterstand");
     expect(text).toContain("Sold 340 · Rekord: Etappe 6");
     expect(text).toContain("Langgewehr M98 · 4,1 kg");
-    expect(text).toContain("Gewicht 5,5 kg · Tempo 0,94");
+    expect(text).toContain("Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86");
     expect(document.querySelectorAll(".hdl-unterstand__hinweis")).toHaveLength(
       1,
     );
@@ -617,7 +638,9 @@ describe("createUnterstand", () => {
       (z) => z.textContent,
     );
     expect(zeilen).toHaveLength(4);
-    expect(document.body.textContent).toContain("Gewicht 5,5 kg · Tempo 0,94");
+    expect(document.body.textContent).toContain(
+      "Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86",
+    );
     const k = knopf("ablegen");
     k.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
     k.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));

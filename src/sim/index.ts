@@ -230,7 +230,7 @@ export {
   vollausbau,
 } from "./upgrades";
 export type { Kampfwerte, UpgradeStufen } from "./upgrades";
-export { gewicht, tempoFaktor } from "./gewicht";
+export { gewicht, tempoFaktor, tempoMitHand } from "./gewicht";
 export { ausdauerWerte } from "./ausdauer";
 export type { AusdauerState, AusdauerWerte } from "./ausdauer";
 // Stopp-Hinweis „⚠ empfohlen: …“ (HL-10).
@@ -670,6 +670,11 @@ export interface SimOptions {
   bruestungHpFaktor?: number;
   /** HL-11 (Gewicht): Faktor auf Geh- und Sprinttempo. Standard 1. */
   tempoFaktor?: number;
+  /**
+   * HL-41: Faktor auf Geh- und Sprinttempo je Hand (`HAND_TEMPO`), wirkt mal
+   * `tempoFaktor`. Standard 1 für jede Hand.
+   */
+  handTempo?: Readonly<Record<Hand, number>>;
   /** HL-11: Takt der Ausdauer. Standard `ausdauerWerte(0)` (6 s / 4 s / ×1). */
   ausdauer?: AusdauerWerte;
   /** HL-11 (Stahlhelm): Faktor auf jeden erlittenen Schaden. Standard 1. */
@@ -696,6 +701,7 @@ export function createSim(
   let nebenDef: WeaponDef | null = options.nebenwaffe ?? null;
   let nahDef: NahkampfDef = options.nahkampf ?? grabenspaten;
   let tempoFaktor = options.tempoFaktor ?? 1;
+  const handTempo = options.handTempo;
   let ausdauerTakt: AusdauerWerte = options.ausdauer ?? ausdauerWerte(0);
   let erlittenFaktor = options.erlittenFaktor ?? 1;
   // HL-14: Stacheldraht und Leuchtraketen.
@@ -1132,7 +1138,8 @@ export function createSim(
     const speed =
       (sprintet ? SPRINT_SPEED : WALK_SPEED) *
       (schleicht ? SCHLEICH_TEMPO : 1) *
-      tempoFaktor;
+      tempoFaktor *
+      (handTempo?.[hand] ?? 1);
     player.vel.x = wishX * speed;
     player.vel.z = wishZ * speed;
 

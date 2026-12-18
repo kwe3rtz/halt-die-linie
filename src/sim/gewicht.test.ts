@@ -13,7 +13,7 @@ import {
   startAusruestung,
   type Ausruestung,
 } from "./fortschritt";
-import { gewicht, tempoFaktor } from "./gewicht";
+import { gewicht, tempoFaktor, tempoMitHand } from "./gewicht";
 
 const gekauft = (id: string) => ({ art: "gekauft" as const, id });
 
@@ -75,6 +75,29 @@ describe("gewicht — getragene Ausrüstung", () => {
     expect(gewicht(a)).toBeCloseTo(
       pistoleP08.gewichtKg + grabendolch.gewichtKg + stahlhelm.gewichtKg,
       6,
+    );
+  });
+});
+
+describe("gewicht — tempoMitHand (HL-41)", () => {
+  it("Gewicht × Hand: Start 5,5 kg → Spaten 1,01 · M98 0,86", () => {
+    expect(tempoMitHand(5.5, "nahkampf")).toBeCloseTo(0.935 * 1.08, 6);
+    expect(tempoMitHand(5.5, "nebenwaffe")).toBeCloseTo(0.935, 6);
+    expect(tempoMitHand(5.5, "langwaffe")).toBeCloseTo(0.935 * 0.92, 6);
+  });
+
+  it("wer wenig trägt, ist schneller als M98 + P08 + Spaten — mit jeder Hand", () => {
+    const voll = 4.1 + 0.9 + 1.4;
+    for (const hand of ["langwaffe", "nebenwaffe", "nahkampf"] as const) {
+      expect(tempoMitHand(1.4, "nahkampf")).toBeGreaterThan(
+        tempoMitHand(voll, hand),
+      );
+    }
+    expect(tempoMitHand(voll, "nahkampf")).toBeGreaterThan(
+      tempoMitHand(voll, "nebenwaffe"),
+    );
+    expect(tempoMitHand(voll, "nebenwaffe")).toBeGreaterThan(
+      tempoMitHand(voll, "langwaffe"),
     );
   });
 });

@@ -154,6 +154,8 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
   - Gewichte: M98 4,1 kg · P08 0,9 kg · Grabenspaten 1,4 kg · Grabendolch 0,3 kg · Stahlhelm 1,3 kg. **[C]**
   - Beispiele: Start (M98 und Spaten) 5,5 kg ergibt 0,94. Schütze voll (M98, P08, Dolch, Helm) 6,6 kg ergibt 0,90. Grabenkämpfer (P08, Dolch, Helm) 2,5 kg ergibt 1,03.
   - Der schnellste Läufer (bis 4,5 m/s) holt einen gehenden Schützen (4,05 m/s) ein, einen sprintenden aber nicht. Das ist gewollt, denn Gewicht hat einen Preis. **[C]**
+  - **Hand-Faktor** (HL-41, Wunsch 18.12.2026) **[M]**: Was man in der Hand hat, bremst zusätzlich. Er wird mit dem Tempo-Faktor malgenommen und gilt für Gehen und Sprint, ein Waffenwechsel wirkt sofort. Nahkampfwaffe (auch „leere Hand“, der Spaten ist immer dabei) ×1,08 · P08 ×1,00 · Langwaffe ×0,92. **[C]** Beispiel Start (5,5 kg): mit Spaten 1,01, mit M98 0,86. Zahlen in `src/data/mann.ts` (`HAND_TEMPO`).
+  - Der Unterstand zeigt neben dem Gewicht das Tempo je Hand, z. B. „Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86“.
 
 ## 8. Waffen
 
@@ -280,7 +282,7 @@ Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand
 │ Neben:     P08      │          120 Sold [Kaufen]│ Helm (48 %)    │
 │ Nahkampf:  Dolch    │ Stellung ▸ …              │ [Instand: 18]  │
 │ Kopf:      –        │ Mann   ▸ …                │ [Verkaufen: 6] │
-│ Gewicht 5,3 kg  Tempo 0,94                                      │
+│ Gewicht 5,3 kg  Tempo mit Dolch 1,02 / P08 0,94 / M98 0,87      │
 │                    [ IN DEN GRABEN ]                            │
 └─────────────────────────────────────────────────────────────────┘
 ```
