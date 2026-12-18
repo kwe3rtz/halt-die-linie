@@ -899,6 +899,12 @@ export function gelenkLagen(
 }
 
 /** Kopfkapsel je Art (Gelenk-Koordinaten): deckt Helm, Haar bzw. Maske. */
+/** HL-44: Rumpf aus zwei Kapseln (Abstand zur Mitte und Radius, × Dicke). */
+const RUMPF_VERSATZ = 0.06;
+const RUMPF_R = 0.12;
+/** HL-44: Radius der Schulterkapsel (× Dicke). */
+const SCHULTER_R = 0.09;
+
 const KOPF_KAPSEL: Record<ZombieArt, { von: number; bis: number; r: number }> =
   {
     schlurfer: { von: 0.05, bis: 0.19, r: 0.13 },
@@ -939,9 +945,55 @@ export function kapselnImModell(
   ): ModellKapsel => ({ glied, a: welt(gelenk, von), b: welt(gelenk, bis), r });
   const k = KOPF_KAPSEL[art];
   const us = unterschenkelLaenge(b);
+  const schulterBis =
+    (b.schulter + 0.03) * (art === "brocken" ? 1.04 : 1) - SCHULTER_R * d;
+  // HL-44: Krempe des Stahlhelms (Schlurfer) quer und längs,
+  // Rüssel der Gasmaske (Brocken). Uniformrock an der Hüfte (nicht beim
+  // Läufer, der trägt Hose): liegt über den Oberschenkeln, zählt also je
+  // Seite als Bein (links ist +x).
+  const zusatz: ModellKapsel[] = [
+    ...(art === "schlurfer"
+      ? [
+          kapsel("kopf", "kopf", [-0.12, 0.11, 0], [0.12, 0.11, 0], 0.05),
+          kapsel("kopf", "kopf", [0, 0.11, -0.13], [0, 0.11, 0.13], 0.05),
+        ]
+      : []),
+    ...(art === "brocken"
+      ? [kapsel("kopf", "kopf", [0, 0.02, 0.1], [0, 0.02, 0.2], 0.045)]
+      : []),
+    ...(art === "laeufer"
+      ? []
+      : [-1, 1].map((s) =>
+          kapsel(
+            s > 0 ? "beinL" : "beinR",
+            "huefte",
+            [s * 0.07 * d, -0.24, 0],
+            [s * 0.07 * d, -0.02, 0],
+            0.13 * d,
+          ),
+        )),
+  ];
   const out: ModellKapsel[] = [
     kapsel("kopf", "kopf", [0, k.von, 0.015], [0, k.bis, 0.015], k.r),
-    kapsel("rumpf", "rumpf", [0, -0.02, 0], [0, b.rumpf - 0.04, 0], 0.15 * d),
+    // HL-44: Der Rumpf ist breiter als tief (Modell: Ellipse ≈ 0,18 × 0,12 m
+    // je Seite) – zwei Kapseln nebeneinander statt einer runden.
+    ...[-1, 1].map((s) =>
+      kapsel(
+        "rumpf",
+        "rumpf",
+        [s * RUMPF_VERSATZ * d, -0.02, 0],
+        [s * RUMPF_VERSATZ * d, b.rumpf - 0.08, 0],
+        RUMPF_R * d,
+      ),
+    ),
+    // Schultern: quer von Seite zu Seite (Brocken mit Polstern breiter).
+    kapsel(
+      "rumpf",
+      "rumpf",
+      [-schulterBis, b.rumpf - SCHULTER_R * d * 0.6, 0],
+      [schulterBis, b.rumpf - SCHULTER_R * d * 0.6, 0],
+      SCHULTER_R * d,
+    ),
   ];
   for (const s of ["L", "R"] as const) {
     out.push(
@@ -977,7 +1029,17 @@ export function kapselnImModell(
         [0, -us + 0.05, 0],
         0.065 * d,
       ),
+      // HL-44: der Stiefel, nach vorn liegend.
+      kapsel(
+        `bein${s}`,
+        `unterschenkel${s}`,
+        [0, -us + 0.04, -0.02],
+        [0, -us + 0.04, 0.12 + 0.02 * d],
+        0.045,
+      ),
     );
   }
+  // HL-44: Zusätze hinten anhängen, die Reihenfolge der Grundkapseln bleibt.
+  out.push(...zusatz);
   return out;
 }
