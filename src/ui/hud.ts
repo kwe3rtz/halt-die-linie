@@ -85,6 +85,8 @@ export interface HudData {
   ausdauer?: { anteil: number; erschoepft: boolean };
   /** Schleicht gerade (HL-25): kleiner Hinweis unter der Ausdauer. */
   schleicht?: boolean;
+  /** Zielen über Kimme und Korn (HL-39), 0..1. Ab der Hälfte kein Fadenkreuz. */
+  zielen?: number;
   /** Leuchtraketen (HL-14). Fehlt oder `jeEtappe` 0: keine Zeile. */
   leuchtraketen?: { uebrig: number; jeEtappe: number; brennt: boolean };
   /** Belegte Hände (HL-12, `haendeZeile`). Fehlt/leer: keine Zeile. */
@@ -601,8 +603,12 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       }
 
       death.classList.toggle("hdl-hud__death--on", data.tot);
-      // Fadenkreuz verschwindet im Tod (nichts zu zielen).
-      crosshair.classList.toggle("hdl-hud__crosshair--hidden", data.tot);
+      // Fadenkreuz verschwindet im Tod (nichts zu zielen) und beim Zielen über
+      // Kimme und Korn (HL-39); die Trefferbestätigung bleibt.
+      crosshair.classList.toggle(
+        "hdl-hud__crosshair--hidden",
+        data.tot || (data.zielen ?? 0) >= 0.5,
+      );
 
       // Trefferbestätigung: nur bei Gegner-Treffern; die Frame-Liste ist je
       // Frame neu, ein Ereignis wird also genau einmal gesehen.

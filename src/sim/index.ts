@@ -164,7 +164,6 @@ export type { Vec3 } from "./math";
 export type { Hand } from "../data/mann";
 export type { Wechsel } from "./hand";
 export type { ZielModus } from "./zielen";
-export { ZIEL_MODI } from "./zielen";
 export type {
   LevelBox,
   LevelData,
@@ -1265,8 +1264,7 @@ export function createSim(
     const inHand = aktiv();
     // HL-39: Rechtsklick zielt mit einer Schusswaffe in der Hand (außer P08
     // mit Dolch); sonst schlägt er (siehe Nahkampf unten).
-    const kannZielen =
-      alive && zielenMoeglich(hand, inHand?.def.id, nahDef.id);
+    const kannZielen = alive && zielenMoeglich(hand, inHand?.def.id, nahDef.id);
     // Echtes Sprinten (Spieltest 10.12., HL-11) bricht ein laufendes
     // Nachladen ab und lässt keins beginnen.
     if (alive && inHand !== null) {
@@ -1300,8 +1298,8 @@ export function createSim(
       const blick = dirFromYawPitch(player.yaw, player.pitch);
       const dir =
         mitStreuung && cmd.buttons.fire
-        ? streueRichtung(blick, streuWinkel(weaponDef, ziel.anteil), streuRng)
-        : blick;
+          ? streueRichtung(blick, streuWinkel(weaponDef, ziel.anteil), streuRng)
+          : blick;
       const ziele = enemies
         .filter((e) => e.zustand !== "tot")
         .map((e) => ({

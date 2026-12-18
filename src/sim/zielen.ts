@@ -9,8 +9,8 @@ import type { Hand } from "../data/mann";
 import type { WeaponDef } from "../data/schema";
 import { grabendolch, pistoleP08 } from "../data/waffen";
 
-export type ZielModus = "halten" | "umschalten";
-export const ZIEL_MODI: readonly ZielModus[] = ["halten", "umschalten"];
+import type { ZielModus } from "../data/einstellungen";
+export type { ZielModus } from "../data/einstellungen";
 
 /** Einblenden und Ausblenden des Zielens, s [C]. */
 export const ZIELEN_EINBLENDEN_S = 0.2;

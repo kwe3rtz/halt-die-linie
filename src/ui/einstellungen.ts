@@ -6,7 +6,9 @@ import {
   FORMEN,
   STANDARD_EINSTELLUNGEN,
   GRENZEN,
+  ZIEL_MODI,
   type Einstellungen,
+  type ZielModus,
 } from "../data/einstellungen";
 
 type ZahlFeld = keyof typeof GRENZEN;
@@ -115,6 +117,13 @@ const BESCHRIFTUNG: Record<keyof Einstellungen, string> = {
   empfindlichkeit: "Maus-Empfindlichkeit",
   lautstaerke: "Lautstärke",
   sichtfeldGrad: "Sichtfeld",
+  zielen: "Zielen (rechte Maustaste)",
+};
+
+/** Anzeige der Zielen-Modi (HL-39). */
+const ZIEL_TEXT: Record<ZielModus, string> = {
+  halten: "Halten",
+  umschalten: "Umschalten",
 };
 
 export function createMenue(
@@ -172,6 +181,27 @@ export function createMenue(
       wahl.addEventListener("change", () =>
         aendern({
           form: FORMEN[wahl.selectedIndex] ?? STANDARD_EINSTELLUNGEN.form,
+        }),
+      );
+      kopf.append(wahl);
+      return zeile;
+    }
+    if (name === "zielen") {
+      const wahl = el("select");
+      wahl.name = name;
+      for (const modus of ZIEL_MODI) {
+        const option = el("option");
+        option.value = modus;
+        option.textContent = ZIEL_TEXT[modus];
+        wahl.append(option);
+      }
+      sync.push(() => {
+        wahl.value = werte.zielen;
+      });
+      wahl.addEventListener("change", () =>
+        aendern({
+          zielen:
+            ZIEL_MODI[wahl.selectedIndex] ?? STANDARD_EINSTELLUNGEN.zielen,
         }),
       );
       kopf.append(wahl);
@@ -258,6 +288,7 @@ export function createMenue(
     bereich("Steuerung und Ton", [
       "empfindlichkeit",
       "yUmkehren",
+      "zielen",
       "lautstaerke",
       "sichtfeldGrad",
     ]),

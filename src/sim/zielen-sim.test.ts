@@ -132,9 +132,7 @@ describe("Zielen in der Sim (HL-39)", () => {
           if (e.art === "schuss") {
             const d = dirFromYawPitch(st.player.yaw, st.player.pitch);
             const r = e.richtung;
-            summe += Math.acos(
-              Math.min(1, d.x * r.x + d.y * r.y + d.z * r.z),
-            );
+            summe += Math.acos(Math.min(1, d.x * r.x + d.y * r.y + d.z * r.z));
             n++;
           }
         }

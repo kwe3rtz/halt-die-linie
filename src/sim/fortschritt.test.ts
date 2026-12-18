@@ -509,6 +509,16 @@ describe("einstellungen — normalisiereEinstellungen", () => {
     );
   });
 
+  it("zielen: halten oder umschalten, sonst Standard halten (HL-39)", () => {
+    expect(normalisiereEinstellungen({ zielen: "umschalten" }).zielen).toBe(
+      "umschalten",
+    );
+    expect(normalisiereEinstellungen({ zielen: "quatsch" }).zielen).toBe(
+      "halten",
+    );
+    expect(STANDARD_EINSTELLUNGEN.zielen).toBe("halten");
+  });
+
   it("Zahlen außerhalb der Grenzen werden geklemmt", () => {
     expect(
       normalisiereEinstellungen({ empfindlichkeit: 99 }).empfindlichkeit,
