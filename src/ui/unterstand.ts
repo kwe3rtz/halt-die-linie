@@ -59,6 +59,12 @@ export interface AusruestungsZeile {
   /** „Langgewehr M98 · 4,1 kg“ oder „–“ */
   inhalt: string;
   /**
+   * Zweiter Knopf (HL-43, nur Nahkampf): „ablegen“ für Spaten oder Dolch
+   * (dann boxt man mit den Fäusten), bei den Fäusten „Dolch nehmen“, wenn
+   * gekauft. Fehlt oder `null` = keiner.
+   */
+  zweiterKnopf?: { text: string; ziel: string | null } | null;
+  /**
    * „ablegen“/„mitnehmen“ (Langwaffe; Nebenwaffe nur mit gekaufter P08),
    * „Dolch nehmen“/„Spaten nehmen“ (Nahkampf, nur mit gekauftem Dolch),
    * „absetzen“/„aufsetzen“ (Kopf, nur gekauft), sonst `null`. `ziel` ist
@@ -173,6 +179,33 @@ export function lagerZeilen(f: Readonly<Fortschritt>): LagerZeile[] {
 }
 
 /** Die vier Plätze in fester Reihenfolge (§9). */
+type Knopf = { text: string; ziel: string | null };
+
+/** Knöpfe der Nahkampf-Zeile (HL-12, HL-16, HL-43). */
+function nahkampfKnoepfe(
+  fund: boolean,
+  nahId: string,
+  dolchGekauft: boolean,
+  fundAblegen: Knopf | null,
+): { knopf: Knopf | null; zweiterKnopf: Knopf | null } {
+  const spaten: Knopf = { text: "Spaten nehmen", ziel: grabenspaten.id };
+  const dolch: Knopf = { text: "Dolch nehmen", ziel: grabendolch.id };
+  if (fund) {
+    return { knopf: fundAblegen, zweiterKnopf: null };
+  }
+  if (nahId === faeuste.id) {
+    return { knopf: spaten, zweiterKnopf: dolchGekauft ? dolch : null };
+  }
+  const weg: Knopf = { text: "ablegen", ziel: null };
+  if (!dolchGekauft) {
+    return { knopf: weg, zweiterKnopf: null };
+  }
+  return {
+    knopf: nahId === grabendolch.id ? spaten : dolch,
+    zweiterKnopf: weg,
+  };
+}
+
 export function ausruestungsZeilen(
   f: Readonly<Fortschritt>,
 ): AusruestungsZeile[] {
@@ -210,17 +243,14 @@ export function ausruestungsZeilen(
       titel: "Nahkampf",
       inhalt: inhalt(nah, a.nahkampf),
       // Leer gilt als Fäuste (`nahkampfDef`, HL-43); ein Fund wird abgelegt.
-      // Ohne Dolch führt von den Fäusten „Spaten nehmen“ zurück.
-      knopf:
-        a.nahkampf?.art === "fund"
-          ? ablegen(f)
-          : !freigeschaltet(f, grabendolch.id)
-            ? nah.id === faeuste.id
-              ? { text: "Spaten nehmen", ziel: grabenspaten.id }
-              : null
-            : nah.id === grabendolch.id
-              ? { text: "Spaten nehmen", ziel: grabenspaten.id }
-              : { text: "Dolch nehmen", ziel: grabendolch.id },
+      // Spaten und Dolch lassen sich immer ablegen (→ Fäuste), von den
+      // Fäusten führen „Spaten nehmen“ und (gekauft) „Dolch nehmen“ zurück.
+      ...nahkampfKnoepfe(
+        a.nahkampf?.art === "fund",
+        nah.id,
+        freigeschaltet(f, grabendolch.id),
+        ablegen(f),
+      ),
     },
     {
       platz: "kopf",
@@ -567,6 +597,9 @@ export function createUnterstand(
       inhalt: HTMLElement;
       knopf: HTMLButtonElement;
       ziel: string | null;
+      /** HL-43: zweiter Knopf (nur Nahkampf). */
+      knopf2: HTMLButtonElement;
+      ziel2: string | null;
     }
   >();
   let platzFolge = "";
@@ -580,23 +613,38 @@ export function createUnterstand(
         const i = el("span", "hdl-unterstand__platz-inhalt");
         const k = el("button", "hdl-unterstand__kauf");
         k.type = "button";
-        const eintrag = { zeile, titel: t, inhalt: i, knopf: k, ziel: null };
+        const k2 = el("button", "hdl-unterstand__kauf");
+        k2.type = "button";
+        const eintrag = {
+          zeile,
+          titel: t,
+          inhalt: i,
+          knopf: k,
+          ziel: null as string | null,
+          knopf2: k2,
+          ziel2: null as string | null,
+        };
         const platz = z.platz;
-        k.addEventListener("click", (ev) => {
-          // Klick-Schutz wie beim Kaufen: sperren vor dem Aufruf, der zweite
-          // Klick eines Doppelklicks zählt nicht, frei erst beim nächsten
-          // `zeigen`.
-          if (k.disabled || ev.detail > 1) {
-            return;
-          }
-          k.disabled = true;
-          aktionen.onUmruesten(platz, eintrag.ziel);
-        });
-        k.addEventListener("keydown", (ev) => {
-          if (ev.repeat) {
-            ev.preventDefault();
-          }
-        });
+        const verdrahte = (knopf: HTMLButtonElement, zweiter: boolean) => {
+          knopf.addEventListener("click", (ev) => {
+            // Klick-Schutz wie beim Kaufen: sperren vor dem Aufruf, der
+            // zweite Klick eines Doppelklicks zählt nicht, frei erst beim
+            // nächsten `zeigen`. Beide Knöpfe der Zeile sperren zusammen.
+            if (knopf.disabled || ev.detail > 1) {
+              return;
+            }
+            k.disabled = true;
+            k2.disabled = true;
+            aktionen.onUmruesten(platz, zweiter ? eintrag.ziel2 : eintrag.ziel);
+          });
+          knopf.addEventListener("keydown", (ev) => {
+            if (ev.repeat) {
+              ev.preventDefault();
+            }
+          });
+        };
+        verdrahte(k, false);
+        verdrahte(k2, true);
         zeile.append(t, i);
         platzZeilen.set(z.platz, eintrag);
         return zeile;
@@ -712,14 +760,19 @@ export function createUnterstand(
         p.titel.textContent = z.titel;
         p.inhalt.textContent = z.inhalt;
         p.ziel = z.knopf?.ziel ?? null;
-        p.knopf.disabled = false;
-        if (z.knopf === null) {
-          p.knopf.remove();
-        } else {
-          p.knopf.textContent = z.knopf.text;
-          p.knopf.setAttribute("aria-label", `${z.titel}: ${z.knopf.text}`);
-          if (p.knopf.parentElement !== p.zeile) {
-            p.zeile.append(p.knopf);
+        p.ziel2 = z.zweiterKnopf?.ziel ?? null;
+        for (const [knopf, daten] of [
+          [p.knopf, z.knopf],
+          [p.knopf2, z.zweiterKnopf ?? null],
+        ] as const) {
+          knopf.disabled = false;
+          if (daten === null) {
+            knopf.remove();
+          } else {
+            knopf.textContent = daten.text;
+            knopf.setAttribute("aria-label", `${z.titel}: ${daten.text}`);
+            // Reihenfolge in der Zeile: erster, dann zweiter Knopf.
+            p.zeile.append(knopf);
           }
         }
       }
