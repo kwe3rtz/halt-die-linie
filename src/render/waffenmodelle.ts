@@ -18,7 +18,9 @@ import { weich } from "./sichtfeld";
  * Sichtlinie der Kamera, die Kimme knapp darüber.
  */
 const KORN_GEWEHR = { y: 0.035, h: 0.026 };
-const KORN_PISTOLE = { y: 0.036, h: 0.019 };
+// P08: Korn höher, damit die Sichtlinie über den Gelenkbolzen geht und auf
+// der Kerbe der Kimme am Kniegelenk liegt (Oberkante 0,058).
+const KORN_PISTOLE = { y: 0.045, h: 0.026 };
 const kornOben = (k: { y: number; h: number }) => k.y + k.h / 2;
 
 function rampe(t: number, a: number, b: number) {
@@ -205,7 +207,9 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   block("Gelenk", knie, stahl, [0, 0, -0.061], [0.041, 0.024, 0.122]);
   rund("Gelenkbolzen", knie, dunkel, [0, 0, -0.081], 0.039, 0.079).rotation.z =
     Math.PI / 2;
-  block("Kimme", knie, kante, [0, 0.016, -0.113], [0.029, 0.008, 0.01]);
+  // Kimme mit Kerbe (HL-39): zwei Backen, Oberkante auf der Sichtlinie.
+  for (const x of [-0.01, 0.01])
+    block("Kimme", knie, kante, [x, 0.02, -0.113], [0.009, 0.012, 0.01]);
   // Der Dolch bekommt eine facettierte Spitze und zwei helle Schneiden.
   rund("Knauf", dolch, stahl, [0, 0.235, 0], 0.051, 0.022);
   rund("Holzgriff", dolch, holz, [0, 0.31, 0], 0.043, 0.135, 0.038);

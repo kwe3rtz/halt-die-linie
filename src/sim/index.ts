@@ -737,6 +737,11 @@ export function createSim(
   let zielModus: ZielModus = options.zielModus ?? "halten";
   const streuRng = createRng((seed ^ 0x39393939) >>> 0);
   const mitStreuung = options.streuung === true;
+  // Restzeit des Ziehens nach einem Wechsel: so lange kein Zielen.
+  let ziehRest = 0;
+  // Ein gehaltener Rechtsklick, der gezielt hat, schlägt nach einem Wechsel
+  // auf den Nahkampf erst nach dem Loslassen.
+  let rechtsGesperrt = false;
 
   let tickCount = 0;
   let firePrev = false;
@@ -1247,6 +1252,7 @@ export function createSim(
         }
         hand = neueHand;
         const ziehen = ZIEHEN_S[hand];
+        ziehRest = ziehen;
         const neuInHand = aktiv();
         if (neuInHand !== null) {
           neuInHand.state.cooldown = Math.max(neuInHand.state.cooldown, ziehen);
@@ -1265,6 +1271,13 @@ export function createSim(
     // HL-39: Rechtsklick zielt mit einer Schusswaffe in der Hand (außer P08
     // mit Dolch); sonst schlägt er (siehe Nahkampf unten).
     const kannZielen = alive && zielenMoeglich(hand, inHand?.def.id, nahDef.id);
+    if (!cmd.buttons.aim) {
+      rechtsGesperrt = false;
+    } else if (kannZielen) {
+      rechtsGesperrt = true;
+    }
+    const zieht = ziehRest > 0;
+    ziehRest = Math.max(0, ziehRest - dt);
     // Echtes Sprinten (Spieltest 10.12., HL-11) bricht ein laufendes
     // Nachladen ab und lässt keins beginnen.
     if (alive && inHand !== null) {
@@ -1282,7 +1295,7 @@ export function createSim(
           taste: cmd.buttons.aim,
           modus: zielModus,
           moeglich: kannZielen,
-          blockiert: sprintet || weapon.reloading,
+          blockiert: sprintet || weapon.reloading || zieht,
           wechsel: gewechselt,
         },
         dt,
@@ -1438,7 +1451,7 @@ export function createSim(
     const schlagWunsch =
       cmd.buttons.nahkampf ||
       (hand === "nahkampf" && cmd.buttons.fire) ||
-      (cmd.buttons.aim && !kannZielen);
+      (cmd.buttons.aim && !kannZielen && !rechtsGesperrt);
     if (
       alive &&
       schlage(

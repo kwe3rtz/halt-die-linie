@@ -96,6 +96,32 @@ describe("Zielen in der Sim (HL-39)", () => {
     expect(strecke(true) / strecke(false)).toBeCloseTo(0.6, 2);
   });
 
+  it("halten: nach dem wechsel kein zielen, solange die waffe gezogen wird", () => {
+    const s = sim({ nebenwaffe: pistoleP08 });
+    ticks(s, cmd({ aim: true }), 15);
+    s.tick({ ...cmd({ aim: true }), wechsel: "nebenwaffe" }, DT);
+    // P08 zieht 0,3 s: bis dahin bleibt das Bild an der Hüfte.
+    ticks(s, cmd({ aim: true }), 16);
+    expect(s.getState().player.zielen).toBe(0);
+    ticks(s, cmd({ aim: true }), 20);
+    expect(s.getState().player.zielen).toBe(1);
+  });
+
+  it("gehaltener rechtsklick beim wechsel auf nahkampf schlägt erst nach neuem druck", () => {
+    const s = sim();
+    ticks(s, cmd({ aim: true }), 15);
+    const arten: string[] = [];
+    s.tick({ ...cmd({ aim: true }), wechsel: "nahkampf" }, DT);
+    for (let i = 0; i < 120; i++) {
+      s.tick(cmd({ aim: true }), DT);
+      arten.push(...s.getState().ereignisse.map((e) => e.art));
+    }
+    expect(arten).not.toContain("schlag");
+    s.tick(cmd(), DT);
+    s.tick(cmd({ aim: true }), DT);
+    expect(s.getState().ereignisse.map((e) => e.art)).toContain("schlag");
+  });
+
   it("sprinten beendet das zielen", () => {
     const s = sim();
     ticks(s, cmd({ aim: true }), 15);
