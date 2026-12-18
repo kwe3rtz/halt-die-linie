@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 18. Dezember 2026 · Bündel 2 (#130) auf `main`. Neu verteilt: HL-37 bis HL-42 (#131–#136), Ideen #137, #138 warten auf Maximilian.
+**Stand:** 18. Dezember 2026 · Bündel 2 (#130) und HL-41 (#146) auf `main`. Neu verteilt: HL-37 bis HL-42 (#131–#136), Ideen #137, #138 warten auf Maximilian.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -16,10 +16,10 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
 - **Wartet auf Test durch Maximilian:** Bündel 3 (#149)
 - **Wartet auf Test durch S4MW:** –
-- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5` auf GitHub löschen (Seite „Branches“).
+- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** –
 - **Offene Fragen an Maximilian:** HL-40: Sollen Tote, die nur etwas hören, auch zu deiner Nische kommen (siehe #148)?
-- **Als Nächstes:** Claude für @kwe3rtz: Bündel 2 schnüren (#119, #120, #121, #122) und Texturen aus #106 übernehmen; für @S4MW: nichts zugewiesen, Maximilian muss ein Paket zuweisen.
+- **Als Nächstes:** Claude für @kwe3rtz: Bündel 2 schnüren (#119, #120, #121, #122) und Texturen aus #106 übernehmen; für @S4MW: HL-43 Nahkampf nur über Platz 3, sonst Fäuste (#142).
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -27,7 +27,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Wer | Bereich | Pakete |
 | --- | --- | --- |
-| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, auf `main` #67) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) → HL-16 Gefundene Ausrüstung und Lager (#29, auf `main` #81) → HL-13 (#26, auf `main` #124) → HL-33 Trefferzonen (#100, auf `main` #125) → HL-34 Kriecher (#101) |
+| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, auf `main` #67) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) → HL-16 Gefundene Ausrüstung und Lager (#29, auf `main` #81) → HL-13 (#26, auf `main` #124) → HL-33 Trefferzonen (#100, auf `main` #125) → HL-34 Kriecher (#101) → HL-41 Tempo nach Waffe (#135, auf `main` #146) → HL-43 Fäuste (#142) |
 | Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-07 (#20, zum Testen) → HL-23 (#51) → HL-24 (#52) → HL-29 (#65) → HL-30 (#66) → HL-17 (#30) |
 | Codex für @kwe3rtz | Bilder (`chatgpt`) und Pakete mit Label `codex` | – (Probelauf mit #72) |
 
@@ -71,11 +71,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-18 | Chat S4MW („Nimm #135“, dann „Passt“): HL-41 Tempo nach Waffe in der Hand → PR #146 (Hand-Faktor Nahkampf ×1,08 · P08 ×1,00 · Langwaffe ×0,92, Tempo je Hand im Unterstand), gemergt, #135 geschlossen; Zweig `claude/blissful-darwin-0ar6cr` |
 | 2026-12-18 | Chat Maximilian: „ganz klar die #145“ → #147 geschlossen; Bündel 3 geschnürt (#149): #144 HL-37, #145 HL-39, #148 HL-40; Konflikt `src/sim/index.ts` (Typ-Exporte) gelöst; `npm run check` grün (1139 Tests) |
 | 2026-12-18 | Chat Maximilian („Baue #133“, „danach #134“): HL-39 → PR #145 (Zielen, Hüftstreuung, ein Review, 3 Befunde behoben), HL-40 → PR #148 (Zombie-KI: Schlurfen/Aufmerksam/Jagen/Belagern, Rufen, Trupps, Flanken hinter neuen Erdwällen, Cheat-Anzeige; Review auf Opus, 4 Befunde behoben); beide `geprueft`. HL-39 parallel auch als #147 gebaut → Maximilian entscheidet |
 | 2026-12-18 | Chat Maximilian: Backlog V1.1 #139 Balance-Bot, #140 Smoke-Test, #141 Feedback-Knopf; #137/#138 angenommen für V1.1; HL-43 Nahkampf nur Platz 3 + Fäuste (#142, S4MW); HL-39 angepasst; HL-40 (#134) neu gefasst, wartet auf Ja (`frage`); ChatGPT A6 Umgebungs-Texturen (#143) |
 | 2026-12-18 | Chat Maximilian: Bündel 2 „passt“ → gemergt. Aus dem Test neu: HL-37 Farbwähler (#131, Codex), HL-38 Hülsen (#132, Codex), HL-39 Zielen (#133, Claude), HL-40 Zombie-KI (#134, Claude), HL-41 Tempo nach Waffe (#135, S4MW), HL-42 Umgebungsgrafik (#136, Codex); Ideen Artillerie (#137) und Sperren (#138) zum Entscheiden |
-| 2026-12-18 | Chat Maximilian: „jo“ → Bündel 2 geschnürt (#130): #120 HL-24, #121 HL-17, #119 HL-36, #122, #128, #129 (Texturen aus #106, #106 ohne Merge geschlossen); Konflikte in `src/render/index.ts` gelöst; `npm run check` grün |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
