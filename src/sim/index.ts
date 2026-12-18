@@ -11,6 +11,7 @@ import {
 import { grabenspaten, standardWaffe } from "../data/waffen";
 import { GEHEN_M_S, SPRINT_M_S, ZIEHEN_S, type Hand } from "../data/mann";
 import { startHand, waehleHand, type Wechsel } from "./hand";
+import type { KiKontext, KiZustand } from "./ki";
 import {
   advanceAusdauer,
   ausdauerWerte,
@@ -154,6 +155,7 @@ import {
 export type { Vec3 } from "./math";
 export type { Hand } from "../data/mann";
 export type { Wechsel } from "./hand";
+export type { KiZustand } from "./ki";
 export type {
   LevelBox,
   LevelData,
@@ -447,6 +449,8 @@ export interface EnemyView {
   bild: Readonly<KoerperBild> | null;
   /** Kriecht, weil ein Bein ab ist (HL-34); bleibt auch im Tod gesetzt. */
   kriecht: boolean;
+  /** Was er gerade „denkt“ (HL-40): fürs Cheat-Menü. */
+  ki: KiZustand;
   /** Abgeschossene Glieder (HL-34). */
   verloren: readonly Gliedmasse[];
 }
@@ -811,6 +815,8 @@ export function createSim(
   const nischenRng = createRng((seed ^ 0x3c3c3c3c) >>> 0);
   // HL-25: Streif-Ziele der Toten im Graben aus einem eigenen Strom.
   const streifRng = createRng((seed ^ 0x4e4e4e4e) >>> 0);
+  // HL-40: Pausen und Umdrehen der Schlurfer (eigener Strom).
+  const kiRng = createRng((seed ^ 0x40404040) >>> 0);
   // HL-27a: Eigenschaften der Toten aus einem eigenen Strom.
   const wesenRng = createRng((seed ^ 0x6f6f6f6f) >>> 0);
   // Eigener Strom für die Panzerung (HL-27b), damit Wesen unverändert bleiben.
@@ -832,6 +838,7 @@ export function createSim(
   // Ereignisse, die erst im nächsten Tick gemeldet werden (`uebergangStart`).
   let vorgemerkt: SimEreignis[] = [];
   const enemySpawnPunkte = level.enemySpawnPoints ?? level.spawnPoints;
+  const flankenSpawnPunkte = level.flankenSpawnPoints ?? [];
 
   const player = {
     pos: { x: spawn.x, y: spawn.y, z: spawn.z },
@@ -954,6 +961,11 @@ export function createSim(
             return andere[streifRng.int(0, andere.length - 1)] ?? hier;
           },
         }
+      : undefined;
+  // HL-40: Zombie-KI draußen – nur mit Sinnen und Nischen (Sektor).
+  const kiKontext: KiKontext | undefined =
+    wahrnehmung && nischen.length > 0
+      ? { wahrnehmung, nischen, zufall: () => kiRng.next() }
       : undefined;
 
   const setKanteOffen = (von: string, nach: string, offen: boolean): void => {
@@ -1493,6 +1505,7 @@ export function createSim(
       navKontext,
       bruestungKontext,
       wahrnehmung,
+      kiKontext,
     );
     // Stacheldraht (HL-14): Schaden je Sekunde, nur im Drahtbereich, ohne
     // Trefferblitz. Ein Draht-Kill zahlt wie ein Schuss (Setzung).
@@ -1603,6 +1616,7 @@ export function createSim(
         {
           lebendeGegner: zaehleLebende(enemies),
           spawnPunkte: enemySpawnPunkte,
+          flankenPunkte: flankenSpawnPunkte,
           rng: waveRng,
           spawn: (defId, pos, faktor) => {
             const id = nextEnemyId;
@@ -1775,6 +1789,7 @@ export function createSim(
             blick: Object.freeze({ ...e.blick }),
             bild: e.zustand === "tot" ? null : Object.freeze({ ...bildVon(e) }),
             kriecht: e.kriecht,
+            ki: e.ki,
             verloren: Object.freeze(verloreneGlieder(e)),
           }),
         ),

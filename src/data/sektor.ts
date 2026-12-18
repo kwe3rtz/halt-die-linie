@@ -634,6 +634,15 @@ const FEIND_SPAWNS: Vec3[] = SPAWNS.map((s) => ({
   z: SPAWN_Z,
 }));
 
+/**
+ * HL-40: Flanken-Spawns in den Flanken-Trichtern (Knoten `cr-w`/`cr-e`), ab
+ * Etappe 3 kommt dort ab und zu ein Trupp heraus. **[C]**
+ */
+const FLANKEN_SPAWNS: Vec3[] = [
+  { x: -26, y: AUF_FELD, z: 47 },
+  { x: 26, y: AUF_FELD, z: 47 },
+];
+
 const meta: SektorMeta = {
   // Lückenlose Z-Bänder über die volle Breite (Feindseite nach Süden).
   zonen: [
@@ -694,6 +703,7 @@ export const sektorGreybox: SektorData = {
   boxes,
   spawnPoints: meta.spielerSpawn,
   enemySpawnPoints: meta.feindAnmarsch,
+  flankenSpawnPoints: FLANKEN_SPAWNS,
   meta,
 };
 

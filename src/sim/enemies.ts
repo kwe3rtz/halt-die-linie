@@ -24,6 +24,13 @@ import { WUCHT_DAUER_S } from "../data/waffen";
 import { GEDAECHTNIS_S, NACHDRUECKEN } from "../data/wahrnehmung";
 import { nimmtWahr, type WahrnehmungsKontext } from "./wahrnehmung";
 import { jagdTempo, NORMALES_WESEN, type Wesen } from "./wesen";
+import {
+  denkeDraussen,
+  kiNachBewegung,
+  kiTempo,
+  type KiKontext,
+  type KiZustand,
+} from "./ki";
 import type { Panzerung } from "./panzerung";
 import {
   ARM_VERLUST_SCHADEN,
@@ -141,6 +148,10 @@ export interface EnemyEntity {
   wesen: Wesen;
   /** Gewürfelte Panzerung (HL-27b) oder `null`. */
   panzerung: Panzerung | null;
+  /** Was er gerade „denkt“ (HL-40, `src/sim/ki.ts`). */
+  ki: KiZustand;
+  /** Sekunden, die ein Schlurfer noch stehen bleibt (HL-40). */
+  pauseRest: number;
 }
 
 /**
@@ -312,6 +323,8 @@ export function spawnEnemy(
     streifZiel: "",
     wesen: { ...wesen },
     panzerung,
+    ki: "schlurfen",
+    pauseRest: 0,
   };
 }
 
@@ -661,8 +674,14 @@ export function updateEnemies(
   nav?: NavKontext,
   bruestung?: BruestungsKontext,
   wahrnehmung?: WahrnehmungsKontext,
+  ki?: KiKontext,
 ): EnemyEntity[] {
   const survivors: EnemyEntity[] = [];
+
+  // HL-40: Die Toten draußen bemerken, rufen, schlurfen (vor der Bewegung).
+  if (ki) {
+    denkeDraussen(enemies, playerPos, spielerLebt, world, ki, dt);
+  }
 
   // Positions-Schnappschuss vor der Bewegung: die Separation liest daraus, damit
   // der Push unabhängig von der Iterationsreihenfolge und deterministisch ist.
@@ -970,13 +989,17 @@ export function updateEnemies(
       const zdz = zielZ - e.pos.z;
       const zd = Math.hypot(zdx, zdz);
       // HL-27a: Wer jagt, läuft je nach Aggression schneller oder langsamer.
-      const speed =
-        BASIS_TEMPO *
-        e.def.tempo *
-        e.tempoFaktor *
-        e.drahtFaktor *
-        (e.kriecht ? KRIECH_TEMPO : 1) *
-        (sinne && jagt ? jagdTempo(e.wesen) : 1);
+      // HL-40: Draußen nach dem Zustand (Schlurfen langsam, Pause = stehen).
+      const pausiert = ki !== undefined && e.pauseRest > 0 && !e.drinnen;
+      const speed = pausiert
+        ? 0
+        : BASIS_TEMPO *
+          e.def.tempo *
+          e.tempoFaktor *
+          e.drahtFaktor *
+          (e.kriecht ? KRIECH_TEMPO : 1) *
+          (sinne && jagt ? jagdTempo(e.wesen) : 1) *
+          (ki ? kiTempo(e) : 1);
       if (zd > 1e-6) {
         e.vel.x = (zdx / zd) * speed;
         e.vel.z = (zdz / zd) * speed;
@@ -1057,7 +1080,9 @@ export function updateEnemies(
     const wartet =
       vorBruestung &&
       abstandZurLinie(moved.pos, nischeDef.angriffsLinie) <= WARTE_ABSTAND_M;
-    const laeuft = e.zustand === "anmarsch" || e.zustand === "im_graben";
+    const laeuft =
+      (e.zustand === "anmarsch" || e.zustand === "im_graben") &&
+      !(ki !== undefined && e.pauseRest > 0 && !e.drinnen);
     // HL-08: Auch ein Nachzügler zählt Stillstand; `loeseFest` versetzt ihn
     // aber nie nach draußen, sondern entfernt ihn nach der Neuplanung.
     if (nav && laeuft && !wartet) {
@@ -1067,6 +1092,7 @@ export function updateEnemies(
         e.tempoFaktor *
         e.drahtFaktor *
         (e.kriecht ? KRIECH_TEMPO : 1) *
+        (ki ? kiTempo(e) : 1) *
         dt;
       const ist = Math.hypot(moved.pos.x - e.pos.x, moved.pos.z - e.pos.z);
       e.stillstand = ist < FEST_MIN_FORTSCHRITT * soll ? e.stillstand + dt : 0;
@@ -1082,6 +1108,9 @@ export function updateEnemies(
       e.blick = { x: e.vel.x / lauf, z: e.vel.z / lauf };
     } else if (nah && dist > 1e-6) {
       e.blick = { x: dx / dist, z: dz / dist };
+    }
+    if (ki) {
+      kiNachBewegung(e, sinne ? jagt : true);
     }
 
     // HL-25: Ein Toter mit Sinnen im Graben hängt beim Streifen oder Jagen
