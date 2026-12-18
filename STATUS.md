@@ -70,6 +70,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-18 | Chat Maximilian: Zentrale-Ausbau → PR #128 (Spalte 3 mit allen PRs, Live-Changelog, Details/Checkliste, Lebenszeichen, Schnell-Ticket An wen/Meilenstein); Meilenstein „Version 1.1“ angelegt; Dependabot #10/#13 geschlossen (alt, Konflikte); #127 bleibt bei S4MW |
 | 2026-12-17 | Chat S4MW: Freigabe („passt“) → #126 (HL-34) gemergt, Issue #101 geschlossen; Zweig `claude/cool-pasteur-er4lg5` muss von Hand gelöscht werden |
 | 2026-12-17 | Bau-Lauf S4MW (`/bauen` → HL-34): Glieder haben eigene Trefferpunkte; Bein ab → Kriecher (langsam, niedrig, nur durch Lücken), Arm ab → weniger Schaden; Glied fällt zu Boden, Stumpf bleibt; ein Review (Tod im Sturz behoben); PR #126 zum Testen; Zweig `claude/cool-pasteur-er4lg5` |
 | 2026-12-17 | Chat S4MW: Freigabe („Passt“) → #125 (HL-33) gemergt, Issue #100 geschlossen; Zweig `claude/cool-pasteur-er4lg5` muss von Hand gelöscht werden |
