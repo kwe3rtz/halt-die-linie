@@ -64,8 +64,10 @@ describe("Zombie-KI draußen (HL-40)", () => {
     expect(e.pauseRest).toBe(0);
   });
 
-  it("ein schuss in hörweite macht aufmerksam: er geht zur nische am geräusch", () => {
+  it("ein schuss in hörweite macht aufmerksam: volles tempo, keine pause, nische der druck-steuerung bleibt", () => {
     const e = toter(0, 50);
+    e.nische = 3;
+    e.druckNische = 3;
     const schuss = { x: 20, y: 0, z: 10 };
     denkeDraussen(
       [e],
@@ -77,8 +79,18 @@ describe("Zombie-KI draußen (HL-40)", () => {
     );
     expect(e.ki).toBe("aufmerksam");
     expect(e.faehrte).toEqual(schuss);
-    expect(e.nische).toBe(naechsteNische(nischen, schuss));
+    expect(e.nische).toBe(3);
     expect(kiTempo(e)).toBe(1);
+    // Aufmerksam: keine Schlurf-Pause, auch wenn der Zufall sie wollte.
+    denkeDraussen(
+      [e],
+      { x: 200, y: 0, z: 0 },
+      true,
+      world,
+      kontext([{ pos: schuss, radius: 45 }], () => 0),
+      DT,
+    );
+    expect(e.pauseRest).toBe(0);
   });
 
   it("wer den spieler sieht, jagt und ruft die anderen im umkreis von 10 m", () => {
@@ -95,16 +107,21 @@ describe("Zombie-KI draußen (HL-40)", () => {
     expect(seher.pauseRest).toBe(0);
   });
 
-  it("verliert er die spur, schlurft er nach dem gedächtnis wieder", () => {
+  it("verliert er die spur, schlurft er nach dem gedächtnis wieder, zurück zur druck-nische", () => {
     const e = toter(0, 15);
+    e.nische = 3;
+    e.druckNische = 3;
     denkeDraussen([e], SPIELER, true, world, kontext(), DT);
     expect(e.ki).toBe("jagen");
+    // Wer jagt, geht zur Nische am Spieler.
+    expect(e.nische).toBe(naechsteNische(nischen, SPIELER));
     const weg = { x: 0, y: 0, z: -200 };
     for (let t = 0; t < GEDAECHTNIS_S * e.wesen.aggression + 0.1; t += DT) {
       denkeDraussen([e], weg, true, world, kontext(), DT);
     }
     expect(e.ki).toBe("schlurfen");
     expect(e.faehrte).toBeNull();
+    expect(e.nische).toBe(3);
   });
 
   it("tote im graben und nachzügler bleiben außen vor", () => {

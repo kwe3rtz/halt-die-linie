@@ -839,6 +839,8 @@ export function createSim(
   let vorgemerkt: SimEreignis[] = [];
   const enemySpawnPunkte = level.enemySpawnPoints ?? level.spawnPoints;
   const flankenSpawnPunkte = level.flankenSpawnPoints ?? [];
+  // Nische des zuletzt gespawnten Trupp-Anführers (HL-40).
+  let truppNische: number | undefined;
 
   const player = {
     pos: { x: spawn.x, y: spawn.y, z: spawn.z },
@@ -1618,9 +1620,11 @@ export function createSim(
           spawnPunkte: enemySpawnPunkte,
           flankenPunkte: flankenSpawnPunkte,
           rng: waveRng,
-          spawn: (defId, pos, faktor) => {
+          spawn: (defId, pos, faktor, folgt) => {
             const id = nextEnemyId;
-            spawnEnemyById(defId, pos, faktor);
+            // HL-40: Ein Trupp geht geschlossen zur Nische seines ersten.
+            spawnEnemyById(defId, pos, faktor, folgt ? truppNische : undefined);
+            truppNische = enemies.at(-1)?.nische ?? truppNische;
             if (nextEnemyId !== id) {
               wellenGegner.add(id);
             }

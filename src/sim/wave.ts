@@ -138,7 +138,10 @@ export interface WaveContext {
    */
   flankenPunkte?: readonly Vec3[];
   rng: Rng;
-  spawn: (defId: string, pos: Vec3, hpFaktor: number) => void;
+  /**
+   * `folgt` (HL-40): gehört zum Trupp des vorigen Spawns (dieselbe Nische).
+   */
+  spawn: (defId: string, pos: Vec3, hpFaktor: number, folgt?: boolean) => void;
   /** `welleStart` / `welleBricht`. */
   melde: (e: SimEreignis) => void;
 }
@@ -203,6 +206,7 @@ function spawneNaechsten(
         defId,
         { x: p.x + versatz, y: p.y, z: p.z },
         hpFaktor(state.etappe),
+        i > 0,
       );
     }
   }

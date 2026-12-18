@@ -108,9 +108,9 @@ function schlurfPause(e: EnemyEntity, zufall: () => number, dt: number) {
 
 /**
  * Vor-Durchlauf für die Toten draußen. Sieht oder riecht einer den Spieler,
- * jagt er und ruft die anderen in `RUF_M` mit. Hört er nur etwas, wird er
- * aufmerksam und geht zum Geräusch. Beides lenkt ihn zur Nische, die der
- * Fährte am nächsten liegt. Nach dem Gedächtnis schlurft er wieder.
+ * jagt er, geht zur Nische am Spieler und ruft die anderen in `RUF_M` mit.
+ * Hört er nur etwas, wird er aufmerksam: volles Tempo, keine Pausen, Nische
+ * bleibt. Nach dem Gedächtnis schlurft er wieder, zurück zur Druck-Nische.
  */
 export function denkeDraussen(
   enemies: readonly EnemyEntity[],
@@ -146,6 +146,8 @@ export function denkeDraussen(
         e.ki = "schlurfen";
         e.faehrte = null;
         e.gedaechtnis = 0;
+        // Zurück zur Nische der Druck-Steuerung (nur im Anmarsch).
+        if (e.zustand === "anmarsch") e.nische = e.druckNische;
       }
     }
     if (e.ki === "schlurfen") {
@@ -166,11 +168,14 @@ export function denkeDraussen(
   if (k.nischen.length === 0) {
     return;
   }
+  // Nur wer jagt, wechselt zur Nische am Spieler. Wer bloß etwas gehört hat,
+  // bleibt bei der Nische der Druck-Steuerung (HL-25 [M]: unbewachte Segmente
+  // ziehen an, Trupps fallen in den Rücken), kommt aber zügig und ohne Pause.
   for (const e of enemies) {
     if (
       draussen(e) &&
       e.zustand === "anmarsch" &&
-      e.ki !== "schlurfen" &&
+      e.ki === "jagen" &&
       e.faehrte
     ) {
       e.nische = naechsteNische(k.nischen, e.faehrte);

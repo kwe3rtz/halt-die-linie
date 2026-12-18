@@ -152,6 +152,11 @@ export interface EnemyEntity {
   ki: KiZustand;
   /** Sekunden, die ein Schlurfer noch stehen bleibt (HL-40). */
   pauseRest: number;
+  /**
+   * Nische der Druck-Steuerung (HL-25) beim Spawn. Wer jagt, geht zur Nische
+   * am Spieler; verliert er ihn, kehrt er hierher zurück (HL-40).
+   */
+  druckNische: number;
 }
 
 /**
@@ -325,6 +330,7 @@ export function spawnEnemy(
     panzerung,
     ki: "schlurfen",
     pauseRest: 0,
+    druckNische: nische,
   };
 }
 
@@ -520,6 +526,7 @@ function loeseFest(
       // Der Reloc-Knoten liegt draußen: wieder vor die Brüstung (HL-06).
       e.drinnen = false;
       e.ziel = ""; // Pfad im nächsten Tick frisch vom neuen Standort
+      e.pauseRest = 0; // HL-40: keine alte Schlurf-Pause mitnehmen
       return true;
     }
   }
@@ -922,6 +929,7 @@ export function updateEnemies(
         // Offen und frei: hinüberklettern (ab dem nächsten Tick).
         kletterBelegt[e.nische] = true;
         e.zustand = "klettern";
+        if (ki) e.ki = "belagern"; // HL-40: Anzeige beim Klettern
         // HL-34: Ein Kriecher klettert nicht, er kriecht durch die Lücke.
         e.kletterDauer = e.kriecht ? KRIECH_DURCH_S : KLETTERN_S;
         e.kletterRest = e.kletterDauer;

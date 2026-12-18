@@ -55,6 +55,44 @@ describe("Zombie-KI im Abschnitt (HL-40)", () => {
     expect(["aufmerksam", "jagen"]).toContain(e.ki);
   });
 
+  it("ein Trupp geht geschlossen zur selben Nische", () => {
+    let geprueft = 0;
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const s = createSim(seed, sektorGreybox, { waves: true });
+      for (let i = 0; i < 6 * 60; i++) s.tick(cmd(), DT);
+      // Bei 6 s steht nur der erste Trupp (Spawn bei 5 s, der nächste
+      // käme frühestens 1,9 s später).
+      const st = s.getState();
+      if (st.enemies.length > 1) {
+        expect(new Set(st.enemies.map((e) => e.nische)).size).toBe(1);
+        geprueft++;
+      }
+    }
+    expect(geprueft).toBeGreaterThan(0);
+  });
+
+  it("beim Klettern zeigt er „belagern“", () => {
+    const s = sim();
+    const n = sektorGreybox.meta.nischen[2]!;
+    const l = n.angriffsLinie;
+    s.spawnEnemy(
+      "schlurfer",
+      { x: (l.a.x + l.b.x) / 2, y: 0.1, z: l.a.z + 0.2 },
+      2,
+    );
+    s._setSegmentHp(2, 0);
+    let geklettert = false;
+    for (let i = 0; i < 120; i++) {
+      s.tick(cmd(), DT);
+      const e = s.getState().enemies[0]!;
+      if (e.zustand === "klettern") {
+        geklettert = true;
+        expect(e.ki).toBe("belagern");
+      }
+    }
+    expect(geklettert).toBe(true);
+  });
+
   it("an der Brüstung belagert er", () => {
     const s = sim();
     const l = sektorGreybox.meta.nischen[2]!.angriffsLinie;

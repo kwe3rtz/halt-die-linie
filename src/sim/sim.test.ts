@@ -641,8 +641,9 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // Nischen 1 und 4 (x −21 / 21) unbewacht. Nischen 2 · 1 · 1 statt 4 · 3 · 4.
     // Positionen, Welle und Segmente unverändert (im 10-s-Fenster ist noch
     // niemand im Graben, die Wahrnehmung greift erst dort).
-    expect(nach.map((e) => e.nische)).toEqual([1, 0, 0]);
-    expect(nach.map((e) => e.zielKnoten)).toEqual(["vor-2", "vor-1", "vor-1"]);
+    // HL-40: Der Trupp geht geschlossen zur Nische seines ersten (2).
+    expect(nach.map((e) => e.nische)).toEqual([1, 1, 1]);
+    expect(nach.map((e) => e.zielKnoten)).toEqual(["vor-2", "vor-2", "vor-2"]);
     expect(nach.every((e) => e.zustand === "anmarsch")).toBe(true);
     // Etappe 1: nur Schlurfer (HL-05).
     expect(nach.map((e) => e.defId)).toEqual([
