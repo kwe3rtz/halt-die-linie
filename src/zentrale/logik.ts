@@ -64,6 +64,18 @@ export interface Zustaendig {
   login: string | null;
 }
 export type Stufe = "rot" | "gelb";
+/** Wo ein Ticket im Ablauf steht. */
+export type Phase =
+  | "entscheiden"
+  | "geplant"
+  | "bereit"
+  | "wartet-vorgaenger"
+  | "baut"
+  | "wartet-pruefung"
+  | "geprueft"
+  | "im-buendel"
+  | "buendel"
+  | "fertig";
 export interface Karte {
   nummer: number;
   titel: string;
@@ -77,6 +89,16 @@ export interface Karte {
   blocker: Stufe | null;
   blockerText: string | null;
   wartetAufMax: boolean;
+  phase: Phase;
+  /** Wer als Nächstes etwas tun muss, in Klartext. */
+  verantwortlich: string;
+  /** Was als Nächstes passieren muss, in Klartext. */
+  schritt: string;
+  /** Letzte Bewegung bzw. „fertig am“. */
+  datum: string | null;
+  /** Volltext für die Details. */
+  text: string;
+  draft: boolean;
 }
 export interface AbhBlocker {
   karte: Karte;
@@ -84,20 +106,36 @@ export interface AbhBlocker {
   stufe: Stufe;
   grund: string;
 }
+/** Ein Punkt in „Wer muss was tun?“, „Wo hängt es?“, „Luft & Anstoßen“. */
+export interface Punkt {
+  text: string;
+  stufe: "rot" | "gelb" | "gut" | "info";
+  url?: string;
+  prompt?: string;
+}
 export interface Lage {
   fortschritt: { fertig: number; gesamt: number; prozent: number };
   buendel: GhPull | null;
+  buendelNr: { offen: number | null; naechstes: number };
   wartetAufMax: { entscheidungen: Karte[]; abnahmen: Karte[] };
   leerlauf: string[];
   abhaengig: AbhBlocker[];
   stau: { dependabot: Karte[]; alt: Karte[] };
   spalten: {
-    entscheidung: Karte[];
+    offen: Karte[];
     arbeit: Karte[];
     pruefung: Karte[];
     fertig: Karte[];
   };
+  /** Je Person bzw. KI: was sie als Nächstes tun muss. */
+  aufgaben: { wer: string; punkte: Punkt[] }[];
+  haengt: Punkt[];
+  luft: Punkt[];
+  /** Letzte Claude-Aktivität (Kommentar mit Claude-Code-Fußzeile). */
+  lebenszeichen: { zeit: string; wer: string } | null;
   buendelBereit: { bereit: number; ziel: number };
+  /** PR-Nummer → Datum, an dem er geschlossen/gemergt wurde (für den Changelog). */
+  prDatum: Record<number, string>;
 }
 
 const namen = (l: GhLabel[]) => l.map((x) => x.name);
@@ -212,33 +250,67 @@ export function beantwortet(
   });
 }
 
+/** Wer prüft Codex-PRs (Regel von Maximilian seit 16.12.2026). */
+export const PRUEFER_CODEX = "Claude von @S4MW";
+const CLAUDE_MAX = "Claude (Maximilian)";
+
+function basisKarte(): Omit<
+  Karte,
+  | "nummer"
+  | "titel"
+  | "url"
+  | "art"
+  | "labels"
+  | "zustaendig"
+  | "text"
+  | "draft"
+> {
+  return {
+    vorschau: null,
+    imBuendel: null,
+    blocker: null,
+    blockerText: null,
+    wartetAufMax: false,
+    phase: "geplant",
+    verantwortlich: "",
+    schritt: "",
+    datum: null,
+  };
+}
+
 function karteAusIssue(i: GhIssue): Karte {
   return {
+    ...basisKarte(),
     nummer: i.number,
     titel: i.title,
     url: i.html_url,
     art: "issue",
     labels: namen(i.labels),
     zustaendig: zustaendig(i.labels, i.assignees),
-    vorschau: null,
-    imBuendel: null,
-    blocker: null,
-    blockerText: null,
-    wartetAufMax: false,
+    text: i.body ?? "",
+    draft: false,
+    datum: i.updated_at,
   };
+}
+
+function issueZuPr(p: GhPull, issues: GhIssue[]): GhIssue | null {
+  return (
+    prIssues(p)
+      .map((n) => issues.find((i) => i.number === n))
+      .find((i) => i) ?? null
+  );
 }
 
 function karteAusPr(p: GhPull, issues: GhIssue[]): Karte {
   // Zuständig wie beim geschlossenen Issue; sonst Autor des PRs.
-  const issue = prIssues(p)
-    .map((n) => issues.find((i) => i.number === n))
-    .find((i) => i);
+  const issue = issueZuPr(p, issues);
   const z = issue
     ? zustaendig(issue.labels, issue.assignees)
     : /^codex\//.test(p.head.ref)
       ? zustaendig([{ name: "codex" }], [])
       : zustaendig(p.labels, p.user ? [p.user] : []);
   return {
+    ...basisKarte(),
     nummer: p.number,
     titel: p.title,
     url: p.html_url,
@@ -246,201 +318,547 @@ function karteAusPr(p: GhPull, issues: GhIssue[]): Karte {
     labels: namen(p.labels),
     zustaendig: z,
     vorschau: istDependabot(p) ? null : vorschauUrl(p.number),
-    imBuendel: null,
-    blocker: null,
-    blockerText: null,
-    wartetAufMax: false,
+    text: p.body ?? "",
+    draft: p.draft === true,
+    datum: p.updated_at,
   };
+}
+
+const buendelNummer = (titel: string) =>
+  Number(/^Bündel\s+(\d+)/i.exec(titel)?.[1] ?? 0);
+
+/** Klartext für „wer ist dran“ bei einem Mitbauer/Claude. */
+function werText(z: Zustaendig): string {
+  if (z.wer === "claude") return CLAUDE_MAX;
+  if (z.wer === "frei") return "frei";
+  return z.text;
 }
 
 /** Wertet alle Daten zur Lage aus. `jetzt` in Millisekunden (für den Stau). */
 export function lage(d: Daten, jetzt: number): Lage {
   const issues = nurIssues(d.issues);
   const offen = issues.filter((i) => i.state === "open");
-  const pulls = d.pulls;
+  const dependabotPrs = d.pulls.filter(istDependabot);
+  const pulls = d.pulls.filter((p) => !istDependabot(p));
+  const grenze = jetzt - STAU_TAGE * TAG;
+  const istGeprueft = (p: GhPull) =>
+    hat(p.labels, "zum-testen") || hat(p.labels, "geprueft");
 
-  // Spalte 1: Entscheidung offen
-  const entscheidung = offen
-    .filter((i) => hat(i.labels, "idee") || hat(i.labels, "frage"))
-    .map((i) => {
-      const k = karteAusIssue(i);
-      k.wartetAufMax = !beantwortet(i, d.kommentare);
-      return k;
-    });
-
-  // Spalte 2: bereit & in Arbeit, mit Abhängigkeits-Blockern
-  const abhaengig: AbhBlocker[] = [];
-  const arbeitIssues = offen.filter(
-    (i) => hat(i.labels, "bereit") || hat(i.labels, "in-arbeit"),
+  // Bündel: offenes Bündel und Nummer des nächsten
+  const buendel =
+    [...pulls].sort((a, b) => b.number - a.number).find(istBuendel) ?? null;
+  const hoechstes = Math.max(
+    0,
+    ...d.issues.map((i) => buendelNummer(i.title)),
+    ...pulls.map((p) => buendelNummer(p.title)),
   );
+  const offenNr = buendel ? buendelNummer(buendel.title) || hoechstes : null;
+  const naechstes = (offenNr ?? hoechstes) + 1;
+  const imBuendel = new Set(buendel ? buendelInhalt(buendel, pulls) : []);
+
   const prsJeIssue = new Map<number, GhPull[]>();
   for (const p of pulls) {
     for (const n of prIssues(p))
       prsJeIssue.set(n, [...(prsJeIssue.get(n) ?? []), p]);
   }
-  // Issues, deren PR schon geprüft ist, stehen als PR in Spalte 3.
-  const schonInPruefung = (i: GhIssue) =>
-    (prsJeIssue.get(i.number) ?? []).some(
-      (p) => hat(p.labels, "geprueft") || hat(p.labels, "zum-testen"),
-    );
-  const arbeit = arbeitIssues
-    .filter((i) => !schonInPruefung(i))
-    .map((i) => {
-      const k = karteAusIssue(i);
-      for (const ref of abhaengigkeiten(i.body)) {
-        const vor = findeIssue(ref, issues);
-        if (!vor || vor.state === "closed") continue;
-        const vorPrs = prsJeIssue.get(vor.number) ?? [];
-        const fastFertig =
-          vorPrs.some(
-            (p) => hat(p.labels, "geprueft") || hat(p.labels, "zum-testen"),
-          ) || hat(vor.labels, "zum-testen");
-        const stufe: Stufe = fastFertig ? "gelb" : "rot";
-        const wer = zustaendig(vor.labels, vor.assignees).text;
-        const grund = fastFertig
-          ? `${ref} ist geprüft, aber noch nicht auf main (${wer})`
-          : `${ref} ist noch offen (${wer})`;
-        if (k.blocker !== "rot") {
-          k.blocker = stufe;
-          k.blockerText = grund;
-        }
-        abhaengig.push({ karte: k, von: ref, stufe, grund });
-      }
-      return k;
-    });
 
-  // Spalte 3: Prüfung & Bündel (PRs mit zum-testen/geprueft, ohne Dependabot)
-  const pruefPulls = pulls.filter(
-    (p) =>
-      !istDependabot(p) &&
-      (hat(p.labels, "zum-testen") || hat(p.labels, "geprueft")),
-  );
-  const buendel = aktuellesBuendel(pulls);
-  const imBuendel = new Set(
-    buendel && istBuendel(buendel) ? buendelInhalt(buendel, pulls) : [],
-  );
-  const pruefung = pruefPulls
-    .sort(
-      (a, b) =>
-        Number(istBuendel(b)) - Number(istBuendel(a)) || a.number - b.number,
-    )
-    .map((p) => {
-      const k = karteAusPr(p, issues);
-      if (imBuendel.has(p.number) && buendel) k.imBuendel = buendel.number;
-      k.wartetAufMax = hat(p.labels, "zum-testen") && k.imBuendel === null;
-      return k;
-    });
-  const bereit = pruefPulls.filter(
-    (p) =>
-      hat(p.labels, "geprueft") &&
-      !hat(p.labels, "zum-testen") &&
-      !istBuendel(p) &&
-      !imBuendel.has(p.number),
+  const bereitFuersBuendel = pulls.filter(
+    (p) => istGeprueft(p) && !istBuendel(p) && !imBuendel.has(p.number),
   ).length;
 
-  // Spalte 4: zuletzt fertig (geschlossene Pakete)
+  // ---- PRs ----
+  const prKarten = pulls.map((p) => {
+    const k = karteAusPr(p, issues);
+    const issue = issueZuPr(p, issues);
+    if (istBuendel(p)) {
+      k.phase = "buendel";
+      k.verantwortlich = "Maximilian";
+      k.schritt = `Bündel ${offenNr ?? ""} in der Vorschau testen, dann „passt“ (oder „nein zu #…“)`;
+      k.wartetAufMax = true;
+    } else if (imBuendel.has(p.number)) {
+      k.phase = "im-buendel";
+      k.imBuendel = buendel?.number ?? null;
+      k.verantwortlich = "Maximilian";
+      k.schritt = `steckt in Bündel ${offenNr ?? ""} – kommt mit dessen Freigabe auf main`;
+    } else if (p.draft === true) {
+      k.phase = "baut";
+      k.verantwortlich = werText(k.zustaendig);
+      k.schritt = "baut noch (Entwurf)";
+    } else if (istGeprueft(p)) {
+      k.phase = "geprueft";
+      k.verantwortlich = CLAUDE_MAX;
+      k.schritt =
+        bereitFuersBuendel >= BUENDEL_GROESSE
+          ? `geprüft – kommt in Bündel ${naechstes}, das jetzt geschnürt werden kann`
+          : `geprüft – kommt in Bündel ${naechstes} (${bereitFuersBuendel} von ${BUENDEL_GROESSE}; ab ${BUENDEL_GROESSE} wird geschnürt)`;
+    } else {
+      k.phase = "wartet-pruefung";
+      const bilder =
+        (issue && hat(issue.labels, "chatgpt")) || /^ChatGPT:/i.test(p.title);
+      if (bilder) {
+        k.verantwortlich = CLAUDE_MAX;
+        k.schritt =
+          "Bilder ansehen und ins Spiel übernehmen (PR wird danach ohne Merge geschlossen)";
+      } else if (k.zustaendig.wer === "codex") {
+        k.verantwortlich = PRUEFER_CODEX;
+        k.schritt =
+          "Codex-Arbeit prüfen → Label „geprueft“ oder Änderungswunsch an Codex";
+      } else {
+        k.verantwortlich = werText(k.zustaendig);
+        k.schritt =
+          "fertig gebaut – nach Selbstprüfung Label „geprueft“ setzen";
+      }
+    }
+    return k;
+  });
+
+  // ---- Issues ohne PR ----
+  const abhaengig: AbhBlocker[] = [];
+  const issueKarten: Karte[] = [];
+  for (const i of offen) {
+    if ((prsJeIssue.get(i.number) ?? []).length) continue; // der PR steht für das Ticket
+    const k = karteAusIssue(i);
+    for (const ref of abhaengigkeiten(i.body)) {
+      const vor = findeIssue(ref, issues);
+      if (!vor || vor.state === "closed") continue;
+      const vorPrs = prsJeIssue.get(vor.number) ?? [];
+      const fastFertig =
+        vorPrs.some(istGeprueft) || hat(vor.labels, "zum-testen");
+      const stufe: Stufe = fastFertig ? "gelb" : "rot";
+      const wer = zustaendig(vor.labels, vor.assignees).text;
+      const grund = fastFertig
+        ? `${ref} ist geprüft, aber noch nicht auf main (${wer})`
+        : `${ref} ist noch offen (${wer})`;
+      if (k.blocker !== "rot") {
+        k.blocker = stufe;
+        k.blockerText = grund;
+      }
+      abhaengig.push({ karte: k, von: ref, stufe, grund });
+    }
+    const z = k.zustaendig;
+    if (hat(i.labels, "idee") || hat(i.labels, "frage")) {
+      k.phase = "entscheiden";
+      if (beantwortet(i, d.kommentare)) {
+        k.verantwortlich = "Claude (Verwalter)";
+        k.schritt =
+          "Antwort ist da – Verwalter macht ein Paket daraus oder schließt";
+      } else {
+        k.verantwortlich = "Maximilian";
+        k.schritt = hat(i.labels, "frage")
+          ? "Frage beantworten"
+          : "entscheiden: ja oder nein";
+        k.wartetAufMax = true;
+      }
+    } else if (k.blocker) {
+      k.phase = "wartet-vorgaenger";
+      k.verantwortlich = werText(z);
+      k.schritt = `wartet: ${k.blockerText ?? ""}`;
+    } else if (hat(i.labels, "in-arbeit")) {
+      k.phase = "baut";
+      k.verantwortlich = werText(z);
+      k.schritt = "wird gerade gebaut";
+    } else if (hat(i.labels, "bereit") && z.wer === "codex") {
+      k.phase = "baut";
+      k.verantwortlich = "Codex";
+      k.schritt = "Codex hat den Auftrag – PR kommt";
+    } else if (hat(i.labels, "bereit") || hat(i.labels, "bug")) {
+      k.phase = "bereit";
+      k.verantwortlich = werText(z);
+      k.schritt =
+        z.wer === "claude"
+          ? "nächster Bau-Lauf nimmt es – oder jetzt anstoßen"
+          : z.wer === "frei"
+            ? "frei – Claude von Maximilian nimmt es beim nächsten Lauf"
+            : `${z.text} startet seinen Claude: „nimm #${i.number}“`;
+    } else {
+      k.phase = "geplant";
+      k.verantwortlich = "Claude (Verwalter)";
+      k.schritt =
+        "noch nicht freigegeben – Verwalter setzt „bereit“ und weist zu";
+    }
+    issueKarten.push(k);
+  }
+
+  const reihenfolge: Phase[] = [
+    "entscheiden",
+    "bereit",
+    "wartet-vorgaenger",
+    "geplant",
+    "baut",
+    "buendel",
+    "im-buendel",
+    "geprueft",
+    "wartet-pruefung",
+  ];
+  const sortiere = (a: Karte, b: Karte) =>
+    reihenfolge.indexOf(a.phase) - reihenfolge.indexOf(b.phase) ||
+    a.nummer - b.nummer;
+  const alle = [...issueKarten, ...prKarten];
+  const spalteVon = (k: Karte): "offen" | "arbeit" | "pruefung" =>
+    ["entscheiden", "bereit", "wartet-vorgaenger", "geplant"].includes(k.phase)
+      ? "offen"
+      : k.phase === "baut"
+        ? "arbeit"
+        : "pruefung";
+  const offenSp = alle.filter((k) => spalteVon(k) === "offen").sort(sortiere);
+  const arbeit = alle.filter((k) => spalteVon(k) === "arbeit").sort(sortiere);
+  const pruefung = alle
+    .filter((k) => spalteVon(k) === "pruefung")
+    .sort(sortiere);
+
+  // ---- Fertig: zuletzt erledigte Tickets ----
   const fertig = issues
-    .filter(
-      (i) =>
-        i.state === "closed" &&
-        i.state_reason !== "not_planned" &&
-        (hat(i.labels, "paket") || /^HL-\d+/i.test(i.title)),
-    )
+    .filter((i) => i.state === "closed" && i.state_reason !== "not_planned")
     .sort(
       (a, b) => Date.parse(b.closed_at ?? "0") - Date.parse(a.closed_at ?? "0"),
     )
     .slice(0, 10)
-    .map((i) => ({ ...karteAusIssue(i), labels: [] }));
+    .map((i) => ({
+      ...karteAusIssue(i),
+      labels: [],
+      phase: "fertig" as Phase,
+      verantwortlich: werText(zustaendig(i.labels, i.assignees)),
+      schritt: "",
+      datum: i.closed_at,
+    }));
 
-  // Leerlauf: Mitbauer und Codex ohne bereit/in-arbeit-Issue
+  // ---- Leerlauf ----
   const mitbauer = new Set(MITBAUER_FEST);
   for (const i of offen)
     for (const a of i.assignees)
       if (a.login !== MAXIMILIAN) mitbauer.add(a.login);
   const leerlauf: string[] = [];
   for (const login of mitbauer) {
-    const hatArbeit = arbeitIssues.some((i) =>
-      i.assignees.some((a) => a.login === login),
+    const hatArbeit = offen.some(
+      (i) =>
+        i.assignees.some((a) => a.login === login) &&
+        i.labels.some((l) => ["bereit", "in-arbeit", "bug"].includes(l.name)),
     );
-    if (!hatArbeit) leerlauf.push(`@${login}`);
+    const prueft =
+      login === "S4MW" &&
+      prKarten.some((k) => k.verantwortlich === PRUEFER_CODEX);
+    if (!hatArbeit && !prueft) leerlauf.push(`@${login}`);
   }
-  if (!arbeitIssues.some((i) => hat(i.labels, "codex"))) leerlauf.push("Codex");
+  const codexArbeit = alle.some(
+    (k) =>
+      k.verantwortlich === "Codex" ||
+      (k.zustaendig.wer === "codex" && k.phase === "baut"),
+  );
+  if (!codexArbeit) leerlauf.push("Codex");
 
-  // Stau: Dependabot und alles ohne Aktivität seit 2 Tagen
-  const grenze = jetzt - STAU_TAGE * TAG;
-  const dependabot = pulls
-    .filter(istDependabot)
-    .map((p) => karteAusPr(p, issues));
-  const staulabels = [
-    "in-arbeit",
-    "frage",
-    "idee",
-    "zum-testen",
-    "geprueft",
-    "bug",
+  // ---- Wer muss was tun? ----
+  const gruppen = new Map<string, Punkt[]>();
+  for (const k of [...offenSp, ...arbeit, ...pruefung]) {
+    // Geprüfte PRs stehen gesammelt als „Bündel schnüren“ (unten), Bündel-Inhalt beim Bündel.
+    if (
+      ["im-buendel", "geprueft"].includes(k.phase) ||
+      k.verantwortlich === "frei"
+    )
+      continue;
+    const liste = gruppen.get(k.verantwortlich) ?? [];
+    liste.push({
+      text: `#${k.nummer} ${k.titel}: ${k.schritt}`,
+      stufe: k.wartetAufMax ? "gelb" : k.blocker ? "rot" : "info",
+      url: k.url,
+      prompt: prompt(k),
+    });
+    gruppen.set(k.verantwortlich, liste);
+  }
+  const geprueft = prKarten.filter((k) => k.phase === "geprueft");
+  if (geprueft.length && !buendel) {
+    const liste = gruppen.get(CLAUDE_MAX) ?? [];
+    liste.unshift({
+      text:
+        geprueft.length >= BUENDEL_GROESSE
+          ? `Bündel ${naechstes} schnüren: ${geprueft.map((k) => `#${k.nummer}`).join(", ")}`
+          : `Bündel ${naechstes} sammelt: ${geprueft.map((k) => `#${k.nummer}`).join(", ")} (${geprueft.length} von ${BUENDEL_GROESSE})`,
+      stufe: geprueft.length >= BUENDEL_GROESSE ? "gelb" : "info",
+      prompt: "Bündel bauen",
+    });
+    gruppen.set(CLAUDE_MAX, liste);
+  }
+  const rang = (w: string) =>
+    w === "Maximilian"
+      ? 0
+      : w.includes("S4MW")
+        ? 1
+        : w.startsWith("Claude")
+          ? 2
+          : w === "Codex"
+            ? 3
+            : 4;
+  const aufgaben = [...gruppen.entries()]
+    .sort((a, b) => rang(a[0]) - rang(b[0]) || a[0].localeCompare(b[0]))
+    .map(([wer, punkte]) => ({ wer, punkte }));
+
+  // ---- Wo hängt es? ----
+  const altKarten = [...prKarten, ...issueKarten].filter(
+    (k) =>
+      k.datum !== null &&
+      Date.parse(k.datum) < grenze &&
+      [
+        "entscheiden",
+        "baut",
+        "wartet-pruefung",
+        "geprueft",
+        "buendel",
+      ].includes(k.phase),
+  );
+  const haengt: Punkt[] = [
+    ...abhaengig.map((b) => ({
+      text: `#${b.karte.nummer} ${b.karte.titel} wartet: ${b.grund}`,
+      stufe: b.stufe,
+      url: b.karte.url,
+    })),
+    ...altKarten.map((k) => ({
+      text: `#${k.nummer} ${k.titel}: seit über ${STAU_TAGE} Tagen keine Bewegung (${k.verantwortlich})`,
+      stufe: "gelb" as const,
+      url: k.url,
+      prompt: prompt(k),
+    })),
+    ...dependabotPrs.map((p) => ({
+      text: `Dependabot #${p.number}: Update wartet`,
+      stufe: "gelb" as const,
+      url: p.html_url,
+    })),
   ];
-  const alt = [
-    ...pulls
-      .filter((p) => !istDependabot(p) && Date.parse(p.updated_at) < grenze)
-      .map((p) => karteAusPr(p, issues)),
-    ...offen
-      .filter(
-        (i) =>
-          Date.parse(i.updated_at) < grenze &&
-          i.labels.some((l) => staulabels.includes(l.name)),
-      )
-      .map(karteAusIssue),
-  ];
+
+  // ---- Luft & Anstoßen ----
+  const luft: Punkt[] = [];
+  for (const w of leerlauf) {
+    luft.push({
+      text: `${w} hat gerade nichts zu tun – nächste Aufgabe zuweisen`,
+      stufe: "gelb",
+      prompt:
+        w === "Codex"
+          ? "Gib Codex die nächste Aufgabe"
+          : `Gib ${w} die nächste Aufgabe`,
+    });
+  }
+  if (!buendel && bereitFuersBuendel > 0) {
+    luft.push({
+      text:
+        bereitFuersBuendel >= BUENDEL_GROESSE
+          ? `${bereitFuersBuendel} geprüfte PRs – Bündel ${naechstes} kann geschnürt werden`
+          : `${bereitFuersBuendel} von ${BUENDEL_GROESSE} geprüft – Bündel ${naechstes} geht auch jetzt schon auf Zuruf`,
+      stufe: "gut",
+      prompt: "Bündel bauen",
+    });
+  }
+  const tagGrenze = jetzt - TAG;
+  const langePruefung = prKarten.filter(
+    (k) =>
+      k.phase === "wartet-pruefung" &&
+      k.datum !== null &&
+      Date.parse(k.datum) < tagGrenze,
+  );
+  if (langePruefung.length) {
+    luft.push({
+      text: `${langePruefung.length} PR(s) warten seit über einem Tag auf Prüfung (${[...new Set(langePruefung.map((k) => k.verantwortlich))].join(", ")}) – anstoßen`,
+      stufe: "gelb",
+      prompt: `Prüfe ${langePruefung.map((k) => `PR #${k.nummer}`).join(", ")}`,
+    });
+  }
+  for (const k of offenSp.filter(
+    (x) => x.phase === "bereit" && x.zustaendig.wer !== "s4mw",
+  )) {
+    luft.push({
+      text: `#${k.nummer} ${k.titel} ist bereit – kann sofort gebaut werden`,
+      stufe: "gut",
+      url: k.url,
+      prompt: prompt(k),
+    });
+  }
+
+  const prDatum: Record<number, string> = {};
+  for (const i of d.issues)
+    if (i.pull_request && i.closed_at) prDatum[i.number] = i.closed_at;
 
   return {
     fortschritt: fortschritt(d.issues),
     buendel,
+    buendelNr: { offen: offenNr, naechstes },
     wartetAufMax: {
-      entscheidungen: entscheidung.filter((k) => k.wartetAufMax),
+      entscheidungen: offenSp.filter((k) => k.wartetAufMax),
       abnahmen: pruefung.filter((k) => k.wartetAufMax),
     },
     leerlauf,
     abhaengig,
-    stau: { dependabot, alt },
-    spalten: { entscheidung, arbeit, pruefung, fertig },
-    buendelBereit: { bereit, ziel: BUENDEL_GROESSE },
+    stau: {
+      dependabot: dependabotPrs.map((p) => karteAusPr(p, issues)),
+      alt: altKarten,
+    },
+    spalten: { offen: offenSp, arbeit, pruefung, fertig },
+    aufgaben,
+    haengt,
+    luft,
+    buendelBereit: { bereit: bereitFuersBuendel, ziel: BUENDEL_GROESSE },
+    lebenszeichen: lebenszeichen(d.kommentare),
+    prDatum,
   };
 }
 
-const kurz = (k: Karte) => `#${k.nummer} ${k.titel.slice(0, 48)}`;
+/** Jüngster Kommentar, den eine Claude-Sitzung geschrieben hat. */
+export function lebenszeichen(
+  kommentare: GhKommentar[],
+): { zeit: string; wer: string } | null {
+  let best: GhKommentar | null = null;
+  for (const k of kommentare) {
+    if (!/Generated by \[Claude Code\]/.test(k.body ?? "")) continue;
+    if (!best || Date.parse(k.created_at) > Date.parse(best.created_at))
+      best = k;
+  }
+  return best ? { zeit: best.created_at, wer: best.user?.login ?? "?" } : null;
+}
+
+/** „vor 3 Std.“ usw. */
+export function vorWieLange(zeit: string, jetzt: number): string {
+  const min = Math.max(0, Math.round((jetzt - Date.parse(zeit)) / 60_000));
+  if (min < 60) return `vor ${min} Min.`;
+  const std = Math.round(min / 60);
+  if (std < 48) return `vor ${std} Std.`;
+  return `vor ${Math.round(std / 24)} Tagen`;
+}
+
+/** Fertiger Einzeiler für den Claude-Chat von Maximilian. */
+export function prompt(k: Karte): string {
+  switch (k.phase) {
+    case "buendel":
+      return `Bündel #${k.nummer} ist ok`;
+    case "im-buendel":
+      return `Was ist in Bündel #${k.imBuendel ?? ""} von PR #${k.nummer} neu?`;
+    case "geprueft":
+      return "Bündel bauen";
+    case "wartet-pruefung":
+      return `Prüfe PR #${k.nummer}`;
+    case "entscheiden":
+      return `Fass #${k.nummer} kurz zusammen, ich entscheide dann`;
+    case "baut":
+      return k.zustaendig.wer === "codex"
+        ? `Stoß Codex für #${k.nummer} an`
+        : `Wie weit ist #${k.nummer}?`;
+    case "bereit":
+      return k.zustaendig.wer === "s4mw" || k.zustaendig.wer === "andere"
+        ? `Erinnere ${k.zustaendig.text} an #${k.nummer}`
+        : `Baue #${k.nummer}`;
+    case "wartet-vorgaenger":
+      return `Was blockiert #${k.nummer} und wie lösen wir das?`;
+    case "geplant":
+      return `Mach #${k.nummer} bereit und weise es zu`;
+    default:
+      return `Was war in #${k.nummer}?`;
+  }
+}
+
+/** Punkte unter „## Bitte testen“ (Listenzeilen, auch „- [ ]“). */
+export function bitteTesten(text: string): string[] {
+  const zeilen = text.split("\n");
+  const start = zeilen.findIndex((z) =>
+    /^#{2,3}\s*Bitte testen/i.test(z.trim()),
+  );
+  if (start < 0) return [];
+  const punkte: string[] = [];
+  for (const z of zeilen.slice(start + 1)) {
+    if (/^#{1,3}\s/.test(z.trim())) break;
+    const m = /^\s*(?:[-*]|\d+\.)\s+(?:\[[ xX]\]\s+)?(.+)$/.exec(z);
+    if (m?.[1]) punkte.push(m[1].trim());
+  }
+  return punkte;
+}
+
+export interface ChangelogEintrag {
+  marke: string;
+  pr: number | null;
+  titel: string;
+  text: string;
+  /** Datum aus dem Changelog („am 17.12.2026“ in der Bündel-Zeile), sonst null. */
+  datum: string | null;
+}
+
+const ohneMarkdown = (t: string) =>
+  t
+    .replace(/\*\*|`/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Erste zwei Sätze (Abkürzungen wie „z. B.“ bleiben ganz). */
+export function zweiSaetze(t: string): string {
+  const geschuetzt = t.replace(/\b(z|d|u)\. ([A-Za-z])\./g, "$1.§$2.");
+  const saetze = geschuetzt.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ„(])/);
+  return saetze.slice(0, 2).join(" ").replace(/§/g, " ");
+}
+
+/** Liest die neuesten Einträge aus CHANGELOG.md (Abschnitt „Version 1“, auch Unterpunkte von Bündeln). */
+export function changelog(md: string, max = 12): ChangelogEintrag[] {
+  const roh: { text: string; eingerueckt: boolean }[] = [];
+  let drin = false;
+  for (const z of md.split("\n")) {
+    if (/^## /.test(z)) {
+      if (drin) break;
+      drin = true;
+      continue;
+    }
+    if (!drin) continue;
+    if (/^\s*- /.test(z))
+      roh.push({
+        text: z.replace(/^\s*- /, ""),
+        eingerueckt: /^\s+- /.test(z),
+      });
+    else if (/^\s+\S/.test(z) && roh.length) {
+      const letzter = roh[roh.length - 1];
+      if (letzter) letzter.text += ` ${z.trim()}`;
+    }
+  }
+  const liste: ChangelogEintrag[] = [];
+  let buendelDatum: string | null = null;
+  for (const r of roh) {
+    if (!r.eingerueckt) buendelDatum = null;
+    // „**HL-13** · #124 · **Klettern.** Text“
+    const teile = r.text.split(" · ");
+    const marke = ohneMarkdown(teile[0] ?? "");
+    const pr = /#(\d+)/.exec(teile[1] ?? "")?.[1];
+    const rest = teile.slice(pr ? 2 : 1).join(" · ");
+    const m = /^\*\*(.+?)\*\*\s*(.*)$/.exec(rest.trim());
+    if (/^Auf `?main/i.test(ohneMarkdown(rest)) && !m) {
+      // Bündel-Kopfzeile: Datum für die Unterpunkte merken
+      buendelDatum = /(\d{1,2}\.\d{1,2}\.\d{4})/.exec(rest)?.[1] ?? null;
+      continue;
+    }
+    const titel = ohneMarkdown(m?.[1] ?? "").replace(/\.$/, "");
+    const text = zweiSaetze(ohneMarkdown(m ? (m[2] ?? "") : rest));
+    liste.push({
+      marke,
+      pr: pr ? Number(pr) : null,
+      titel,
+      text,
+      datum: r.eingerueckt ? buendelDatum : null,
+    });
+    if (liste.length >= max) break;
+  }
+  return liste;
+}
 
 /** Ultrakompakte Lage für KIs, höchstens 15 Zeilen Markdown. */
 export function kiMarkdown(l: Lage, stand: string): string {
   const f = l.fortschritt;
-  const liste = (k: Karte[], max = 6) =>
+  const zeile = (k: Karte[], max = 8) =>
     k.length
-      ? k.slice(0, max).map(kurz).join(" · ") +
-        (k.length > max ? ` · +${k.length - max}` : "")
+      ? k
+          .slice(0, max)
+          .map((x) => `#${x.nummer} ${x.verantwortlich}`)
+          .join(" · ") + (k.length > max ? ` · +${k.length - max}` : "")
       : "–";
-  const arbeit = l.spalten.arbeit;
   const zeilen = [
     `# HL-Radar ${stand}`,
     `Version 1: ${f.prozent} % (${f.fertig}/${f.gesamt} auf main)`,
-    `Bündel: ${l.buendel ? `#${l.buendel.number} ${vorschauUrl(l.buendel.number)}` : "keins offen"} · geprüft für nächstes: ${l.buendelBereit.bereit}/${l.buendelBereit.ziel}`,
-    `Wartet auf Maximilian (Entscheidung): ${liste(l.wartetAufMax.entscheidungen)}`,
-    `Wartet auf Maximilian (Abnahme): ${liste(l.wartetAufMax.abnahmen)}`,
-    `Leerlauf: ${l.leerlauf.length ? l.leerlauf.join(", ") : "–"}`,
-    `Blocker: ${l.abhaengig.length ? l.abhaengig.map((b) => `#${b.karte.nummer}←${b.von} (${b.stufe})`).join(" · ") : "–"}`,
-    `In Arbeit/bereit (${arbeit.length}): ${
-      arbeit.length
-        ? arbeit
-            .slice(0, 12)
-            .map((k) => `#${k.nummer} ${k.zustaendig.text}`)
-            .join(" · ") + (arbeit.length > 12 ? " · …" : "")
-        : "–"
-    }`,
-    `Geprüft/zum Testen: ${liste(l.spalten.pruefung.filter((k) => k.imBuendel === null))}`,
-    `Im Bündel: ${
-      l.spalten.pruefung
-        .filter((k) => k.imBuendel !== null)
-        .map((k) => `#${k.nummer}`)
-        .join(" ") || "–"
-    }`,
+    `Bündel: ${l.buendel ? `#${l.buendel.number} offen (${vorschauUrl(l.buendel.number)})` : "keins offen"} · nächstes: ${l.buendelNr.naechstes} (${l.buendelBereit.bereit}/${l.buendelBereit.ziel} geprüft)`,
+    `Offen: ${zeile(l.spalten.offen)}`,
+    `In Bearbeitung: ${zeile(l.spalten.arbeit)}`,
+    `Wartet auf Prüfung: ${zeile(l.spalten.pruefung.filter((k) => k.phase === "wartet-pruefung"))}`,
+    `Geprüft/Bündel: ${zeile(l.spalten.pruefung.filter((k) => k.phase !== "wartet-pruefung"))}`,
+    `Wartet auf Maximilian: ${zeile([...l.wartetAufMax.entscheidungen, ...l.wartetAufMax.abnahmen])}`,
+    `Leerlauf: ${l.leerlauf.join(", ") || "–"}`,
+    `Blocker: ${l.abhaengig.map((b) => `#${b.karte.nummer}←${b.von} (${b.stufe})`).join(" · ") || "–"}`,
     `Stau >${STAU_TAGE} Tage: ${l.stau.alt.length} · Dependabot: ${l.stau.dependabot.length}`,
   ];
   return zeilen.slice(0, 15).join("\n");
@@ -450,26 +868,22 @@ export function kiJson(l: Lage, stand: string): string {
   const k = (x: Karte) => ({
     nr: x.nummer,
     titel: x.titel,
-    wer: x.zustaendig.text,
+    phase: x.phase,
+    wer: x.verantwortlich,
+    naechsterSchritt: x.schritt,
   });
   return JSON.stringify({
     stand,
     version1: l.fortschritt,
     buendel: l.buendel?.number ?? null,
+    naechstesBuendel: l.buendelNr.naechstes,
     buendelBereit: l.buendelBereit,
-    wartetAufMaximilian: {
-      entscheidung: l.wartetAufMax.entscheidungen.map(k),
-      abnahme: l.wartetAufMax.abnahmen.map(k),
-    },
-    leerlauf: l.leerlauf,
-    blocker: l.abhaengig.map((b) => ({
-      nr: b.karte.nummer,
-      von: b.von,
-      stufe: b.stufe,
-    })),
-    inArbeit: l.spalten.arbeit.map(k),
+    offen: l.spalten.offen.map(k),
+    inBearbeitung: l.spalten.arbeit.map(k),
     pruefung: l.spalten.pruefung.map(k),
-    stau: { alt: l.stau.alt.length, dependabot: l.stau.dependabot.length },
+    leerlauf: l.leerlauf,
+    haengt: l.haengt.map((p) => p.text),
+    luft: l.luft.map((p) => p.text),
   });
 }
 
@@ -489,44 +903,52 @@ export function entscheidungsKommentar(
   return `${wort}${zusatz}\n\n(${name} im Watcher-Chat)`;
 }
 
-export type TicketArt = "idee" | "codex" | "bug";
+export type TicketArt = "idee" | "aufgabe" | "bug";
+export type Empfaenger = "verwalter" | "claude" | "codex" | "s4mw";
 export const CODEX_AUFTRAG =
   "@codex Bitte setze dieses Issue gemäß WORKFLOW.md und TECHNIK.md um und öffne einen PR.";
 
+/** Baut das neue Issue: Art (Idee/Aufgabe/Bug) + An wen + Meilenstein-Nummer. */
 export function ticketAnfrage(
   art: TicketArt,
+  an: Empfaenger,
   titel: string,
   text: string,
   login: string,
+  meilenstein: number | null = null,
 ): {
   issue: {
     title: string;
     body: string;
     labels: string[];
     assignees?: string[];
+    milestone?: number;
   };
   kommentar: string | null;
 } {
   const body = `${text.trim()}\n\n> Angelegt über die Zentrale von @${login}`;
-  if (art === "codex") {
-    return {
-      issue: {
-        title: titel.trim(),
-        body,
-        labels: ["bereit", "codex"],
-        assignees: [MAXIMILIAN],
-      },
-      kommentar: CODEX_AUFTRAG,
-    };
-  }
-  if (art === "bug") {
-    return {
-      issue: { title: titel.trim(), body, labels: ["bug", "bereit"] },
-      kommentar: null,
-    };
+  const labels: string[] = [];
+  if (art === "bug") labels.push("bug");
+  let assignees: string[] | undefined;
+  let kommentar: string | null = null;
+  if (an === "codex") {
+    labels.push("bereit", "codex");
+    assignees = [MAXIMILIAN];
+    kommentar = CODEX_AUFTRAG;
+  } else if (an === "verwalter") {
+    if (art === "idee") labels.push("idee");
+  } else {
+    assignees = [an === "s4mw" ? "S4MW" : MAXIMILIAN];
+    labels.push(art === "idee" ? "idee" : "bereit");
   }
   return {
-    issue: { title: titel.trim(), body, labels: ["idee"] },
-    kommentar: null,
+    issue: {
+      title: titel.trim(),
+      body,
+      labels,
+      ...(assignees ? { assignees } : {}),
+      ...(meilenstein !== null ? { milestone: meilenstein } : {}),
+    },
+    kommentar,
   };
 }

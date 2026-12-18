@@ -8,6 +8,12 @@ import {
   kiMarkdown,
   lage,
   ticketAnfrage,
+  bitteTesten,
+  changelog,
+  lebenszeichen,
+  prompt,
+  vorWieLange,
+  zweiSaetze,
   zustaendig,
   type GhIssue,
   type GhPull,
@@ -187,8 +193,13 @@ describe("lage", () => {
 
   it("Fortschritt und Spalten", () => {
     expect(l.fortschritt).toEqual({ fertig: 1, gesamt: 7, prozent: 14 });
-    expect(l.spalten.entscheidung.map((k) => k.nummer)).toEqual([12, 13, 16]);
-    expect(l.spalten.arbeit.map((k) => k.nummer)).toEqual([10, 14]);
+    expect(l.spalten.offen.map((k) => [k.nummer, k.phase])).toEqual([
+      [12, "entscheiden"],
+      [13, "entscheiden"],
+      [16, "entscheiden"],
+      [10, "wartet-vorgaenger"],
+    ]);
+    expect(l.spalten.arbeit.map((k) => k.nummer)).toEqual([14]);
     expect(l.spalten.pruefung.map((k) => k.nummer)).toEqual([118, 80, 81]);
     expect(l.spalten.fertig.map((k) => k.nummer)).toEqual([15]);
   });
@@ -222,7 +233,11 @@ describe("lage", () => {
       },
       JETZT,
     );
-    expect(mit.spalten.arbeit.map((k) => k.nummer)).toEqual([10, 14]);
+    expect(mit.spalten.arbeit.map((k) => k.nummer)).toEqual([14]);
+    expect(mit.spalten.offen.some((k) => k.nummer === 17)).toBe(false);
+    expect(mit.spalten.pruefung.find((k) => k.nummer === 90)?.phase).toBe(
+      "geprueft",
+    );
   });
 
   it("wartet auf Maximilian: unbeantwortete Ideen/Fragen und zum-testen", () => {
@@ -289,16 +304,205 @@ describe("Schreiben", () => {
     );
   });
 
-  it("Schnell-Tickets: Labels und Codex-Auftrag", () => {
-    expect(ticketAnfrage("idee", "A", "b", "kwe3rtz").issue.labels).toEqual([
-      "idee",
-    ]);
-    const c = ticketAnfrage("codex", "A", "b", "kwe3rtz");
+  it("Schnell-Tickets: Art, An wen, Meilenstein", () => {
+    const idee = ticketAnfrage("idee", "verwalter", "A", "b", "kwe3rtz");
+    expect(idee.issue.labels).toEqual(["idee"]);
+    expect(idee.issue.assignees).toBeUndefined();
+    const c = ticketAnfrage("aufgabe", "codex", "A", "b", "kwe3rtz", 2);
     expect(c.issue.labels).toEqual(["bereit", "codex"]);
+    expect(c.issue.assignees).toEqual(["kwe3rtz"]);
+    expect(c.issue.milestone).toBe(2);
     expect(c.kommentar).toBe(CODEX_AUFTRAG);
-    expect(ticketAnfrage("bug", "A", "b", "S4MW").issue.labels).toEqual([
-      "bug",
-      "bereit",
+    const bug = ticketAnfrage("bug", "s4mw", "A", "b", "kwe3rtz");
+    expect(bug.issue.labels).toEqual(["bug", "bereit"]);
+    expect(bug.issue.assignees).toEqual(["S4MW"]);
+    expect(
+      ticketAnfrage("aufgabe", "claude", "A", "b", "x").issue,
+    ).toMatchObject({
+      labels: ["bereit"],
+      assignees: ["kwe3rtz"],
+    });
+  });
+});
+
+describe("Ausbau 18.12.", () => {
+  it("Spalte 3 zeigt auch ungeprüfte PRs, Entwürfe nicht", () => {
+    const l = lage(
+      {
+        issues: [
+          issue({
+            number: 52,
+            labels: L("bereit", "codex"),
+            assignees: U("kwe3rtz"),
+          }),
+        ],
+        pulls: [
+          pr({ number: 120, body: "Closes #52", head: { ref: "codex/hl-24" } }),
+          pr({ number: 121, labels: L("geprueft") }),
+          pr({ number: 122, draft: true }),
+        ],
+        kommentare: [],
+      },
+      JETZT,
+    );
+    expect(l.spalten.pruefung.map((k) => [k.nummer, k.phase])).toEqual([
+      [121, "geprueft"],
+      [120, "wartet-pruefung"],
     ]);
+    // Entwurf: noch in Bearbeitung
+    expect(l.spalten.arbeit.map((k) => k.nummer)).toEqual([122]);
+    // Codex-PR: geprüft wird vom Claude von S4MW
+    expect(l.spalten.pruefung[1]?.verantwortlich).toBe("Claude von @S4MW");
+    expect(l.buendelBereit.bereit).toBe(1);
+  });
+
+  it("Prompt je Karte", () => {
+    const l = lage(
+      {
+        issues: [
+          issue({ number: 52, labels: L("bereit"), assignees: U("kwe3rtz") }),
+        ],
+        pulls: [
+          pr({ number: 120 }),
+          pr({ number: 118, title: "Bündel 2", labels: L("zum-testen") }),
+        ],
+        kommentare: [],
+      },
+      JETZT,
+    );
+    expect(prompt(l.spalten.offen[0]!)).toBe("Baue #52");
+    expect(l.spalten.pruefung.map(prompt)).toEqual([
+      "Bündel #118 ist ok",
+      "Prüfe PR #120",
+    ]);
+  });
+
+  it("Bitte testen als Liste", () => {
+    const t =
+      "## Was\nx\n## Bitte testen\n- Spiel starten\n- [ ] Am Handy öffnen\n1. Ton an\n\n## Technik\n- nicht das";
+    expect(bitteTesten(t)).toEqual([
+      "Spiel starten",
+      "Am Handy öffnen",
+      "Ton an",
+    ]);
+    expect(bitteTesten("ohne")).toEqual([]);
+  });
+
+  it("Changelog: Einträge, Unterpunkte, zwei Sätze", () => {
+    const md = [
+      "# Changelog",
+      "",
+      "## Version 1",
+      "",
+      "- **HL-13** · #124 · **Klettern, Zucken.** Die Toten klettern. Sie zucken",
+      "  z. B. bei Treffern. Dritter Satz.",
+      "- **Bündel 1** · #118 · Auf `main` am 17.12.2026:",
+      "  - **HL-28** · #70 · Magazine fallen zu Boden.",
+      "- **Arbeitsweise** · **Ein Einstieg.** `AGENTS.md` beschreibt alles.",
+      "",
+      "## Alt",
+      "- **AP6** · alt",
+    ].join("\n");
+    const c = changelog(md);
+    expect(c).toEqual([
+      {
+        marke: "HL-13",
+        pr: 124,
+        titel: "Klettern, Zucken",
+        text: "Die Toten klettern. Sie zucken z. B. bei Treffern.",
+        datum: null,
+      },
+      {
+        marke: "HL-28",
+        pr: 70,
+        titel: "",
+        text: "Magazine fallen zu Boden.",
+        datum: "17.12.2026",
+      },
+      {
+        marke: "Arbeitsweise",
+        pr: null,
+        titel: "Ein Einstieg",
+        text: "AGENTS.md beschreibt alles.",
+        datum: null,
+      },
+    ]);
+    expect(zweiSaetze("A. B. C.")).toBe("A. B.");
+  });
+
+  it("Lebenszeichen: jüngster Claude-Kommentar", () => {
+    const fuss = "x\n_Generated by [Claude Code](https://claude.ai/code)_";
+    const z = lebenszeichen([
+      {
+        issue_url: "a",
+        user: { login: "S4MW" },
+        body: fuss,
+        created_at: vor(1),
+      },
+      {
+        issue_url: "a",
+        user: { login: "kwe3rtz" },
+        body: fuss,
+        created_at: vor(0.1),
+      },
+      {
+        issue_url: "a",
+        user: { login: "kwe3rtz" },
+        body: "ohne",
+        created_at: vor(0),
+      },
+    ]);
+    expect(z?.wer).toBe("kwe3rtz");
+    expect(vorWieLange(z!.zeit, JETZT)).toBe("vor 2 Std.");
+    expect(vorWieLange(vor(3), JETZT)).toBe("vor 3 Tagen");
+  });
+});
+
+describe("Klartext-Stand 18.12.", () => {
+  const l = lage(
+    {
+      issues: [
+        issue({
+          number: 1,
+          title: "Bündel 1",
+          pull_request: {},
+          state: "closed",
+          closed_at: vor(1),
+        }),
+        issue({ number: 30, labels: L("bereit"), assignees: U("S4MW") }),
+        issue({ number: 31, labels: L("bereit") }),
+        issue({ number: 32, labels: L("paket") }),
+        issue({ number: 33, labels: L("idee") }),
+      ],
+      pulls: [
+        pr({ number: 50, labels: L("geprueft") }),
+        pr({ number: 51, head: { ref: "codex/x" }, updated_at: vor(1.5) }),
+      ],
+      kommentare: [],
+    },
+    JETZT,
+  );
+
+  it("Bündel-Nummer: nächstes nach dem höchsten bisherigen", () => {
+    expect(l.buendelNr).toEqual({ offen: null, naechstes: 2 });
+    expect(l.spalten.pruefung[0]?.schritt).toContain("Bündel 2 (1 von 3");
+  });
+
+  it("Klartext je Karte: wer und was", () => {
+    const k = (n: number) => l.spalten.offen.find((x) => x.nummer === n);
+    expect(k(30)?.verantwortlich).toBe("@S4MW");
+    expect(k(30)?.schritt).toContain("„nimm #30“");
+    expect(k(31)?.verantwortlich).toBe("frei");
+    expect(k(32)?.phase).toBe("geplant");
+    expect(k(33)?.verantwortlich).toBe("Maximilian");
+  });
+
+  it("Wer muss was tun / Luft", () => {
+    expect(l.aufgaben[0]?.wer).toBe("Maximilian");
+    expect(l.aufgaben.map((a) => a.wer)).toContain("Claude von @S4MW");
+    const luft = l.luft.map((p) => p.text).join(" | ");
+    expect(luft).toContain("Bündel 2 geht auch jetzt schon");
+    expect(luft).toContain("seit über einem Tag auf Prüfung");
+    expect(luft).toContain("#31");
   });
 });
