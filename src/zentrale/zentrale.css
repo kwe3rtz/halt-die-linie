@@ -513,7 +513,7 @@ dialog::backdrop {
     position: static;
   }
 
-  .kopf__knoepfe .knopf:not(.knopf--icon) {
+  .kopf__knoepfe a.knopf {
     flex: 1 1 100%;
     justify-content: center;
   }
@@ -623,4 +623,103 @@ dialog::backdrop {
   .kopf__links {
     flex: 1 1 100%;
   }
+}
+
+.brett__hilfe {
+  margin: 0.2rem 0 0;
+  font-size: 0.82rem;
+  max-width: 48rem;
+}
+
+.spalte__hilfe {
+  margin: -0.4rem 0 0.6rem;
+  font-size: 0.75rem;
+  color: var(--leise);
+}
+
+.karte__wer {
+  margin-top: 0.45rem;
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  font-size: 0.8rem;
+}
+
+.karte__label {
+  color: var(--leise);
+}
+
+.karte__schritt {
+  margin-top: 0.25rem;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.karte__schritt::before {
+  content: "→ ";
+  color: var(--leise);
+}
+
+.person {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.1rem 0.5rem;
+  border-radius: 99px;
+  white-space: nowrap;
+  background: var(--rand);
+}
+
+.person--max {
+  background: #e3b34133;
+  color: var(--gelb);
+}
+
+.person--claude {
+  background: #d9775744;
+  color: #f0a988;
+}
+
+.person--codex {
+  background: #58a6ff33;
+  color: var(--blau);
+}
+
+.person--s4mw {
+  background: #bc8cff33;
+  color: var(--lila);
+}
+
+.person--andere {
+  background: #4cc38a33;
+  color: var(--akzent);
+}
+
+.person--frei {
+  color: var(--leise);
+}
+
+.todo {
+  margin-bottom: 0.4rem;
+}
+
+.todo summary {
+  cursor: pointer;
+  padding: 0.2rem 0;
+  font-size: 0.87rem;
+}
+
+.todo ul {
+  margin-top: 0.35rem !important;
+}
+
+.radar__feld li .karte__prompt {
+  margin-left: 0.3rem;
+  vertical-align: baseline;
+}
+
+.neu__datum {
+  font-size: 0.75rem;
+  color: var(--leise);
+  font-variant-numeric: tabular-nums;
 }

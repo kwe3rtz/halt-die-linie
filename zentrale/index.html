@@ -75,17 +75,24 @@
 
     <main>
       <section class="radar" aria-labelledby="radar-titel">
-        <h2 id="radar-titel">Blocker- &amp; Engpass-Radar</h2>
+        <h2 id="radar-titel">Was ist zu tun?</h2>
         <div class="radar__gitter">
-          <div class="radar__feld" id="radar-max"></div>
-          <div class="radar__feld" id="radar-mitbauer"></div>
-          <div class="radar__feld" id="radar-stau"></div>
+          <div class="radar__feld" id="todo-wer"></div>
+          <div class="radar__feld" id="todo-haengt"></div>
+          <div class="radar__feld" id="todo-luft"></div>
         </div>
       </section>
 
       <section class="brett" aria-labelledby="brett-titel">
         <div class="brett__kopf">
-          <h2 id="brett-titel">Ticket-Fluss</h2>
+          <div>
+            <h2 id="brett-titel">Aktueller Stand</h2>
+            <p class="leise brett__hilfe">
+              Jede Karte zeigt, wer gerade dran ist und was als Nächstes
+              passiert. Klick öffnet die Details, ⧉ kopiert einen Befehl für den
+              Claude-Chat.
+            </p>
+          </div>
           <div class="filter" role="group" aria-label="Filter">
             <button data-filter="alle" aria-pressed="true">Alle</button>
             <button data-filter="meine" aria-pressed="false">
@@ -101,19 +108,27 @@
         </div>
         <div class="spalten">
           <div class="spalte">
-            <h3>Entscheidung offen <small id="z-entscheidung"></small></h3>
-            <div id="s-entscheidung"></div>
+            <h3>Offen <small id="z-offen"></small></h3>
+            <p class="spalte__hilfe">noch nicht angefangen</p>
+            <div id="s-offen"></div>
           </div>
           <div class="spalte">
-            <h3>Bereit &amp; In Arbeit <small id="z-arbeit"></small></h3>
+            <h3>In Bearbeitung <small id="z-arbeit"></small></h3>
+            <p class="spalte__hilfe">wird gerade gebaut</p>
             <div id="s-arbeit"></div>
           </div>
           <div class="spalte">
-            <h3>Prüfung &amp; Bündel <small id="z-pruefung"></small></h3>
+            <h3>
+              Prüfung &amp; Zusammenführung <small id="z-pruefung"></small>
+            </h3>
+            <p class="spalte__hilfe">
+              fertig gebaut → geprüft → im Bündel → main
+            </p>
             <div id="s-pruefung"></div>
           </div>
           <div class="spalte">
             <h3>Fertig auf main <small>letzte 10</small></h3>
+            <p class="spalte__hilfe">im Live-Spiel</p>
             <div id="s-fertig"></div>
           </div>
         </div>

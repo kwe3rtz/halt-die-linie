@@ -21,6 +21,8 @@ import {
   type Entscheidung,
   type Karte,
   type Lage,
+  type Punkt,
+  type ChangelogEintrag,
   type TicketArt,
 } from "./logik";
 
@@ -159,11 +161,15 @@ function link(text: string, href: string, klasse = ""): HTMLAnchorElement {
 function passt(k: Karte): boolean {
   switch (filter) {
     case "meine":
-      return k.zustaendig.wer === "claude" || k.wartetAufMax;
+      return (
+        k.verantwortlich === "Maximilian" ||
+        k.verantwortlich.startsWith("Claude (Maximilian)") ||
+        k.zustaendig.wer === "claude"
+      );
     case "codex":
-      return k.zustaendig.wer === "codex";
+      return k.zustaendig.wer === "codex" || k.verantwortlich === "Codex";
     case "s4mw":
-      return k.zustaendig.wer === "s4mw";
+      return k.zustaendig.wer === "s4mw" || k.verantwortlich.includes("S4MW");
     case "blocker":
       return k.blocker !== null || k.wartetAufMax;
     case "assets":
@@ -172,6 +178,22 @@ function passt(k: Karte): boolean {
       return true;
   }
 }
+
+/** Farbe der Person, die dran ist. */
+function personKlasse(wer: string): string {
+  if (wer === "Maximilian") return "max";
+  if (wer.includes("S4MW")) return "s4mw";
+  if (wer === "Codex") return "codex";
+  if (wer.startsWith("Claude")) return "claude";
+  if (wer === "frei") return "frei";
+  return "andere";
+}
+
+const datumKurz = (iso: string) =>
+  new Date(iso).toLocaleDateString("de-DE", {
+    day: "2-digit",
+    month: "2-digit",
+  });
 
 function karte(k: Karte, mitEntscheidung: boolean): HTMLElement {
   const box = el(
@@ -186,29 +208,55 @@ function karte(k: Karte, mitEntscheidung: boolean): HTMLElement {
   titel.addEventListener("click", () => zeigeDetails(k));
   const kopie = el("button", "karte__prompt", "⧉");
   kopie.type = "button";
-  kopie.title = `Prompt kopieren: „${prompt(k)}“`;
+  kopie.title = `Befehl für den Claude-Chat kopieren: „${prompt(k)}“`;
   kopie.setAttribute("aria-label", kopie.title);
   kopie.addEventListener("click", () => kopiere(prompt(k), kopie));
   kopf.append(titel, kopie);
   box.append(kopf);
-  const meta = el("div", "karte__meta");
-  if (k.zustaendig.wer !== "frei" || k.art === "issue") {
-    meta.append(
-      el("span", `marke marke--${k.zustaendig.wer}`, k.zustaendig.text),
+
+  if (k.phase !== "fertig") {
+    // Wer ist dran → was passiert als Nächstes
+    const wer = el("div", "karte__wer");
+    wer.append(
+      el("span", "karte__label", "Dran:"),
+      el(
+        "span",
+        `person person--${personKlasse(k.verantwortlich)}`,
+        k.verantwortlich,
+      ),
     );
+    box.append(wer, el("div", "karte__schritt", k.schritt));
   }
-  for (const l of k.labels) {
-    if (["paket", "codex", "chatgpt"].includes(l) || l.startsWith("größe"))
-      continue;
-    meta.append(el("span", "marke", l));
+
+  const meta = el("div", "karte__meta");
+  const gebaut = k.zustaendig.text;
+  if (k.phase === "fertig") {
+    meta.append(
+      el(
+        "span",
+        `person person--${personKlasse(k.verantwortlich)}`,
+        k.verantwortlich,
+      ),
+    );
+    if (k.datum)
+      meta.append(el("span", "leise", `fertig am ${datumKurz(k.datum)}`));
+  } else {
+    const selbst =
+      k.zustaendig.wer === "claude" && k.verantwortlich.startsWith("Claude");
+    if (
+      k.art === "pr" &&
+      gebaut !== k.verantwortlich &&
+      !selbst &&
+      k.zustaendig.wer !== "frei"
+    )
+      meta.append(el("span", "leise", `gebaut von ${gebaut}`));
+    if (k.datum)
+      meta.append(el("span", "leise", `zuletzt ${datumKurz(k.datum)}`));
   }
-  if (k.imBuendel !== null)
-    meta.append(el("span", "marke", `im Bündel #${k.imBuendel}`));
-  if (k.wartetAufMax) meta.append(el("span", "marke", "wartet auf Maximilian"));
   if (k.vorschau)
     meta.append(link("Vorschau ↗", k.vorschau, "karte__vorschau"));
   box.append(meta);
-  if (k.blockerText)
+  if (k.blockerText && k.phase !== "wartet-vorgaenger")
     box.append(el("div", "karte__hinweis", `⛔ ${k.blockerText}`));
   if (mitEntscheidung && k.labels.includes("idee") && login === MAXIMILIAN) {
     box.append(entscheidKnoepfe(k));
@@ -262,63 +310,56 @@ function entscheidKnoepfe(k: Karte): HTMLElement {
   return box;
 }
 
-function spalte(id: string, karten: Karte[], mitEntscheidung = false) {
-  const ziel = $(id);
-  const sichtbar = karten.filter(passt);
-  ziel.replaceChildren(
-    ...(sichtbar.length
-      ? sichtbar.map((k) => karte(k, mitEntscheidung))
-      : [el("p", "leise", "–")]),
+/** Eine Spalte, optional in Gruppen (Überschrift + Karten). */
+function spalte(
+  id: string,
+  gruppen: [string, Karte[]][],
+  mitEntscheidung = false,
+) {
+  const kinder: HTMLElement[] = [];
+  let summe = 0;
+  for (const [titel, karten] of gruppen) {
+    const sichtbar = karten.filter(passt);
+    summe += sichtbar.length;
+    if (titel) {
+      if (!sichtbar.length) continue;
+      kinder.push(el("h4", "gruppe", `${titel} · ${sichtbar.length}`));
+    }
+    kinder.push(...sichtbar.map((k) => karte(k, mitEntscheidung)));
+  }
+  $(id).replaceChildren(
+    ...(kinder.length ? kinder : [el("p", "leise", "– nichts –")]),
   );
   const zaehler = document.getElementById(id.replace("s-", "z-"));
-  if (zaehler) zaehler.textContent = String(sichtbar.length);
+  if (zaehler) zaehler.textContent = String(summe);
 }
 
-/** Spalte 3 in zwei Gruppen: wartet auf Prüfung / geprüft fürs Bündel. */
-function spaltePruefung(karten: Karte[]) {
-  const sichtbar = karten.filter(passt);
-  const gruppen: [string, Karte[]][] = [
-    ["Wartet auf Prüfung", sichtbar.filter((k) => k.gruppe === "wartet")],
-    [
-      "Geprüft – bereit fürs Bündel",
-      sichtbar.filter((k) => k.gruppe === "geprueft"),
-    ],
-  ];
-  const kinder: HTMLElement[] = [];
-  for (const [titel, liste] of gruppen) {
-    kinder.push(el("h4", "gruppe", `${titel} · ${liste.length}`));
-    if (titel.startsWith("Geprüft") && aktuell) {
-      const b = aktuell.buendelBereit;
-      kinder.push(
-        el(
-          "p",
-          "spalte__zaehler",
-          `${b.bereit} von ${b.ziel} PRs für nächstes Bündel bereit`,
-        ),
-      );
-    }
-    kinder.push(
-      ...(liste.length
-        ? liste.map((k) => karte(k, false))
-        : [el("p", "leise", "–")]),
-    );
-  }
-  $("s-pruefung").replaceChildren(...kinder);
-  $("z-pruefung").textContent = String(sichtbar.length);
-}
+const nach = (karten: Karte[], ...phasen: Karte["phase"][]) =>
+  karten.filter((k) => phasen.includes(k.phase));
 
-function feld(id: string, titel: string, punkte: HTMLElement[]) {
+/** Kasten mit Punkten; Punkte mit Befehl bekommen einen Kopier-Knopf. */
+function punkte(id: string, titel: string, liste: Punkt[], leer: string) {
   const ul = el("ul");
   ul.append(
-    ...(punkte.length ? punkte : [el("li", "gut leise", "alles frei")]),
+    ...(liste.length
+      ? liste.map(punktLi)
+      : [punktLi({ text: leer, stufe: "gut" })]),
   );
   $(id).replaceChildren(el("h3", "", titel), ul);
 }
 
-function punkt(stufe: string, text: string, url?: string): HTMLLIElement {
-  const li = el("li", stufe);
-  if (url) li.append(link(text, url));
-  else li.textContent = text;
+function punktLi(p: Punkt): HTMLLIElement {
+  const li = el("li", p.stufe);
+  li.append(p.url ? link(p.text, p.url) : document.createTextNode(p.text));
+  if (p.prompt) {
+    const b = el("button", "karte__prompt", "⧉");
+    b.type = "button";
+    b.title = `Befehl kopieren: „${p.prompt}“`;
+    b.setAttribute("aria-label", b.title);
+    const befehl = p.prompt;
+    b.addEventListener("click", () => kopiere(befehl, b));
+    li.append(b);
+  }
   return li;
 }
 
@@ -333,7 +374,7 @@ function zeichne() {
   const bl = $<HTMLAnchorElement>("buendel");
   if (l.buendel) {
     bl.href = vorschauUrl(l.buendel.number);
-    bl.textContent = `Aktuelles Test-Bündel öffnen (#${l.buendel.number})`;
+    bl.textContent = `Test-Bündel ${l.buendelNr.offen ?? ""} öffnen (#${l.buendel.number})`;
     bl.removeAttribute("aria-disabled");
   } else {
     bl.removeAttribute("href");
@@ -341,49 +382,71 @@ function zeichne() {
     bl.setAttribute("aria-disabled", "true");
   }
 
-  // Radar
-  feld("radar-max", "Wartet auf Maximilian", [
-    ...l.wartetAufMax.entscheidungen.map((k) =>
-      punkt("gelb", `Entscheidung: #${k.nummer} ${k.titel}`, k.url),
-    ),
-    ...l.wartetAufMax.abnahmen.map((k) =>
-      punkt("gelb", `Abnahme: #${k.nummer} ${k.titel}`, k.vorschau ?? k.url),
-    ),
-  ]);
-  feld("radar-mitbauer", "Mitbauer & KIs", [
-    ...l.leerlauf.map((w) =>
-      punkt(
-        "rot",
-        `Leerlauf: ${w} hat kein Issue mit „bereit“ oder „in-arbeit“`,
+  // Was ist zu tun?
+  const wer = $("todo-wer");
+  const bloecke: HTMLElement[] = [el("h3", "", "Wer muss was tun?")];
+  if (!l.aufgaben.length)
+    bloecke.push(el("p", "leise", "Niemand – alles erledigt."));
+  for (const a of l.aufgaben) {
+    const det = el("details", "todo");
+    det.open = a.wer === "Maximilian" || l.aufgaben.length <= 3;
+    const sum = el("summary");
+    sum.append(
+      el("span", `person person--${personKlasse(a.wer)}`, a.wer),
+      el(
+        "span",
+        "leise",
+        ` ${a.punkte.length} ${a.punkte.length === 1 ? "Sache" : "Sachen"}`,
       ),
-    ),
-    ...l.abhaengig.map((b) =>
-      punkt(
-        b.stufe,
-        `#${b.karte.nummer} (${b.karte.zustaendig.text}) wartet: ${b.grund}`,
-        b.karte.url,
-      ),
-    ),
-  ]);
-  feld("radar-stau", "Repo-Hygiene / Stau", [
-    ...l.stau.dependabot.map((k) =>
-      punkt("gelb", `Dependabot: #${k.nummer}`, k.url),
-    ),
-    ...l.stau.alt
-      .slice(0, 8)
-      .map((k) =>
-        punkt("leise", `> 2 Tage still: #${k.nummer} ${k.titel}`, k.url),
-      ),
-    ...(l.stau.alt.length > 8
-      ? [punkt("leise", `… und ${l.stau.alt.length - 8} weitere`)]
-      : []),
-  ]);
+    );
+    const ul = el("ul");
+    ul.append(...a.punkte.map(punktLi));
+    det.append(sum, ul);
+    bloecke.push(det);
+  }
+  wer.replaceChildren(...bloecke);
+  punkte(
+    "todo-haengt",
+    "Wo hängt es?",
+    l.haengt,
+    "Nirgends – nichts blockiert.",
+  );
+  punkte(
+    "todo-luft",
+    "Luft & Anstoßen",
+    l.luft,
+    "Alles ist verteilt, nichts anzustoßen.",
+  );
 
   // Brett
-  spalte("s-entscheidung", l.spalten.entscheidung, true);
-  spalte("s-arbeit", l.spalten.arbeit);
-  spaltePruefung(l.spalten.pruefung);
-  spalte("s-fertig", l.spalten.fertig);
+  const sp = l.spalten;
+  spalte(
+    "s-offen",
+    [
+      ["Entscheidung nötig", nach(sp.offen, "entscheiden")],
+      ["Bereit zum Bauen", nach(sp.offen, "bereit")],
+      ["Wartet auf Vorgänger", nach(sp.offen, "wartet-vorgaenger")],
+      ["Geplant, noch nicht freigegeben", nach(sp.offen, "geplant")],
+    ],
+    true,
+  );
+  spalte("s-arbeit", [["", sp.arbeit]]);
+  const b = l.buendelBereit;
+  spalte("s-pruefung", [
+    [
+      "Fertig gebaut – wartet auf Prüfung",
+      nach(sp.pruefung, "wartet-pruefung"),
+    ],
+    [
+      `Geprüft – kommt in Bündel ${l.buendelNr.naechstes} (${b.bereit} von ${b.ziel})`,
+      nach(sp.pruefung, "geprueft"),
+    ],
+    [
+      `Bündel ${l.buendelNr.offen ?? ""} – wartet auf Abnahme durch Maximilian`,
+      nach(sp.pruefung, "buendel", "im-buendel"),
+    ],
+  ]);
+  spalte("s-fertig", [["", sp.fertig]]);
 
   const lz = l.lebenszeichen;
   const puls = $("lebenszeichen");
@@ -396,37 +459,57 @@ function zeichne() {
     puls.className = "puls puls--alt";
   }
 
+  zeichneChangelog();
   $("ki-radar-summary").textContent = kiMarkdown(l, standText);
   $("ticket").hidden = !token();
 }
 
 // ---- Live-Changelog ----
+let changelogEintraege: ChangelogEintrag[] | null = null;
+let changelogFehler = false;
+
 async function ladeChangelog(): Promise<void> {
-  const ziel = $("changelog");
   try {
     const a = await fetch(CHANGELOG_URL, {
       cache: "no-cache",
       signal: AbortSignal.timeout(15_000),
     });
     if (!a.ok) throw new Error(String(a.status));
-    const eintraege = changelog(await a.text(), 12);
-    ziel.replaceChildren(
-      ...eintraege.map((e) => {
-        const li = el("li");
-        const kopf = el("div", "neu__kopf");
-        kopf.append(el("span", "marke", e.marke));
-        if (e.titel) kopf.append(el("strong", "", e.titel));
-        if (e.pr)
-          kopf.append(link(`#${e.pr}`, `${GITHUB}/pull/${e.pr}`, "leise"));
-        li.append(kopf, el("p", "", e.text));
-        return li;
-      }),
-    );
+    changelogEintraege = changelog(await a.text(), 12);
+    changelogFehler = false;
   } catch {
+    changelogFehler = changelogEintraege === null;
+  }
+  zeichneChangelog();
+}
+
+/** Datum je Eintrag: Merge-Datum des PRs, sonst Datum aus dem Changelog. */
+function zeichneChangelog() {
+  const ziel = $("changelog");
+  if (changelogFehler) {
     ziel.replaceChildren(
       el("li", "leise", "Changelog gerade nicht erreichbar."),
     );
+    return;
   }
+  if (!changelogEintraege) return;
+  ziel.replaceChildren(
+    ...changelogEintraege.map((e) => {
+      const li = el("li");
+      const kopf = el("div", "neu__kopf");
+      const iso = e.pr ? aktuell?.prDatum[e.pr] : undefined;
+      const datum = iso
+        ? new Date(iso).toLocaleDateString("de-DE")
+        : (e.datum ?? "");
+      if (datum) kopf.append(el("span", "neu__datum", datum));
+      kopf.append(el("span", "marke", e.marke));
+      if (e.titel) kopf.append(el("strong", "", e.titel));
+      if (e.pr)
+        kopf.append(link(`#${e.pr}`, `${GITHUB}/pull/${e.pr}`, "leise"));
+      li.append(kopf, el("p", "", e.text));
+      return li;
+    }),
+  );
 }
 
 // ---- Details (Modal) mit Test-Checkliste ----

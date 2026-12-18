@@ -193,8 +193,13 @@ describe("lage", () => {
 
   it("Fortschritt und Spalten", () => {
     expect(l.fortschritt).toEqual({ fertig: 1, gesamt: 7, prozent: 14 });
-    expect(l.spalten.entscheidung.map((k) => k.nummer)).toEqual([12, 13, 16]);
-    expect(l.spalten.arbeit.map((k) => k.nummer)).toEqual([10, 14]);
+    expect(l.spalten.offen.map((k) => [k.nummer, k.phase])).toEqual([
+      [12, "entscheiden"],
+      [13, "entscheiden"],
+      [16, "entscheiden"],
+      [10, "wartet-vorgaenger"],
+    ]);
+    expect(l.spalten.arbeit.map((k) => k.nummer)).toEqual([14]);
     expect(l.spalten.pruefung.map((k) => k.nummer)).toEqual([118, 80, 81]);
     expect(l.spalten.fertig.map((k) => k.nummer)).toEqual([15]);
   });
@@ -228,7 +233,11 @@ describe("lage", () => {
       },
       JETZT,
     );
-    expect(mit.spalten.arbeit.map((k) => k.nummer)).toEqual([10, 14]);
+    expect(mit.spalten.arbeit.map((k) => k.nummer)).toEqual([14]);
+    expect(mit.spalten.offen.some((k) => k.nummer === 17)).toBe(false);
+    expect(mit.spalten.pruefung.find((k) => k.nummer === 90)?.phase).toBe(
+      "geprueft",
+    );
   });
 
   it("wartet auf Maximilian: unbeantwortete Ideen/Fragen und zum-testen", () => {
@@ -336,11 +345,14 @@ describe("Ausbau 18.12.", () => {
       },
       JETZT,
     );
-    expect(l.spalten.pruefung.map((k) => [k.nummer, k.gruppe])).toEqual([
+    expect(l.spalten.pruefung.map((k) => [k.nummer, k.phase])).toEqual([
       [121, "geprueft"],
-      [120, "wartet"],
+      [120, "wartet-pruefung"],
     ]);
-    expect(l.spalten.arbeit).toEqual([]);
+    // Entwurf: noch in Bearbeitung
+    expect(l.spalten.arbeit.map((k) => k.nummer)).toEqual([122]);
+    // Codex-PR: geprüft wird vom Claude von S4MW
+    expect(l.spalten.pruefung[1]?.verantwortlich).toBe("Claude von @S4MW");
     expect(l.buendelBereit.bereit).toBe(1);
   });
 
@@ -358,7 +370,7 @@ describe("Ausbau 18.12.", () => {
       },
       JETZT,
     );
-    expect(prompt(l.spalten.arbeit[0]!)).toBe("Baue #52");
+    expect(prompt(l.spalten.offen[0]!)).toBe("Baue #52");
     expect(l.spalten.pruefung.map(prompt)).toEqual([
       "Bündel #118 ist ok",
       "Prüfe PR #120",
@@ -398,13 +410,21 @@ describe("Ausbau 18.12.", () => {
         pr: 124,
         titel: "Klettern, Zucken",
         text: "Die Toten klettern. Sie zucken z. B. bei Treffern.",
+        datum: null,
       },
-      { marke: "HL-28", pr: 70, titel: "", text: "Magazine fallen zu Boden." },
+      {
+        marke: "HL-28",
+        pr: 70,
+        titel: "",
+        text: "Magazine fallen zu Boden.",
+        datum: "17.12.2026",
+      },
       {
         marke: "Arbeitsweise",
         pr: null,
         titel: "Ein Einstieg",
         text: "AGENTS.md beschreibt alles.",
+        datum: null,
       },
     ]);
     expect(zweiSaetze("A. B. C.")).toBe("A. B.");
@@ -435,5 +455,54 @@ describe("Ausbau 18.12.", () => {
     expect(z?.wer).toBe("kwe3rtz");
     expect(vorWieLange(z!.zeit, JETZT)).toBe("vor 2 Std.");
     expect(vorWieLange(vor(3), JETZT)).toBe("vor 3 Tagen");
+  });
+});
+
+describe("Klartext-Stand 18.12.", () => {
+  const l = lage(
+    {
+      issues: [
+        issue({
+          number: 1,
+          title: "Bündel 1",
+          pull_request: {},
+          state: "closed",
+          closed_at: vor(1),
+        }),
+        issue({ number: 30, labels: L("bereit"), assignees: U("S4MW") }),
+        issue({ number: 31, labels: L("bereit") }),
+        issue({ number: 32, labels: L("paket") }),
+        issue({ number: 33, labels: L("idee") }),
+      ],
+      pulls: [
+        pr({ number: 50, labels: L("geprueft") }),
+        pr({ number: 51, head: { ref: "codex/x" }, updated_at: vor(1.5) }),
+      ],
+      kommentare: [],
+    },
+    JETZT,
+  );
+
+  it("Bündel-Nummer: nächstes nach dem höchsten bisherigen", () => {
+    expect(l.buendelNr).toEqual({ offen: null, naechstes: 2 });
+    expect(l.spalten.pruefung[0]?.schritt).toContain("Bündel 2 (1 von 3");
+  });
+
+  it("Klartext je Karte: wer und was", () => {
+    const k = (n: number) => l.spalten.offen.find((x) => x.nummer === n);
+    expect(k(30)?.verantwortlich).toBe("@S4MW");
+    expect(k(30)?.schritt).toContain("„nimm #30“");
+    expect(k(31)?.verantwortlich).toBe("frei");
+    expect(k(32)?.phase).toBe("geplant");
+    expect(k(33)?.verantwortlich).toBe("Maximilian");
+  });
+
+  it("Wer muss was tun / Luft", () => {
+    expect(l.aufgaben[0]?.wer).toBe("Maximilian");
+    expect(l.aufgaben.map((a) => a.wer)).toContain("Claude von @S4MW");
+    const luft = l.luft.map((p) => p.text).join(" | ");
+    expect(luft).toContain("Bündel 2 geht auch jetzt schon");
+    expect(luft).toContain("seit über einem Tag auf Prüfung");
+    expect(luft).toContain("#31");
   });
 });
