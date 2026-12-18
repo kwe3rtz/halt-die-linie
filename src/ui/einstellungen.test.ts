@@ -99,6 +99,24 @@ describe("einstellungen — Menü", () => {
     });
   });
 
+  it("Auswahl Zielen: Halten (Standard) oder Umschalten (HL-39)", () => {
+    menue.zeigen();
+    const wahl = document.querySelector<HTMLSelectElement>(
+      '.hdl-menue select[name="zielen"]',
+    );
+    if (!wahl) throw new Error("Auswahl zielen fehlt");
+    expect(wahl.value).toBe("halten");
+    expect(document.querySelector(".hdl-menue")?.textContent).toContain(
+      "Zielen (rechte Maustaste)",
+    );
+    wahl.value = "umschalten";
+    wahl.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(onAendern).toHaveBeenLastCalledWith({
+      ...STANDARD_EINSTELLUNGEN,
+      zielen: "umschalten",
+    });
+  });
+
   it("„Spielen“ beim ersten Zeigen, danach „Weiter“", () => {
     menue.zeigen();
     expect(knopf().textContent).toBe("Spielen");

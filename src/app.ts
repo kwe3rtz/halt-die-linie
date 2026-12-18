@@ -70,6 +70,9 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       const o = simOptionen(kampfwerte(f, f.ausruestung));
       const sim = createSim(SEED + nr, sektorGreybox, {
         waves: true,
+        // HL-39: Schüsse streuen, Zielen nach der Einstellung.
+        streuung: true,
+        zielModus: f.einstellungen.zielen,
         etappe: startEtappe(params),
         ...o,
         weapon: startwaffe(params, o.weapon),
@@ -104,6 +107,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     input.setBlick(e.empfindlichkeit, e.yUmkehren);
     audio.setLautstaerke(e.lautstaerke);
     renderer.setSichtfeld(e.sichtfeldGrad);
+    ablauf.sim().setZielModus(e.zielen);
   };
   const einstellungen = ablauf.fortschritt().einstellungen;
   anwenden(einstellungen);
@@ -262,6 +266,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       haende: haendeZeile(state.player),
       ausdauer: state.player.ausdauer,
       schleicht: state.player.schleicht,
+      zielen: state.player.zielen,
       leuchtraketen: {
         uebrig: state.stellung.raketen,
         jeEtappe: state.stellung.raketenJeEtappe,

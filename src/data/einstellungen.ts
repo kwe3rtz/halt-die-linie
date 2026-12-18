@@ -4,6 +4,10 @@
 
 export const FORMEN = ["Kreuz", "Kreis", "T"] as const;
 
+/** Zielen (HL-39): Taste halten oder einmal drücken zum Umschalten. */
+export const ZIEL_MODI = ["halten", "umschalten"] as const;
+export type ZielModus = (typeof ZIEL_MODI)[number];
+
 export interface Einstellungen {
   form: (typeof FORMEN)[number];
   groesse: number;
@@ -21,6 +25,8 @@ export interface Einstellungen {
   lautstaerke: number;
   /** Vertikales Sichtfeld in Grad. */
   sichtfeldGrad: number;
+  /** Zielen mit der rechten Maustaste (HL-39). */
+  zielen: ZielModus;
 }
 
 /** 66° vertikal entsprechen dem bisherigen `camera.fov = 1.15`. */
@@ -38,6 +44,7 @@ export const STANDARD_EINSTELLUNGEN: Einstellungen = {
   yUmkehren: false,
   lautstaerke: 1.0,
   sichtfeldGrad: 66,
+  zielen: "halten",
 };
 
 export const GRENZEN = {

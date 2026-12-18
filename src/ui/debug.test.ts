@@ -31,6 +31,7 @@ const sampleData: DebugData = {
     },
     ausdauer: { anteil: 1, erschoepft: false },
     schleicht: false,
+    zielen: 0,
     hand: "langwaffe",
     haende: [
       { hand: "langwaffe", defId: "langgewehr-m98" },
