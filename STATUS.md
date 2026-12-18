@@ -10,8 +10,8 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Läuft:** –
-- **Bündel 3 zum Testen (18.12.):** PR #149 mit #145 HL-39 Zielen, #148 HL-40 Zombie-KI, #144 HL-37 Farbwähler – Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-149/. #147 (HL-39 doppelt) geschlossen. **Muss `main` holen:** HL-43 (#150) ändert dieselben Stellen (Rechtsklick in `src/input/index.ts`, `schlagWunsch` in `src/sim/index.ts`, `waffenmodelle.ts`). Ziel: Rechtsklick zielt mit Schusswaffe, schlägt mit Nahkampf in der Hand, sticht bei P08 + Dolch; kein V.
+- **Läuft:** Codex: HL-38 Hülsen (#132), HL-42 Umgebung mit Texturen aus #143 (#136), #140 Smoke-Test, #141 Feedback-Knopf (alle 18.12. 22:5x angestoßen). Nächster Bau-Lauf (19.12., 13:43): #139 Balance-Bot.
+- **Bündel 3 zum Testen (18.12.):** PR #149 mit #145 HL-39 Zielen, #148 HL-40 Zombie-KI, #152 HL-44 Treffer ehrlich (Streuung ⅓ und sichtbar, Trefferkörper genauer), #144 HL-37 Farbwähler; `main` (HL-41, HL-43) hereingeholt – Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-149/
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
 - **Wartet auf Test durch Maximilian:** Bündel 3 (#149)
@@ -71,11 +71,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-18 | Chat Maximilian („Hitboxen überarbeiten“, Variante 1, „anstoßen was offen ist“): Messung – Hüftstreuung HL-39 zu groß (M98 20 m Brust 60 %, P08 23 %), Kapseln 7–12 % zu knapp; HL-44 (#151) → PR #152 (Streuung ⅓, Fadenkreuz öffnet sich, neue Kapseln, Strahlenraster-Test; ein Review, 5 Befunde behoben) in Bündel 3 gemergt; `main` (HL-41, HL-43) ins Bündel geholt, Konflikt HL-39 ↔ HL-43 gelöst; Codex für #132, #136 erneut und #140, #141 neu angestoßen; #139 `bereit` |
 | 2026-12-18 | Chat S4MW („Nimm #142“, Rückmeldung „ablegen fehlt“, dann „passt“): HL-43 Nahkampf nur über Platz 3, sonst Fäuste → PR #150 (Taste V weg, Fäuste 15 Schaden/0,6 s/1,2 m, P08 + Dolch sticht weiter, „ablegen“ für Spaten und Dolch im Unterstand), gemergt, #142 geschlossen; Zweig `claude/awesome-gauss-b4g4jh` |
 | 2026-12-18 | Chat S4MW („Nimm #135“, dann „Passt“): HL-41 Tempo nach Waffe in der Hand → PR #146 (Hand-Faktor Nahkampf ×1,08 · P08 ×1,00 · Langwaffe ×0,92, Tempo je Hand im Unterstand), gemergt, #135 geschlossen; Zweig `claude/blissful-darwin-0ar6cr` |
 | 2026-12-18 | Chat Maximilian: „ganz klar die #145“ → #147 geschlossen; Bündel 3 geschnürt (#149): #144 HL-37, #145 HL-39, #148 HL-40; Konflikt `src/sim/index.ts` (Typ-Exporte) gelöst; `npm run check` grün (1139 Tests) |
 | 2026-12-18 | Chat Maximilian („Baue #133“, „danach #134“): HL-39 → PR #145 (Zielen, Hüftstreuung, ein Review, 3 Befunde behoben), HL-40 → PR #148 (Zombie-KI: Schlurfen/Aufmerksam/Jagen/Belagern, Rufen, Trupps, Flanken hinter neuen Erdwällen, Cheat-Anzeige; Review auf Opus, 4 Befunde behoben); beide `geprueft`. HL-39 parallel auch als #147 gebaut → Maximilian entscheidet |
-| 2026-12-18 | Chat Maximilian: Backlog V1.1 #139 Balance-Bot, #140 Smoke-Test, #141 Feedback-Knopf; #137/#138 angenommen für V1.1; HL-43 Nahkampf nur Platz 3 + Fäuste (#142, S4MW); HL-39 angepasst; HL-40 (#134) neu gefasst, wartet auf Ja (`frage`); ChatGPT A6 Umgebungs-Texturen (#143) |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
