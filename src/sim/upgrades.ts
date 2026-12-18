@@ -4,7 +4,7 @@
 //
 // `kampfwerte` rechnet ALLE Upgrade-Wirkungen an einer Stelle aus (Design §11);
 // Sim (`simOptionen`), Rechenmodell und Stopp-Hinweis lesen nur diese Werte.
-import { stahlhelm } from "../data/mann";
+import { HAND_TEMPO, stahlhelm } from "../data/mann";
 import type { NahkampfDef, WeaponDef } from "../data/schema";
 import {
   AUSDAUER_ERHOLUNG,
@@ -344,6 +344,7 @@ export function simOptionen(
     | "nahkampf"
     | "bruestungHpFaktor"
     | "tempoFaktor"
+    | "handTempo"
     | "ausdauer"
     | "erlittenFaktor"
     | "draht"
@@ -358,6 +359,7 @@ export function simOptionen(
     nahkampf: k.nahkampf.def,
     bruestungHpFaktor: k.bruestungHpFaktor,
     tempoFaktor: k.tempoFaktor,
+    handTempo: HAND_TEMPO,
     ausdauer: ausdauerWerte(k.gewichtKg, k.sprintFaktor, k.erholungFaktor),
     erlittenFaktor: k.erlittenFaktor,
     draht: {

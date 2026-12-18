@@ -10,7 +10,7 @@
 // z-Ebene unter dem Pause-Menü, das „Einstellungen“ öffnet. Gekauft und
 // umgerüstet wird im Spielablauf, die Tafel zeigt nur Texte und Knöpfe.
 import { FUND_NAMEN, INSTAND_MAX, LAGER_PLAETZE } from "../data/funde";
-import { stahlhelm, type Platz } from "../data/mann";
+import { stahlhelm, type Hand, type Platz } from "../data/mann";
 import { UPGRADES, type Strang, type UpgradeId } from "../data/upgrades";
 import {
   grabendolch,
@@ -28,7 +28,7 @@ import {
   naechsterPreis,
   nahkampfDef,
   nebenwaffeDef,
-  tempoFaktor,
+  tempoMitHand,
   verkaufErloes,
   zustandsFaktor,
   type AusruestungsRef,
@@ -234,10 +234,37 @@ export function ausruestungsZeilen(
   ];
 }
 
-/** „Gewicht 5,5 kg · Tempo 0,94“ (Tempo exakt gerechnet, hier gerundet). */
+/** Kurznamen für die Tempo-Zeile (HL-41); sonst der volle Name. */
+const KURZNAME: Readonly<Record<string, string>> = {
+  "langgewehr-m98": "M98",
+  "sturm-mp-18": "MP 18",
+  "tankgewehr-m1918": "M1918",
+  "pistole-p08": "P08",
+  grabenspaten: "Spaten",
+  grabendolch: "Dolch",
+};
+
+/**
+ * „Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86“ (HL-41): das Tempo je
+ * Hand für alles, was mitgeht, Reihenfolge Nahkampf → Neben → Lang. Exakt
+ * gerechnet, hier gerundet.
+ */
 export function gewichtText(f: Readonly<Fortschritt>): string {
-  const g = gewicht(f.ausruestung);
-  return `Gewicht ${kg(g)} · Tempo ${zahl(tempoFaktor(g), 2)}`;
+  const a = f.ausruestung;
+  const g = gewicht(a);
+  const haende: [Hand, { id: string; name: string } | null][] = [
+    ["nahkampf", nahkampfDef(a)],
+    ["nebenwaffe", nebenwaffeDef(a)],
+    ["langwaffe", langwaffeDef(a)],
+  ];
+  const tempo = haende
+    .filter((h): h is [Hand, { id: string; name: string }] => h[1] !== null)
+    .map(
+      ([hand, def]) =>
+        `${KURZNAME[def.id] ?? def.name} ${zahl(tempoMitHand(g, hand), 2)}`,
+    )
+    .join(" / ");
+  return `Gewicht ${kg(g)} · Tempo mit ${tempo}`;
 }
 
 export function hinweisText(h: StartHinweis): string {
