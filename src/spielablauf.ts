@@ -43,7 +43,7 @@ export type StartHinweis =
       art: "heimkehr";
       einsatzSold: number;
       wertsachen: number;
-      wertsachenAnzahl: number;
+      einzelwerte: { name: string; sold: number }[];
       ausruestung: number;
       /** HL-16: Lager voll – so viele Funde wurden sofort verkauft … */
       verkauft: number;
@@ -227,8 +227,9 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
             art: "heimkehr",
             einsatzSold: stand.einsatzSold,
             wertsachen: wertsachenSold(beutel),
-            wertsachenAnzahl: beutel.filter((x) => x.art === "wertsache")
-              .length,
+            einzelwerte: beutel
+              .filter((x) => x.art === "wertsache")
+              .map((x) => ({ name: x.name, sold: x.wertSold ?? 0 })),
             ausruestung: beutel.filter((x) => x.art !== "wertsache").length,
             verkauft: verkauft.length,
             verkauftSold: verkauft.reduce((s, v) => s + v.erloes, 0),

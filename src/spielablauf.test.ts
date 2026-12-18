@@ -203,7 +203,7 @@ describe("Spielablauf (HL-09)", () => {
         art: "heimkehr",
         einsatzSold,
         wertsachen: 0,
-        wertsachenAnzahl: 0,
+        einzelwerte: [],
         ausruestung: 0,
         verkauft: 0,
         verkauftSold: 0,
@@ -239,6 +239,9 @@ describe("Spielablauf (HL-09)", () => {
     expect(a.hinweise()[0]).toMatchObject({
       art: "heimkehr",
       wertsachen: wert,
+      einzelwerte: beutel
+        .filter((f) => f.art === "wertsache")
+        .map((f) => ({ name: f.name, sold: f.wertSold })),
     });
   });
 

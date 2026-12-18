@@ -775,10 +775,29 @@ export interface Lichtstimmung {
   himmel: number;
   mond: number;
   nebelEnde: number;
+  nebelfarbe: readonly [number, number, number];
 }
 
 export const LICHTSTIMMUNGEN: readonly Lichtstimmung[] = [
-  { id: "klar", himmel: 1, mond: 1, nebelEnde: 1 },
-  { id: "dunst", himmel: 0.95, mond: 0.9, nebelEnde: 0.9 },
-  { id: "wolkig", himmel: 0.9, mond: 0.9, nebelEnde: 1.1 },
+  {
+    id: "klar",
+    nebelfarbe: [0.08, 0.09, 0.14],
+    himmel: 1,
+    mond: 1,
+    nebelEnde: 1,
+  },
+  {
+    id: "dunst",
+    nebelfarbe: [0.16, 0.17, 0.19],
+    himmel: 0.95,
+    mond: 0.9,
+    nebelEnde: 0.9,
+  },
+  {
+    id: "wolkig",
+    nebelfarbe: [0.105, 0.12, 0.135],
+    himmel: 0.9,
+    mond: 0.9,
+    nebelEnde: 1.1,
+  },
 ];

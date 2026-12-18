@@ -11,7 +11,7 @@
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
 import { grabendolch, pistoleP08 } from "../data/waffen";
-import type { SimEreignis } from "../sim";
+import type { SimState, SimEreignis } from "../sim";
 
 /** Relativer Peilwinkel Spieler→Ziel, [-π, π]. 0 = geradeaus, + = rechts. */
 export function relPeilung(
@@ -141,7 +141,24 @@ export function schussKlangFuer(waffe: string): SchussKlang {
 /** Höchstens so viele Klänge je Frame (Dauerfeuer, Mehrfachticks). */
 const MAX_KLAENGE_PRO_FRAME = 8;
 
+type Ort = { x: number; z: number };
+export function naechsteLaute(
+  spieler: { pos: Ort; yaw: number },
+  gegner: readonly { pos: Ort; zustand: string; defId: string }[],
+) {
+  return gegner
+    .filter((e) => e.zustand !== "tot")
+    .map((e) => ({
+      defId: e.defId,
+      distanz: Math.hypot(e.pos.x - spieler.pos.x, e.pos.z - spieler.pos.z),
+      pan: panFuerPeilung(relPeilung(spieler.pos, spieler.yaw, e.pos)),
+    }))
+    .sort((a, b) => a.distanz - b.distanz)
+    .slice(0, 4);
+}
+
 export interface Audio {
+  umgebung(state: Readonly<SimState> | null): void;
   /** Pro Frame: Sim-Ereignisse (Schuss, Treffer, Nachladen …) hörbar machen. */
   ereignisse(liste: readonly SimEreignis[]): void;
   setStumm(stumm: boolean): void;
@@ -445,15 +462,115 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     ton(262, 0.45, pan, "sawtooth");
   };
 
+  // Kurze Böen überlappen sich. Beim Pausieren trennt sich nur die Kulisse
+  // vom Bus, damit Pfiffe und andere einmalige Signale ausklingen können.
+  let kulisse: GainNode | null = null;
+  let windAb = 0,
+    donnerAb = 0,
+    stimmenAb = 0;
+  const ruhe = () => {
+    kulisse?.disconnect();
+    kulisse = null;
+  };
+  const umgebung = (state: Readonly<SimState> | null) => {
+    if (!state || stumm || lautstaerke === 0) {
+      ruhe();
+      return;
+    }
+    const ac = sicherCtx();
+    if (!ac || ac.state !== "running") return;
+    const jetzt = ac.currentTime;
+    if (!kulisse) {
+      kulisse = ac.createGain();
+      kulisse.connect(holeBus(ac));
+      windAb = stimmenAb = jetzt;
+      donnerAb = jetzt + 4;
+    }
+    if (jetzt < Math.min(windAb, donnerAb, stimmenAb)) return;
+    const ausgang = kulisse;
+    function laut(
+      kontext: AudioContext,
+      art: "wind" | "donner" | "atem" | "stimme" | "bruellen",
+      pan: number,
+      pegel: number,
+      dauer: number,
+      hz: number,
+      versatz = 0,
+    ) {
+      const start = jetzt + versatz;
+      const filter = kontext.createBiquadFilter();
+      filter.type = art === "donner" ? "lowpass" : "bandpass";
+      filter.frequency.setValueAtTime(hz, start);
+      filter.frequency.exponentialRampToValueAtTime(hz * 0.56, start + dauer);
+      const gain = kontext.createGain();
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(
+        pegel,
+        start + dauer * (art === "wind" ? 0.45 : 0.09),
+      );
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dauer);
+      const ort = kontext.createStereoPanner();
+      ort.pan.value = pan;
+      filter.connect(gain).connect(ort).connect(ausgang);
+      if (art === "stimme" || art === "bruellen") {
+        const ton = kontext.createOscillator();
+        ton.type = art === "bruellen" ? "sawtooth" : "triangle";
+        ton.frequency.setValueAtTime(hz / 2, start);
+        ton.frequency.exponentialRampToValueAtTime(hz * 0.31, start + dauer);
+        ton.connect(filter);
+        ton.start(start);
+        ton.stop(start + dauer);
+      } else {
+        const quelle = kontext.createBufferSource();
+        quelle.buffer = holeRauschen(kontext);
+        quelle.loop = true;
+        quelle.connect(filter);
+        quelle.start(start);
+        quelle.stop(start + dauer);
+      }
+    }
+    if (jetzt >= windAb) {
+      laut(
+        ac,
+        "wind",
+        Math.random() - 0.5,
+        0.085,
+        4,
+        430 + Math.random() * 240,
+      );
+      windAb = jetzt + 1.6;
+    }
+    if (jetzt >= donnerAb) {
+      laut(ac, "donner", Math.random() * 2 - 1, 0.85, 2.4, 140);
+      donnerAb = jetzt + 8 + Math.random() * 12;
+    }
+    if (jetzt >= stimmenAb) {
+      const stimmen = naechsteLaute(state.player, state.enemies);
+      stimmen.forEach(({ distanz, pan, defId }, i) => {
+        const g = 0.22 / (1 + distanz / 9);
+        const start = i * 0.11;
+        if (defId === "laeufer") {
+          for (const t of [0, 0.28])
+            laut(ac, "atem", pan, g * 2, 0.24, 1450, start + t);
+        } else if (defId === "brocken")
+          laut(ac, "bruellen", pan, g * 1.6, 1.3, 172, start);
+        else laut(ac, "stimme", pan, g, 0.95, 285, start);
+      });
+      // Die längste Stimme endet nach 1,63 s, vor der nächsten Gruppe.
+      stimmenAb = jetzt + (stimmen.length ? 2 + Math.random() * 1.3 : 0.25);
+    }
+  };
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.code === "KeyT") {
       stumm = !stumm;
       badge.hidden = !stumm;
+      if (stumm) ruhe();
     }
   };
   win.addEventListener("keydown", onKeyDown);
 
   return {
+    umgebung,
     ereignisse: (liste) => {
       let n = 0;
       for (const e of liste) {
@@ -475,6 +592,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     setStumm: (next) => {
       stumm = next;
       badge.hidden = !next;
+      if (next) ruhe();
     },
     setLautstaerke: (wert) => {
       lautstaerke = Number.isFinite(wert) ? Math.max(0, Math.min(1, wert)) : 1;
@@ -484,6 +602,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     },
     dispose: () => {
       win.removeEventListener("keydown", onKeyDown);
+      ruhe();
       badge.remove();
       void ctx?.close();
       ctx = null;

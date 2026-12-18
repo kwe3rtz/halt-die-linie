@@ -27,6 +27,7 @@ const sampleData: DebugData = {
       kugelnGesamt: 50,
       einheit: "streifen",
       reloading: false,
+      ladeFortschritt: 0,
     },
     ausdauer: { anteil: 1, erschoepft: false },
     schleicht: false,

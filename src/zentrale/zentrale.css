@@ -305,11 +305,38 @@ section {
   border-left-color: var(--blau);
 }
 
+.karte__kopf {
+  display: flex;
+  gap: 0.4rem;
+  align-items: flex-start;
+}
+
 .karte__titel {
+  flex: 1;
   color: var(--text);
-  text-decoration: none;
-  display: block;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   line-height: 1.35;
+}
+
+.karte__prompt {
+  flex: none;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--leise);
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 0 0.3rem;
+}
+
+.karte__prompt:hover {
+  border-color: var(--rand);
+  color: var(--text);
 }
 
 .karte__titel:hover {
@@ -486,8 +513,213 @@ dialog::backdrop {
     position: static;
   }
 
-  .kopf__knoepfe .knopf:not(.knopf--icon) {
+  .kopf__knoepfe a.knopf {
     flex: 1 1 100%;
     justify-content: center;
   }
+}
+
+.kopf__links {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.8rem;
+  margin-right: 0.25rem;
+}
+
+.kopf__links a {
+  color: var(--leise);
+}
+
+.kopf__stand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  justify-content: space-between;
+}
+
+.puls:empty {
+  display: none;
+}
+
+.puls::before {
+  content: "●";
+  margin-right: 0.35rem;
+  color: var(--akzent);
+}
+
+.puls--alt::before {
+  color: var(--gelb);
+}
+
+.gruppe {
+  margin: 0.4rem 0 0.1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.neu {
+  background: var(--flaeche);
+  border: 1px solid var(--rand);
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+.neu__liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 0.6rem;
+}
+
+.neu__liste li {
+  background: var(--flaeche2);
+  border: 1px solid var(--rand);
+  border-radius: 8px;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.85rem;
+}
+
+.neu__liste p {
+  margin: 0.35rem 0 0;
+  color: var(--leise);
+  line-height: 1.4;
+}
+
+.neu__kopf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: baseline;
+}
+
+#details {
+  width: min(94vw, 46rem);
+}
+
+#details pre {
+  max-height: 45vh;
+  overflow: auto;
+}
+
+.checkliste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.checkliste input {
+  width: auto;
+  accent-color: var(--akzent);
+}
+
+@media (max-width: 640px) {
+  .kopf__links {
+    flex: 1 1 100%;
+  }
+}
+
+.brett__hilfe {
+  margin: 0.2rem 0 0;
+  font-size: 0.82rem;
+  max-width: 48rem;
+}
+
+.spalte__hilfe {
+  margin: -0.4rem 0 0.6rem;
+  font-size: 0.75rem;
+  color: var(--leise);
+}
+
+.karte__wer {
+  margin-top: 0.45rem;
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  font-size: 0.8rem;
+}
+
+.karte__label {
+  color: var(--leise);
+}
+
+.karte__schritt {
+  margin-top: 0.25rem;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.karte__schritt::before {
+  content: "→ ";
+  color: var(--leise);
+}
+
+.person {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.1rem 0.5rem;
+  border-radius: 99px;
+  white-space: nowrap;
+  background: var(--rand);
+}
+
+.person--max {
+  background: #e3b34133;
+  color: var(--gelb);
+}
+
+.person--claude {
+  background: #d9775744;
+  color: #f0a988;
+}
+
+.person--codex {
+  background: #58a6ff33;
+  color: var(--blau);
+}
+
+.person--s4mw {
+  background: #bc8cff33;
+  color: var(--lila);
+}
+
+.person--andere {
+  background: #4cc38a33;
+  color: var(--akzent);
+}
+
+.person--frei {
+  color: var(--leise);
+}
+
+.todo {
+  margin-bottom: 0.4rem;
+}
+
+.todo summary {
+  cursor: pointer;
+  padding: 0.2rem 0;
+  font-size: 0.87rem;
+}
+
+.todo ul {
+  margin-top: 0.35rem !important;
+}
+
+.radar__feld li .karte__prompt {
+  margin-left: 0.3rem;
+  vertical-align: baseline;
+}
+
+.neu__datum {
+  font-size: 0.75rem;
+  color: var(--leise);
+  font-variant-numeric: tabular-nums;
 }

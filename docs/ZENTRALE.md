@@ -7,16 +7,16 @@ GitHub-API, nichts wird gespeichert außer einem optionalen Token im Browser.
 
 ## Was sie zeigt
 
-| Bereich                      | Inhalt                                                                                                                                                                                                                  | Woher                                                                                                                  |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Kopfleiste                   | Version 1 in % (x von y auf `main`), Knopf Live-Spiel, Knopf aktuelles Test-Bündel                                                                                                                                      | Meilenstein „Version 1“ (ohne „nicht geplant“); offener PR `buendel-*` bzw. `zum-testen`                               |
-| Radar: Wartet auf Maximilian | offene `idee`/`frage` ohne Antwort von `kwe3rtz`; Bündel/PRs mit `zum-testen`                                                                                                                                           | Antwort = Kommentar von `kwe3rtz`, der mit ja/nein/passt/angenommen/abgelehnt beginnt oder „(Maximilian im …)“ enthält |
-| Radar: Mitbauer & KIs        | **Leerlauf:** S4MW, weitere Mitbauer oder Codex ohne Issue mit `bereit`/`in-arbeit`. **Wartet:** Zeile „Abhängig von:“ nennt ein offenes Issue – rot = Vorgänger offen, gelb = Vorgänger geprüft, aber nicht auf `main` | Assignees, Label `codex`, Issue-Text                                                                                   |
-| Radar: Stau                  | Dependabot-PRs; PRs und Issues (`in-arbeit`, `frage`, `idee`, `zum-testen`, `geprueft`, `bug`) seit 2 Tagen still                                                                                                       | `updated_at`                                                                                                           |
-| Brett                        | Entscheidung offen · Bereit & In Arbeit · Prüfung & Bündel (Zähler „X von 3“, Vorschau-Link, „im Bündel #n“) · Fertig auf `main` (letzte 10)                                                                            | Labels; ein Issue mit geprüftem PR steht als PR in Spalte 3                                                            |
-| KI-Radar-Export              | `<pre id="ki-radar-summary">`, ≤ 15 Zeilen; Knöpfe Markdown/JSON                                                                                                                                                        | aus derselben Auswertung                                                                                               |
+| Bereich               | Inhalt                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Woher                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Kopfleiste            | Version 1 in % (x von y auf `main`), Knopf Live-Spiel, Knopf Test-Bündel, Links auf `docs/design.md` und `CHANGELOG.md`, „Letzte Claude-Aktivität vor X“ (gelb ab 24 Std.), Auto-Aktualisieren mit Pause                                                                                                                                                                                                                                                                                                                       | Meilenstein „Version 1“ (ohne „nicht geplant“); offener PR `buendel-*`; jüngster Kommentar mit Claude-Code-Fußzeile |
+| Was ist zu tun?       | **Wer muss was tun?** (je Person/KI ihre offenen Schritte; geprüfte PRs gesammelt als „Bündel n schnüren“) · **Wo hängt es?** (Vorgänger offen: rot; geprüft, aber nicht auf `main`: gelb; > 2 Tage ohne Bewegung; Dependabot) · **Luft & Anstoßen** (Leerlauf, Bündel möglich, Prüfung > 1 Tag, sofort baubare Tickets) – jeweils mit ⧉-Befehl                                                                                                                                                                                | Labels, Assignees, „Abhängig von:“, `updated_at`                                                                    |
+| Aktueller Stand       | **Offen** (Entscheidung nötig · Bereit zum Bauen · Wartet auf Vorgänger · Geplant) · **In Bearbeitung** (`in-arbeit`, Entwurfs-PR, Codex-Auftrag) · **Prüfung & Zusammenführung** (fertig gebaut – wartet auf Prüfung · geprüft – kommt in Bündel n · Bündel n wartet auf Abnahme) · **Fertig auf `main`** (letzte 10 geschlossenen Tickets mit Datum). Jede Karte: „Dran: …“ und „→ nächster Schritt“. Ein Ticket mit PR erscheint nur als PR. Filter: Alle, Nur meine, Codex, @S4MW, Nur Blocker, Assets (`codex`/`chatgpt`) | Labels, PR-Status; Codex-PRs prüft der Claude von @S4MW (`PRUEFER_CODEX`), Bilder-PRs Claude von Maximilian         |
+| Karte                 | Klick → Details: Beschreibung, „Bitte testen“ als Checkliste (Haken bleiben im Browser), Links GitHub und Vorschau. ⧉ kopiert einen Einzeiler für den Claude-Chat („Prüfe PR #120“, „Baue #52“, „Bündel bauen“, „Bündel #118 ist ok“)                                                                                                                                                                                                                                                                                          | Text von Issue bzw. PR                                                                                              |
+| Was ist neu im Spiel? | die 12 neuesten Einträge aus `CHANGELOG.md` (Abschnitt „Version 1“, auch Bündel-Unterpunkte), je höchstens 2 Sätze, mit Datum (Merge des PRs, sonst Datum der Bündel-Zeile)                                                                                                                                                                                                                                                                                                                                                    | `raw.githubusercontent.com` (zählt nicht zum Limit)                                                                 |
+| KI-Radar-Export       | `<pre id="ki-radar-summary">`, ≤ 15 Zeilen; Knöpfe Markdown/JSON (JSON mit Phase, Verantwortlichem und nächstem Schritt je Ticket)                                                                                                                                                                                                                                                                                                                                                                                             | aus derselben Auswertung                                                                                            |
 
-Badges: `kwe3rtz` + `codex` → Codex, `kwe3rtz` → Claude, `S4MW` → @S4MW, andere → @login.
+Personen: `kwe3rtz` + `codex` → Codex, `kwe3rtz` → Claude (Maximilian), `S4MW` → @S4MW, andere → @login.
 
 ## Damit die Zentrale stimmt (für jede KI)
 
@@ -38,12 +38,19 @@ Zahnrad → eigener GitHub-Token, bleibt nur im Browser (`localStorage`).
 
 - Nur `kwe3rtz`: Knöpfe Ja / Ja + Bereit / Nein an Ideen. Postet
   `ja … (Maximilian im Watcher-Chat)`; „Ja + Bereit“ setzt zusätzlich `bereit`.
-- Jeder mit Schreibrecht: Schnell-Ticket – Idee (`idee`), direkt an Codex
-  (`bereit`, `codex`, Assignee `kwe3rtz`, Kommentar mit `@codex`-Auftrag), Bug
-  (`bug`, `bereit`).
+- Jeder mit Schreibrecht: Schnell-Ticket mit **Art** (Idee, Aufgabe, Bug),
+  **An wen** und **Meilenstein** (`Version 1`, `Version 1.1`, ohne):
+  - Verwalter: kein Assignee; Idee → `idee`, Bug → `bug`, Aufgabe ohne Label
+    (der Verwalter sortiert ein).
+  - Claude / @S4MW: Assignee `kwe3rtz` bzw. `S4MW`; Idee → `idee`, sonst
+    `bereit` (Bug zusätzlich `bug`).
+  - Codex: `bereit` + `codex`, Assignee `kwe3rtz`, Kommentar mit
+    `@codex`-Auftrag.
 - Token für `kwe3rtz`: Fine-grained, nur dieses Repo, Issues „Read and write“.
   Mitbauer (fremdes Repo) können keinen Fine-grained Token dafür anlegen –
   sie brauchen keinen: Tickets und Ideen weiter über ihren Claude oder die
   Formulare auf GitHub.
 
-Ohne Token: 60 GitHub-Abrufe pro Stunde, ein Laden braucht 4.
+Ohne Token: 60 GitHub-Abrufe pro Stunde, ein Laden braucht 4. Deshalb lädt
+die Seite ohne Token nur alle 5 Minuten selbst neu, mit Token jede Minute;
+im Hintergrund-Tab gar nicht.
