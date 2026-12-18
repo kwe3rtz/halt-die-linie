@@ -12,6 +12,15 @@ import { grabenspaten, standardWaffe } from "../data/waffen";
 import { GEHEN_M_S, SPRINT_M_S, ZIEHEN_S, type Hand } from "../data/mann";
 import { startHand, waehleHand, type Wechsel } from "./hand";
 import {
+  advanceZielen,
+  createZielState,
+  streueRichtung,
+  streuWinkel,
+  zielenMoeglich,
+  zielTempo,
+  type ZielModus,
+} from "./zielen";
+import {
   advanceAusdauer,
   ausdauerWerte,
   createAusdauer,
@@ -154,6 +163,8 @@ import {
 export type { Vec3 } from "./math";
 export type { Hand } from "../data/mann";
 export type { Wechsel } from "./hand";
+export type { ZielModus } from "./zielen";
+export { ZIEL_MODI } from "./zielen";
 export type {
   LevelBox,
   LevelData,
@@ -303,6 +314,8 @@ export interface SimState {
     ausdauer: { anteil: number; erschoepft: boolean };
     /** Schleicht gerade (HL-25): langsam und fast lautlos. */
     schleicht: boolean;
+    /** Zielen über Kimme und Korn (HL-39): 0 = Hüfte, 1 = voll. */
+    zielen: number;
     /** Was gerade in der Hand ist (HL-12). */
     hand: Hand;
     /**
@@ -462,6 +475,10 @@ export interface InputCommand {
   look: { dx: number; dy: number };
   buttons: {
     fire: boolean;
+    /**
+     * Rechte Maustaste (HL-39): mit Schusswaffe in der Hand Zielen, mit dem
+     * Nahkampf in der Hand (oder P08 mit Dolch) ein Schlag.
+     */
     aim: boolean;
     sprint: boolean;
     /** Schleichen (HL-25): langsam und fast lautlos. Fehlt = nein. */
@@ -563,6 +580,8 @@ export interface Sim {
    * setzen (≥ 0, ganzzahlig); mit dem Nahkampf in der Hand ein No-op.
    */
   _setReserve: (menge: number) => void;
+  /** HL-39: Zielen mit Halten oder Umschalten (Einstellung, gilt sofort). */
+  setZielModus: (modus: ZielModus) => void;
   /**
    * HL-20-Testeingang (Cheat): an → jeder Schaden am Spieler wird ignoriert
    * (Gegner und `applyDamage`); aus → Schaden wirkt wieder.
@@ -678,6 +697,14 @@ export interface SimOptions {
   draht?: DrahtWerte;
   /** HL-14: Leuchtraketen je Etappe. Standard 0 (G wirkungslos). */
   leuchtraketen?: number;
+  /** HL-39: Zielen mit gehaltener Taste oder Umschalten. Standard halten. */
+  zielModus?: ZielModus;
+  /**
+   * HL-39: Schüsse streuen (aus der Hüfte voll, gezielt ×0,4). Standard aus:
+   * punktgenau wie vor HL-39 (Tests opten ein, wie bei `waves`); das Spiel
+   * schaltet sie an.
+   */
+  streuung?: boolean;
 }
 
 export function createSim(
@@ -705,6 +732,12 @@ export function createSim(
     LEUCHTRAKETE_DAUER_S,
   );
   let leuchtPrev = false;
+  // HL-39: Zielen. Die Streuung hat einen eigenen Zufallsstrom, damit kein
+  // anderer Wurf verschoben wird.
+  const ziel = createZielState();
+  let zielModus: ZielModus = options.zielModus ?? "halten";
+  const streuRng = createRng((seed ^ 0x39393939) >>> 0);
+  const mitStreuung = options.streuung === true;
 
   let tickCount = 0;
   let firePrev = false;
@@ -1129,8 +1162,9 @@ export function createSim(
       alive && cmd.buttons.sprint && !schleicht && bewegtSich,
       dt,
     );
+    // HL-39: Beim Zielen geht man langsamer (Anteil vom letzten Tick).
     const speed =
-      (sprintet ? SPRINT_SPEED : WALK_SPEED) *
+      (sprintet ? SPRINT_SPEED : WALK_SPEED * zielTempo(ziel.anteil)) *
       (schleicht ? SCHLEICH_TEMPO : 1) *
       tempoFaktor;
     player.vel.x = wishX * speed;
@@ -1203,9 +1237,11 @@ export function createSim(
     // Waffenwechsel (HL-12): auch im Sprint, nicht im Tod. Die weggesteckte
     // Schusswaffe hört auf nachzuladen (geladene Blöcke bleiben), die
     // gezogene ist erst nach `ZIEHEN_S` bereit.
+    let gewechselt = false;
     if (alive && cmd.wechsel) {
       const neueHand = waehleHand(hand, belegt, cmd.wechsel);
       if (neueHand !== hand) {
+        gewechselt = true;
         const alt = aktiv();
         if (alt !== null) {
           brichNachladenAb(alt.state);
@@ -1227,6 +1263,10 @@ export function createSim(
     }
 
     const inHand = aktiv();
+    // HL-39: Rechtsklick zielt mit einer Schusswaffe in der Hand (außer P08
+    // mit Dolch); sonst schlägt er (siehe Nahkampf unten).
+    const kannZielen =
+      alive && zielenMoeglich(hand, inHand?.def.id, nahDef.id);
     // Echtes Sprinten (Spieltest 10.12., HL-11) bricht ein laufendes
     // Nachladen ab und lässt keins beginnen.
     if (alive && inHand !== null) {
@@ -1238,13 +1278,30 @@ export function createSim(
       if (!sprintet && cmd.buttons.reload && reload(weapon, weaponDef)) {
         neu({ art: "nachladen", waffe: weaponDef.id });
       }
+      advanceZielen(
+        ziel,
+        {
+          taste: cmd.buttons.aim,
+          modus: zielModus,
+          moeglich: kannZielen,
+          blockiert: sprintet || weapon.reloading,
+          wechsel: gewechselt,
+        },
+        dt,
+      );
       const flanke = cmd.buttons.fire && !firePrev;
       const eye: Vec3 = {
         x: player.pos.x,
         y: player.pos.y + PLAYER_EYE,
         z: player.pos.z,
       };
-      const dir = dirFromYawPitch(player.yaw, player.pitch);
+      // HL-39: Jeder Schuss streut, beim Zielen ×0,4. Gewürfelt wird nur,
+      // solange der Abzug gedrückt ist.
+      const blick = dirFromYawPitch(player.yaw, player.pitch);
+      const dir =
+        mitStreuung && cmd.buttons.fire
+        ? streueRichtung(blick, streuWinkel(weaponDef, ziel.anteil), streuRng)
+        : blick;
       const ziele = enemies
         .filter((e) => e.zustand !== "tot")
         .map((e) => ({
@@ -1358,6 +1415,19 @@ export function createSim(
           }
         });
       }
+    } else {
+      // Ohne Schusswaffe in der Hand (oder im Tod) kein Zielen.
+      advanceZielen(
+        ziel,
+        {
+          taste: cmd.buttons.aim,
+          modus: zielModus,
+          moeglich: false,
+          blockiert: false,
+          wechsel: gewechselt,
+        },
+        dt,
+      );
     }
     // Flanke nie über den Tod hinweg aufstauen.
     firePrev = cmd.buttons.fire;
@@ -1365,8 +1435,12 @@ export function createSim(
     // Nahkampf (HL-04, ab HL-12 Spaten oder Dolch): V schlägt immer, der
     // Linksklick nur mit dem Nahkampf in der Hand. Unabhängig vom Schuss, aber
     // nicht, während die Waffe in der Hand nachlädt (Spieltest 10.12.).
+    // HL-39: Der Rechtsklick schlägt nur, wenn er nicht zielt (Nahkampf in
+    // der Hand, P08 mit Dolch).
     const schlagWunsch =
-      cmd.buttons.nahkampf || (hand === "nahkampf" && cmd.buttons.fire);
+      cmd.buttons.nahkampf ||
+      (hand === "nahkampf" && cmd.buttons.fire) ||
+      (cmd.buttons.aim && !kannZielen);
     if (
       alive &&
       schlage(
@@ -1752,6 +1826,7 @@ export function createSim(
           erschoepft: ausdauer.erschoepft,
         }),
         schleicht,
+        zielen: ziel.anteil,
         hand,
         haende,
       }),
@@ -1934,6 +2009,9 @@ export function createSim(
       if (inHand !== null) {
         setzeReserve(inHand.state, Math.max(0, Math.floor(menge)));
       }
+    },
+    setZielModus: (modus) => {
+      zielModus = modus;
     },
     _setUnverwundbar: (an) => {
       unverwundbar = an;
