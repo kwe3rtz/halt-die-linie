@@ -82,6 +82,21 @@ export function gestellteDreiecke(
       bin.byteOffset + j.off + j.acc.count * 4,
     ),
   );
+  const ind = lies(prim.indices);
+  const indizes =
+    ind.acc.componentType === 5125
+      ? new Uint32Array(
+          bin.buffer.slice(
+            bin.byteOffset + ind.off,
+            bin.byteOffset + ind.off + ind.acc.count * 4,
+          ),
+        )
+      : new Uint16Array(
+          bin.buffer.slice(
+            bin.byteOffset + ind.off,
+            bin.byteOffset + ind.off + ind.acc.count * 2,
+          ),
+        );
   const bind = weltLage(BAU[art]);
   const lagen = gelenkLagen(art, stand);
   for (let v = 0; v < p.acc.count; v++) {
@@ -98,7 +113,14 @@ export function gestellteDreiecke(
     pos[v * 3 + 1] = l.ort[1] + r[1];
     pos[v * 3 + 2] = l.ort[2] + r[2];
   }
-  return pos;
+  // Je Dreieck die drei Ecken hintereinander (über die Indizes).
+  const tris = new Float32Array(indizes.length * 3);
+  indizes.forEach((e, i) => {
+    tris[i * 3] = pos[e * 3]!;
+    tris[i * 3 + 1] = pos[e * 3 + 1]!;
+    tris[i * 3 + 2] = pos[e * 3 + 2]!;
+  });
+  return tris;
 }
 
 /** Trifft ein waagerechter Strahl (Achse −z bzw. −x) ein Dreieck? */
@@ -130,6 +152,25 @@ export function vergleiche(
 ): Vergleich {
   const tris = gestellteDreiecke(glb, art, stand);
   const kapseln = kapselnImModell(art, stand);
+  // Rahmen je Dreieck in der Bildebene: so wird nur geprüft, was in Frage kommt.
+  const n = tris.length / 9;
+  const rahmen = new Float32Array(n * 4);
+  for (let t = 0; t < n; t++) {
+    let uMin = Infinity,
+      uMax = -Infinity,
+      yMin = Infinity,
+      yMax = -Infinity;
+    for (let e = 0; e < 3; e++) {
+      const i = t * 9 + e * 3;
+      const u = ansicht === "vorn" ? tris[i]! : -tris[i + 2]!;
+      const y = tris[i + 1]!;
+      uMin = Math.min(uMin, u);
+      uMax = Math.max(uMax, u);
+      yMin = Math.min(yMin, y);
+      yMax = Math.max(yMax, y);
+    }
+    rahmen.set([uMin, uMax, yMin, yMax], t * 4);
+  }
   const raster: string[] = [];
   let b = 0;
   let m = 0;
@@ -142,8 +183,15 @@ export function vergleiche(
     for (let ix = 0; ix < 140; ix++) {
       const a = -0.7 + ix / 100;
       let modell = false;
-      for (let i = 0; i + 8 < tris.length && !modell; i += 9) {
-        modell = trifftDreieck(ansicht, a, y, tris, i);
+      for (let t = 0; t < n && !modell; t++) {
+        if (
+          a < rahmen[t * 4]! ||
+          a > rahmen[t * 4 + 1]! ||
+          y < rahmen[t * 4 + 2]! ||
+          y > rahmen[t * 4 + 3]!
+        )
+          continue;
+        modell = trifftDreieck(ansicht, a, y, tris, t * 9);
       }
       const o = ansicht === "vorn" ? { x: a, y, z: 3 } : { x: 3, y, z: -a };
       const kapsel = kapseln.some(

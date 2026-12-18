@@ -36,7 +36,8 @@ const GROUP_DEBUG = 3;
 
 /** So viele Tote zeigt das Gitter höchstens (Lastprobe: 30). */
 const MAX_TOTE = 64;
-const KAPSELN_JE_TOTEN = 10;
+/** Höchstzahl Kapseln je Toter (HL-44: Rumpf, Schultern, Helm, Rock, Stiefel). */
+export const KAPSELN_JE_TOTEN = 18;
 
 export function erzeugeTrefferKoerperDebug(scene: Scene): TrefferKoerperDebug {
   scene.setRenderingAutoClearDepthStencil(GROUP_DEBUG, true, true, true);

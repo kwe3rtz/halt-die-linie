@@ -918,6 +918,11 @@ export interface ModellKapsel {
   a: V3;
   b: V3;
   r: number;
+  /**
+   * HL-44: Teil des Uniformrocks über dem Bein. Fehlt das Bein (HL-34), bleibt
+   * der Rock sichtbar – die Kapsel zählt dann als Rumpf statt zu verschwinden.
+   */
+  rock?: true;
 }
 
 /**
@@ -963,15 +968,16 @@ export function kapselnImModell(
       : []),
     ...(art === "laeufer"
       ? []
-      : [-1, 1].map((s) =>
-          kapsel(
+      : [-1, 1].map((s): ModellKapsel => ({
+          ...kapsel(
             s > 0 ? "beinL" : "beinR",
             "huefte",
             [s * 0.07 * d, -0.24, 0],
             [s * 0.07 * d, -0.02, 0],
             0.13 * d,
           ),
-        )),
+          rock: true,
+        }))),
   ];
   const out: ModellKapsel[] = [
     kapsel("kopf", "kopf", [0, k.von, 0.015], [0, k.bis, 0.015], k.r),
