@@ -41,7 +41,6 @@ import {
   spatenSchwung,
   umfallRichtung,
   umfallTempo,
-  viewmodelMass,
   ziehenVersatz,
   zucken,
 } from "./effekte";
@@ -56,7 +55,8 @@ import {
 import { sterbeArt, sterbeBlick } from "./zombie-animation";
 import { artVon, bildRollen, bildStand, bildVersatz } from "../sim/koerperbild";
 import { ZIEHEN_S } from "../data/mann";
-import { grabendolch, grabenspaten, standardWaffe } from "../data/waffen";
+import { baueWaffen } from "./waffenmodelle";
+import { grabendolch, grabenspaten } from "../data/waffen";
 import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
 import { PARAPET_OBERKANTE } from "../data/module";
 
@@ -200,28 +200,10 @@ export function createRenderer(
   scene.setRenderingAutoClearDepthStencil(GROUP_VIEWMODEL, true, true, true);
   scene.setRenderingAutoClearDepthStencil(GROUP_SCREENFX, true, true, true);
 
-  // Grobes Viewmodel, als Kamera-Kind positioniert. Eine Einheits-Box, die
-  // Maße je Waffe kommen über die Skalierung (`viewmodelMass`, HL-12).
-  const viewmodelMat = new StandardMaterial("viewmodel", scene);
-  viewmodelMat.diffuseColor = new Color3(0.14, 0.14, 0.16);
-  viewmodelMat.specularColor = new Color3(0, 0, 0);
-  const viewmodel = MeshBuilder.CreateBox("viewmodel", { size: 1 }, scene);
-  viewmodel.material = viewmodelMat;
-  viewmodel.parent = camera;
-  const VIEWMODEL_Y = -0.15;
-  viewmodel.isPickable = false;
-  viewmodel.renderingGroupId = GROUP_VIEWMODEL;
-  let viewmodelId: string | null = null;
-  const setzeViewmodel = (defId: string): void => {
-    if (defId === viewmodelId) {
-      return;
-    }
-    viewmodelId = defId;
-    const m = viewmodelMass(defId);
-    viewmodel.scaling.set(m.breite, m.hoehe, m.tiefe);
-    viewmodel.position.set(m.x, VIEWMODEL_Y, m.z);
-  };
-  setzeViewmodel(standardWaffe.id);
+  const modelle = baueWaffen(scene, camera, GROUP_VIEWMODEL);
+  const { spaten: spatenDreh, dolch: dolchDreh } = modelle;
+  let schussSeit = -Infinity;
+  let schussWaffe = "";
   /** Ziehen (HL-12): das Viewmodel taucht von unten auf. */
   const ZIEHEN_TIEFE = 0.25;
   let ziehenSeit = -Infinity;
@@ -232,34 +214,7 @@ export function createRenderer(
   // der Kamera. Ausgeblendet, solange er nicht in der Hand ist (HL-12); bei
   // `schlag` schwingt er durchs Bild (`spatenSchwung`), das Gewehr taucht
   // dabei nach unten weg.
-  const spatenDreh = new TransformNode("spatenDreh", scene);
-  spatenDreh.parent = camera;
   spatenDreh.position.set(-0.12, -0.5, 0.55);
-  const stielMat = new StandardMaterial("spatenStiel", scene);
-  stielMat.diffuseColor = new Color3(0.32, 0.22, 0.12);
-  stielMat.specularColor = new Color3(0, 0, 0);
-  const blattMat = new StandardMaterial("spatenBlatt", scene);
-  blattMat.diffuseColor = new Color3(0.3, 0.31, 0.3);
-  blattMat.specularColor = new Color3(0.15, 0.15, 0.15);
-  const spatenStiel = MeshBuilder.CreateBox(
-    "spatenStiel",
-    { width: 0.03, height: 0.36, depth: 0.03 },
-    scene,
-  );
-  spatenStiel.position.set(0, 0.18, 0);
-  spatenStiel.material = stielMat;
-  const spatenBlatt = MeshBuilder.CreateBox(
-    "spatenBlatt",
-    { width: 0.15, height: 0.18, depth: 0.012 },
-    scene,
-  );
-  spatenBlatt.position.set(0, 0.45, 0);
-  spatenBlatt.material = blattMat;
-  for (const m of [spatenStiel, spatenBlatt]) {
-    m.parent = spatenDreh;
-    m.isPickable = false;
-    m.renderingGroupId = GROUP_VIEWMODEL;
-  }
   spatenDreh.setEnabled(false);
   let schlagSeit = -Infinity;
 
@@ -269,32 +224,8 @@ export function createRenderer(
   const DOLCH_Y = -0.5;
   const DOLCH_Z = 0.55;
   const DOLCH_STICH_WEG = 0.25;
-  const dolchDreh = new TransformNode("dolchDreh", scene);
-  dolchDreh.parent = camera;
   dolchDreh.position.set(DOLCH_X, DOLCH_Y, DOLCH_Z);
-  dolchDreh.rotation.set(0.9, 0, 0.35);
-  const klingeMat = new StandardMaterial("dolchKlinge", scene);
-  klingeMat.diffuseColor = new Color3(0.2, 0.21, 0.22);
-  klingeMat.specularColor = new Color3(0.2, 0.2, 0.2);
-  const dolchGriff = MeshBuilder.CreateBox(
-    "dolchGriff",
-    { width: 0.028, height: 0.11, depth: 0.028 },
-    scene,
-  );
-  dolchGriff.position.set(0, 0.3, 0);
-  dolchGriff.material = stielMat;
-  const dolchKlinge = MeshBuilder.CreateBox(
-    "dolchKlinge",
-    { width: 0.022, height: 0.16, depth: 0.006 },
-    scene,
-  );
-  dolchKlinge.position.set(0, 0.435, 0);
-  dolchKlinge.material = klingeMat;
-  for (const m of [dolchGriff, dolchKlinge]) {
-    m.parent = dolchDreh;
-    m.isPickable = false;
-    m.renderingGroupId = GROUP_VIEWMODEL;
-  }
+  dolchDreh.rotation.set(0.9, 0.25, 0.35);
   dolchDreh.setEnabled(false);
   let stichSeit = -Infinity;
   let ruckSeit = -Infinity;
@@ -1321,6 +1252,8 @@ export function createRenderer(
     let schussRichtung: Vec3 | null = null;
     for (const e of ereignisse) {
       if (e.art === "schuss") {
+        schussSeit = now;
+        schussWaffe = e.waffe;
         schussEffekt.ausloesen(e, now);
         schussRichtung = e.richtung;
         continue;
@@ -1414,13 +1347,13 @@ export function createRenderer(
     dolchDreh.position.z = DOLCH_Z + DOLCH_STICH_WEG * stich;
 
     // HL-11: Ohne Schusswaffe in der Hand kein Viewmodel (nur der Nahkampf).
-    // HL-12: Box je Waffe; bei freier linker Hand bleibt die P08 oben.
     const waffe = state.player.weapon;
-    viewmodel.setEnabled(waffe !== null);
-    if (waffe !== null) {
-      setzeViewmodel(waffe.defId);
-    }
-    viewmodel.position.y = VIEWMODEL_Y - haltung.schusswaffenSenkung;
+    modelle.zeige(
+      waffe?.defId ?? null,
+      haltung.schusswaffenSenkung,
+      waffe?.defId === schussWaffe ? now - schussSeit : Infinity,
+      waffe?.ladeFortschritt ?? 0,
+    );
     schussEffekt.aktualisieren(now);
     kopfSplitter.aktualisieren(now);
 
@@ -1469,17 +1402,7 @@ export function createRenderer(
       schussEffekt.dispose();
       kopfSplitter.dispose();
       trefferKoerper.dispose();
-      viewmodel.material?.dispose();
-      viewmodel.dispose();
-      spatenStiel.dispose();
-      spatenBlatt.dispose();
-      spatenDreh.dispose();
-      dolchGriff.dispose();
-      dolchKlinge.dispose();
-      dolchDreh.dispose();
-      stielMat.dispose();
-      blattMat.dispose();
-      klingeMat.dispose();
+      modelle.dispose();
       screenFx.material?.dispose();
       screenFx.dispose();
       for (const v of enemyVisuals.values()) {
