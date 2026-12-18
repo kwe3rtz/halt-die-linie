@@ -369,6 +369,20 @@ describe("hud", () => {
     expect(cross?.classList.contains("hdl-hud__crosshair--hidden")).toBe(false);
   });
 
+  it("Fadenkreuz öffnet sich um die Streuung (HL-44), mit HUD-Skalierung", () => {
+    const pfad = () => q(".hdl-hud__crosshair path")?.getAttribute("d") ?? "";
+    hud.update({ ...base, streuPx: 0 });
+    const zu = pfad();
+    hud.update({ ...base, streuPx: 8 });
+    expect(pfad()).not.toBe(zu);
+    expect(pfad()).toContain(`H-${STANDARD_EINSTELLUNGEN.abstand + 8}`);
+    hud.einstellen({ ...STANDARD_EINSTELLUNGEN, skalierung: 200 });
+    hud.update({ ...base, streuPx: 8 });
+    expect(pfad()).toContain(`H-${STANDARD_EINSTELLUNGEN.abstand + 4}`);
+    hud.update({ ...base, streuPx: 0 });
+    expect(pfad()).toContain(`H-${STANDARD_EINSTELLUNGEN.abstand} `);
+  });
+
   it("Fadenkreuz aus beim Zielen über Kimme und Korn (HL-39)", () => {
     const cross = q(".hdl-hud__crosshair");
     hud.update({ ...base, zielen: 0.3 });

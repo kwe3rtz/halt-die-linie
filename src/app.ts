@@ -25,6 +25,7 @@ import { allesFreigeschaltet, mitCheatSold } from "./cheats";
 import { createCheatPanel, istCheatTaste, type CheatPanel } from "./ui/cheats";
 import { createDebugOverlay } from "./ui/debug";
 import { createHud, haendeZeile } from "./ui/hud";
+import { streuPixel } from "./ui/fadenkreuz";
 import { createMenue } from "./ui/einstellungen";
 import { verbindePause, type PauseSteuerung } from "./ui/pause";
 import {
@@ -268,6 +269,12 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       ausdauer: state.player.ausdauer,
       schleicht: state.player.schleicht,
       zielen: state.player.zielen,
+      // HL-44: Das Fadenkreuz zeigt den Streukreis des nächsten Schusses.
+      streuPx: streuPixel(
+        state.player.streuung,
+        ablauf.fortschritt().einstellungen.sichtfeldGrad,
+        window.innerHeight,
+      ),
       leuchtraketen: {
         uebrig: state.stellung.raketen,
         jeEtappe: state.stellung.raketenJeEtappe,

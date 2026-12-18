@@ -322,6 +322,11 @@ export interface SimState {
     schleicht: boolean;
     /** Zielen über Kimme und Korn (HL-39): 0 = Hüfte, 1 = voll. */
     zielen: number;
+    /**
+     * HL-44: Größter Abweichungswinkel des nächsten Schusses (rad), damit das
+     * Fadenkreuz ihn zeigen kann. 0 ohne Streuung oder ohne Schusswaffe.
+     */
+    streuung: number;
     /** Was gerade in der Hand ist (HL-12). */
     hand: Hand;
     /**
@@ -1875,6 +1880,12 @@ export function createSim(
         }),
         schleicht,
         zielen: ziel.anteil,
+        streuung: (() => {
+          const w = aktiv();
+          return mitStreuung && !combat.tot && w
+            ? streuWinkel(w.def, ziel.anteil)
+            : 0;
+        })(),
         hand,
         haende,
       }),
