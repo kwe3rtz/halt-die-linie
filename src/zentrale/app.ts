@@ -3,16 +3,21 @@
 // Schnell-Tickets. Auswertung in `logik.ts`.
 import "./zentrale.css";
 import {
+  bitteTesten,
+  changelog,
   entscheidungsKommentar,
   kiJson,
   kiMarkdown,
   lage as werteAus,
   MAXIMILIAN,
   PAGES,
+  prompt,
   REPO,
   ticketAnfrage,
   vorschauUrl,
+  vorWieLange,
   type Daten,
+  type Empfaenger,
   type Entscheidung,
   type Karte,
   type Lage,
@@ -21,7 +26,9 @@ import {
 
 const API = `https://api.github.com/repos/${REPO}`;
 const TOKEN_KEY = "hdl-zentrale-token";
-type Filter = "alle" | "meine" | "codex" | "s4mw" | "blocker";
+const GITHUB = `https://github.com/${REPO}`;
+const CHANGELOG_URL = `https://raw.githubusercontent.com/${REPO}/main/CHANGELOG.md`;
+type Filter = "alle" | "meine" | "codex" | "s4mw" | "blocker" | "assets";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
@@ -30,6 +37,24 @@ let aktuell: Lage | null = null;
 let standText = "";
 let filter: Filter = "alle";
 let login: string | null = null;
+let autoAn = true;
+let naechsterAbruf = 0;
+
+// ---- Browser-Speicher (kann fehlen, z. B. im privaten Fenster) ----
+function lies(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function schreib(key: string, wert: string) {
+  try {
+    localStorage.setItem(key, wert);
+  } catch {
+    // ohne Speicher eben nur für diese Sitzung
+  }
+}
 
 // ---- Token ----
 function token(): string | null {
@@ -94,6 +119,7 @@ async function laden(): Promise<void> {
       ),
     ]);
     aktuell = werteAus({ issues, pulls, kommentare }, Date.now());
+    void ladeChangelog();
     standText = new Date().toLocaleString("de-DE", {
       dateStyle: "short",
       timeStyle: "short",
@@ -139,6 +165,8 @@ function passt(k: Karte): boolean {
       return k.zustaendig.wer === "s4mw";
     case "blocker":
       return k.blocker !== null || k.wartetAufMax;
+    case "assets":
+      return k.labels.includes("codex") || k.labels.includes("chatgpt");
     default:
       return true;
   }
@@ -149,9 +177,19 @@ function karte(k: Karte, mitEntscheidung: boolean): HTMLElement {
     "article",
     `karte ${k.blocker ?? ""} ${k.wartetAufMax ? "wartet" : ""}`,
   );
-  const titel = link("", k.url, "karte__titel");
+  const kopf = el("div", "karte__kopf");
+  const titel = el("button", "karte__titel");
+  titel.type = "button";
+  titel.title = "Details öffnen";
   titel.append(el("b", "", `#${k.nummer} `), document.createTextNode(k.titel));
-  box.append(titel);
+  titel.addEventListener("click", () => zeigeDetails(k));
+  const kopie = el("button", "karte__prompt", "⧉");
+  kopie.type = "button";
+  kopie.title = `Prompt kopieren: „${prompt(k)}“`;
+  kopie.setAttribute("aria-label", kopie.title);
+  kopie.addEventListener("click", () => kopiere(prompt(k), kopie));
+  kopf.append(titel, kopie);
+  box.append(kopf);
   const meta = el("div", "karte__meta");
   if (k.zustaendig.wer !== "frei" || k.art === "issue") {
     meta.append(
@@ -235,6 +273,39 @@ function spalte(id: string, karten: Karte[], mitEntscheidung = false) {
   if (zaehler) zaehler.textContent = String(sichtbar.length);
 }
 
+/** Spalte 3 in zwei Gruppen: wartet auf Prüfung / geprüft fürs Bündel. */
+function spaltePruefung(karten: Karte[]) {
+  const sichtbar = karten.filter(passt);
+  const gruppen: [string, Karte[]][] = [
+    ["Wartet auf Prüfung", sichtbar.filter((k) => k.gruppe === "wartet")],
+    [
+      "Geprüft – bereit fürs Bündel",
+      sichtbar.filter((k) => k.gruppe === "geprueft"),
+    ],
+  ];
+  const kinder: HTMLElement[] = [];
+  for (const [titel, liste] of gruppen) {
+    kinder.push(el("h4", "gruppe", `${titel} · ${liste.length}`));
+    if (titel.startsWith("Geprüft") && aktuell) {
+      const b = aktuell.buendelBereit;
+      kinder.push(
+        el(
+          "p",
+          "spalte__zaehler",
+          `${b.bereit} von ${b.ziel} PRs für nächstes Bündel bereit`,
+        ),
+      );
+    }
+    kinder.push(
+      ...(liste.length
+        ? liste.map((k) => karte(k, false))
+        : [el("p", "leise", "–")]),
+    );
+  }
+  $("s-pruefung").replaceChildren(...kinder);
+  $("z-pruefung").textContent = String(sichtbar.length);
+}
+
 function feld(id: string, titel: string, punkte: HTMLElement[]) {
   const ul = el("ul");
   ul.append(
@@ -310,13 +381,118 @@ function zeichne() {
   // Brett
   spalte("s-entscheidung", l.spalten.entscheidung, true);
   spalte("s-arbeit", l.spalten.arbeit);
-  spalte("s-pruefung", l.spalten.pruefung);
+  spaltePruefung(l.spalten.pruefung);
   spalte("s-fertig", l.spalten.fertig);
-  $("buendel-zaehler").textContent =
-    `${l.buendelBereit.bereit} von ${l.buendelBereit.ziel} PRs für nächstes Bündel bereit`;
+
+  const lz = l.lebenszeichen;
+  const puls = $("lebenszeichen");
+  if (lz) {
+    const stunden = (Date.now() - Date.parse(lz.zeit)) / 3_600_000;
+    puls.textContent = `Letzte Claude-Aktivität ${vorWieLange(lz.zeit, Date.now())} (@${lz.wer})`;
+    puls.className = `puls ${stunden > 24 ? "puls--alt" : ""}`;
+  } else {
+    puls.textContent = "Keine Claude-Aktivität in den letzten 100 Kommentaren";
+    puls.className = "puls puls--alt";
+  }
 
   $("ki-radar-summary").textContent = kiMarkdown(l, standText);
   $("ticket").hidden = !token();
+}
+
+// ---- Live-Changelog ----
+async function ladeChangelog(): Promise<void> {
+  const ziel = $("changelog");
+  try {
+    const a = await fetch(CHANGELOG_URL, {
+      cache: "no-cache",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!a.ok) throw new Error(String(a.status));
+    const eintraege = changelog(await a.text(), 12);
+    ziel.replaceChildren(
+      ...eintraege.map((e) => {
+        const li = el("li");
+        const kopf = el("div", "neu__kopf");
+        kopf.append(el("span", "marke", e.marke));
+        if (e.titel) kopf.append(el("strong", "", e.titel));
+        if (e.pr)
+          kopf.append(link(`#${e.pr}`, `${GITHUB}/pull/${e.pr}`, "leise"));
+        li.append(kopf, el("p", "", e.text));
+        return li;
+      }),
+    );
+  } catch {
+    ziel.replaceChildren(
+      el("li", "leise", "Changelog gerade nicht erreichbar."),
+    );
+  }
+}
+
+// ---- Details (Modal) mit Test-Checkliste ----
+function zeigeDetails(k: Karte) {
+  const dialog = $<HTMLDialogElement>("details");
+  $("d-titel").textContent = `#${k.nummer} ${k.titel}`;
+  const links = $("d-links");
+  links.replaceChildren(link("Auf GitHub ↗", k.url, "knopf"));
+  if (k.vorschau)
+    links.append(link("Vorschau ↗", k.vorschau, "knopf knopf--primaer"));
+  const kopie = el("button", "knopf", "Prompt kopieren");
+  kopie.type = "button";
+  kopie.addEventListener("click", () => kopiere(prompt(k), kopie));
+  links.append(kopie);
+
+  const punkte = bitteTesten(k.text);
+  const key = `hdl-zentrale-test-${k.nummer}`;
+  let erledigt: string[] = [];
+  try {
+    erledigt = JSON.parse(lies(key) ?? "[]") as string[];
+  } catch {
+    erledigt = [];
+  }
+  const liste = $("d-test");
+  $("d-test-kopf").hidden = punkte.length === 0;
+  liste.replaceChildren(
+    ...punkte.map((p) => {
+      const li = el("li");
+      const label = el("label");
+      const box = el("input");
+      box.type = "checkbox";
+      box.checked = erledigt.includes(p);
+      box.addEventListener("change", () => {
+        erledigt = box.checked
+          ? [...new Set([...erledigt, p])]
+          : erledigt.filter((x) => x !== p);
+        schreib(key, JSON.stringify(erledigt));
+      });
+      label.append(box, document.createTextNode(` ${p}`));
+      li.append(label);
+      return li;
+    }),
+  );
+  $("d-text").textContent = k.text.trim() || "(keine Beschreibung)";
+  dialog.showModal();
+}
+
+// ---- Selbst aktualisieren ----
+/** Mit Token jede Minute; ohne Token alle 5 Minuten (GitHub erlaubt dann 60 Abrufe pro Stunde). */
+function takt(): number {
+  return token() ? 60_000 : 300_000;
+}
+function zeigeAuto() {
+  const b = $("auto");
+  const sek = Math.max(0, Math.round((naechsterAbruf - Date.now()) / 1000));
+  b.textContent = autoAn ? `⏸ Auto ${sek} s` : "▶ Auto aus";
+  b.setAttribute("aria-pressed", String(autoAn));
+}
+function starteTakt() {
+  naechsterAbruf = Date.now() + takt();
+  setInterval(() => {
+    if (autoAn && !document.hidden && Date.now() >= naechsterAbruf) {
+      naechsterAbruf = Date.now() + takt();
+      void laden();
+    }
+    zeigeAuto();
+  }, 1000);
 }
 
 // ---- Bedienung ----
@@ -348,7 +524,19 @@ async function pruefeToken(): Promise<void> {
 
 function verbinde() {
   $<HTMLAnchorElement>("live").href = `${PAGES}/`;
-  $("neu-laden").addEventListener("click", () => void laden());
+  $("neu-laden").addEventListener("click", () => {
+    naechsterAbruf = Date.now() + takt();
+    void laden();
+  });
+  $("auto").addEventListener("click", () => {
+    autoAn = !autoAn;
+    naechsterAbruf = Date.now() + takt();
+    zeigeAuto();
+  });
+  $<HTMLAnchorElement>("link-design").href =
+    `${GITHUB}/blob/main/docs/design.md`;
+  $<HTMLAnchorElement>("link-changelog").href =
+    `${GITHUB}/blob/main/CHANGELOG.md`;
 
   for (const b of document.querySelectorAll<HTMLButtonElement>(
     "[data-filter]",
@@ -392,14 +580,24 @@ function verbinde() {
       const meldung = $("t-meldung");
       const titel = $<HTMLInputElement>("t-titel").value;
       if (!titel.trim()) return;
-      const anfrage = ticketAnfrage(
-        $<HTMLSelectElement>("t-art").value as TicketArt,
-        titel,
-        $<HTMLTextAreaElement>("t-text").value,
-        login ?? "unbekannt",
-      );
       meldung.textContent = "Lege an …";
       try {
+        const msTitel = $<HTMLSelectElement>("t-meilenstein").value;
+        let meilenstein: number | null = null;
+        if (msTitel) {
+          const ms = (await (
+            await gh("/milestones?state=open&per_page=30")
+          ).json()) as { number: number; title: string }[];
+          meilenstein = ms.find((m) => m.title === msTitel)?.number ?? null;
+        }
+        const anfrage = ticketAnfrage(
+          $<HTMLSelectElement>("t-art").value as TicketArt,
+          $<HTMLSelectElement>("t-an").value as Empfaenger,
+          titel,
+          $<HTMLTextAreaElement>("t-text").value,
+          login ?? "unbekannt",
+          meilenstein,
+        );
         const a = await gh("/issues", {
           method: "POST",
           body: JSON.stringify(anfrage.issue),
@@ -427,3 +625,4 @@ function verbinde() {
 
 verbinde();
 void pruefeToken().then(laden);
+starteTakt();

@@ -38,12 +38,19 @@ Zahnrad → eigener GitHub-Token, bleibt nur im Browser (`localStorage`).
 
 - Nur `kwe3rtz`: Knöpfe Ja / Ja + Bereit / Nein an Ideen. Postet
   `ja … (Maximilian im Watcher-Chat)`; „Ja + Bereit“ setzt zusätzlich `bereit`.
-- Jeder mit Schreibrecht: Schnell-Ticket – Idee (`idee`), direkt an Codex
-  (`bereit`, `codex`, Assignee `kwe3rtz`, Kommentar mit `@codex`-Auftrag), Bug
-  (`bug`, `bereit`).
+- Jeder mit Schreibrecht: Schnell-Ticket mit **Art** (Idee, Aufgabe, Bug),
+  **An wen** und **Meilenstein** (`Version 1`, `Version 1.1`, ohne):
+  - Verwalter: kein Assignee; Idee → `idee`, Bug → `bug`, Aufgabe ohne Label
+    (der Verwalter sortiert ein).
+  - Claude / @S4MW: Assignee `kwe3rtz` bzw. `S4MW`; Idee → `idee`, sonst
+    `bereit` (Bug zusätzlich `bug`).
+  - Codex: `bereit` + `codex`, Assignee `kwe3rtz`, Kommentar mit
+    `@codex`-Auftrag.
 - Token für `kwe3rtz`: Fine-grained, nur dieses Repo, Issues „Read and write“.
   Mitbauer (fremdes Repo) können keinen Fine-grained Token dafür anlegen –
   sie brauchen keinen: Tickets und Ideen weiter über ihren Claude oder die
   Formulare auf GitHub.
 
-Ohne Token: 60 GitHub-Abrufe pro Stunde, ein Laden braucht 4.
+Ohne Token: 60 GitHub-Abrufe pro Stunde, ein Laden braucht 4. Deshalb lädt
+die Seite ohne Token nur alle 5 Minuten selbst neu, mit Token jede Minute;
+im Hintergrund-Tab gar nicht.
