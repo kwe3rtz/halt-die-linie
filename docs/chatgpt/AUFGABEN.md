@@ -13,19 +13,7 @@ der Auftrag verlangt Beschriftungen.
 
 ## Offen
 
-### A3 · Graben-Texturen · Ergebnis in #94 · für HL-17 Atmosphäre
-
-Angestoßen am 16.12.2026.
-
-Erzeuge **vier** Texturen, je 1024 × 1024, **nahtlos kachelbar**, Draufsicht, ohne Schatten und Perspektive:
-
-1. `erde` – nasse, zertretene Grabenerde mit Steinchen und Pfützenrändern
-2. `sandsack` – grobes Jutegewebe eines Sandsacks, schmutzig, leicht feucht
-3. `bretter` – Holzverschalung aus groben, verwitterten Brettern, senkrecht
-4. `laufrost` – Lattenrost (Duckboard) aus Holz über Schlamm
-   Stil: Westfront 1916, Nacht im Graben, gedeckte Farben (Feldgrau, Schlamm, Holz, Rost, getrocknetes Blut), leicht gemalt, für Low-Poly-Spielgrafik. Keine Schrift, Logos, Wasserzeichen, Rahmen, Abzeichen oder Hakenkreuze.
-
-Ablage: `eingang/94-<name>.png`.
+(nichts offen)
 
 ## Erledigt
 
@@ -52,5 +40,9 @@ Abgeholt am 16.12.2026 aus #109, liegt unter `public/assets/decals/*.webp`.
 ### A7 · Hintergrund Unterstand · #98 · für Unterstand (Menü)
 
 Abgeholt am 16.12.2026 aus #110, liegt unter `public/assets/hintergruende/unterstand.webp`.
+
+### A3 · Graben-Texturen · #94 · für HL-17 Atmosphäre
+
+Abgeholt am 18.12.2026 aus #106, liegt unter `public/assets/texturen/erde.webp`, `sandsack.webp`, `bretter.webp`, `laufrost.webp` (noch nicht im Spiel verbaut).
 
 (Claude verschiebt Einträge hierher, sobald das Ergebnis übernommen ist.)
