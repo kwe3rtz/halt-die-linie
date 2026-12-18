@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 18. Dezember 2026 · Bündel 2 (#130) wartet auf Test durch Maximilian: HL-24, HL-17, HL-36, #122, #128, #129.
+**Stand:** 18. Dezember 2026 · Bündel 2 (#130) auf `main`. Neu verteilt: HL-37 bis HL-42 (#131–#136), Ideen #137, #138 warten auf Maximilian.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -13,7 +13,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Läuft:** –
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
-- **Wartet auf Test durch Maximilian:** Bündel 2 (#130) – Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-130/
+- **Wartet auf Test durch Maximilian:** – (nächstes Bündel sammelt)
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** –
@@ -70,6 +70,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-18 | Chat Maximilian: Bündel 2 „passt“ → gemergt. Aus dem Test neu: HL-37 Farbwähler (#131, Codex), HL-38 Hülsen (#132, Codex), HL-39 Zielen (#133, Claude), HL-40 Zombie-KI (#134, Claude), HL-41 Tempo nach Waffe (#135, S4MW), HL-42 Umgebungsgrafik (#136, Codex); Ideen Artillerie (#137) und Sperren (#138) zum Entscheiden |
 | 2026-12-18 | Chat Maximilian: „jo“ → Bündel 2 geschnürt (#130): #120 HL-24, #121 HL-17, #119 HL-36, #122, #128, #129 (Texturen aus #106, #106 ohne Merge geschlossen); Konflikte in `src/render/index.ts` gelöst; `npm run check` grün |
 | 2026-12-18 | Bau-Lauf S4MW (`/bauen` → #127): Codex-PRs geprüft – #119 (HL-36), #120 (HL-24), #121 (HL-17), #106 (Graben-Texturen, Naht behoben) alle `geprueft`; Hinweise fürs Bündel in den PRs (Konflikte #120/#121 mit `main` in `render/index.ts`, FPS-Messung zu HL-17 offen); #127 geschlossen |
 | 2026-12-18 | Chat Maximilian: Zentrale-Ausbau → PR #128 (Spalte 3 mit allen PRs, Live-Changelog, Details/Checkliste, Lebenszeichen, Schnell-Ticket An wen/Meilenstein); Meilenstein „Version 1.1“ angelegt; Dependabot #10/#13 geschlossen (alt, Konflikte); #127 bleibt bei S4MW |

@@ -6,6 +6,21 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Bündel 2** · #130 · Auf `main` am 18.12.2026:
+  - **HL-24** · #120 · **Waffen bekommen Gestalt.** M98, P08, Dolch und Spaten
+    aus Holz- und Metallteilen; Kammerstängel und Kniegelenk bewegen sich, beim
+    Nachladen sieht man Ladestreifen bzw. Magazin.
+  - **HL-17** · #121 · **Atmosphäre.** Licht, Nebel und Sichtweite wechseln je
+    Etappe; Wind, ferne Artillerie und Laute der Toten aus ihrer Richtung.
+  - **HL-36** · #119 · **Wertsachen einzeln.** Nach der Heimkehr steht jede
+    verkaufte Wertsache mit Sold in einer eigenen Zeile.
+  - **Startfehler** · #122 · **Sichtbare Meldung.** Ohne 3D-Grafik erscheint
+    eine Meldung mit Abhilfe statt einer schwarzen Seite; am Handy der Hinweis
+    „Nur am PC spielbar“.
+  - **Zentrale** · #128 · **Ausbau.** „Was ist zu tun?“, Klartext-Stand je
+    Karte, Details mit Test-Checkliste, Changelog mit Datum.
+  - **Bilder** · #129 · **Graben-Texturen.** Erde, Sandsack, Bretter und
+    Laufrost liegen bereit, im Spiel noch nicht verbaut.
 - **HL-34** · #126 · **Gliedmaßen abschießen – Kriecher.** Arme und Beine
   halten eigene Treffer aus. Bein ab: der Tote bricht zusammen und kriecht
   (langsam, niedrig, nur noch durch Lücken in der Brüstung). Arm ab: weniger
