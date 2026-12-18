@@ -14,6 +14,7 @@ import { stahlhelm, type Hand, type Platz } from "../data/mann";
 import { UPGRADES, type Strang, type UpgradeId } from "../data/upgrades";
 import {
   grabendolch,
+  faeuste,
   grabenspaten,
   pistoleP08,
   standardWaffe,
@@ -208,12 +209,15 @@ export function ausruestungsZeilen(
       platz: "nahkampf",
       titel: "Nahkampf",
       inhalt: inhalt(nah, a.nahkampf),
-      // Leer gilt als Spaten (`nahkampfDef`); ein Fund wird abgelegt.
+      // Leer gilt als Fäuste (`nahkampfDef`, HL-43); ein Fund wird abgelegt.
+      // Ohne Dolch führt von den Fäusten „Spaten nehmen“ zurück.
       knopf:
         a.nahkampf?.art === "fund"
           ? ablegen(f)
           : !freigeschaltet(f, grabendolch.id)
-            ? null
+            ? nah.id === faeuste.id
+              ? { text: "Spaten nehmen", ziel: grabenspaten.id }
+              : null
             : nah.id === grabendolch.id
               ? { text: "Spaten nehmen", ziel: grabenspaten.id }
               : { text: "Dolch nehmen", ziel: grabendolch.id },

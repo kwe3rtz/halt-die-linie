@@ -42,8 +42,10 @@ const RUHE: InputCommand = {
   },
 };
 
+// HL-43: Geschlagen wird nur mit dem Nahkampf in der Hand (Taste 3).
 const SCHLAG: InputCommand = {
   ...RUHE,
+  wechsel: "nahkampf",
   buttons: { ...RUHE.buttons, nahkampf: true },
 };
 

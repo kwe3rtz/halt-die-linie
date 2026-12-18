@@ -230,7 +230,18 @@ describe("unterstandTexte", () => {
       inhalt: "Grabenspaten · 1,4 kg",
       knopf: { text: "Dolch nehmen", ziel: "grabendolch" },
     });
-    // Leerer Nahkampf-Platz zählt wie der Spaten.
+    // Leerer Nahkampf-Platz = Fäuste (HL-43); ohne Dolch führt „Spaten
+    // nehmen“ zurück, mit Dolch bleibt „Dolch nehmen“.
+    const faustOhneDolch = unterstandTexte(
+      fortschritt({ ausruestung: { ...start, nahkampf: null } }),
+      [],
+    ).ausruestung;
+    expect(faustOhneDolch[2]).toEqual({
+      platz: "nahkampf",
+      titel: "Nahkampf",
+      inhalt: "Fäuste · 0,0 kg",
+      knopf: { text: "Spaten nehmen", ziel: "grabenspaten" },
+    });
     const nahLeer = unterstandTexte(
       fortschritt({
         upgrades: { grabendolch: 1 },

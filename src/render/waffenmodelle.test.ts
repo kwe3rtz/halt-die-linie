@@ -16,7 +16,7 @@ it("vier getrennte Modelle, nur die aktive Schusswaffe sichtbar, keine Kollision
   const scene = new Scene(engine);
   const kamera = new TransformNode("kamera", scene);
   const m = baueWaffen(scene, kamera, 1);
-  for (const gruppe of [m.gewehr, m.pistole, m.dolch, m.spaten]) {
+  for (const gruppe of [m.gewehr, m.pistole, m.dolch, m.spaten, m.faust]) {
     expect(gruppe.getChildMeshes().length).toBeGreaterThanOrEqual(5);
     expect(
       gruppe

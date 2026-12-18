@@ -158,10 +158,10 @@ describe("input layer", () => {
     expect(input.poll().buttons.fire).toBe(false);
   });
 
-  it("verwerfeMerker: V während der Pause gedrückt → nach dem Fortsetzen kein Nahkampf (HL-08)", () => {
+  it("verwerfeMerker: Klicks während der Pause → nach dem Fortsetzen kein Schlag (HL-08)", () => {
     sperre();
-    press("KeyV");
-    release("KeyV");
+    pointer(canvas, "pointerdown", 2, 2);
+    pointer(canvas, "pointerup", 2, 0);
     pointer(canvas, "pointerdown", 0, 1);
     pointer(canvas, "pointerup", 0, 0);
     mouseMove(canvas, 30, 0);
@@ -217,19 +217,11 @@ describe("input layer", () => {
     expect(cmd.buttons.nahkampf).toBe(false);
   });
 
-  it("taste V setzt nahkampf, solange sie gehalten wird", () => {
-    expect(defaultBindings.nahkampf).toBe("KeyV");
+  it("taste V schlägt nicht mehr (HL-43)", () => {
+    expect(Object.values(defaultBindings)).not.toContain("KeyV");
     press("KeyV");
-    expect(input.poll().buttons.nahkampf).toBe(true);
-    release("KeyV");
     expect(input.poll().buttons.nahkampf).toBe(false);
-  });
-
-  it("kurzer druck auf V zwischen zwei polls geht nicht verloren", () => {
-    press("KeyV");
     release("KeyV");
-    expect(input.poll().buttons.nahkampf).toBe(true);
-    expect(input.poll().buttons.nahkampf).toBe(false);
   });
 
   it("linksklick bei gehaltener rechter taste kommt über pointermove an", () => {

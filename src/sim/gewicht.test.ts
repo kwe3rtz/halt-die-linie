@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { stahlhelm } from "../data/mann";
 import {
+  faeuste,
   grabendolch,
-  grabenspaten,
   langgewehrM98,
   pistoleP08,
 } from "../data/waffen";
@@ -45,15 +45,15 @@ describe("gewicht — getragene Ausrüstung", () => {
     expect(gewicht({ ...schuetze, langwaffe: null })).toBeCloseTo(2.5, 6);
   });
 
-  it("jeder Platz darf leer sein; leerer Nahkampf-Platz = Spaten", () => {
+  it("jeder Platz darf leer sein; leerer Nahkampf-Platz = Fäuste (HL-43)", () => {
     const leer: Ausruestung = {
       langwaffe: null,
       nebenwaffe: null,
       nahkampf: null,
       kopf: null,
     };
-    expect(gewicht(leer)).toBeCloseTo(1.4, 6);
-    expect(nahkampfDef(leer)).toBe(grabenspaten);
+    expect(gewicht(leer)).toBe(0);
+    expect(nahkampfDef(leer)).toBe(faeuste);
     expect(nebenwaffeDef(leer)).toBeNull();
     expect(kopfDef(leer)).toBeNull();
   });

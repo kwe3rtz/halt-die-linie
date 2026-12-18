@@ -8,7 +8,12 @@ import {
   type CollisionWorld,
   type LevelData,
 } from "./collision";
-import { grabenspaten, standardWaffe } from "../data/waffen";
+import {
+  grabendolch,
+  grabenspaten,
+  pistoleP08,
+  standardWaffe,
+} from "../data/waffen";
 import { GEHEN_M_S, SPRINT_M_S, ZIEHEN_S, type Hand } from "../data/mann";
 import { startHand, waehleHand, type Wechsel } from "./hand";
 import {
@@ -473,8 +478,9 @@ export interface InputCommand {
     /** Leuchtrakete schießen (HL-14, Taste G). Fehlt = nein. */
     leuchtrakete?: boolean;
     /**
-     * Schneller Schlag (HL-04) mit der Waffe im Nahkampf-Platz (ab HL-12
-     * Spaten oder Dolch): gehalten = Schlag, sobald sie bereit ist.
+     * Rechte Maustaste (HL-04): Schlag mit der Waffe im Nahkampf-Platz, aber
+     * nur mit dem Nahkampf in der Hand oder P08 mit Dolch (HL-43); gehalten =
+     * Schlag, sobald sie bereit ist.
      */
     nahkampf: boolean;
   };
@@ -1369,11 +1375,18 @@ export function createSim(
     // Flanke nie über den Tod hinweg aufstauen.
     firePrev = cmd.buttons.fire;
 
-    // Nahkampf (HL-04, ab HL-12 Spaten oder Dolch): V schlägt immer, der
-    // Linksklick nur mit dem Nahkampf in der Hand. Unabhängig vom Schuss, aber
-    // nicht, während die Waffe in der Hand nachlädt (Spieltest 10.12.).
+    // Nahkampf (HL-04; HL-12 Spaten oder Dolch; HL-43 sonst Fäuste): nur mit
+    // dem Nahkampf in der Hand (Links- oder Rechtsklick). Einzige Ausnahme ist
+    // P08 mit Dolch (HL-23): Rechtsklick sticht. Mit Schusswaffe in der Hand
+    // sonst kein Schlag. Nicht, während die Waffe in der Hand nachlädt
+    // (Spieltest 10.12.).
+    const p08MitDolch =
+      hand === "nebenwaffe" &&
+      nebenDef?.id === pistoleP08.id &&
+      nahDef.id === grabendolch.id;
     const schlagWunsch =
-      cmd.buttons.nahkampf || (hand === "nahkampf" && cmd.buttons.fire);
+      (hand === "nahkampf" && (cmd.buttons.fire || cmd.buttons.nahkampf)) ||
+      (p08MitDolch && cmd.buttons.nahkampf);
     if (
       alive &&
       schlage(
