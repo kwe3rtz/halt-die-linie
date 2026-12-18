@@ -1,6 +1,7 @@
 // Einstellungen (#38): das Pause-Menü als DOM-Overlay im Stil des HUD. Das
 // Menü kennt weder Loop noch Pointer-Lock – es meldet nur Änderungen und „Weiter“ (siehe `pause.ts`).
 import { normalisiereEinstellungen } from "../sim";
+import { farbStil, farbwaehler } from "./farbwaehler";
 import { zeichneFadenkreuz } from "./fadenkreuz";
 import {
   FORMEN,
@@ -25,6 +26,7 @@ export interface Menue {
 const STYLE_ID = "hdl-menue-style";
 
 const CSS = `
+${farbStil}
 .hdl-menue {
   position: fixed;
   inset: 0;
@@ -154,6 +156,13 @@ export function createMenue(
     return b;
   }
   function feld(name: keyof Einstellungen) {
+    if (name === "farbe" || name === "akzent" || name === "hudFarbe") {
+      const wahl = farbwaehler(doc, name, BESCHRIFTUNG[name], (hex) =>
+        aendern({ [name]: hex }),
+      );
+      sync.push(() => wahl.abgleichen(werte[name]));
+      return wahl.gruppe;
+    }
     const zeile = el("label", "hdl-menue__zeile");
     const kopf = el("span", "hdl-menue__kopf");
     kopf.textContent = BESCHRIFTUNG[name];
@@ -187,13 +196,6 @@ export function createMenue(
       input.addEventListener("change", () =>
         aendern({ [name]: input.checked }),
       );
-      kopf.append(input);
-    } else if (name === "farbe" || name === "akzent" || name === "hudFarbe") {
-      input.type = "color";
-      sync.push(() => {
-        input.value = werte[name];
-      });
-      input.addEventListener("input", () => aendern({ [name]: input.value }));
       kopf.append(input);
     } else {
       const wert = el("span", "hdl-menue__wert");

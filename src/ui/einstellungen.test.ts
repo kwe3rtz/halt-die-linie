@@ -192,3 +192,78 @@ it("öffnet dieselbe Seite vom Hauptmenü und in Pause und setzt nur das Fadenkr
   });
   m.dispose();
 });
+
+it("nutzt drei eigene Farbwähler und aktualisiert die Vorschau ohne ungültige Werte zu speichern", () => {
+  const speichern = vi.fn();
+  const m = createMenue(
+    document.body,
+    { ...STANDARD_EINSTELLUNGEN, hudFarbe: "#Ab1234" },
+    { onWeiter: vi.fn(), onAendern: speichern },
+  );
+  m.zeigen();
+  const feld = (name: string) =>
+    document.querySelector<HTMLInputElement>('[name="' + name + '"]')!;
+  const setze = (input: HTMLInputElement, wert: string) => {
+    input.value = wert;
+    input.dispatchEvent(new Event("input"));
+  };
+  const farbe = feld("farbe");
+  const vorschau = () =>
+    document.querySelector(".hdl-vorschau svg")?.getAttribute("stroke");
+  expect(document.querySelector("input[type=color]")).toBeNull();
+  expect(document.querySelectorAll(".hdl-farbwaehler")).toHaveLength(3);
+  expect(feld("hudFarbe").value.toLowerCase()).toBe("#ab1234");
+  setze(farbe, "#zz");
+  expect(speichern).not.toHaveBeenCalled();
+  farbe.dispatchEvent(new Event("blur"));
+  expect(farbe.value).toBe(STANDARD_EINSTELLUNGEN.farbe);
+  setze(farbe, "ff0000");
+  expect(vorschau()).toBe("#ff0000");
+  setze(feld("farbe-ton"), "120");
+  expect(vorschau()).toBe("#00ff00");
+  setze(feld("akzent"), "#0000ff");
+  expect(speichern.mock.lastCall?.[0]).toMatchObject({
+    farbe: "#00ff00",
+    akzent: "#0000ff",
+    hudFarbe: "#Ab1234",
+  });
+  document
+    .querySelector<HTMLButtonElement>('[aria-label="Fadenkreuz zurücksetzen"]')!
+    .click();
+  expect(farbe.value).toBe(STANDARD_EINSTELLUNGEN.farbe);
+  expect(vorschau()).toBe(farbe.value);
+  m.dispose();
+});
+
+it("klemmt Ziehen am Rand und behält den Farbton bei Schwarz für die Tastatur", () => {
+  const m = createMenue(
+    document.body,
+    { ...STANDARD_EINSTELLUNGEN, farbe: "#0000ff" },
+    { onWeiter: vi.fn(), onAendern: vi.fn() },
+  );
+  m.zeigen();
+  const hex = document.querySelector<HTMLInputElement>('[name="farbe"]')!;
+  const feld = hex
+    .closest(".hdl-farbwaehler")!
+    .querySelector<HTMLElement>(".hdl-farbwaehler__feld")!;
+  feld.getBoundingClientRect = () => new DOMRect(10, 20, 100, 100);
+  feld.setPointerCapture = vi.fn();
+  feld.hasPointerCapture = () => true;
+  function zeiger(art: string, x: number, y: number) {
+    feld.dispatchEvent(
+      Object.assign(new MouseEvent(art, { clientX: x, clientY: y }), {
+        isPrimary: true,
+        pointerId: 1,
+      }),
+    );
+  }
+  zeiger("pointerdown", 60, 20);
+  expect(hex.value).toBe("#8080ff");
+  zeiger("pointermove", 180, 150);
+  expect(hex.value).toBe("#000000");
+  feld.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "ArrowUp", shiftKey: true }),
+  );
+  expect(hex.value).toBe("#00001a");
+  m.dispose();
+});
