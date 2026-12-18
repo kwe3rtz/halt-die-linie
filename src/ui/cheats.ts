@@ -1,6 +1,7 @@
 // HL-20: Cheat-Panel nur zum Testen (fliegt in HL-19 wieder raus). Reines DOM
 // + CSS, Stil wie das Debug-Overlay, aber klickbar. Die Taste Ü schaltet es um.
 import type { EinsatzPhase } from "../sim/einsatz";
+import { KI_LEGENDE } from "../render/ki-anzeige";
 
 export interface CheatOrt {
   ort: "unterstand" | "einsatz";
@@ -8,6 +9,8 @@ export interface CheatOrt {
   unverwundbar: boolean;
   /** HL-33: Trefferkörper als Drahtgitter sichtbar. */
   trefferKoerper: boolean;
+  /** HL-40: Farbmarke „was er denkt“ über jedem Toten. */
+  kiAnzeige: boolean;
 }
 
 export interface CheatAktionen {
@@ -20,6 +23,8 @@ export interface CheatAktionen {
   lastprobe(): void;
   /** HL-33: Trefferkörper als Drahtgitter ein- oder ausblenden. */
   trefferKoerper(an: boolean): void;
+  /** HL-40: Farbmarke „was er denkt“ ein- oder ausblenden. */
+  kiAnzeige(an: boolean): void;
 }
 
 export interface CheatPanel {
@@ -143,6 +148,14 @@ export function createCheatPanel(
       true,
       () => a.trefferKoerper(!o.trefferKoerper),
     );
+    knopf(`Was die Toten denken: ${o.kiAnzeige ? "an" : "aus"}`, true, () =>
+      a.kiAnzeige(!o.kiAnzeige),
+    );
+    if (o.kiAnzeige) {
+      const legende = document.createElement("div");
+      legende.textContent = KI_LEGENDE;
+      el.appendChild(legende);
+    }
     knopf("Lastprobe: 30 Tote", imEinsatz && o.phase === "etappe", () =>
       a.lastprobe(),
     );

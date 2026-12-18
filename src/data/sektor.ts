@@ -159,6 +159,24 @@ const AUSTRITT_DX = 6.5;
 /** z der Austritts-Knoten südlich des Walls. */
 const AUSTRITT_Z = 56.5;
 
+/**
+ * HL-40: Flanken-Spawns in den Ecken der Feindseite, hinter je einem breiten
+ * Erdwall (x ±29,5, 7 m breit) außer Sicht. Ab Etappe 3 kommt dort ab und zu
+ * ein Trupp heraus, tritt zur Mitte hin hinter dem Wall hervor und läuft
+ * außen an den Ruinen vorbei in die Flanken-Trichter (`cr-w`/`cr-e`). **[C]**
+ */
+const FLANKEN = [
+  { id: "fw", x: -30, aus: -24, rand: -30 },
+  { id: "fe", x: 30, aus: 24, rand: 30 },
+] as const;
+const FLANKEN_WALL_X = 29.5;
+const FLANKEN_WALL_BREITE = 7;
+const FLANKEN_SPAWNS: Vec3[] = FLANKEN.map((f) => ({
+  x: f.x,
+  y: AUF_FELD,
+  z: SPAWN_Z,
+}));
+
 function aabb(minX: number, minZ: number, maxX: number, maxZ: number): Aabb {
   // Zonen/Linien sind Säulen über die volle Höhe — nur X/Z werden geprüft.
   return { minX, minY: -8, minZ, maxX, maxY: 10, maxZ };
@@ -269,6 +287,16 @@ const boxes: LevelBox[] = [
   // echte Geometrie sein.
   ...SPAWNS.map((s) =>
     deckung(s.x, WALL_Z, 2 * WALL_HALB, WALL_TIEFE, WALL_HOEHE),
+  ),
+  // HL-40: Erdwälle vor den Flanken-Spawns.
+  ...[-1, 1].map((seite) =>
+    deckung(
+      seite * FLANKEN_WALL_X,
+      WALL_Z,
+      FLANKEN_WALL_BREITE,
+      WALL_TIEFE,
+      WALL_HOEHE,
+    ),
   ),
 
   // === Niemandsland + Feindseite: Geländefläche (z 25,4…76) mit Aussparung
@@ -470,6 +498,15 @@ const navKnoten: NavKnoten[] = [
     nk(`aus-${s.id}1`, s.x + s.aus * AUSTRITT_DX, SPAWN_Z, "feindseite"),
     nk(`aus-${s.id}2`, s.x + s.aus * AUSTRITT_DX, AUSTRITT_Z, "niemandsland"),
   ]),
+  // HL-40: Flanken-Spawns → zur Mitte hinter dem Wall hervor → außen an den
+  // Ruinen (x ±25, z 51) vorbei → Flanken-Trichter.
+  ...FLANKEN.flatMap((f) => [
+    nk(`spawn-${f.id}`, f.x, SPAWN_Z, "feindseite"),
+    nk(`aus-${f.id}1`, f.aus, SPAWN_Z, "feindseite"),
+    nk(`aus-${f.id}2`, f.aus, AUSTRITT_Z, "niemandsland"),
+    nk(`rand-${f.id}1`, f.rand, 54.5, "niemandsland"),
+    nk(`rand-${f.id}2`, f.rand, 48, "niemandsland"),
+  ]),
 
   // --- Niemandsland: drei Bahnen (x −16 / 0 / +16) und die Alt-Frontlinie
   //     quer (z ≈ 44, begehbare Rinne).
@@ -520,6 +557,14 @@ const auf = (von: string, nach: string): NavKante => ({
 });
 
 const navKanten: NavKante[] = [
+  // HL-40: Flanken-Spawns zu den Flanken-Trichtern.
+  ...FLANKEN.flatMap((f) => [
+    auf(`spawn-${f.id}`, `aus-${f.id}1`),
+    auf(`aus-${f.id}1`, `aus-${f.id}2`),
+    auf(`aus-${f.id}2`, `rand-${f.id}1`),
+    auf(`rand-${f.id}1`, `rand-${f.id}2`),
+    auf(`rand-${f.id}2`, f.id === "fw" ? "cr-w" : "cr-e"),
+  ]),
   // Spawns → seitlich am Erdwall vorbei → Niemandsland
   ...SPAWNS.flatMap((s) => [
     auf(`spawn-${s.id}`, `aus-${s.id}1`),
@@ -694,6 +739,7 @@ export const sektorGreybox: SektorData = {
   boxes,
   spawnPoints: meta.spielerSpawn,
   enemySpawnPoints: meta.feindAnmarsch,
+  flankenSpawnPoints: FLANKEN_SPAWNS,
   meta,
 };
 

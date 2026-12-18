@@ -153,7 +153,10 @@ describe("Grabenabschnitt (HL-02)", () => {
     const g = meta.navGraph;
     expect(abschnitt.spawnPunkte.length).toBeGreaterThanOrEqual(3);
     expect(abschnitt.spawnPunkte).toBe(sektorGreybox.enemySpawnPoints);
-    for (const s of abschnitt.spawnPunkte) {
+    for (const s of [
+      ...abschnitt.spawnPunkte,
+      ...(sektorGreybox.flankenSpawnPoints ?? []),
+    ]) {
       const start = naechsterKnoten(g, s);
       for (const n of abschnitt.nischen) {
         // HL-06: bis vor die Brüstung; hinein geht es nur durchs Klettern.
@@ -215,6 +218,13 @@ describe("Grabenabschnitt (HL-02)", () => {
       6,
     );
     expect(abschnitt.spawnPunkte.flatMap(werSieht)).toEqual([]);
+    // HL-40: auch die Flanken-Spawns, samt seitlichem Trupp-Versatz.
+    for (const f of sektorGreybox.flankenSpawnPoints ?? []) {
+      for (const dx of [-1.2, 0, 1.2]) {
+        expect(werSieht({ ...f, x: f.x + dx })).toEqual([]);
+      }
+    }
+    expect(sektorGreybox.flankenSpawnPoints?.length).toBe(2);
   });
 
   it("verstärkungs-knoten ist von keiner nische aus sichtbar", () => {

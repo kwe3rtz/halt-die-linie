@@ -20,6 +20,12 @@ import {
   WELLEN_ANTEILE,
   WELLEN_PAUSE_S,
 } from "../data/wirtschaft";
+import {
+  FLANKE_AB_ETAPPE,
+  FLANKE_CHANCE,
+  SPAWN_TRUPP_ABSTAND_M,
+  SPAWN_TRUPP_MAX,
+} from "../data/wahrnehmung";
 
 export type WavePhase = "aufbau" | "welle" | "pause" | "gebrochen";
 
@@ -126,8 +132,16 @@ export interface WaveContext {
   lebendeGegner: number;
   /** Mögliche Gegner-Startpositionen. */
   spawnPunkte: readonly Vec3[];
+  /**
+   * HL-40: Spawnplätze an den Flanken; ab `FLANKE_AB_ETAPPE` kommt dort ab und
+   * zu ein Trupp heraus. Fehlt: nie.
+   */
+  flankenPunkte?: readonly Vec3[];
   rng: Rng;
-  spawn: (defId: string, pos: Vec3, hpFaktor: number) => void;
+  /**
+   * `folgt` (HL-40): gehört zum Trupp des vorigen Spawns (dieselbe Nische).
+   */
+  spawn: (defId: string, pos: Vec3, hpFaktor: number, folgt?: boolean) => void;
   /** `welleStart` / `welleBricht`. */
   melde: (e: SimEreignis) => void;
 }
@@ -169,15 +183,37 @@ function spawneNaechsten(
     // Zurückgehalten: fällt einer, rückt der Nächste sofort nach.
     return false;
   }
-  const p =
-    ctx.spawnPunkte[ctx.rng.int(0, ctx.spawnPunkte.length - 1)] ??
-    ctx.spawnPunkte[0];
-  const defId = state.warteschlange.shift();
-  if (defId !== undefined && p) {
-    ctx.spawn(defId, p, hpFaktor(state.etappe));
+  // HL-40: einzeln oder im kleinen Trupp (1 bis `SPAWN_TRUPP_MAX`) am selben
+  // Platz, nebeneinander. Der Takt wächst mit der Truppgröße, die Etappe
+  // dauert im Mittel so lange wie vorher.
+  const groesse = Math.min(
+    ctx.rng.int(1, SPAWN_TRUPP_MAX),
+    state.warteschlange.length,
+    MAX_LEBENDE_GEGNER - ctx.lebendeGegner,
+  );
+  const flanke =
+    state.etappe >= FLANKE_AB_ETAPPE &&
+    (ctx.flankenPunkte?.length ?? 0) > 0 &&
+    ctx.rng.next() < FLANKE_CHANCE;
+  const punkte =
+    flanke && ctx.flankenPunkte ? ctx.flankenPunkte : ctx.spawnPunkte;
+  const p = punkte[ctx.rng.int(0, punkte.length - 1)] ?? punkte[0];
+  for (let i = 0; i < groesse; i += 1) {
+    const defId = state.warteschlange.shift();
+    if (defId !== undefined && p) {
+      const versatz = (i - (groesse - 1) / 2) * SPAWN_TRUPP_ABSTAND_M;
+      ctx.spawn(
+        defId,
+        { x: p.x + versatz, y: p.y, z: p.z },
+        hpFaktor(state.etappe),
+        i > 0,
+      );
+    }
   }
   state.spawnTimer =
-    SPAWN_ABSTAND_S * ctx.rng.range(1 - SPAWN_STREUUNG, 1 + SPAWN_STREUUNG);
+    SPAWN_ABSTAND_S *
+    groesse *
+    ctx.rng.range(1 - SPAWN_STREUUNG, 1 + SPAWN_STREUUNG);
   return true;
 }
 

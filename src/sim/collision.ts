@@ -63,6 +63,8 @@ export interface LevelData {
    * auf `spawnPoints` zurück.
    */
   enemySpawnPoints?: readonly Vec3[];
+  /** HL-40: Spawnplätze an den Flanken (ab Etappe 3 selten). Fehlt: keine. */
+  flankenSpawnPoints?: readonly Vec3[];
 }
 
 /** Achsenparalleler Kasten über Min/Max-Ecken. */
