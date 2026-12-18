@@ -110,6 +110,8 @@ async function alleSeiten<T>(pfad: string): Promise<T[]> {
 
 async function laden(): Promise<void> {
   $("stand").textContent = "Lade Daten von GitHub …";
+  // Changelog kommt nicht über die API (kein Limit), also immer laden.
+  void ladeChangelog();
   try {
     const [issues, pulls, kommentare] = await Promise.all([
       alleSeiten<Daten["issues"][number]>("/issues?state=all&per_page=100"),
@@ -119,7 +121,6 @@ async function laden(): Promise<void> {
       ),
     ]);
     aktuell = werteAus({ issues, pulls, kommentare }, Date.now());
-    void ladeChangelog();
     standText = new Date().toLocaleString("de-DE", {
       dateStyle: "short",
       timeStyle: "short",
