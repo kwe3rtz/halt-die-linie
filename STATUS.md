@@ -11,6 +11,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** –
+- **Geprüft, wartet aufs Bündel (18.12.):** PR #144 HL-37 Farbwähler (Codex), PR #147 HL-39 Zielen (Streuung noch 0, siehe PR). Bündel 3 bei 3 geprüften PRs.
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
 - **Wartet auf Test durch Maximilian:** – (nächstes Bündel sammelt)
