@@ -8,7 +8,7 @@ import {
   schussKlangFuer,
   type Audio,
 } from "./index";
-import type { SimEreignis } from "../sim";
+import { createSim, type SimEreignis } from "../sim";
 
 describe("audio — reine Helfer", () => {
   it("relPeilung: 0 geradeaus, + rechts, - links, dreht mit yaw", () => {
@@ -168,6 +168,25 @@ describe("audio — createAudio (gemocktes WebAudio)", () => {
     delete (window as unknown as { AudioContext?: unknown }).AudioContext;
   });
 
+  it("Kulisse nutzt den gemeinsamen Bus und stapelt keine Stimmen pro Frame", () => {
+    const sim = createSim(1);
+    const { x, y, z } = sim.getState().player.pos;
+    sim.spawnEnemy("brocken", { x: x - 3, y, z });
+    sim.spawnEnemy("laeufer", { x: x + 6, y, z });
+    const state = sim.getState();
+    audio.setStumm(true);
+    audio.umgebung(state);
+    expect(ctxCount).toBe(0);
+    audio.setStumm(false);
+    audio.umgebung(state);
+    expect(panners.slice(1).map((p) => p.pan.value)).toEqual([-1, 1, 1]);
+    expect(anDestination).toEqual(["kompressor"]);
+    audio.umgebung(state);
+    expect(panners.length).toBe(4);
+    audio.umgebung(null);
+    audio.umgebung(state);
+    expect(panners.length).toBe(8);
+  });
   it("welleBricht: Signalhorn (2 Töne) genau einmal", () => {
     audio.ereignisse([{ art: "welleBricht", etappe: 1 }]);
     expect(panners.length).toBe(2);
@@ -420,4 +439,25 @@ describe("audio — ereignisse (gemocktes WebAudio)", () => {
     expect(startZeiten[0]).toBeCloseTo(1, 5);
     expect(startZeiten[1]).toBeCloseTo(1.22, 5);
   });
+});
+
+import { naechsteLaute } from "./index";
+it("HL-17: höchstens vier lebende Stimmen, nächste zuerst und mit Richtung", () => {
+  const ziele = [8, -1, 0, 4, 3, 2].map((x, i) => ({
+    pos: { x, z: 0 },
+    zustand: x === 0 ? "tot" : "lauf",
+    defId: ["schlurfer", "brocken", "laeufer"][i % 3]!,
+  }));
+  const stimmen = naechsteLaute({ pos: { x: 0, z: 0 }, yaw: 0 }, ziele);
+  expect(stimmen.map((s) => s.distanz)).toEqual([1, 2, 3, 4]);
+  expect(stimmen.map((s) => s.defId)).toEqual([
+    "brocken",
+    "laeufer",
+    "brocken",
+    "schlurfer",
+  ]);
+  expect(stimmen.map((s) => s.pan)).toEqual([-1, 1, 1, 1]);
+  expect(
+    naechsteLaute({ pos: { x: 0, z: 0 }, yaw: Math.PI }, ziele)[0]?.pan,
+  ).toBeCloseTo(1);
 });
