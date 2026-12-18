@@ -323,20 +323,23 @@ describe("hinweisText", () => {
         art: "heimkehr",
         einsatzSold: 120,
         wertsachen: 7,
-        wertsachenAnzahl: 2,
+        einzelwerte: [
+          { name: "Taschenuhr", sold: 3 },
+          { name: "Orden", sold: 4 },
+        ],
         ausruestung: 1,
         verkauft: 0,
         verkauftSold: 0,
       }),
     ).toBe(
-      "Heimgekehrt: +120 Sold aus dem Einsatz, +7 Sold aus 2 Wertsachen. Gefundene Ausrüstung (1) liegt jetzt im Lager.",
+      "Heimgekehrt: +120 Sold aus dem Einsatz, +7 Sold aus 2 Wertsachen. Gefundene Ausrüstung (1) liegt jetzt im Lager.\nTaschenuhr · 3 Sold\nOrden · 4 Sold",
     );
     expect(
       hinweisText({
         art: "heimkehr",
         einsatzSold: 10,
         wertsachen: 0,
-        wertsachenAnzahl: 0,
+        einzelwerte: [],
         ausruestung: 3,
         verkauft: 2,
         verkauftSold: 11,
@@ -349,7 +352,7 @@ describe("hinweisText", () => {
         art: "heimkehr",
         einsatzSold: 40,
         wertsachen: 0,
-        wertsachenAnzahl: 0,
+        einzelwerte: [],
         ausruestung: 0,
         verkauft: 0,
         verkauftSold: 0,

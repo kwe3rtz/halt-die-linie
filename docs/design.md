@@ -205,6 +205,7 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 | **Grabendolch**                                   | 10 %   | 30–70 % | dto.                                                                                                         |
 | **Stahlhelm (verbeult)**                          | 15 %   | 30–70 % | Schutz vor dem Kauf                                                                                          |
 
+- **Verkaufsübersicht [M]** (HL-36): Nach der Heimkehr zeigt der Unterstand unter der Summe jede verkaufte Wertsache mit Name und Sold in einer eigenen Zeile. Ohne Wertsachen und beim Tod entfällt die Liste.
 - **Wertsachen später mehr wert** **[M]** (Idee #75, 15.12.2026) / **[C]** (Steigerung, HL-31): Etappe 1 zahlt 5–10 % des Grundsolds, jede weitere Etappe +1 Prozentpunkt, höchstens +10 (Etappe 5: 9–14 %, ab Etappe 11: 15–20 %). Eine Wertsache aus Etappe 8 bringt so im Schnitt 28 statt 14 Sold.
 - **Quellen:** Es gibt 3 Fundstellen pro Etappe. Ein Brocken lässt mit 5 % Chance zusätzlich etwas fallen. **[C]**
 - **Zustand wirkt auf Werte:** Schaden bzw. Schutz × `(0,5 + 0,5 × Zustand)`. Ein Fund ist also immer schwächer als Gekauftes. **[M]**/**[C]**
