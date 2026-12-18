@@ -8,7 +8,15 @@ import {
   type CollisionWorld,
   type LevelData,
 } from "./collision";
-import { grabenspaten, standardWaffe } from "../data/waffen";
+import { grabendolch, grabenspaten, standardWaffe } from "../data/waffen";
+import {
+  aktualisiereZielen,
+  blendeZielen,
+  createZielState,
+  kannZielen,
+  streuKegel,
+  tempoMitZielen,
+} from "./zielen";
 import { GEHEN_M_S, SPRINT_M_S, ZIEHEN_S, type Hand } from "../data/mann";
 import { startHand, waehleHand, type Wechsel } from "./hand";
 import {
@@ -303,6 +311,8 @@ export interface SimState {
     ausdauer: { anteil: number; erschoepft: boolean };
     /** Schleicht gerade (HL-25): langsam und fast lautlos. */
     schleicht: boolean;
+    /** Zielen über Kimme und Korn (HL-39): Blende 0 (Hüfte) bis 1 (voll). */
+    zielen: number;
     /** Was gerade in der Hand ist (HL-12). */
     hand: Hand;
     /**
@@ -483,6 +493,11 @@ export interface InputCommand {
    * Fehlt oder `null`: kein Wechsel.
    */
   wechsel?: Wechsel | null;
+  /**
+   * Zielen (HL-39): `true` = jeder Druck auf die rechte Maustaste wechselt,
+   * sonst gilt Halten. Fehlt = Halten.
+   */
+  zielenUmschalten?: boolean;
 }
 
 export interface Sim {
@@ -787,6 +802,10 @@ export function createSim(
     return null;
   };
   const nahkampf: NahkampfState = createNahkampfState();
+  // Zielen (HL-39): Zustand, Blende 0..1 und der eigene Zufallsstrom der Streuung.
+  const zielState = createZielState();
+  let zielBlend = 0;
+  const schussRng = createRng((seed ^ 0x39393939) >>> 0);
   const combat: PlayerCombat = createPlayerCombat();
   // Ausdauer gehört zur Sim und beginnt jeden Einsatz voll (HL-11).
   const ausdauer: AusdauerState = createAusdauer();
@@ -1132,6 +1151,7 @@ export function createSim(
     const speed =
       (sprintet ? SPRINT_SPEED : WALK_SPEED) *
       (schleicht ? SCHLEICH_TEMPO : 1) *
+      tempoMitZielen(zielBlend) *
       tempoFaktor;
     player.vel.x = wishX * speed;
     player.vel.z = wishZ * speed;
@@ -1203,9 +1223,11 @@ export function createSim(
     // Waffenwechsel (HL-12): auch im Sprint, nicht im Tod. Die weggesteckte
     // Schusswaffe hört auf nachzuladen (geladene Blöcke bleiben), die
     // gezogene ist erst nach `ZIEHEN_S` bereit.
+    let gewechselt = false;
     if (alive && cmd.wechsel) {
       const neueHand = waehleHand(hand, belegt, cmd.wechsel);
       if (neueHand !== hand) {
+        gewechselt = true;
         const alt = aktiv();
         if (alt !== null) {
           brichNachladenAb(alt.state);
@@ -1227,6 +1249,21 @@ export function createSim(
     }
 
     const inHand = aktiv();
+    // Zielen (HL-39): Sprint, Nachladen und Waffenwechsel beenden es. Mit dem
+    // Dolch zugleich in der Nebenhand sticht die rechte Taste weiter.
+    const nebenMitDolch = hand === "nebenwaffe" && nahDef.id === grabendolch.id;
+    const kannZiel = kannZielen(hand, inHand !== null, nebenMitDolch);
+    const zielAn = aktualisiereZielen(zielState, {
+      aim: alive && cmd.buttons.aim,
+      umschalten: cmd.zielenUmschalten === true,
+      kann: alive && kannZiel,
+      abbruch: gewechselt || sprintet || (inHand?.state.reloading ?? false),
+    });
+    zielBlend = blendeZielen(zielBlend, zielAn, dt);
+    const stichStattZielen = alive && cmd.buttons.aim && !kannZiel;
+    // Zufall nur aus dem eigenen Strom, in jedem Tick gleich viel (stabil).
+    const streuWinkel = schussRng.next() * 2 * Math.PI;
+    const streuRadius = Math.sqrt(schussRng.next());
     // Echtes Sprinten (Spieltest 10.12., HL-11) bricht ein laufendes
     // Nachladen ab und lässt keins beginnen.
     if (alive && inHand !== null) {
@@ -1244,7 +1281,12 @@ export function createSim(
         y: player.pos.y + PLAYER_EYE,
         z: player.pos.z,
       };
-      const dir = dirFromYawPitch(player.yaw, player.pitch);
+      // Streuung (HL-39): Kegel um die Blickrichtung, beim Zielen kleiner.
+      const kegel = streuKegel(weaponDef.handling.streuung, zielBlend);
+      const dir = dirFromYawPitch(
+        player.yaw + Math.cos(streuWinkel) * streuRadius * kegel,
+        player.pitch + Math.sin(streuWinkel) * streuRadius * kegel,
+      );
       const ziele = enemies
         .filter((e) => e.zustand !== "tot")
         .map((e) => ({
@@ -1366,7 +1408,9 @@ export function createSim(
     // Linksklick nur mit dem Nahkampf in der Hand. Unabhängig vom Schuss, aber
     // nicht, während die Waffe in der Hand nachlädt (Spieltest 10.12.).
     const schlagWunsch =
-      cmd.buttons.nahkampf || (hand === "nahkampf" && cmd.buttons.fire);
+      cmd.buttons.nahkampf ||
+      stichStattZielen ||
+      (hand === "nahkampf" && cmd.buttons.fire);
     if (
       alive &&
       schlage(
@@ -1752,6 +1796,7 @@ export function createSim(
           erschoepft: ausdauer.erschoepft,
         }),
         schleicht,
+        zielen: zielBlend,
         hand,
         haende,
       }),

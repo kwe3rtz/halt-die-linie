@@ -369,6 +369,16 @@ describe("hud", () => {
     expect(cross?.classList.contains("hdl-hud__crosshair--hidden")).toBe(false);
   });
 
+  it("Fadenkreuz blendet beim Zielen aus (HL-39)", () => {
+    const cross = q(".hdl-hud__crosshair") as HTMLElement;
+    hud.update(base);
+    expect(cross.style.opacity).toBe("1");
+    hud.update({ ...base, zielen: 0.5 });
+    expect(cross.style.opacity).toBe("0.5");
+    hud.update({ ...base, zielen: 1 });
+    expect(cross.style.opacity).toBe("0");
+  });
+
   it("Trefferbestätigung toggelt auf ein Gegner-Treffer-Signal, nicht auf Wand", () => {
     const marker = q(".hdl-hud__hit");
     expect(marker?.classList.contains("hdl-hud__hit--on")).toBe(false);

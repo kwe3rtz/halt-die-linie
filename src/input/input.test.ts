@@ -190,23 +190,32 @@ describe("input layer", () => {
     release("KeyW");
   });
 
-  it("kurzer rechtsklick zwischen zwei polls ergibt einmal nahkampf", () => {
+  it("kurzer rechtsklick zwischen zwei polls ergibt einmal aim (HL-39)", () => {
     sperre();
     pointer(canvas, "pointerdown", 2, 2);
     pointer(canvas, "pointerup", 2, 0);
-    expect(input.poll().buttons.nahkampf).toBe(true);
-    expect(input.poll().buttons.nahkampf).toBe(false);
+    expect(input.poll().buttons.aim).toBe(true);
+    expect(input.poll().buttons.aim).toBe(false);
   });
 
-  it("rechte maustaste setzt nahkampf, aim bleibt false (HL-04)", () => {
+  it("rechte maustaste setzt aim, solange sie gehalten wird, nicht nahkampf (HL-39)", () => {
     sperre();
     pointer(canvas, "pointerdown", 2, 2);
     const cmd = input.poll();
-    expect(cmd.buttons.nahkampf).toBe(true);
-    expect(cmd.buttons.aim).toBe(false);
+    expect(cmd.buttons.aim).toBe(true);
+    expect(cmd.buttons.nahkampf).toBe(false);
     expect(cmd.buttons.fire).toBe(false);
+    expect(input.poll().buttons.aim).toBe(true);
     pointer(canvas, "pointerup", 2, 0);
-    expect(input.poll().buttons.nahkampf).toBe(false);
+    expect(input.poll().buttons.aim).toBe(false);
+  });
+
+  it("Zielen-Modus: Halten ist Standard, setZielenUmschalten meldet Umschalten (HL-39)", () => {
+    expect(input.poll().zielenUmschalten).toBe(false);
+    input.setZielenUmschalten(true);
+    expect(input.poll().zielenUmschalten).toBe(true);
+    input.setZielenUmschalten(false);
+    expect(input.poll().zielenUmschalten).toBe(false);
   });
 
   it("linksklick setzt kein nahkampf", () => {
@@ -239,11 +248,11 @@ describe("input layer", () => {
     pointer(canvas, "pointermove", -1, 3);
     let cmd = input.poll();
     expect(cmd.buttons.fire).toBe(true);
-    expect(cmd.buttons.nahkampf).toBe(true);
+    expect(cmd.buttons.aim).toBe(true);
     pointer(canvas, "pointermove", -1, 2);
     cmd = input.poll();
     expect(cmd.buttons.fire).toBe(false);
-    expect(cmd.buttons.nahkampf).toBe(true);
+    expect(cmd.buttons.aim).toBe(true);
   });
 
   it("pointermove mit gehaltener taste lässt sie gedrückt", () => {

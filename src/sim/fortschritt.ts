@@ -442,6 +442,10 @@ export function normalisiereEinstellungen(roh: unknown): Einstellungen {
       typeof o.yUmkehren === "boolean"
         ? o.yUmkehren
         : STANDARD_EINSTELLUNGEN.yUmkehren,
+    zielenUmschalten:
+      typeof o.zielenUmschalten === "boolean"
+        ? o.zielenUmschalten
+        : standard.zielenUmschalten,
     lautstaerke: zahl(o.lautstaerke, "lautstaerke"),
     sichtfeldGrad: zahl(o.sichtfeldGrad, "sichtfeldGrad"),
   };

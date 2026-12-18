@@ -17,6 +17,8 @@ export interface Einstellungen {
   /** Faktor auf die Maus-Bewegung. */
   empfindlichkeit: number;
   yUmkehren: boolean;
+  /** Zielen (HL-39): `true` = Umschalten, `false` = Halten (Standard). */
+  zielenUmschalten: boolean;
   /** 0..1 */
   lautstaerke: number;
   /** Vertikales Sichtfeld in Grad. */
@@ -36,6 +38,7 @@ export const STANDARD_EINSTELLUNGEN: Einstellungen = {
   skalierung: 100,
   empfindlichkeit: 1.0,
   yUmkehren: false,
+  zielenUmschalten: false,
   lautstaerke: 1.0,
   sichtfeldGrad: 66,
 };

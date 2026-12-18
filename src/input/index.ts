@@ -67,11 +67,12 @@ const RAD_SPERRE_MS = 180;
 
 /**
  * Maustasten sind fest verdrahtet (nicht per `code` umbelegbar):
- * linke Taste = feuern, rechte Taste = Spatenschlag (HL-04). Zielen (`aim`)
- * bleibt im Kommando, ist aber vorerst immer false (Setzung HL-04).
+ * linke Taste = feuern, rechte Taste = Zielen (HL-39). Die Sim entscheidet,
+ * ob die rechte Taste zielt oder sticht (Nahkampf in der Hand, Pistole mit
+ * Dolch); der Spatenschlag auf V (HL-04) bleibt eigene Taste.
  */
 const MOUSE_BUTTON_FIRE = 0;
-const MOUSE_BUTTON_NAHKAMPF = 2;
+const MOUSE_BUTTON_AIM = 2;
 
 export interface Input {
   /** Schnappschuss des aktuellen Zustands; setzt die `look`-Deltas zurück. */
@@ -83,6 +84,8 @@ export interface Input {
    * `dy · faktor`, bei `yUmkehren` mit umgedrehtem Vorzeichen.
    */
   setBlick(faktor: number, yUmkehren: boolean): void;
+  /** Zielen (HL-39): `true` = Umschalten, sonst Halten (Standard). */
+  setZielenUmschalten(umschalten: boolean): void;
   /**
    * Verwirft die „seit dem letzten poll() gedrückt“-Merker (Tasten, Maus) und
    * die aufgelaufenen Maus-Deltas und Radschritte (HL-08, HL-12). Beim
@@ -129,6 +132,7 @@ export function createInput(target: HTMLElement): Input {
   let radSperreBis = -Infinity;
   let blickFaktor = 1;
   let blickYUmkehren = false;
+  let zielenUmschalten = false;
 
   const isLocked = () => target.ownerDocument.pointerLockElement === target;
 
@@ -157,7 +161,7 @@ export function createInput(target: HTMLElement): Input {
   const gleicheTastenAb = (event: MouseEvent) => {
     const tasten: ReadonlyArray<[number, number]> = [
       [1, MOUSE_BUTTON_FIRE],
-      [2, MOUSE_BUTTON_NAHKAMPF],
+      [2, MOUSE_BUTTON_AIM],
     ];
     for (const [bit, taste] of tasten) {
       if ((event.buttons & bit) !== 0) {
@@ -177,7 +181,7 @@ export function createInput(target: HTMLElement): Input {
     gleicheTastenAb(event);
   };
   const onContextMenu = (event: Event) => {
-    // Rechtsklick = Spatenschlag, kein Browser-Kontextmenü über dem Canvas.
+    // Rechtsklick = Zielen/Stich, kein Browser-Kontextmenü über dem Canvas.
     event.preventDefault();
   };
   const onPointerMove = (event: MouseEvent) => {
@@ -267,8 +271,11 @@ export function createInput(target: HTMLElement): Input {
           fire:
             pressedMouseButtons.has(MOUSE_BUTTON_FIRE) ||
             seitPollGedrueckt.has(MOUSE_BUTTON_FIRE),
-          // Zielen gibt es vorerst nicht (Setzung HL-04).
-          aim: false,
+          // Zielen (HL-39): rechte Taste; ein kurzer Klick zwischen zwei
+          // Ticks zählt, damit „Umschalten“ ihn nicht verliert.
+          aim:
+            pressedMouseButtons.has(MOUSE_BUTTON_AIM) ||
+            seitPollGedrueckt.has(MOUSE_BUTTON_AIM),
           sprint: pressedKeys.has(bindings.sprint),
           schleichen: pressedKeys.has(bindings.schleichen),
           interact: pressedKeys.has(bindings.interact),
@@ -276,8 +283,6 @@ export function createInput(target: HTMLElement): Input {
           jump: pressedKeys.has(bindings.jump),
           reload: pressedKeys.has(bindings.reload),
           nahkampf:
-            pressedMouseButtons.has(MOUSE_BUTTON_NAHKAMPF) ||
-            seitPollGedrueckt.has(MOUSE_BUTTON_NAHKAMPF) ||
             pressedKeys.has(bindings.nahkampf) ||
             seitPollTasten.has(bindings.nahkampf),
           leuchtrakete:
@@ -285,6 +290,7 @@ export function createInput(target: HTMLElement): Input {
             seitPollTasten.has(bindings.leuchtrakete),
         },
         wechsel: wechselWunsch(),
+        zielenUmschalten,
       };
       lookDx = 0;
       lookDy = 0;
@@ -302,6 +308,9 @@ export function createInput(target: HTMLElement): Input {
       radSumme = 0;
       seitPollGedrueckt.clear();
       seitPollTasten.clear();
+    },
+    setZielenUmschalten: (umschalten) => {
+      zielenUmschalten = umschalten;
     },
     setBlick: (faktor, yUmkehren) => {
       blickFaktor = faktor;

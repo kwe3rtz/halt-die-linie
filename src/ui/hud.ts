@@ -70,6 +70,8 @@ export interface HudData {
   hp: number;
   maxHp: number;
   tot: boolean;
+  /** Zielen (HL-39): 0 Hüfte … 1 voll; das Fadenkreuz blendet dabei aus. Fehlt = 0. */
+  zielen?: number;
   /** Seit HL-05 immer 0 (kein Respawn); bleibt für die Schnittstelle. */
   respawnRest: number;
   /** Schusswaffe in der Hand; `null` (Nahkampf in der Hand): Munitions-Panel verborgen. */
@@ -603,6 +605,8 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       death.classList.toggle("hdl-hud__death--on", data.tot);
       // Fadenkreuz verschwindet im Tod (nichts zu zielen).
       crosshair.classList.toggle("hdl-hud__crosshair--hidden", data.tot);
+      // Zielen (HL-39): Fadenkreuz aus, sobald Kimme und Korn übernehmen.
+      crosshair.style.opacity = String(1 - (data.zielen ?? 0));
 
       // Trefferbestätigung: nur bei Gegner-Treffern; die Frame-Liste ist je
       // Frame neu, ein Ereignis wird also genau einmal gesehen.

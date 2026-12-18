@@ -102,6 +102,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       0.299 * (rgb >> 16) + 0.587 * ((rgb >> 8) & 255) + 0.114 * (rgb & 255);
     stil.setProperty("--kontrast", helligkeit > 140 ? "#10120f" : "#ffffff");
     input.setBlick(e.empfindlichkeit, e.yUmkehren);
+    input.setZielenUmschalten(e.zielenUmschalten);
     audio.setLautstaerke(e.lautstaerke);
     renderer.setSichtfeld(e.sichtfeldGrad);
   };
@@ -256,6 +257,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       hp: state.player.hp,
       maxHp: state.player.maxHp,
       tot: state.player.tot,
+      zielen: state.player.zielen,
       respawnRest: state.player.respawnRest,
       // Schusswaffe in der Hand; `null` mit Nahkampf in der Hand (HL-12).
       weapon: state.player.weapon,

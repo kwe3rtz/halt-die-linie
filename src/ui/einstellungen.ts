@@ -112,6 +112,7 @@ const BESCHRIFTUNG: Record<keyof Einstellungen, string> = {
   hudFarbe: "HUD-Farbe",
   skalierung: "Skalierung",
   yUmkehren: "Maus-Y-Achse umkehren",
+  zielenUmschalten: "Zielen: Umschalten statt Halten",
   empfindlichkeit: "Maus-Empfindlichkeit",
   lautstaerke: "Lautstärke",
   sichtfeldGrad: "Sichtfeld",
@@ -179,7 +180,11 @@ export function createMenue(
     }
     const input = el("input");
     input.name = name;
-    if (name === "punkt" || name === "yUmkehren") {
+    if (
+      name === "punkt" ||
+      name === "yUmkehren" ||
+      name === "zielenUmschalten"
+    ) {
       input.type = "checkbox";
       sync.push(() => {
         input.checked = werte[name];
@@ -258,6 +263,7 @@ export function createMenue(
     bereich("Steuerung und Ton", [
       "empfindlichkeit",
       "yUmkehren",
+      "zielenUmschalten",
       "lautstaerke",
       "sichtfeldGrad",
     ]),

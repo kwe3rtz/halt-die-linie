@@ -99,6 +99,18 @@ describe("einstellungen — Menü", () => {
     });
   });
 
+  it("Kästchen setzt zielenUmschalten (HL-39), Standard ist Halten", () => {
+    expect(STANDARD_EINSTELLUNGEN.zielenUmschalten).toBe(false);
+    const k = regler("zielenUmschalten");
+    expect(k.checked).toBe(false);
+    k.checked = true;
+    k.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(onAendern).toHaveBeenLastCalledWith({
+      ...STANDARD_EINSTELLUNGEN,
+      zielenUmschalten: true,
+    });
+  });
+
   it("„Spielen“ beim ersten Zeigen, danach „Weiter“", () => {
     menue.zeigen();
     expect(knopf().textContent).toBe("Spielen");

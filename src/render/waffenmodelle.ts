@@ -212,11 +212,14 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     rund("Niet", spaten, kante, [x, 0.427, -0.01], 0.014, 0.01).rotation.x =
       Math.PI / 2;
   const modelle = [gewehr, pistole, ersatz];
+  const ZIEL_HUB = 0.045;
+  const ZIEL_NACH_HINTEN = 0.04;
   function zeige(
     id: string | null,
     senkung: number,
     alter: number,
     laden: number,
+    zielen = 0,
   ) {
     const aktiv = !id
       ? null
@@ -230,7 +233,13 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     if (!aktiv || !id) return;
     const { x, z } = viewmodelMass(id);
     const { hub, weg, ladung } = bewegung(alter, laden);
-    aktiv.position.set(x, -0.15 - senkung - 0.055 * ladung, z);
+    // Zielen (HL-39): die Waffe wandert in die Bildmitte, Kimme und Korn auf
+    // Augenhöhe [C, Feinbau im Spieltest].
+    aktiv.position.set(
+      x * (1 - zielen),
+      -0.15 + ZIEL_HUB * zielen - senkung - 0.055 * ladung,
+      z - ZIEL_NACH_HINTEN * zielen,
+    );
     aktiv.rotation.z = ladung * 0.36;
     aktiv.rotation.y = aktiv === ersatz ? 0 : -0.12;
     kammer.rotation.z = hub * 1.12;

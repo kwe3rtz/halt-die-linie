@@ -30,7 +30,8 @@ import type { Vec3 } from "../sim/math";
 import { NACHT, leuchtBahn, type Rgb } from "./nachtlicht";
 import { atmosphaere } from "./atmosphaere";
 import { erzeugeSpielerKamera, richteKamera } from "./kamera";
-import { sichtfeldRad } from "./sichtfeld";
+import { sichtfeldRad, zielSichtfeldRad } from "./sichtfeld";
+import { sichtfeldMinus } from "../sim/zielen";
 import { createVerlauf } from "./verlauf";
 import {
   bildschirmRuck,
@@ -194,6 +195,7 @@ export function createRenderer(
   const camera = erzeugeSpielerKamera(scene, EYE_HEIGHT);
   camera.minZ = 0.1;
   camera.fov = 1.15;
+  let basisFov = camera.fov;
 
   // Tiefenpuffer vor Gruppe 1 (Viewmodel) und 2 (Screen-FX) leeren, damit das
   // Viewmodel nie in Wänden steckt und der Screen-FX zuverlässig obenauf liegt.
@@ -1352,6 +1354,13 @@ export function createRenderer(
       haltung.schusswaffenSenkung,
       waffe?.defId === schussWaffe ? now - schussSeit : Infinity,
       waffe?.ladeFortschritt ?? 0,
+      state.player.zielen,
+    );
+    // HL-39: beim Zielen enger Blick, je Waffe verschieden.
+    camera.fov = zielSichtfeldRad(
+      basisFov,
+      state.player.zielen,
+      waffe ? sichtfeldMinus(waffe.defId) : 0,
     );
     schussEffekt.aktualisieren(now);
     kopfSplitter.aktualisieren(now);
@@ -1385,7 +1394,8 @@ export function createRenderer(
     drawCalls: () => letzteDrawCalls,
     setTrefferKoerper: (an) => trefferKoerper.setAn(an),
     setSichtfeld: (grad) => {
-      camera.fov = sichtfeldRad(grad);
+      basisFov = sichtfeldRad(grad);
+      camera.fov = basisFov;
     },
     sync,
     springen: (state) => {

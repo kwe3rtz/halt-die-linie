@@ -533,6 +533,14 @@ describe("einstellungen — normalisiereEinstellungen", () => {
     expect(normalisiereEinstellungen({ yUmkehren: "ja" }).yUmkehren).toBe(
       false,
     );
+    // HL-39: alte Spielstände ohne das Feld bleiben auf Halten.
+    expect(normalisiereEinstellungen({}).zielenUmschalten).toBe(false);
+    expect(
+      normalisiereEinstellungen({ zielenUmschalten: true }).zielenUmschalten,
+    ).toBe(true);
+    expect(
+      normalisiereEinstellungen({ zielenUmschalten: "ja" }).zielenUmschalten,
+    ).toBe(false);
   });
 
   it("gültige Werte bleiben erhalten", () => {
