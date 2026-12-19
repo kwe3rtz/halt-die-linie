@@ -68,9 +68,15 @@ reicht ein kurzer Prompt. Zur Kontrolle hier der Wortlaut:
 S4MW schreibt diesen Text in einen neuen Chat seines Claude (mit verbundenem
 GitHub-Konto S4MW). Claude richtet daraus die geplante Aufgabe ein.
 
+**Wichtig:** In den Einstellungen der geplanten Aufgabe muss das Repo
+`kwe3rtz/halt-die-linie` mit Schreibzugriff eingetragen sein. Fehlt es, meldet
+der Lauf „GitHub hat den Zugriff verweigert“ (so am 19.12.2026 passiert).
+
 ```text
 Richte bitte eine geplante Aufgabe ein: „Halt die Linie – mein Bau-Lauf“, täglich um
 17:13 Uhr, in der Cloud, Benachrichtigung aufs Handy, automatische Freigabe.
+Wichtig: Trag in der Aufgabe das Repo kwe3rtz/halt-die-linie mit Schreibzugriff
+als Quelle ein (sonst darf der Lauf keine Issues und PRs lesen).
 
 Prompt der Aufgabe:
 Bau-Lauf für „Halt die Linie“ (Repo kwe3rtz/halt-die-linie, Branch main) im Auftrag
