@@ -3,6 +3,10 @@
 // Schnell-Tickets. Auswertung in `logik.ts`.
 import "./zentrale.css";
 import {
+  abschnitt,
+  buendelPrs,
+  rueckmeldung,
+  type Rueckmeldung,
   bitteTesten,
   changelog,
   entscheidungsKommentar,
@@ -256,6 +260,16 @@ function karte(k: Karte, mitEntscheidung: boolean): HTMLElement {
   if (k.vorschau)
     meta.append(link("Vorschau ↗", k.vorschau, "karte__vorschau"));
   box.append(meta);
+  if (k.art === "pr" && k.wartetAufMax && k.phase !== "fertig") {
+    const rm = el(
+      "button",
+      "knopf knopf--klein knopf--primaer",
+      "Testen & Rückmeldung →",
+    );
+    rm.type = "button";
+    rm.addEventListener("click", () => zeigeDetails(k));
+    box.append(rm);
+  }
   if (k.blockerText && k.phase !== "wartet-vorgaenger")
     box.append(el("div", "karte__hinweis", `⛔ ${k.blockerText}`));
   if (mitEntscheidung && k.labels.includes("idee") && login === MAXIMILIAN) {
@@ -553,8 +567,148 @@ function zeigeDetails(k: Karte) {
       return li;
     }),
   );
+  const neu = abschnitt(k.text, ["Was ist neu", "Neu", "Sprung"]);
+  $("d-neu-kopf").hidden = !neu;
+  $("d-neu").hidden = !neu;
+  $("d-neu").textContent = neu;
+  $("d-aktion").replaceChildren(...aktionsFeld(k));
   $("d-text").textContent = k.text.trim() || "(keine Beschreibung)";
   dialog.showModal();
+}
+
+// ---- Rückmeldung geben (Passt / Nicht ok / Kommentar) ----
+async function labelAendern(nr: number, hinzu: string[], weg: string[]) {
+  if (hinzu.length)
+    await gh(`/issues/${nr}/labels`, {
+      method: "POST",
+      body: JSON.stringify({ labels: hinzu }),
+    });
+  for (const l of weg) {
+    try {
+      await gh(`/issues/${nr}/labels/${encodeURIComponent(l)}`, {
+        method: "DELETE",
+      });
+    } catch {
+      // Label war nicht gesetzt
+    }
+  }
+}
+
+function aktionsFeld(k: Karte): HTMLElement[] {
+  if (!token()) {
+    return [
+      el(
+        "p",
+        "leise",
+        "Rückmeldung geben: Token über das Zahnrad hinterlegen (Rechte Issues und Pull requests: Read and write).",
+      ),
+    ];
+  }
+  if (k.phase === "fertig") return [];
+  const box = el("div", "aktion__box");
+  box.append(el("h3", "", k.art === "pr" ? "Rückmeldung" : "Antworten"));
+  const text = el("textarea");
+  text.rows = 3;
+  text.placeholder =
+    k.art === "pr"
+      ? "Kommentar (optional) – z. B. was nicht passt oder was anders sein soll"
+      : "Deine Antwort";
+  box.append(text);
+
+  // Bündel: einzelne PRs rausnehmen
+  const raus: HTMLInputElement[] = [];
+  if (k.phase === "buendel") {
+    const prs = buendelPrs(k.text);
+    if (prs.length) {
+      const liste = el("div", "aktion__raus");
+      liste.append(el("span", "leise", "Bei „Nicht ok“ rausnehmen:"));
+      for (const nr of prs) {
+        const label = el("label");
+        const cb = el("input");
+        cb.type = "checkbox";
+        cb.value = String(nr);
+        raus.push(cb);
+        label.append(cb, document.createTextNode(` #${nr}`));
+        liste.append(label);
+      }
+      box.append(liste);
+    }
+  }
+
+  // Bündel bearbeitet immer Claude, auch wenn Codex-PRs drinstecken.
+  const codex = k.zustaendig.wer === "codex" && k.phase !== "buendel";
+  const nachLabel = el("label", "aktion__nach");
+  const nach = el("input");
+  nach.type = "checkbox";
+  if (k.art === "pr" && k.phase !== "buendel") {
+    nachLabel.append(
+      nach,
+      document.createTextNode(
+        ` ${k.zustaendig.text} soll nachbessern${codex ? " (ruft Codex sofort)" : " (nächster Claude-Lauf)"}`,
+      ),
+    );
+    box.append(nachLabel);
+  }
+
+  const reihe = el("div", "ticket__zeile");
+  const meldung = el("p", "leise");
+  const sende = (art: Rueckmeldung) => {
+    void (async () => {
+      reihe.querySelectorAll("button").forEach((b) => (b.disabled = true));
+      meldung.textContent = "Sende …";
+      try {
+        const r = rueckmeldung(art, {
+          text: text.value,
+          nachbessern: nach.checked,
+          codex,
+          neinZu: raus.filter((c) => c.checked).map((c) => Number(c.value)),
+          name: login === MAXIMILIAN ? "Maximilian" : `@${login ?? "?"}`,
+        });
+        if (art === "kommentar" && !text.value.trim() && !nach.checked) {
+          meldung.textContent = "Bitte erst einen Kommentar schreiben.";
+          reihe.querySelectorAll("button").forEach((b) => (b.disabled = false));
+          return;
+        }
+        await gh(`/issues/${k.nummer}/comments`, {
+          method: "POST",
+          body: JSON.stringify({ body: r.body }),
+        });
+        await labelAendern(k.nummer, r.labelHinzu, r.labelWeg);
+        meldung.textContent =
+          art === "passt"
+            ? "Freigegeben – der nächste Claude-Lauf übernimmt es auf main."
+            : r.labelHinzu.includes("nacharbeiten")
+              ? k.phase === "buendel"
+                ? "Gesendet – Claude schnürt das Bündel im nächsten Lauf neu."
+                : codex
+                  ? "Gesendet – Codex ist angestoßen."
+                  : "Gesendet – wird im nächsten Lauf nachgebessert."
+              : "Kommentar gesendet.";
+        setTimeout(() => void laden(), 1500);
+      } catch (fehler) {
+        meldung.textContent =
+          fehler instanceof Error ? fehler.message : "Fehler beim Senden";
+        reihe.querySelectorAll("button").forEach((b) => (b.disabled = false));
+      }
+    })();
+  };
+  const knopf = (txt: string, klasse: string, art: Rueckmeldung) => {
+    const b = el("button", `knopf ${klasse}`, txt);
+    b.type = "button";
+    b.addEventListener("click", () => sende(art));
+    reihe.append(b);
+  };
+  if (k.art === "pr" && login === MAXIMILIAN) {
+    knopf("✓ Passt", "knopf--primaer", "passt");
+    knopf("✗ Nicht ok", "knopf--warn", "nein");
+  }
+  knopf(
+    k.art === "pr" ? "Nur kommentieren" : "Antwort senden",
+    "",
+    "kommentar",
+  );
+  box.append(reihe, meldung);
+  return [box];
 }
 
 // ---- Selbst aktualisieren ----

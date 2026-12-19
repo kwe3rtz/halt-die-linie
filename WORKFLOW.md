@@ -51,7 +51,9 @@ von Claudes Läufen stehen in `.claude/commands/` (`bauen.md`, `freigabe.md`,
 | `idee` | Vorschlag, Maximilian entscheidet | Jeder (Formular „Idee“) |
 | `teilen` | Paket auf mehrere Personen aufteilen | Maximilian, ausgeführt vom Verwalter |
 | `ablauf` | Fall, den diese Regeln nicht abdecken | Claude |
-| `chatgpt` | Aufgabe für ChatGPT, Ergebnis kommt nach `eingang/` | Claude |
+| `chatgpt` | Bilder-Auftrag (seit 19.12. baut ihn Codex, siehe „Codex“) | Claude |
+| `freigegeben` | Maximilian hat in der Zentrale „Passt“ gedrückt → nächster Claude-Lauf merged | Zentrale |
+| `nacharbeiten` | Rückmeldung aus der Zentrale: der Bearbeiter bessert im **selben** PR nach und nimmt das Label danach weg | Zentrale |
 
 ## Spielregeln für Aufgaben
 
@@ -149,6 +151,11 @@ arbeitet, wenn ein Issue oder PR `@codex` ruft. Regeln für Codex: `AGENTS.md`.
   Pakete mit Kern in `src/sim/**`, prüft, bündelt und leitet. Pakete der
   Mitbauer bleiben bei deren Claude.
 
+## Aufgaben für ChatGPT
+
+> **Ruht seit 19.12.2026:** Bilder-Aufträge macht Codex (Issue mit
+> `chatgpt` + `codex` + `bereit`, Ablage `eingang/`, Übernahme wie Schritt 4).
+> Der Chat-Weg unten gilt nur noch, wenn Maximilian ihn ausdrücklich nutzt.
 
 ChatGPT (Maximilians Abo, mit GitHub nur **lesend** verbunden) übernimmt, was
 Claude nicht kann oder was dort billiger ist: **Konzeptbilder, Bauvorlagen,
@@ -182,6 +189,30 @@ und Texte. Code, 3D-Modelle und alles im Repo bleiben bei Claude.
    `AUFGABEN.md` nach „Erledigt“ und schließt das Issue.
 5. **Nicht passend:** Taugt ein Ergebnis nicht, kommentiert Claude kurz, was
    fehlt, und passt den Prompt in `AUFGABEN.md` an.
+
+## Zentrale und fester Takt (seit 19.12.2026)
+
+Maximilian arbeitet nur noch über die **Zentrale** (`/zentrale/`, siehe
+`docs/ZENTRALE.md`). Was er dort drückt, landet als Kommentar und Label auf
+GitHub; die KIs holen es sich zu festen Zeiten ab. Prompts für alle KIs:
+`docs/KI-PROMPTS.md`.
+
+| Knopf in der Zentrale | Kommentar (Fußzeile „(Maximilian über die Zentrale)“) | Label | Wer reagiert |
+| --- | --- | --- | --- |
+| ✓ Passt | „passt …“ | `freigegeben` | nächster Claude-Lauf: `freigabe.md` |
+| ✗ Nicht ok (Bündel) | „nein zu #x, #y – …“ | `nacharbeiten` | nächster Claude-Lauf: Bündel ohne #x, #y neu, Rückmeldung an deren PRs |
+| ✗ Nicht ok / Nachbessern (PR) | Text; bei Codex-PRs mit `@codex` vorne | `nacharbeiten` | Codex sofort bzw. bei seiner Automation; Claude/Mitbauer im nächsten Lauf |
+| Nur kommentieren | Text | – | Information, keine Pflicht |
+
+| Zeit | Wer | Was |
+| --- | --- | --- |
+| 08:47 | Claude Verwalter | Ideen/Fragen mit Antwort einsortieren, Tickets verteilen |
+| 09:15 · 13:15 · 18:15 | Codex-Automation | eigene PRs mit `nacharbeiten`, dann neue `bereit`+`codex`-Issues |
+| 13:43 | Claude Bau-Lauf | Freigaben, Nacharbeit, ein Paket |
+| 19:43 | Claude Prüf-Lauf | Freigaben, Nacharbeit, Codex-PRs prüfen, Bündel schnüren |
+| nach eigenem Plan | Claude der Mitbauer | Abläufe wie der Bau-Lauf, nur eigene Tickets |
+
+Ein Lauf ohne Arbeit endet nach dem ersten Abruf.
 
 ## Läufe
 

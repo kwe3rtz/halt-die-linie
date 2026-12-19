@@ -32,6 +32,21 @@ Statt vieler Abrufe kann eine KI mit Browser die Zentrale öffnen und
 `#ki-radar-summary` lesen. Ohne Browser bleibt `STATUS.md` plus ein
 gefilterter REST-Abruf (`CLAUDE.md`).
 
+## Rückmeldung geben (mit Token)
+
+In den Details jeder offenen Karte (Klick auf den Titel; bei Bündeln und
+Abnahmen auch „Testen & Rückmeldung →“):
+
+- **✓ Passt** (nur `kwe3rtz`): Kommentar „passt … (Maximilian über die
+  Zentrale)“ + Label `freigegeben` → nächster Claude-Lauf merged (`freigabe.md`).
+- **✗ Nicht ok** (nur `kwe3rtz`): bei Bündeln PRs zum Rausnehmen ankreuzen →
+  „nein zu #x – …“; sonst „nicht ok – …“. Label `nacharbeiten`.
+- **Nur kommentieren** (jeder mit Token), mit Häkchen „… soll nachbessern“ →
+  Label `nacharbeiten`. Gehört der PR Codex, beginnt der Kommentar mit
+  `@codex` – weil er vom echten Konto kommt, reagiert Codex sofort.
+- Bei Fragen/Ideen: „Antwort senden“; zählt als beantwortet.
+- Was danach passiert und wann: `WORKFLOW.md` „Zentrale und fester Takt“.
+
 ## Schreiben (optional, mit Token)
 
 Zahnrad → eigener GitHub-Token, bleibt nur im Browser (`localStorage`).
@@ -46,7 +61,8 @@ Zahnrad → eigener GitHub-Token, bleibt nur im Browser (`localStorage`).
     `bereit` (Bug zusätzlich `bug`).
   - Codex: `bereit` + `codex`, Assignee `kwe3rtz`, Kommentar mit
     `@codex`-Auftrag.
-- Token für `kwe3rtz`: Fine-grained, nur dieses Repo, Issues „Read and write“.
+- Token für `kwe3rtz`: Fine-grained, nur dieses Repo, „Issues“ und „Pull
+  requests“ je „Read and write“.
   Mitbauer (fremdes Repo) können keinen Fine-grained Token dafür anlegen –
   sie brauchen keinen: Tickets und Ideen weiter über ihren Claude oder die
   Formulare auf GitHub.

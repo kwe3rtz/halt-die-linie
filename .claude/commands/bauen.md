@@ -29,7 +29,11 @@ Kommentare eines PRs nur bei Bedarf holen, gefiltert:
 ## 2. Genau eine Sache, in dieser Reihenfolge
 
 1. **Freigaben mergen** → Ablauf `freigabe.md`. Zählt nicht als die eine Sache.
-2. **Rückmeldung** in einem eigenen PR einarbeiten. Nur `kwe3rtz`: danach
+2. **Rückmeldung** in einem eigenen PR einarbeiten (Label `nacharbeiten` oder
+   neuer Kommentar eines Menschen nach dem letzten Commit; danach Label
+   `nacharbeiten` entfernen und im PR kurz sagen, was geändert ist). Bündel-PR
+   mit `nacharbeiten` und „nein zu #x“ → `WORKFLOW.md` „Bündel“ Punkt 3.
+   Nur `kwe3rtz`: danach
    Codex-PRs ohne `geprueft` prüfen und, wenn fällig, ein Bündel schnüren
    (`WORKFLOW.md` „Bündel“). Zählt beides nicht als die eine Sache.
 3. **Eigenes angefangenes Paket** (`in-arbeit`) fortsetzen.
@@ -45,8 +49,9 @@ Kommentare eines PRs nur bei Bedarf holen, gefiltert:
 
 - Issue lesen, dazu nur die genannten Abschnitte von `docs/design.md`.
 - Braucht das Paket Bilder (Konzept, Textur, Icon, Hintergrund): gibt es ein
-  `chatgpt`-Issue mit „fertig“, Ergebnis abholen; sonst Aufgabe an ChatGPT
-  abgeben (`WORKFLOW.md` „Aufgaben für ChatGPT“) und mit Platzhalter weiterbauen.
+  `chatgpt`-Issue mit „fertig“ oder einen Codex-PR mit den Bildern, Ergebnis
+  abholen; sonst Bilder-Auftrag als Issue mit `chatgpt` + `codex` + `bereit`
+  anlegen (Codex holt ihn mit seiner Automation) und mit Platzhalter weiterbauen.
 - Zweig `hl-<nr>-<kurzname>` von `main`. Regel 7 (gleiche Dateien) prüfen.
 - Klare Spec → direkt TDD. Nur bei L oder Unklarheit ein knapper Plan.
 - TDD: Test zuerst, dann Code, häufig committen. Nur `npx vitest run <pfad>`.
