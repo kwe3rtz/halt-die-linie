@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Balance-Bot** · #139 · **`npm run playtest`.** Bots (Vorsichtiger Schütze,
+  Aggressiver Nahkämpfer, auf Wunsch Gemischt) spielen je 500 Einsätze mit den
+  Saaten 1 bis 500 ohne Browser durch, nur über Eingaben an die echte Sim.
+  Ausgabe: Überleben je Etappe, Ø Sold, Munition, häufigste Todesursache; mit
+  `--json` maschinenlesbar.
 - **Zentrale** · #153 · **Rückmeldung per Knopf.** In den Details jeder Karte:
   Passt, Nicht ok (bei Bündeln einzelne PRs rausnehmen) und Kommentar mit
   „soll nachbessern“; Codex wird dabei direkt angestoßen. Prompts und Takt aller

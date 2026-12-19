@@ -19,6 +19,7 @@
     "test": "vitest run --reporter=dot",
     "test:coverage": "vitest run --coverage",
     "modell": "vite-node tools/rechenmodell.ts",
+    "playtest": "vite-node tools/playtest.ts --",
     "fix": "prettier --write . --log-level warn && eslint . --fix",
     "check": "npm run lint && npm run format:check && npm test && npm run build",
     "assets:zombies": "vite-node tools/zombies-bauen.ts",
