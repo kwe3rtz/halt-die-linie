@@ -6,6 +6,10 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Zentrale** · #153 · **Rückmeldung per Knopf.** In den Details jeder Karte:
+  Passt, Nicht ok (bei Bündeln einzelne PRs rausnehmen) und Kommentar mit
+  „soll nachbessern“; Codex wird dabei direkt angestoßen. Prompts und Takt aller
+  KIs in `docs/KI-PROMPTS.md`.
 - **HL-43** · #150 · **Nahkampf nur über Platz 3, sonst Fäuste.** Mit Gewehr
   oder Pistole in der Hand gibt es keinen Schlag mehr, Taste V ist weg. Auf
   Taste 3 schlägt man mit Spaten oder Dolch; wer im Unterstand „ablegen“

@@ -71,6 +71,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-19 | Chat Maximilian: #153 auf `main` – Zentrale mit Passt/Nicht ok/Nachbessern, Labels `freigegeben`/`nacharbeiten`, `docs/KI-PROMPTS.md`; Bilder macht Codex (ChatGPT-Weg ruht); Prüf-Lauf wieder an (19:43); #143 geschlossen |
 | 2026-12-18 | Chat Maximilian („Hitboxen überarbeiten“, Variante 1, „anstoßen was offen ist“): Messung – Hüftstreuung HL-39 zu groß (M98 20 m Brust 60 %, P08 23 %), Kapseln 7–12 % zu knapp; HL-44 (#151) → PR #152 (Streuung ⅓, Fadenkreuz öffnet sich, neue Kapseln, Strahlenraster-Test; ein Review, 5 Befunde behoben) in Bündel 3 gemergt; `main` (HL-41, HL-43) ins Bündel geholt, Konflikt HL-39 ↔ HL-43 gelöst; Codex für #132, #136 erneut und #140, #141 neu angestoßen; #139 `bereit` |
 | 2026-12-18 | Chat S4MW („Nimm #142“, Rückmeldung „ablegen fehlt“, dann „passt“): HL-43 Nahkampf nur über Platz 3, sonst Fäuste → PR #150 (Taste V weg, Fäuste 15 Schaden/0,6 s/1,2 m, P08 + Dolch sticht weiter, „ablegen“ für Spaten und Dolch im Unterstand), gemergt, #142 geschlossen; Zweig `claude/awesome-gauss-b4g4jh` |
 | 2026-12-18 | Chat S4MW („Nimm #135“, dann „Passt“): HL-41 Tempo nach Waffe in der Hand → PR #146 (Hand-Faktor Nahkampf ×1,08 · P08 ×1,00 · Langwaffe ×0,92, Tempo je Hand im Unterstand), gemergt, #135 geschlossen; Zweig `claude/blissful-darwin-0ar6cr` |
