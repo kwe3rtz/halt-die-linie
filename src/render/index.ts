@@ -19,18 +19,20 @@ import {
 } from "@babylonjs/core";
 import type {
   EnemyView,
+  KiZustand,
   SimEreignis,
   SimState,
   SektorMeta,
   ZonenId,
 } from "../sim";
 import { PITCH_LIMIT, zoneAt } from "../sim";
+import { KI_FARBE } from "./ki-anzeige";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { NACHT, leuchtBahn, type Rgb } from "./nachtlicht";
 import { atmosphaere } from "./atmosphaere";
 import { erzeugeSpielerKamera, richteKamera } from "./kamera";
-import { sichtfeldRad } from "./sichtfeld";
+import { sichtfeldRad, zielSichtfeld } from "./sichtfeld";
 import { createVerlauf } from "./verlauf";
 import {
   bildschirmRuck,
@@ -103,6 +105,8 @@ export interface Renderer {
   drawCalls(): number;
   /** HL-33: Trefferkörper als Drahtgitter zeigen (Cheat-Menü). */
   setTrefferKoerper(an: boolean): void;
+  /** HL-40: Farbmarke „was er denkt“ über jedem Toten (Cheat-Menü). */
+  setKiAnzeige(an: boolean): void;
   dispose(): void;
 }
 
@@ -194,6 +198,8 @@ export function createRenderer(
   const camera = erzeugeSpielerKamera(scene, EYE_HEIGHT);
   camera.minZ = 0.1;
   camera.fov = 1.15;
+  // Eingestelltes Sichtfeld (#38); beim Zielen wird es enger (HL-39).
+  let sichtfeldGrad = 66;
 
   // Tiefenpuffer vor Gruppe 1 (Viewmodel) und 2 (Screen-FX) leeren, damit das
   // Viewmodel nie in Wänden steckt und der Screen-FX zuverlässig obenauf liegt.
@@ -281,6 +287,8 @@ export function createRenderer(
     barBg: Mesh;
     barFill: Mesh;
     barFillMat: StandardMaterial;
+    /** HL-40: Farbmarke „was er denkt“ (nur im Cheat-Menü). */
+    kiMarke: Mesh;
     lastHitTick: number;
     flashUntil: number;
     /** Zeitpunkt des letzten `treffer` (Zucken). */
@@ -309,6 +317,15 @@ export function createRenderer(
   });
 
   const enemyBarBgMat = new StandardMaterial("enemyBarBg", scene);
+  // HL-40: je Zustand ein Material für die Farbmarke.
+  let kiAnzeige = false;
+  const kiMats = new Map<KiZustand, StandardMaterial>();
+  for (const [zustand, hex] of Object.entries(KI_FARBE)) {
+    const m = new StandardMaterial("kiMarke-" + zustand, scene);
+    m.disableLighting = true;
+    m.emissiveColor = Color3.FromHexString(hex);
+    kiMats.set(zustand as KiZustand, m);
+  }
   enemyBarBgMat.disableLighting = true;
   enemyBarBgMat.emissiveColor = new Color3(0.05, 0.05, 0.05);
 
@@ -365,6 +382,16 @@ export function createRenderer(
     barFill.parent = barBg;
     barFill.isPickable = false;
 
+    const kiMarke = MeshBuilder.CreatePlane(
+      "kiMarke",
+      { width: 0.18, height: 0.18 },
+      scene,
+    );
+    kiMarke.parent = barBg;
+    kiMarke.position.set(0, 0.2, 0);
+    kiMarke.isPickable = false;
+    kiMarke.setEnabled(false);
+
     return {
       kipp,
       modell,
@@ -372,6 +399,7 @@ export function createRenderer(
       barBg,
       barFill,
       barFillMat,
+      kiMarke,
       lastHitTick: -1,
       flashUntil: 0,
       verloren: new Set(),
@@ -389,6 +417,7 @@ export function createRenderer(
     v.kipp.dispose();
     v.barFill.dispose();
     v.barFillMat.dispose();
+    v.kiMarke.dispose();
     v.barBg.dispose(true); // Kind (barFill) ist schon weg -> nicht rekursiv
   };
 
@@ -462,6 +491,10 @@ export function createRenderer(
         v.barFill.scaling.set(ratio, 1, 1);
         v.barFill.position.set(-(BAR_W * (1 - ratio)) / 2, 0, 0);
         v.barFillMat.emissiveColor.set(1 - ratio, ratio, 0.15);
+      }
+      v.kiMarke.setEnabled(kiAnzeige && !tot);
+      if (kiAnzeige && !tot) {
+        v.kiMarke.material = kiMats.get(e.ki) ?? null;
       }
 
       if (e.letzterTreffer !== v.lastHitTick) {
@@ -1371,6 +1404,12 @@ export function createRenderer(
       haltung.schusswaffenSenkung,
       waffe?.defId === schussWaffe ? now - schussSeit : Infinity,
       waffe?.ladeFortschritt ?? 0,
+      state.player.zielen,
+    );
+    camera.fov = zielSichtfeld(
+      sichtfeldGrad,
+      waffe?.defId,
+      state.player.zielen,
     );
     schussEffekt.aktualisieren(now);
     kopfSplitter.aktualisieren(now);
@@ -1403,7 +1442,11 @@ export function createRenderer(
   return {
     drawCalls: () => letzteDrawCalls,
     setTrefferKoerper: (an) => trefferKoerper.setAn(an),
+    setKiAnzeige: (an) => {
+      kiAnzeige = an;
+    },
     setSichtfeld: (grad) => {
+      sichtfeldGrad = grad;
       camera.fov = sichtfeldRad(grad);
     },
     sync,

@@ -1,11 +1,35 @@
 import type { Einstellungen } from "../data/einstellungen";
 
 /** Dieselbe Zeichnung in Vorschau und Spiel. Nur bei Änderungen neu bauen. */
-export function zeichneFadenkreuz(ziel: HTMLElement, e: Einstellungen): void {
+/**
+ * HL-44: Streuwinkel (rad) als Pixel am Bildschirm: so weit vom Bildmittelpunkt
+ * kann ein Schuss höchstens landen (senkrechtes Sichtfeld `sichtfeldGrad`,
+ * Bildhöhe `hoehePx`).
+ */
+export function streuPixel(
+  winkel: number,
+  sichtfeldGrad: number,
+  hoehePx: number,
+): number {
+  if (winkel <= 0) return 0;
+  const halb = (sichtfeldGrad * Math.PI) / 360;
+  return (Math.tan(winkel) / Math.tan(halb)) * (hoehePx / 2);
+}
+
+/**
+ * Zeichnet das Fadenkreuz. `streuung` (Pixel, HL-44) öffnet es: Striche
+ * rücken nach außen, der Kreis wird größer.
+ */
+export function zeichneFadenkreuz(
+  ziel: HTMLElement,
+  e: Einstellungen,
+  streuung = 0,
+): void {
   const doc = ziel.ownerDocument;
   const ns = "http://www.w3.org/2000/svg";
   const svg = doc.createElementNS(ns, "svg");
-  const radius = e.groesse + e.abstand;
+  const offen = e.abstand + streuung;
+  const radius = e.groesse + offen;
   const rand = radius + e.dicke;
   svg.setAttribute("viewBox", [-rand, -rand, 2 * rand, 2 * rand].join(" "));
   svg.setAttribute("width", String(2 * rand));
@@ -23,7 +47,7 @@ export function zeichneFadenkreuz(ziel: HTMLElement, e: Einstellungen): void {
   };
   if (e.form === "Kreis") kreis(radius);
   else {
-    const a = e.abstand;
+    const a = offen;
     const linien = doc.createElementNS(ns, "path");
     linien.setAttribute(
       "d",

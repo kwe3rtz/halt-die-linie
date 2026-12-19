@@ -165,8 +165,12 @@ export function koerperVon(
   const art = artVon(defId);
   const weg = e.verloren ?? [];
   return koerperInWelt(
-    kapselnImModell(art, bildStand(art, e.bild)).filter(
-      (k) => !weg.includes(k.glied),
+    kapselnImModell(art, bildStand(art, e.bild)).flatMap((k) =>
+      !weg.includes(k.glied)
+        ? [k]
+        : k.rock
+          ? [{ ...k, glied: "rumpf" as const }] // HL-44: der Rock bleibt
+          : [],
     ),
     e.pos,
     e.bild.dreh,
