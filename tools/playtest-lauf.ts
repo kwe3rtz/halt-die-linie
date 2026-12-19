@@ -1,0 +1,578 @@
+// Balance-Bot (HL-44/#139): spielt komplette Einsätze ohne Browser durch.
+// Die Bots sehen nur den Zustand der Sim (`getState`) und handeln nur über
+// `InputCommand`, genau wie ein Mensch an Maus und Tastatur. Kein Zugriff auf
+// die `_`-Testeingänge. Alles deterministisch: feste Saat → gleiche Zahlen.
+import { abschnitt, sektorGreybox } from "../src/data/sektor";
+import { neuerFortschritt } from "../src/sim/fortschritt";
+import {
+  createSim,
+  type EnemyView,
+  type InputCommand,
+  type Sim,
+  type SimState,
+} from "../src/sim/index";
+import { kampfwerte, simOptionen } from "../src/sim/upgrades";
+
+/** Bots spielen im halben Takt (30 Hz): halb so viel Rechenzeit, für Balance genau genug. */
+const DT = 1 / 30;
+/** Sim-eigene Maus-Empfindlichkeit (Radiant je Pixel), siehe `src/sim/index.ts`. */
+const PIXEL_RAD = 0.0022;
+/** Größte Drehgeschwindigkeit des Bots (rad/s): schnell, aber kein Aimbot. */
+const DREH_MAX = 9;
+/** Augenhöhe über dem Fußpunkt. */
+const AUGE = 1.6;
+/** Zielhöhe auf dem Toten: Brust. */
+const ZIEL_HOEHE = 1.2;
+/** Der Bot schießt höchstens so weit. */
+const SCHUSS_REICHWEITE = 38;
+/** Ein Einsatz endet spätestens nach so vielen Sim-Sekunden. */
+export const MAX_SEKUNDEN = 3600;
+/** Standard-Obergrenze der Etappen je Einsatz (danach heimkehren am Stopp). */
+export const STANDARD_MAX_ETAPPEN = 2;
+
+export type ProfilId = "schuetze" | "nahkaempfer" | "gemischt";
+
+export interface Profil {
+  id: ProfilId;
+  name: string;
+  /** Besondere Sim-Optionen (Waffen) über dem Startpaket. */
+  waffen: "start" | "nur-nahkampf";
+  /** Nur mit `--alle` bzw. `--profil` (spart Rechenzeit). */
+  optional?: boolean;
+  /** Bot-Verstand: ein Kommando je Tick. */
+  neuerBot: () => Bot;
+}
+
+export interface Bot {
+  entscheide: (s: Readonly<SimState>) => InputCommand;
+}
+
+const RUHE: InputCommand = {
+  move: { x: 0, y: 0 },
+  look: { dx: 0, dy: 0 },
+  buttons: {
+    fire: false,
+    aim: false,
+    sprint: false,
+    interact: false,
+    ability: false,
+    jump: false,
+    reload: false,
+    nahkampf: false,
+  },
+};
+
+function leer(): InputCommand {
+  return {
+    move: { x: 0, y: 0 },
+    look: { dx: 0, dy: 0 },
+    buttons: { ...RUHE.buttons },
+  };
+}
+
+function wickle(w: number): number {
+  let r = w;
+  while (r > Math.PI) {
+    r -= 2 * Math.PI;
+  }
+  while (r < -Math.PI) {
+    r += 2 * Math.PI;
+  }
+  return r;
+}
+
+function begrenze(w: number, g: number): number {
+  return Math.max(-g, Math.min(g, w));
+}
+
+/** Zielt auf einen Punkt; gibt den Restfehler (Radiant) zurück. */
+function ziele(
+  cmd: InputCommand,
+  s: Readonly<SimState>,
+  ziel: { x: number; y: number; z: number },
+): number {
+  const p = s.player;
+  const dx = ziel.x - p.pos.x;
+  const dz = ziel.z - p.pos.z;
+  const dy = ziel.y - (p.pos.y + AUGE);
+  const gewuenschtYaw = Math.atan2(dx, dz);
+  const gewuenschtPitch = Math.atan2(dy, Math.hypot(dx, dz));
+  const fy = wickle(gewuenschtYaw - p.yaw);
+  const fp = gewuenschtPitch - p.pitch;
+  const maxRad = DREH_MAX * DT;
+  cmd.look.dx = begrenze(fy, maxRad) / PIXEL_RAD;
+  // Pitch: positiver `dy` blickt nach unten (siehe Sim).
+  cmd.look.dy = -begrenze(fp, maxRad) / PIXEL_RAD;
+  return Math.hypot(fy, fp);
+}
+
+/** Geht zu einem Punkt (x/z); gibt die Entfernung zurück. Blick vorher ausrichten. */
+function gehe(
+  cmd: InputCommand,
+  s: Readonly<SimState>,
+  x: number,
+  z: number,
+): number {
+  const p = s.player;
+  const dx = x - p.pos.x;
+  const dz = z - p.pos.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.15) {
+    return d;
+  }
+  // Yaw der Bewegungsrichtung; Bewegung relativ zum aktuellen Blick.
+  const rel = wickle(Math.atan2(dx, dz) - p.yaw);
+  cmd.move.x = Math.sin(rel);
+  cmd.move.y = Math.cos(rel);
+  return d;
+}
+
+function lebende(s: Readonly<SimState>): EnemyView[] {
+  return s.enemies.filter((e) => e.zustand !== "tot");
+}
+
+function abstand(s: Readonly<SimState>, e: EnemyView): number {
+  return Math.hypot(e.pos.x - s.player.pos.x, e.pos.z - s.player.pos.z);
+}
+
+function naechster(
+  s: Readonly<SimState>,
+  filter: (e: EnemyView) => boolean = () => true,
+): EnemyView | null {
+  let best: EnemyView | null = null;
+  let bestD = Infinity;
+  for (const e of lebende(s)) {
+    if (!filter(e)) {
+      continue;
+    }
+    const d = abstand(s, e);
+    if (d < bestD) {
+      best = e;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+const NISCHEN_X: readonly number[] = abschnitt.nischen.map(
+  (n) => n.kletterPunkt.x,
+);
+/** Standplatz an der Brüstung (auf der Feuertritt-Stufe, Segment der Nische). */
+const STAND_Z = 23.8;
+/** Laufgang im Graben: hier verläuft der Weg zwischen den Nischen. */
+const LAUFGANG_Z = 18.2;
+const DEPOT = abschnitt.munitionskiste;
+
+/**
+ * Vorsichtiger Schütze: stellt sich an die Brüstung der mittleren Nische,
+ * schießt auf den nächsten Toten, lädt nach, holt Munition an der Kiste,
+ * flickt das Segment, wenn nichts in der Nähe ist.
+ */
+export function neuerSchuetze(): Bot {
+  let tick = 0;
+  // Die Sim zählt nur die Flanke (Maustaste neu gedrückt): Abzug im Wechsel.
+  let feuerPrev = false;
+  return {
+    entscheide(s) {
+      tick += 1;
+      const cmd = leer();
+      const ergebnis = entscheideSchuetze(s, cmd, tick, feuerPrev);
+      feuerPrev = ergebnis.buttons.fire;
+      return ergebnis;
+    },
+  };
+}
+
+function entscheideSchuetze(
+  s: Readonly<SimState>,
+  cmd: InputCommand,
+  tick: number,
+  feuerPrev: boolean,
+): InputCommand {
+  {
+    const p = s.player;
+    if (p.tot) {
+      return cmd;
+    }
+    const w = p.weapon;
+    const gesamt = w?.kugelnGesamt ?? 0;
+    const nah = naechster(s);
+    const naheDrinnen =
+      nah !== null && nah.zustand === "im_graben" && abstand(s, nah) < 6;
+
+    // Munition holen, wenn alles verschossen ist und niemand im Graben ist.
+    if (w !== null && gesamt <= 0 && !naheDrinnen) {
+      const d = gehe(cmd, s, DEPOT.x, LAUFGANG_Z);
+      // Blick in Laufrichtung.
+      ziele(cmd, s, { x: DEPOT.x, y: p.pos.y + AUGE, z: LAUFGANG_Z });
+      if (p.depotInReichweite !== null && tick % 2 === 0) {
+        cmd.buttons.interact = true;
+      } else if (d < 0.5 && p.depotInReichweite === null) {
+        // Kiste leer/gesperrt: weiter an der Stellung ausharren.
+        cmd.move.x = 0;
+        cmd.move.y = 0;
+      }
+      return cmd;
+    }
+
+    // Stellung beziehen: x der mittleren Nische, z auf der Feuertritt-Stufe.
+    const standX = NISCHEN_X[2] ?? 7;
+    const dStand = Math.hypot(p.pos.x - standX, p.pos.z - STAND_Z);
+    if (dStand > 0.35 && naheDrinnen === false) {
+      // Erst im Laufgang auf x, dann nach vorn.
+      if (Math.abs(p.pos.x - standX) > 0.6 && p.pos.z > LAUFGANG_Z + 1.5) {
+        gehe(cmd, s, p.pos.x, LAUFGANG_Z);
+      } else if (Math.abs(p.pos.x - standX) > 0.6) {
+        gehe(cmd, s, standX, LAUFGANG_Z);
+      } else {
+        gehe(cmd, s, standX, STAND_Z);
+      }
+      ziele(cmd, s, { x: standX, y: p.pos.y + AUGE, z: 40 });
+      return cmd;
+    }
+
+    if (w === null || nah === null) {
+      // Nichts zu tun: flicken, sonst nachladen.
+      if (p.flicken !== null && !p.flicken.unterDruck) {
+        cmd.buttons.interact = true;
+      }
+      if (w !== null && w.imLauf === 0 && w.reserve > 0) {
+        cmd.buttons.reload = true;
+      }
+      return cmd;
+    }
+
+    if (abstand(s, nah) > SCHUSS_REICHWEITE) {
+      if (w.imLauf === 0 && w.reserve > 0 && !w.reloading) {
+        cmd.buttons.reload = true;
+      }
+      return cmd;
+    }
+    const fehler = ziele(cmd, s, {
+      x: nah.pos.x,
+      y: nah.pos.y + ZIEL_HOEHE,
+      z: nah.pos.z,
+    });
+    if (w.imLauf === 0 && !w.reloading) {
+      if (w.reserve > 0) {
+        cmd.buttons.reload = true;
+      }
+    } else if (fehler < 0.02 && !w.reloading) {
+      cmd.buttons.fire = !feuerPrev;
+    }
+    return cmd;
+  }
+}
+
+/**
+ * Aggressiver Nahkämpfer: ohne Schusswaffe, nur der Spaten. Läuft zum
+ * nächsten Toten (im Graben oder an der Brüstung) und schlägt zu.
+ */
+export function neuerNahkaempfer(): Bot {
+  return {
+    entscheide(s) {
+      const cmd = leer();
+      const p = s.player;
+      if (p.tot) {
+        return cmd;
+      }
+      // Nur wer schon an der Brüstung oder im Graben ist (kein Hinauslaufen).
+      const nah = naechster(s, (e) => e.zustand !== "anmarsch");
+      if (nah === null) {
+        // Warten an der Brüstung der mittleren Nische.
+        const standX = NISCHEN_X[2] ?? 7;
+        if (p.pos.z < LAUFGANG_Z + 2 && Math.abs(p.pos.x - standX) > 0.6) {
+          gehe(cmd, s, standX, LAUFGANG_Z);
+        } else {
+          gehe(cmd, s, standX, STAND_Z);
+        }
+        if (p.flicken !== null && !p.flicken.unterDruck) {
+          cmd.buttons.interact = true;
+        }
+        return cmd;
+      }
+      // Ziel im Graben: direkt hin. Draußen: an die Brüstung vor ihm.
+      const imGraben = nah.zustand === "im_graben";
+      const zielX = nah.pos.x;
+      const zielZ = imGraben ? nah.pos.z : Math.min(nah.pos.z, STAND_Z);
+      // Zwischen den Traversen läuft man im Laufgang: erst dorthin, dann x.
+      const naeher = Math.abs(p.pos.x - zielX) > 3;
+      if (naeher && p.pos.z > LAUFGANG_Z + 2) {
+        gehe(cmd, s, p.pos.x, LAUFGANG_Z);
+      } else if (naeher) {
+        gehe(cmd, s, zielX, LAUFGANG_Z);
+      } else {
+        gehe(cmd, s, zielX, zielZ);
+      }
+      const fehler = ziele(cmd, s, {
+        x: nah.pos.x,
+        y: nah.pos.y + 1.0,
+        z: nah.pos.z,
+      });
+      cmd.buttons.sprint = abstand(s, nah) > 6;
+      if (abstand(s, nah) < 2.0 && fehler < 0.35) {
+        cmd.buttons.nahkampf = true;
+      }
+      return cmd;
+    },
+  };
+}
+
+/** Gemischt: schießt, bis ein Toter im Graben nah ist, dann der Spaten. */
+export function neuerGemischter(): Bot {
+  const schuetze = neuerSchuetze();
+  const nahkaempfer = neuerNahkaempfer();
+  return {
+    entscheide(s) {
+      const nah = naechster(s);
+      const imNahbereich =
+        nah !== null && nah.zustand === "im_graben" && abstand(s, nah) < 3.5;
+      const cmd = imNahbereich
+        ? nahkaempfer.entscheide(s)
+        : schuetze.entscheide(s);
+      cmd.wechsel = imNahbereich ? "nahkampf" : "langwaffe";
+      return cmd;
+    },
+  };
+}
+
+export const PROFILE: readonly Profil[] = [
+  {
+    id: "schuetze",
+    name: "Vorsichtiger Schütze",
+    waffen: "start",
+    neuerBot: neuerSchuetze,
+  },
+  {
+    id: "nahkaempfer",
+    name: "Aggressiver Nahkämpfer",
+    waffen: "nur-nahkampf",
+    neuerBot: neuerNahkaempfer,
+  },
+  {
+    id: "gemischt",
+    name: "Gemischt",
+    waffen: "start",
+    optional: true,
+    neuerBot: neuerGemischter,
+  },
+];
+
+export interface EinsatzErgebnis {
+  saat: number;
+  /** Etappe, in der der Einsatz endete (Tod) bzw. die letzte gespielte. */
+  letzteEtappe: number;
+  gefallen: boolean;
+  /** Tiefste gehaltene Etappe. */
+  gehalten: number;
+  einsatzSold: number;
+  /** Kugeln gesamt beim Ende; `null` ohne Schusswaffe. */
+  muniUebrig: number | null;
+  /** Anteil der Schusswaffe leer geschossen (Reserve und Magazin 0 irgendwann). */
+  leerGeschossen: boolean;
+  /** Gegnertyp, der beim Tod am nächsten stand; `null` ohne Tod. */
+  todesursache: string | null;
+  /** In welcher Etappe der Mann fiel (0 = nie). */
+  gefallenInEtappe: number;
+  /** Sim-Sekunden. */
+  dauerS: number;
+  /** Abbruch durch Zeitgrenze. */
+  zeitAbbruch: boolean;
+}
+
+export interface LaufOptionen {
+  maxEtappen: number;
+}
+
+/** Spielt einen Einsatz mit Saat `saat` bis Tod, Etappen-Grenze oder Zeitgrenze. */
+export function spieleEinsatz(
+  profil: Profil,
+  saat: number,
+  opt: LaufOptionen,
+): EinsatzErgebnis {
+  const f = neuerFortschritt();
+  const o = simOptionen(kampfwerte(f, f.ausruestung));
+  const sim: Sim = createSim(saat, sektorGreybox, {
+    waves: true,
+    ...o,
+    weapon: profil.waffen === "nur-nahkampf" ? null : o.weapon,
+    abschnitt,
+  });
+  const bot = profil.neuerBot();
+  let leerGeschossen = false;
+  let todesursache: string | null = null;
+  let gefallenInEtappe = 0;
+  let zeitAbbruch = false;
+  const maxTicks = Math.round(MAX_SEKUNDEN / DT);
+  let letzterNah: string | null = null;
+  let ticks = 0;
+  for (; ticks < maxTicks; ticks += 1) {
+    const s = sim.getState();
+    const phase = s.einsatz.phase;
+    if (phase === "gefallen") {
+      gefallenInEtappe = s.einsatz.etappe;
+      todesursache = letzterNah ?? "unbekannt";
+      break;
+    }
+    if (phase === "stopp") {
+      if (s.einsatz.etappe >= opt.maxEtappen) {
+        break;
+      }
+      sim.vorruecken();
+    }
+    const w = s.player.weapon;
+    if (w !== null && w.kugelnGesamt === 0) {
+      leerGeschossen = true;
+    }
+    const nah = naechster(s);
+    if (nah !== null && !s.player.tot) {
+      letzterNah = nah.defId;
+    }
+    sim.tick(bot.entscheide(s), DT);
+  }
+  if (ticks >= maxTicks) {
+    zeitAbbruch = true;
+  }
+  const s = sim.getState();
+  const gefallen = s.einsatz.phase === "gefallen";
+  // Das Sim-Ende kann im selben Tick liegen: nachtragen.
+  const stand = gefallen ? sim.heimkehren() : null;
+  return {
+    saat,
+    letzteEtappe: s.einsatz.etappe,
+    gefallen,
+    gehalten: s.einsatz.gehalten,
+    einsatzSold: stand?.einsatzSold ?? s.einsatz.einsatzSold,
+    muniUebrig: s.player.weapon?.kugelnGesamt ?? null,
+    leerGeschossen,
+    todesursache: gefallen ? (todesursache ?? "unbekannt") : null,
+    gefallenInEtappe,
+    dauerS: Math.round(ticks * DT * 10) / 10,
+    zeitAbbruch,
+  };
+}
+
+export interface ProfilAuswertung {
+  profil: ProfilId;
+  name: string;
+  einsaetze: number;
+  /** Überlebensrate je Etappe: Anteil derer, die die Etappe hielten, von denen, die sie begannen. */
+  ueberlebenJeEtappe: { etappe: number; begonnen: number; rate: number }[];
+  soldDurchschnitt: number;
+  /** Ø Kugeln übrig; `null` ohne Schusswaffe. */
+  muniUebrigDurchschnitt: number | null;
+  /** Anteil Einsätze, in denen alles verschossen wurde; `null` ohne Schusswaffe. */
+  leerGeschossenAnteil: number | null;
+  /** Häufigste Todesursache (Gegnertyp) und Anzahl; `null` ohne Tote. */
+  haeufigsteTodesursache: { gegner: string; anzahl: number } | null;
+  gehalteneEtappenDurchschnitt: number;
+}
+
+function schnitt(zahlen: readonly number[]): number {
+  return zahlen.length === 0
+    ? 0
+    : zahlen.reduce((a, b) => a + b, 0) / zahlen.length;
+}
+
+function runde(x: number, stellen = 2): number {
+  const f = 10 ** stellen;
+  return Math.round(x * f) / f;
+}
+
+export function wertAus(
+  profil: Profil,
+  ergebnisse: readonly EinsatzErgebnis[],
+): ProfilAuswertung {
+  const maxE = Math.max(1, ...ergebnisse.map((e) => e.letzteEtappe));
+  const jeEtappe: ProfilAuswertung["ueberlebenJeEtappe"] = [];
+  for (let n = 1; n <= maxE; n += 1) {
+    const begonnen = ergebnisse.filter((e) => e.letzteEtappe >= n).length;
+    if (begonnen === 0) {
+      continue;
+    }
+    const gefallenHier = ergebnisse.filter(
+      (e) => e.gefallen && e.gefallenInEtappe === n,
+    ).length;
+    jeEtappe.push({
+      etappe: n,
+      begonnen,
+      rate: runde((begonnen - gefallenHier) / begonnen, 4),
+    });
+  }
+  const ursachen = new Map<string, number>();
+  for (const e of ergebnisse) {
+    if (e.todesursache !== null) {
+      ursachen.set(e.todesursache, (ursachen.get(e.todesursache) ?? 0) + 1);
+    }
+  }
+  const top = [...ursachen.entries()].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+  )[0];
+  const muni = ergebnisse
+    .map((e) => e.muniUebrig)
+    .filter((m): m is number => m !== null);
+  return {
+    profil: profil.id,
+    name: profil.name,
+    einsaetze: ergebnisse.length,
+    ueberlebenJeEtappe: jeEtappe,
+    soldDurchschnitt: runde(schnitt(ergebnisse.map((e) => e.einsatzSold))),
+    muniUebrigDurchschnitt: muni.length === 0 ? null : runde(schnitt(muni)),
+    leerGeschossenAnteil:
+      profil.waffen === "nur-nahkampf"
+        ? null
+        : runde(
+            ergebnisse.filter((e) => e.leerGeschossen).length /
+              Math.max(1, ergebnisse.length),
+            4,
+          ),
+    haeufigsteTodesursache:
+      top === undefined ? null : { gegner: top[0], anzahl: top[1] },
+    gehalteneEtappenDurchschnitt: runde(
+      schnitt(ergebnisse.map((e) => e.gehalten)),
+    ),
+  };
+}
+
+/** Spielt `anzahl` Einsätze mit den Saaten 1..anzahl. */
+export function spieleProfil(
+  profil: Profil,
+  anzahl: number,
+  opt: LaufOptionen,
+): ProfilAuswertung {
+  const ergebnisse: EinsatzErgebnis[] = [];
+  for (let saat = 1; saat <= anzahl; saat += 1) {
+    ergebnisse.push(spieleEinsatz(profil, saat, opt));
+  }
+  return wertAus(profil, ergebnisse);
+}
+
+const zahl = (x: number, st = 1): string => x.toFixed(st).replace(".", ",");
+const prozent = (x: number): string => `${zahl(x * 100, 0)} %`;
+
+/** Konsolen-Tabelle (Markdown-artig). */
+export function tabelle(auswertungen: readonly ProfilAuswertung[]): string {
+  const zeilen: string[] = [];
+  for (const a of auswertungen) {
+    zeilen.push(`\n${a.name} (${a.einsaetze} Einsätze)`);
+    zeilen.push("| Etappe | begonnen | überlebt |");
+    zeilen.push("| ------ | -------- | -------- |");
+    for (const e of a.ueberlebenJeEtappe) {
+      zeilen.push(`| ${e.etappe} | ${e.begonnen} | ${prozent(e.rate)} |`);
+    }
+    zeilen.push(
+      `Ø Sold je Einsatz: ${zahl(a.soldDurchschnitt)} · Ø gehaltene Etappen: ${zahl(a.gehalteneEtappenDurchschnitt)}`,
+    );
+    zeilen.push(
+      a.muniUebrigDurchschnitt === null
+        ? "Munition: – (ohne Schusswaffe)"
+        : `Ø Munition übrig: ${zahl(a.muniUebrigDurchschnitt)} · leer geschossen in ${prozent(a.leerGeschossenAnteil ?? 0)} der Einsätze`,
+    );
+    zeilen.push(
+      a.haeufigsteTodesursache === null
+        ? "Häufigste Todesursache: – (kein Tod)"
+        : `Häufigste Todesursache: ${a.haeufigsteTodesursache.gegner} (${a.haeufigsteTodesursache.anzahl}×)`,
+    );
+  }
+  return zeilen.join("\n");
+}
