@@ -8,6 +8,9 @@ import {
   kiMarkdown,
   lage,
   ticketAnfrage,
+  abschnitt,
+  buendelPrs,
+  rueckmeldung,
   bitteTesten,
   changelog,
   lebenszeichen,
@@ -504,5 +507,63 @@ describe("Klartext-Stand 18.12.", () => {
     expect(luft).toContain("Bündel 2 geht auch jetzt schon");
     expect(luft).toContain("seit über einem Tag auf Prüfung");
     expect(luft).toContain("#31");
+  });
+});
+
+describe("Rückmeldung aus der Zentrale", () => {
+  it("passt → freigegeben", () => {
+    const r = rueckmeldung("passt", { text: "" });
+    expect(r.body).toBe("passt\n\n(Maximilian über die Zentrale)");
+    expect(r.labelHinzu).toEqual(["freigegeben"]);
+  });
+
+  it("Bündel: nein zu einzelnen PRs", () => {
+    const r = rueckmeldung("nein", { text: "Zielen ruckelt", neinZu: [145] });
+    expect(r.body).toBe(
+      "nein zu #145 – Zielen ruckelt\n\n(Maximilian über die Zentrale)",
+    );
+    expect(r.labelHinzu).toEqual(["nacharbeiten"]);
+  });
+
+  it("Kommentar mit Nachbessern an Codex ruft @codex", () => {
+    const r = rueckmeldung("kommentar", {
+      text: "Farbe heller",
+      nachbessern: true,
+      codex: true,
+    });
+    expect(r.body.startsWith("@codex Farbe heller")).toBe(true);
+    expect(r.labelHinzu).toEqual(["nacharbeiten"]);
+    const nur = rueckmeldung("kommentar", { text: "schön", codex: true });
+    expect(nur.body).toBe("schön\n\n(Maximilian über die Zentrale)");
+    expect(nur.labelHinzu).toEqual([]);
+  });
+
+  it("Abschnitte und Bündel-Inhalt lesen", () => {
+    const t =
+      "## Vorher\nalt\n\n## Neu\n- #120 **HL-24**\n- #121 HL-17\n\n## Bitte testen\n1. x";
+    expect(abschnitt(t, ["Neu", "Was ist neu"])).toBe(
+      "- #120 **HL-24**\n- #121 HL-17",
+    );
+    expect(buendelPrs(t)).toEqual([120, 121]);
+    expect(abschnitt(t, ["Fehlt"])).toBe("");
+  });
+
+  it("Antwort aus der Zentrale zählt als beantwortet", () => {
+    const l = lage(
+      {
+        issues: [issue({ number: 5, labels: L("frage") })],
+        pulls: [],
+        kommentare: [
+          {
+            issue_url: "x/issues/5",
+            user: { login: "kwe3rtz" },
+            body: "Mach A\n\n(Maximilian über die Zentrale)",
+            created_at: vor(0),
+          },
+        ],
+      },
+      JETZT,
+    );
+    expect(l.spalten.offen[0]?.wartetAufMax).toBe(false);
   });
 });

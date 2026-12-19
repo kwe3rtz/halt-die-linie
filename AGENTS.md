@@ -99,16 +99,20 @@ Weiter mit `CLAUDE.md`. Abläufe deiner Läufe: `.claude/commands/` (`bauen`,
 
 - Ruft dich ein Issue oder PR mit `@codex`: Der Auftrag ist genau dieses Issue
   (bzw. der Kommentar im PR), nicht mehr.
-- Fordert Maximilian dich im Codex-Chat auf („nimm dir die nächste Aufgabe“),
-  holst du selbst ab, **genau eine Sache**, in dieser Reihenfolge:
-  1. **Offenes Feedback in deinen eigenen PRs** (Kommentare oder Reviews nach
-     deinem letzten Commit) einarbeiten, im selben PR.
+- Läuft deine **Automation** (09:15, 13:15, 18:15 Uhr, Prompt in
+  `docs/KI-PROMPTS.md`) oder fordert Maximilian dich im Codex-Chat auf („nimm
+  dir die nächste Aufgabe“), holst du selbst ab, **genau eine Sache**, in dieser Reihenfolge:
+  1. **Offenes Feedback in deinen eigenen PRs** (Label `nacharbeiten`,
+     Kommentare oder Reviews nach deinem letzten Commit) einarbeiten, im selben
+     PR; danach das Label `nacharbeiten` entfernen. Bei der Automation
+     höchstens 2 Sachen pro Lauf.
   2. Sonst das **offene Issue mit Label `codex` mit der niedrigsten Nummer**,
      zu dem es noch keinen offenen PR gibt (PR-Text mit `Closes #<nr>` prüfen).
      Issues mit Label `frage` oder `in-arbeit` überspringen.
   3. Nichts davon da: im Chat „Nichts für Codex offen“ sagen und aufhören.
 - Aufträge für dich tragen das Label `codex`: **Bilder** (zusätzlich
-  `chatgpt`) oder **Code** (zusätzlich `paket`).
+  `chatgpt`) oder **Code** (zusätzlich `paket`). Seit 19.12.2026 machst du
+  auch alle Bilder-Aufträge (der ChatGPT-Chat-Weg ruht).
 - Ein Auftrag = ein Zweig = ein PR. Titel wie das Issue, im Text
   `Closes #<nr>`, deine Setzungen als „Setzungen von Codex“. Im PR „Bitte
   testen“: 2–4 Punkte in einfachen Worten.

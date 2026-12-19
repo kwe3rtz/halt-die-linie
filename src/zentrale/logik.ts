@@ -245,7 +245,7 @@ export function beantwortet(
     const b = (k.body ?? "").trim();
     return (
       /^(ja|nein|passt|angenommen|abgelehnt)\b/i.test(b) ||
-      /\(Maximilian im /.test(b)
+      /\(Maximilian (im|über) /.test(b)
     );
   });
 }
@@ -950,5 +950,78 @@ export function ticketAnfrage(
       ...(meilenstein !== null ? { milestone: meilenstein } : {}),
     },
     kommentar,
+  };
+}
+
+// ---- Rückmeldung aus der Zentrale (nur mit Token) ----
+
+/** Text eines Abschnitts „## Was ist neu“ / „## Neu“ usw. (ohne Überschrift). */
+export function abschnitt(text: string, namen: string[]): string {
+  const zeilen = text.split("\n");
+  const muster = new RegExp(`^#{2,3}\\s*(${namen.join("|")})\\b`, "i");
+  const start = zeilen.findIndex((z) => muster.test(z.trim()));
+  if (start < 0) return "";
+  const ende = zeilen.findIndex(
+    (z, i) => i > start && /^#{1,3}\s/.test(z.trim()),
+  );
+  return zeilen
+    .slice(start + 1, ende < 0 ? undefined : ende)
+    .join("\n")
+    .trim();
+}
+
+/** Ein PR-Bündel nennt seine PRs so: „- #120 **HL-24: …**“. */
+export function buendelPrs(text: string): number[] {
+  const nr = new Set<number>();
+  for (const m of abschnitt(text, ["Neu"]).matchAll(/^\s*-\s*#(\d+)/gm))
+    nr.add(Number(m[1]));
+  return [...nr];
+}
+
+export type Rueckmeldung = "passt" | "nein" | "kommentar";
+
+/**
+ * Kommentar und Label-Änderung für eine Rückmeldung.
+ * - passt → Label `freigegeben` (der nächste Claude-Lauf merged).
+ * - nein → Label `nacharbeiten`; bei Bündeln mit „nein zu #x“.
+ * - kommentar → nur mit `nachbessern` Label `nacharbeiten`.
+ * Gehört der PR Codex und soll nachgebessert werden, beginnt der Text mit `@codex`,
+ * damit Codex sofort reagiert.
+ */
+export function rueckmeldung(
+  art: Rueckmeldung,
+  opt: {
+    text: string;
+    nachbessern?: boolean;
+    codex?: boolean;
+    neinZu?: number[];
+    name?: string;
+  },
+): { body: string; labelHinzu: string[]; labelWeg: string[] } {
+  const name = opt.name ?? "Maximilian";
+  const text = opt.text.trim();
+  const fuss = `\n\n(${name} über die Zentrale)`;
+  if (art === "passt") {
+    return {
+      body: `passt${text ? ` – ${text}` : ""}${fuss}`,
+      labelHinzu: ["freigegeben"],
+      labelWeg: ["nacharbeiten"],
+    };
+  }
+  const nachbessern = art === "nein" || opt.nachbessern === true;
+  const anCodex = nachbessern && opt.codex === true ? "@codex " : "";
+  let kopf = "";
+  if (art === "nein") {
+    kopf = opt.neinZu?.length
+      ? `nein zu ${opt.neinZu.map((n) => `#${n}`).join(", ")}`
+      : "nicht ok";
+  }
+  const kern = [kopf, text].filter(Boolean).join(" – ");
+  const auftrag =
+    nachbessern && !text && art === "kommentar" ? "bitte nachbessern" : "";
+  return {
+    body: `${anCodex}${kern || auftrag}${nachbessern && anCodex ? "\n\nBitte im selben PR umsetzen und das Label `nacharbeiten` danach entfernen." : ""}${fuss}`,
+    labelHinzu: nachbessern ? ["nacharbeiten"] : [],
+    labelWeg: nachbessern ? ["freigegeben"] : [],
   };
 }
