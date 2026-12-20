@@ -58,6 +58,7 @@ import { sterbeArt, sterbeBlick } from "./zombie-animation";
 import { artVon, bildRollen, bildStand, bildVersatz } from "../sim/koerperbild";
 import { ZIEHEN_S } from "../data/mann";
 import { baueWaffen } from "./waffenmodelle";
+import { erzeugeHuelsen } from "./huelsen";
 import { faeuste, grabendolch, grabenspaten } from "../data/waffen";
 import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
 import { PARAPET_OBERKANTE } from "../data/module";
@@ -207,6 +208,7 @@ export function createRenderer(
   scene.setRenderingAutoClearDepthStencil(GROUP_SCREENFX, true, true, true);
 
   const modelle = baueWaffen(scene, camera, GROUP_VIEWMODEL);
+  const huelsen = erzeugeHuelsen(scene, level.boxes);
   const { spaten: spatenDreh, dolch: dolchDreh, faust: faustDreh } = modelle;
   let schussSeit = -Infinity;
   let schussWaffe = "";
@@ -1298,6 +1300,7 @@ export function createRenderer(
         schussSeit = now;
         schussWaffe = e.waffe;
         schussEffekt.ausloesen(e, now);
+        huelsen.schuss(e.waffe, now);
         schussRichtung = e.richtung;
         continue;
       }
@@ -1406,6 +1409,18 @@ export function createRenderer(
       waffe?.ladeFortschritt ?? 0,
       state.player.zielen,
     );
+    // Das Viewmodel sitzt an der Kamera; erst deren aktuelle Matrix berechnen,
+    // damit der Auswurf auch beim Drehen und Zielen am Verschluss startet.
+    huelsen.aktualisieren(
+      now,
+      waffe?.defId ?? null,
+      () => {
+        camera.getViewMatrix(true);
+        return modelle.auswurfPunkt(waffe?.defId);
+      },
+      camera.rotation.y,
+      camera.position.y - EYE_HEIGHT,
+    );
     camera.fov = zielSichtfeld(
       sichtfeldGrad,
       waffe?.defId,
@@ -1451,6 +1466,7 @@ export function createRenderer(
     },
     sync,
     springen: (state) => {
+      huelsen.zuruecksetzen();
       verlauf.springen(toSnapshot(state), state.tick);
       sync(state, 1, []);
     },
@@ -1463,6 +1479,7 @@ export function createRenderer(
       schussEffekt.dispose();
       kopfSplitter.dispose();
       trefferKoerper.dispose();
+      huelsen.dispose();
       modelle.dispose();
       screenFx.material?.dispose();
       screenFx.dispose();
