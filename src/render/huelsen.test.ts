@@ -82,6 +82,21 @@ describe("HL-38: Hülsen", () => {
     engine.dispose();
   });
 
+  it("blendet eine gelandete Hülse nach 20 Sekunden aus", () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const h = erzeugeHuelsen(scene, [boden]);
+    const punkt = () => new Vector3(0, 1, 0);
+    h.schuss(pistoleP08.id, 0);
+    h.aktualisieren(0, pistoleP08.id, punkt, 0, 0);
+    h.aktualisieren(20000, pistoleP08.id, punkt, 0, 0);
+    expect(scene.meshes.filter((m) => m.isEnabled())).toHaveLength(1);
+    h.aktualisieren(21000, pistoleP08.id, punkt, 0, 0);
+    expect(scene.meshes.filter((m) => m.isEnabled())).toHaveLength(0);
+    h.dispose();
+    engine.dispose();
+  });
+
   it("verwirft den noch ausstehenden Repetiervorgang bei einem Waffenwechsel", () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);

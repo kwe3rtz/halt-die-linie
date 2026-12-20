@@ -14,6 +14,7 @@ import { AUSWURF_M98_MS } from "./waffenmodelle";
 const SCHWERKRAFT = 9.81;
 const RADIUS = 0.012;
 const MAX_HUELSEN = 20;
+const LIEGEZEIT_S = 20;
 
 /** Zeitpunkt auf dem absteigenden Ast der Parabel an einer gegebenen Höhe. */
 function fallzeit(startY: number, vy: number, hoehe: number): number {
@@ -79,6 +80,7 @@ export function erzeugeHuelsen(scene: Scene, boxen: readonly LevelBox[]) {
       geschw: { x: 0, y: 0, z: 0 },
       seit: 0,
       landung: 0,
+      liegt: false,
       yaw: 0,
     };
   });
@@ -119,6 +121,7 @@ export function erzeugeHuelsen(scene: Scene, boxen: readonly LevelBox[]) {
         h.geschw = geschw;
         h.seit = now;
         h.landung = huelsenLandung(start, geschw, boxen, fussY);
+        h.liegt = false;
         h.yaw = yaw;
         h.mesh.scaling.y = pistole ? 0.6 : 1;
         h.mesh.setEnabled(true);
@@ -127,6 +130,11 @@ export function erzeugeHuelsen(scene: Scene, boxen: readonly LevelBox[]) {
       for (const h of vorrat) {
         if (!h.mesh.isEnabled()) continue;
         const t = (now - h.seit) / 1000;
+        if (t >= h.landung + LIEGEZEIT_S) {
+          h.mesh.setEnabled(false);
+          continue;
+        }
+        if (h.liegt) continue; // Ruhende Hülsen brauchen keine neuen Matrizen.
         const p = huelsenBahn(h.start, h.geschw, t, h.landung);
         h.mesh.position.set(p.x, p.y, p.z);
         h.mesh.rotation.set(
@@ -134,6 +142,7 @@ export function erzeugeHuelsen(scene: Scene, boxen: readonly LevelBox[]) {
           h.yaw + Math.min(t, h.landung) * 5,
           t >= h.landung ? Math.PI / 2 : t * 9,
         );
+        h.liegt = t >= h.landung;
       }
     },
     zuruecksetzen() {
