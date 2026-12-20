@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Balance-Bot** · #139 · **`npm run playtest`.** Bots (Vorsichtiger Schütze,
+  Aggressiver Nahkämpfer, auf Wunsch Gemischt) spielen je 500 Einsätze mit den
+  Saaten 1 bis 500 ohne Browser durch, nur über Eingaben an die echte Sim.
+  Ausgabe: Überleben je Etappe, Ø Sold, Munition, häufigste Todesursache; mit
+  `--json` maschinenlesbar.
 - **Bündel 3** · #149 · Auf `main` am 20.12.2026:
   - **HL-39** · #145 · **Zielen über Kimme und Korn.** Rechtsklick mit M98/P08
     zielt (Zoom, Waffe in der Mitte, langsamer gehen); Einstellung
