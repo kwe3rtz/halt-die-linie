@@ -6,6 +6,15 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Bündel 3** · #149 · Auf `main` am 20.12.2026:
+  - **HL-39** · #145 · **Zielen über Kimme und Korn.** Rechtsklick mit M98/P08
+    zielt (Zoom, Waffe in der Mitte, langsamer gehen); Einstellung
+    Halten/Umschalten; gezielt streut nur 40 % der Hüftstreuung.
+  - **HL-44** · #152 · **Treffer ehrlich.** Hüftstreuung auf ein Drittel, das
+    Fadenkreuz zeigt die Streuung, Trefferkörper decken die Modelle genauer.
+  - **HL-40** · #148 · **Zombie-KI.** Tote schlurfen, hören, sehen, jagen und
+    rufen andere mit; Trupps zu 1–3, ab Etappe 3 auch von den Flanken.
+  - **HL-37** · #144 · **Eigener Farbwähler fürs Fadenkreuz.**
 - **Zentrale** · #153 · **Rückmeldung per Knopf.** In den Details jeder Karte:
   Passt, Nicht ok (bei Bündeln einzelne PRs rausnehmen) und Kommentar mit
   „soll nachbessern“; Codex wird dabei direkt angestoßen. Prompts und Takt aller
