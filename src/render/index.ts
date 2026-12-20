@@ -61,6 +61,14 @@ import { baueWaffen } from "./waffenmodelle";
 import { faeuste, grabendolch, grabenspaten } from "../data/waffen";
 import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
 import { PARAPET_OBERKANTE } from "../data/module";
+import {
+  baueSackReihe,
+  baueTexturBox,
+  baueTrichter,
+  istStrebe,
+  istTrichter,
+  texturiere,
+} from "./grabengrafik";
 
 const ENEMY_HIT_FLASH_MS = 90;
 const BILLBOARD_ALL = 7;
@@ -536,16 +544,24 @@ export function createRenderer(
   // ohne Wand lesbar ist.
   const umlandMat = flachMat("umland", 0.33, 0.36, 0.28);
 
+  // HL-42: Die Texturen tragen bereits die erdigen Farben. Die Tönung
+  // erhält den helleren Graben und das dunklere Vorfeld.
+  texturiere(groundMat, "erde", [1, 0.98, 0.94]);
+  texturiere(parapetMat, "erde", [1.12, 1.06, 0.94]);
+  texturiere(umlandMat, "niemandsland", [0.76, 0.78, 0.72]);
   const zonenMat = new Map<ZonenId, StandardMaterial>();
   for (const id of Object.keys(ZONEN_TON) as ZonenId[]) {
     const [r, g, b] = ZONEN_TON[id];
-    zonenMat.set(id, flachMat(`zone_${id}`, r, g, b));
+    const mat = flachMat(`zone_${id}`, r, g, b);
+    if (id === "frontlinie") texturiere(mat, "erde", [1.08, 1.03, 0.96]);
+    else if (id === "niemandsland")
+      texturiere(mat, "niemandsland", [0.84, 0.83, 0.78]);
+    else texturiere(mat, "niemandsland", [0.7, 0.68, 0.68]);
+    zonenMat.set(id, mat);
   }
 
-  // Graben-Look-Materialien (AP6-01c): flache Nacht-Farben + Formdetail, keine
-  // Texturen (KONZEPT.md §3 / §9.10). `erde` bzw. ein fehlendes `oberflaeche`-
-  // Feld heißt „heutiges Verhalten" (Zonen-Ton / Greybox-Fallback) — der echte
-  // Sektor setzt das Feld nirgends, sein Aussehen ändert sich nicht.
+  // HL-42: Texturen auf dem bisherigen Graben-Verbau; Beton bleibt der
+  // kühle Kontrast zu Erde, Holz und Stoff.
   const OBERFLAECHE_TON: Record<
     Exclude<Oberflaeche, "erde">,
     [number, number, number]
@@ -565,7 +581,17 @@ export function createRenderer(
     oberflaecheMat.set(key, flachMat(`mat_${key}`, r, g, b));
   }
 
+  texturiere(oberflaecheMat.get("holz")!, "bretter", [1, 0.98, 0.92]);
+  texturiere(oberflaecheMat.get("sandsack")!, "sandsack", [1.2, 1.17, 1.06]);
+  texturiere(oberflaecheMat.get("wellblech")!, "wellblech", [0.92, 0.94, 0.96]);
+  texturiere(oberflaecheMat.get("laufrost")!, "laufrost", [1, 0.98, 0.94]);
+  const balkenMat = flachMat("balken", 0.3, 0.23, 0.15);
+  texturiere(balkenMat, "balken", [1.04, 1, 0.94]);
+  const pflockMat = flachMat("draht_pflock", 0.3, 0.24, 0.17);
+  texturiere(pflockMat, "pfahl", [0.96, 0.94, 0.9]);
+
   const boxMaterial = (box: LevelBox): StandardMaterial => {
+    if (istStrebe(box)) return balkenMat;
     if (box.oberflaeche && box.oberflaeche !== "erde") {
       const m = oberflaecheMat.get(box.oberflaeche);
       if (m) {
@@ -604,32 +630,81 @@ export function createRenderer(
     return i < 0 ? meta.zonen.length : i;
   };
   const statisch = new Map<string, { mat: StandardMaterial; meshes: Mesh[] }>();
+  const statischDazu = (mesh: Mesh, mat: StandardMaterial, box: LevelBox) => {
+    mesh.material = mat;
+    mesh.isPickable = false;
+    mesh.renderingGroupId = GROUP_WORLD;
+    const key = `${mat.name}#${bandVon(box)}`;
+    const gruppe = statisch.get(key);
+    if (gruppe) gruppe.meshes.push(mesh);
+    else statisch.set(key, { mat, meshes: [mesh] });
+  };
   level.boxes.forEach((box, i) => {
     if (box.unsichtbar) {
       return; // Kartengrenze (AP5-03): Kollision ohne Mesh
     }
-    const mesh = MeshBuilder.CreateBox(
-      `level_${i}`,
-      { width: box.size.x, height: box.size.y, depth: box.size.z },
-      scene,
-    );
-    mesh.position.set(box.center.x, box.center.y, box.center.z);
     const mat = boxMaterial(box);
+    const zone = meta ? zoneAt(meta, box.center) : null;
+    const trichter = istTrichter(box, zone);
+    let mesh: Mesh;
+    if (box.oberflaeche === "sandsack" && box.nurRender) {
+      mesh = baueSackReihe(`level_${i}`, box.size, scene);
+    } else if (trichter) {
+      mesh = baueTrichter(`trichter_${i}`, box.size, scene);
+      // Kurze, gebrochene Pfähle am Rand der vorhandenen Deckung. Sie
+      // liegen innerhalb des alten Geländebausteins und haben keinen Kollider.
+      for (const seite of [-1, 1]) {
+        const p = MeshBuilder.CreateCylinder(
+          `bruchpfahl_${i}_${seite}`,
+          {
+            diameterTop: 0.065,
+            diameterBottom: 0.095,
+            height: 0.32,
+            tessellation: 6,
+          },
+          scene,
+        );
+        p.position.set(
+          box.center.x + seite * box.size.x * 0.28,
+          box.center.y + box.size.y * 0.37,
+          box.center.z + seite * box.size.z * 0.14,
+        );
+        p.rotation.z = seite * 0.55;
+        statischDazu(p, pflockMat, box);
+      }
+    } else {
+      const holz = box.oberflaeche === "holz";
+      const rost = box.oberflaeche === "laufrost";
+      const kachel = holz
+        ? istStrebe(box)
+          ? 0.8
+          : 1.2
+        : rost
+          ? 1.4
+          : box.oberflaeche === "wellblech"
+            ? 0.9
+            : zone === "niemandsland" || mat === umlandMat
+              ? 3.5
+              : 2;
+      mesh = baueTexturBox(
+        `level_${i}`,
+        box.size,
+        kachel,
+        scene,
+        holz ? "bretter" : rost ? "rost" : "erde",
+        holz || rost ? undefined : box.center,
+      );
+    }
+    mesh.position.set(box.center.x, box.center.y, box.center.z);
     mesh.material = mat;
+    mesh.isPickable = false;
     mesh.renderingGroupId = GROUP_WORLD;
     if (box.tag !== undefined) {
-      // Zur Laufzeit schaltbare Box: bleibt ein Einzel-Mesh (HL-06: der
-      // Abschnitt hat keine mehr).
+      // Zur Laufzeit schaltbare Box bleibt ein Einzel-Mesh.
       meshes.push(mesh);
       return;
     }
-    const key = `${mat.name}#${bandVon(box)}`;
-    const gruppe = statisch.get(key);
-    if (gruppe) {
-      gruppe.meshes.push(mesh);
-    } else {
-      statisch.set(key, { mat, meshes: [mesh] });
-    }
+    statischDazu(mesh, mat, box);
   });
   for (const { mat, meshes: gruppe } of statisch.values()) {
     if (gruppe.length < 2) {
@@ -680,6 +755,7 @@ export function createRenderer(
     depotMat.diffuseColor = new Color3(0.42, 0.34, 0.18);
     depotMat.emissiveColor = new Color3(0.12, 0.09, 0.03);
     depotMat.specularColor = new Color3(0, 0, 0);
+    texturiere(depotMat, "bretter", [1.12, 1.04, 0.91]);
     // Deckelstreifen emissiv, damit die Kiste im Grabenschatten lesbar bleibt.
     depotDeckelMat = new StandardMaterial("depotDeckel", scene);
     depotDeckelMat.disableLighting = true;
@@ -735,6 +811,7 @@ export function createRenderer(
   const sackMat = oberflaecheMat.get("sandsack") ?? parapetMat;
   if (meta) {
     kegelMat = flachMat("erdkegel", 0.2, 0.18, 0.16);
+    texturiere(kegelMat, "erde", [0.82, 0.78, 0.74]);
     meta.nischen.forEach((n, ni) => {
       const innen = n.bruestungsLinie;
       const aussen = n.angriffsLinie;
@@ -742,9 +819,9 @@ export function createRenderer(
       // entlang x, die Nischen liegen nebeneinander).
       const wandwaerts = Math.sign(aussen.a.z - innen.a.z) || 1;
       // Erdkegel: flacher Schutthaufen, halb eingesunken, an der Außenkante.
-      const kegel = MeshBuilder.CreateBox(
+      const kegel = MeshBuilder.CreateSphere(
         `erdkegel_${n.id}`,
-        { width: 2.4, height: 0.55, depth: 1.3 },
+        { diameterX: 2.4, diameterY: 0.55, diameterZ: 1.3, segments: 6 },
         scene,
       );
       kegel.position.set(
@@ -777,12 +854,12 @@ export function createRenderer(
     v.bloecke = [];
     const teilung = anzahl > 0 ? v.breite / anzahl : v.breite;
     for (let i = 0; i < anzahl; i += 1) {
-      const m = MeshBuilder.CreateBox(
+      const m = baueSackReihe(
         `sandsack_${v.id}_${i}`,
         {
-          width: Math.max(0.1, teilung - SACK_FUGE),
-          height: SACK_HOEHE,
-          depth: SACK_TIEFE,
+          x: Math.max(0.1, teilung - SACK_FUGE),
+          y: SACK_HOEHE,
+          z: SACK_TIEFE,
         },
         scene,
       );
@@ -899,9 +976,9 @@ export function createRenderer(
           break;
         case "sandsaecke":
           hoehe = 0.4;
-          mesh = MeshBuilder.CreateBox(
+          mesh = baueSackReihe(
             `requisit_${i}`,
-            { width: 1.2, height: 0.4, depth: 0.6 },
+            { x: 1.2, y: 0.4, z: 0.6 },
             scene,
           );
           mesh.material = sackMat;
@@ -1131,7 +1208,6 @@ export function createRenderer(
   // Drahtsträngen von Pflock zu Pflock. Gebaut einmal aus den Daten, sichtbar
   // nur, wenn die Sim Drahtzonen meldet (Upgrade gekauft).
   const drahtMeshes: Mesh[] = [];
-  const pflockMat = flachMat("draht_pflock", 0.3, 0.24, 0.17);
   const strangMat = flachMat("draht_strang", 0.34, 0.34, 0.36);
   if (meta) {
     const PFLOCK_ABSTAND = 1.5;
@@ -1157,9 +1233,14 @@ export function createRenderer(
         for (let i = 0; i < anzahl; i += 1) {
           // Feste, nur optische Schräglage je Pflock — kein Zufall im Renderer.
           const x = z.minX + i * schritt;
-          const p = MeshBuilder.CreateBox(
+          const p = MeshBuilder.CreateCylinder(
             `draht_pflock_${n.id}_${ri}_${i}`,
-            { width: 0.08, height: PFLOCK_HOEHE, depth: 0.08 },
+            {
+              diameterTop: 0.06,
+              diameterBottom: 0.08,
+              height: PFLOCK_HOEHE,
+              tessellation: 6,
+            },
             scene,
           );
           p.position.set(x, boden + PFLOCK_HOEHE / 2, rz);
@@ -1477,7 +1558,7 @@ export function createRenderer(
       for (const m of depotMeshes) {
         m.dispose();
       }
-      depotMat?.dispose();
+      depotMat?.dispose(false, true);
       depotDeckelMat?.dispose();
       // Sandsack-Material gehört der Palette (`oberflaecheMat`, unten).
       for (const v of segmentVisuals) {
@@ -1487,7 +1568,7 @@ export function createRenderer(
         v.kegel.dispose();
       }
       segmentVisuals.length = 0;
-      kegelMat?.dispose();
+      kegelMat?.dispose(false, true);
       for (const m of requisitMeshes) {
         m.dispose();
       }
@@ -1496,7 +1577,8 @@ export function createRenderer(
       for (const m of drahtMeshes) {
         m.dispose();
       }
-      pflockMat.dispose();
+      pflockMat.dispose(false, true);
+      balkenMat.dispose(false, true);
       strangMat.dispose();
       leuchtLicht.dispose();
       glut.dispose();
@@ -1519,17 +1601,17 @@ export function createRenderer(
         t.dispose();
       }
       for (const m of zonenMat.values()) {
-        m.dispose();
+        m.dispose(false, true);
       }
       for (const m of oberflaecheMat.values()) {
-        m.dispose();
+        m.dispose(false, true);
       }
       // Die Welt-Meshes teilen sich diese Materialien (erst recht seit dem
       // Merge je Material) — sie werden hier einmal aufgeräumt, nicht je Mesh.
-      groundMat.dispose();
-      parapetMat.dispose();
+      groundMat.dispose(false, true);
+      parapetMat.dispose(false, true);
       grenzeMat.dispose();
-      umlandMat.dispose();
+      umlandMat.dispose(false, true);
       for (const mesh of meshes) {
         mesh.dispose();
       }
