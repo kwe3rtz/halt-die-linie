@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 18. Dezember 2026 · Bündel 2 (#130), HL-41 (#146) und HL-43 (#150) auf `main`. Neu verteilt: HL-37 bis HL-42 (#131–#136), Ideen #137, #138 warten auf Maximilian.
+**Stand:** 20. Dezember 2026 · Bündel 3 (#149) auf `main`. Geprüft und wartend: #154, #155.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -11,10 +11,10 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** Codex: HL-38 Hülsen (#132), HL-42 Umgebung mit Texturen aus #143 (#136), #140 Smoke-Test, #141 Feedback-Knopf (alle 18.12. 22:5x angestoßen). #139 Balance-Bot als PR #155 zum Prüfen (`geprueft`).
-- **Bündel 3 zum Testen (18.12.):** PR #149 mit #145 HL-39 Zielen, #148 HL-40 Zombie-KI, #152 HL-44 Treffer ehrlich (Streuung ⅓ und sichtbar, Trefferkörper genauer), #144 HL-37 Farbwähler; `main` (HL-41, HL-43) hereingeholt – Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-149/
+- **Bündel 3 auf `main`** (20.12., #149): HL-39 Zielen (#145), HL-40 Zombie-KI (#148), HL-44 Treffer ehrlich (#152), HL-37 Farbwähler (#144).
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
-- **Wartet auf Test durch Maximilian:** Bündel 3 (#149)
+- **Wartet auf Test durch Maximilian:** – (nächstes Bündel: #154, #155 geprüft, ab 3 wird geschnürt)
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Bewerten:** –
