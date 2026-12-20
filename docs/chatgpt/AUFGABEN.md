@@ -13,21 +13,11 @@ der Auftrag verlangt Beschriftungen.
 
 ## Offen
 
-### A6 · Umgebungs-Texturen · Ergebnis in #143 · für HL-42 Graben und Umgebung
-
-Angestoßen am 18.12.2026.
-
-Erzeuge **vier** Texturen, je 1024 × 1024, **nahtlos kachelbar**, Draufsicht, ohne Schatten und Perspektive:
-
-1. `balken` – grob behauene, dunkle Holzbalken und Streben, Rinde an den Kanten, Nagelköpfe
-2. `niemandsland` – aufgewühlter Schlamm mit kleinen Granattrichtern, Wasserlachen, Holzsplittern und Drahtresten
-3. `wellblech` – rostiges, verbeultes Wellblech (Unterstand-Dach), Rillen senkrecht
-4. `pfahl` – nasses Rundholz eines Stacheldrahtpfahls, Längsmaserung, Schlammspritzer
-   Stil: Westfront 1916, Nacht im Graben, gedeckte Farben (Feldgrau, Schlamm, Holz, Rost), leicht gemalt, passend zu den Texturen aus A3, für Mid-Poly-Spielgrafik. Keine Schrift, Logos, Wasserzeichen, Rahmen, Abzeichen oder Hakenkreuze.
-
-Ablage: `eingang/143-<name>.png`.
-
 ## Erledigt
+
+### A6 · Umgebungs-Texturen · #143 · für HL-42 Graben und Umgebung
+
+Übernommen in HL-42 (#136), liegt unter `public/assets/texturen/balken.webp`, `niemandsland.webp`, `pfahl.webp`, `wellblech.webp`.
 
 ### A1 · Konzeptbogen der drei Toten · #71 · für HL-07
 
