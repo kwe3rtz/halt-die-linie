@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { KAPSELN_JE_TOTEN } from "./trefferkoerper-debug";
+import { gelenkStand, kapselnImModell, ZOMBIE_ARTEN } from "../sim/zombie-pose";
 import { kapselLinien, RING_ECKEN } from "./trefferkoerper-linien";
 
 describe("Drahtgitter der Trefferkörper (HL-33)", () => {
@@ -33,6 +35,19 @@ describe("Drahtgitter der Trefferkörper (HL-33)", () => {
     for (const p of ring ?? []) {
       expect(p.x + p.y).toBeCloseTo(0, 6);
       expect(Math.hypot(p.x, p.y, p.z)).toBeCloseTo(0.05, 6);
+    }
+  });
+});
+
+describe("Debug-Gitter (HL-44)", () => {
+  it("hat Platz für jeden Trefferkörper", () => {
+    for (const art of ZOMBIE_ARTEN) {
+      for (const anim of ["gehen", "rennen", "kriechen"] as const) {
+        const stand = gelenkStand(art, anim, 0);
+        expect(kapselnImModell(art, stand).length).toBeLessThanOrEqual(
+          KAPSELN_JE_TOTEN,
+        );
+      }
     }
   });
 });

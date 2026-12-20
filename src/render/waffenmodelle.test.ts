@@ -36,3 +36,55 @@ it("vier getrennte Modelle, nur die aktive Schusswaffe sichtbar, keine Kollision
   expect(scene.meshes).toHaveLength(0);
   engine.dispose();
 });
+it("zielen (HL-39): Waffe in der Bildmitte, Korn und Kimme auf der Sichtlinie", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const kamera = new TransformNode("kamera", scene);
+  const m = baueWaffen(scene, kamera, 1);
+  for (const [id, modell] of [
+    [langgewehrM98.id, m.gewehr],
+    [pistoleP08.id, m.pistole],
+  ] as const) {
+    m.zeige(id, 0, Infinity, 0, 0);
+    expect(modell.position.x).toBeGreaterThan(0.1);
+    m.zeige(id, 0, Infinity, 0, 1);
+    expect(modell.position.x).toBeCloseTo(0, 6);
+    expect(modell.rotation.y).toBeCloseTo(0, 6);
+    const oben = (name: string) => {
+      const teile = modell.getChildMeshes().filter((x) => x.name === name);
+      expect(teile.length).toBeGreaterThan(0);
+      return teile.map((t) => {
+        t.computeWorldMatrix(true);
+        const b = t.getBoundingInfo().boundingBox;
+        return { y: b.maximumWorld.y, z: b.centerWorld.z, x: b.centerWorld.x };
+      });
+    };
+    for (const k of oben("Korn")) {
+      expect(Math.abs(k.y)).toBeLessThan(0.002);
+      expect(Math.abs(k.x)).toBeLessThan(0.002);
+    }
+    // Nichts zwischen Auge und Korn ragt über die Sichtlinie (außer den
+    // Backen der Kimme neben der Kerbe).
+    const korn = oben("Korn")[0]!;
+    for (const t of modell.getChildMeshes()) {
+      if (t.name === "Kimme" || t.name === "Korn" || !t.isEnabled()) continue;
+      t.computeWorldMatrix(true);
+      const b = t.getBoundingInfo().boundingBox;
+      const vorAuge = b.maximumWorld.z > 0.1 && b.minimumWorld.z < korn.z;
+      const aufLinie = b.minimumWorld.x < 0.003 && b.maximumWorld.x > -0.003;
+      if (vorAuge && aufLinie) {
+        expect(b.maximumWorld.y, `${id} ${t.name}`).toBeLessThan(0.0005);
+      }
+    }
+    // Die Kimme liegt vor der Kamera (nicht hinter der Nahebene 0,1 m) und
+    // reicht bis knapp über die Sichtlinie; die Kerbe ist frei.
+    for (const k of oben("Kimme")) {
+      expect(k.z).toBeGreaterThan(0.12);
+      expect(k.y).toBeGreaterThan(-0.002);
+      expect(k.y).toBeLessThan(0.01);
+      expect(Math.abs(k.x)).toBeGreaterThan(0.004);
+    }
+  }
+  m.dispose();
+  engine.dispose();
+});

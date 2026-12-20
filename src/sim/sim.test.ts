@@ -516,10 +516,18 @@ describe("golden replay", () => {
     // `laeuft`.
     // Die **Spielerwerte** oben (Position, Blick, HP, Munition) sind
     // bitgleich — eigene Rng-Ströme, keine Spielerregel geändert.
+    //
+    // HL-40 (Neubaseline, begründet): Die Wellen spawnen in Trupps zu 1–3
+    // (Takt 2,5 s je Toter). **Regelabhängig**: bei 5 s kommt ein Trupp aus
+    // 3 Schlurfern statt einem einzelnen. Spielerwerte bitgleich.
     expect(s.wave.etappe).toBe(1);
     expect(s.wave.verbleibend).toBe(24);
-    expect(s.enemies.length).toBe(1);
-    expect(s.enemies.map((e) => e.defId)).toEqual(["schlurfer"]);
+    expect(s.enemies.length).toBe(3);
+    expect(s.enemies.map((e) => e.defId)).toEqual([
+      "schlurfer",
+      "schlurfer",
+      "schlurfer",
+    ]);
     // HL-08: nur umbenannt, Verhalten gleich (`nachschub` → Einsatz-Sold,
     // Phase `laeuft` → `etappe`).
     expect(s.einsatz.einsatzSold).toBe(0);
@@ -634,8 +642,9 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // Nischen 1 und 4 (x −21 / 21) unbewacht. Nischen 2 · 1 · 1 statt 4 · 3 · 4.
     // Positionen, Welle und Segmente unverändert (im 10-s-Fenster ist noch
     // niemand im Graben, die Wahrnehmung greift erst dort).
-    expect(nach.map((e) => e.nische)).toEqual([1, 0, 0]);
-    expect(nach.map((e) => e.zielKnoten)).toEqual(["vor-2", "vor-1", "vor-1"]);
+    // HL-40: Der Trupp geht geschlossen zur Nische seines ersten (2).
+    expect(nach.map((e) => e.nische)).toEqual([1, 1, 1]);
+    expect(nach.map((e) => e.zielKnoten)).toEqual(["vor-2", "vor-2", "vor-2"]);
     expect(nach.every((e) => e.zustand === "anmarsch")).toBe(true);
     // Etappe 1: nur Schlurfer (HL-05).
     expect(nach.map((e) => e.defId)).toEqual([
@@ -643,8 +652,19 @@ describe("golden replay — Sektor-Nav-Graph", () => {
       "schlurfer",
       "schlurfer",
     ]);
-    expect(nach[0]?.pos.x).toBeCloseTo(19.507, 2);
-    expect(nach[0]?.pos.z).toBeCloseTo(56.254, 2);
+    // HL-40 (Neubaseline, begründet): **regelabhängig** — die drei kommen
+    // als ein Trupp nebeneinander am westlichen Erdwall (Wurf aus dem
+    // Wellen-Strom, der jetzt die Truppgröße zieht) und schlurfen mit 60 %
+    // Tempo. Sie sind 40,3 m vom Spieler, hören die Schüsse (40 m) also
+    // nicht und bleiben bei „schlurfen“. Nischen, Zielknoten, Spieler, Welle
+    // und Segmente unverändert. Gegenprobe: Determinismus-Doppellauf oben.
+    expect(nach.map((e) => e.ki)).toEqual([
+      "schlurfen",
+      "schlurfen",
+      "schlurfen",
+    ]);
+    expect(nach[0]?.pos.x).toBeCloseTo(-21.577, 2);
+    expect(nach[0]?.pos.z).toBeCloseTo(57.707, 2);
 
     expect(s.bruestung).toEqual([
       { id: "nische-1", hp: 300, maxHp: 300, offen: false },

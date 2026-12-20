@@ -1,12 +1,15 @@
 // Einstellungen (#38): das Pause-Menü als DOM-Overlay im Stil des HUD. Das
 // Menü kennt weder Loop noch Pointer-Lock – es meldet nur Änderungen und „Weiter“ (siehe `pause.ts`).
 import { normalisiereEinstellungen } from "../sim";
+import { farbStil, farbwaehler } from "./farbwaehler";
 import { zeichneFadenkreuz } from "./fadenkreuz";
 import {
   FORMEN,
   STANDARD_EINSTELLUNGEN,
   GRENZEN,
+  ZIEL_MODI,
   type Einstellungen,
+  type ZielModus,
 } from "../data/einstellungen";
 
 type ZahlFeld = keyof typeof GRENZEN;
@@ -25,6 +28,7 @@ export interface Menue {
 const STYLE_ID = "hdl-menue-style";
 
 const CSS = `
+${farbStil}
 .hdl-menue {
   position: fixed;
   inset: 0;
@@ -115,6 +119,13 @@ const BESCHRIFTUNG: Record<keyof Einstellungen, string> = {
   empfindlichkeit: "Maus-Empfindlichkeit",
   lautstaerke: "Lautstärke",
   sichtfeldGrad: "Sichtfeld",
+  zielen: "Zielen (rechte Maustaste)",
+};
+
+/** Anzeige der Zielen-Modi (HL-39). */
+const ZIEL_TEXT: Record<ZielModus, string> = {
+  halten: "Halten",
+  umschalten: "Umschalten",
 };
 
 export function createMenue(
@@ -154,6 +165,13 @@ export function createMenue(
     return b;
   }
   function feld(name: keyof Einstellungen) {
+    if (name === "farbe" || name === "akzent" || name === "hudFarbe") {
+      const wahl = farbwaehler(doc, name, BESCHRIFTUNG[name], (hex) =>
+        aendern({ [name]: hex }),
+      );
+      sync.push(() => wahl.abgleichen(werte[name]));
+      return wahl.gruppe;
+    }
     const zeile = el("label", "hdl-menue__zeile");
     const kopf = el("span", "hdl-menue__kopf");
     kopf.textContent = BESCHRIFTUNG[name];
@@ -177,6 +195,27 @@ export function createMenue(
       kopf.append(wahl);
       return zeile;
     }
+    if (name === "zielen") {
+      const wahl = el("select");
+      wahl.name = name;
+      for (const modus of ZIEL_MODI) {
+        const option = el("option");
+        option.value = modus;
+        option.textContent = ZIEL_TEXT[modus];
+        wahl.append(option);
+      }
+      sync.push(() => {
+        wahl.value = werte.zielen;
+      });
+      wahl.addEventListener("change", () =>
+        aendern({
+          zielen:
+            ZIEL_MODI[wahl.selectedIndex] ?? STANDARD_EINSTELLUNGEN.zielen,
+        }),
+      );
+      kopf.append(wahl);
+      return zeile;
+    }
     const input = el("input");
     input.name = name;
     if (name === "punkt" || name === "yUmkehren") {
@@ -187,13 +226,6 @@ export function createMenue(
       input.addEventListener("change", () =>
         aendern({ [name]: input.checked }),
       );
-      kopf.append(input);
-    } else if (name === "farbe" || name === "akzent" || name === "hudFarbe") {
-      input.type = "color";
-      sync.push(() => {
-        input.value = werte[name];
-      });
-      input.addEventListener("input", () => aendern({ [name]: input.value }));
       kopf.append(input);
     } else {
       const wert = el("span", "hdl-menue__wert");
@@ -258,6 +290,7 @@ export function createMenue(
     bereich("Steuerung und Ton", [
       "empfindlichkeit",
       "yUmkehren",
+      "zielen",
       "lautstaerke",
       "sichtfeldGrad",
     ]),

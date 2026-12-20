@@ -85,6 +85,10 @@ export interface HudData {
   ausdauer?: { anteil: number; erschoepft: boolean };
   /** Schleicht gerade (HL-25): kleiner Hinweis unter der Ausdauer. */
   schleicht?: boolean;
+  /** Zielen über Kimme und Korn (HL-39), 0..1. Ab der Hälfte kein Fadenkreuz. */
+  zielen?: number;
+  /** HL-44: Streukreis in Bildschirm-Pixeln; das Fadenkreuz öffnet sich so weit. */
+  streuPx?: number;
   /** Leuchtraketen (HL-14). Fehlt oder `jeEtappe` 0: keine Zeile. */
   leuchtraketen?: { uebrig: number; jeEtappe: number; brennt: boolean };
   /** Belegte Hände (HL-12, `haendeZeile`). Fehlt/leer: keine Zeile. */
@@ -382,9 +386,21 @@ export function createHud(parent: HTMLElement = document.body): Hud {
 
   // Fadenkreuz + Trefferbestätigung (exakte Bildmitte)
   const crosshair = el("div", "hdl-hud__crosshair");
+  // HL-44: zuletzt gezeichnete Öffnung (HUD-Pixel, gerundet) und Einstellungen.
+  let aktuell = STANDARD_EINSTELLUNGEN;
+  let offen = 0;
   const einstellen = (e: Einstellungen) => {
+    aktuell = e;
     root.style.setProperty("--hud", e.hudFarbe);
-    zeichneFadenkreuz(crosshair, e);
+    zeichneFadenkreuz(crosshair, e, offen);
+  };
+  const oeffne = (streuPx: number) => {
+    // Der HUD ist um `skalierung` gezoomt: Bildschirm-Pixel umrechnen.
+    const px = Math.round(streuPx / (aktuell.skalierung / 100));
+    if (px !== offen) {
+      offen = px;
+      zeichneFadenkreuz(crosshair, aktuell, offen);
+    }
   };
   einstellen(STANDARD_EINSTELLUNGEN);
   const hit = el("div", "hdl-hud__hit");
@@ -601,8 +617,13 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       }
 
       death.classList.toggle("hdl-hud__death--on", data.tot);
-      // Fadenkreuz verschwindet im Tod (nichts zu zielen).
-      crosshair.classList.toggle("hdl-hud__crosshair--hidden", data.tot);
+      // Fadenkreuz verschwindet im Tod (nichts zu zielen) und beim Zielen über
+      // Kimme und Korn (HL-39); die Trefferbestätigung bleibt.
+      crosshair.classList.toggle(
+        "hdl-hud__crosshair--hidden",
+        data.tot || (data.zielen ?? 0) >= 0.5,
+      );
+      oeffne(data.streuPx ?? 0);
 
       // Trefferbestätigung: nur bei Gegner-Treffern; die Frame-Liste ist je
       // Frame neu, ein Ereignis wird also genau einmal gesehen.

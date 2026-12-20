@@ -5,6 +5,7 @@ import {
   FORMEN,
   GRENZEN,
   STANDARD_EINSTELLUNGEN,
+  ZIEL_MODI,
   type Einstellungen,
 } from "../data/einstellungen";
 import {
@@ -444,6 +445,7 @@ export function normalisiereEinstellungen(roh: unknown): Einstellungen {
         : STANDARD_EINSTELLUNGEN.yUmkehren,
     lautstaerke: zahl(o.lautstaerke, "lautstaerke"),
     sichtfeldGrad: zahl(o.sichtfeldGrad, "sichtfeldGrad"),
+    zielen: ZIEL_MODI.find((m) => m === o.zielen) ?? standard.zielen,
   };
 }
 

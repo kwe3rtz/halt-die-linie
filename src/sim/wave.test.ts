@@ -170,10 +170,11 @@ describe("Etappe — Wellen-Director (HL-05)", () => {
     expect([...arten(4)].sort()).toEqual(["brocken", "laeufer", "schlurfer"]);
   });
 
-  it("gestaffelter Spawn alle 2,5 s ±25 %", () => {
+  it("gestaffelter Spawn in Trupps zu 1–3, Takt 2,5 s ±25 % je Toter (HL-40)", () => {
     const unten = SPAWN_ABSTAND_S * (1 - SPAWN_STREUUNG); // 1,875 s
     const oben = SPAWN_ABSTAND_S * (1 + SPAWN_STREUUNG); // 3,125 s
     const abstaende: number[] = [];
+    const groessen = new Set<number>();
     for (let seed = 1; seed <= 30; seed += 1) {
       const p = pruefstand(10, seed);
       p.bis(() => p.l.s.welle === 1 && p.l.s.warteschlange.length === 0);
@@ -182,16 +183,32 @@ describe("Etappe — Wellen-Director (HL-05)", () => {
       // Pfiff, dann ETAPPE_AUFBAU_S bis zum ersten Spawn.
       expect(w1[0]!.t).toBeGreaterThanOrEqual(ETAPPE_AUFBAU_S - 1e-9);
       expect(w1[0]!.t).toBeLessThan(ETAPPE_AUFBAU_S + 2 * DT);
-      for (let i = 1; i < w1.length; i += 1) {
-        abstaende.push(w1[i]!.t - w1[i - 1]!.t);
+      // Trupps = Spawns im selben Tick.
+      const trupps: number[][] = [];
+      for (const sp of w1) {
+        const letzter = trupps.at(-1);
+        if (letzter && Math.abs(letzter[0]! - sp.t) < 1e-9) letzter.push(sp.t);
+        else trupps.push([sp.t]);
+      }
+      for (let i = 0; i < trupps.length; i += 1) {
+        const n = trupps[i]!.length;
+        expect(n).toBeGreaterThanOrEqual(1);
+        expect(n).toBeLessThanOrEqual(3);
+        groessen.add(n);
+        if (i > 0) {
+          const vorher = trupps[i - 1]!;
+          // Abstand je Toter des vorigen Trupps; Tick-Raster: höchstens ein
+          // Tick später als gewürfelt.
+          const a = trupps[i]![0]! - vorher[0]!;
+          abstaende.push(a / vorher.length);
+          expect(a).toBeGreaterThanOrEqual(unten * vorher.length - 1e-9);
+          expect(a).toBeLessThanOrEqual(oben * vorher.length + DT + 1e-9);
+        }
       }
     }
-    for (const a of abstaende) {
-      // Tick-Raster: höchstens ein Tick später als der gewürfelte Abstand.
-      expect(a).toBeGreaterThanOrEqual(unten - 1e-9);
-      expect(a).toBeLessThanOrEqual(oben + DT + 1e-9);
-    }
-    // Wirklich gestreut, kein Metronom.
+    // Einzelne und Trupps, und wirklich gestreut, kein Metronom.
+    expect(groessen.has(1)).toBe(true);
+    expect(groessen.has(3)).toBe(true);
     expect(Math.min(...abstaende)).toBeLessThan(2.1);
     expect(Math.max(...abstaende)).toBeGreaterThan(2.9);
   });
@@ -383,7 +400,8 @@ describe("Etappe in der Sim (HL-05)", () => {
     }
     expect(sim.getState().einsatz.phase).toBe("stopp");
     expect(sim.getState().wave.verbleibend).toBe(0);
-    expect(gesehen.has(23)).toBe(true);
+    // Zwischenstände gesehen (Trupps fallen ggf. zu zweit oder dritt).
+    expect([...gesehen].some((v) => v > 0 && v < 24)).toBe(true);
   });
 
   it("SimOptions.etappe startet direkt in Etappe N, Gegner zäher", () => {
@@ -456,5 +474,52 @@ describe("Etappe in der Sim (HL-05)", () => {
     }
     expect(sim.getState().enemies.every((e) => e.id <= id)).toBe(true);
     expect(sim.getState().einsatz.phase).toBe("stopp");
+  });
+});
+
+describe("Flanken und Trupps (HL-40)", () => {
+  function orte(etappe: number, seed: number) {
+    const s: WaveState = createEtappenWellen(etappe);
+    const pos: { x: number; z: number }[] = [];
+    let lebend = 0;
+    const ctx: WaveContext = {
+      lebendeGegner: 0,
+      spawnPunkte: [{ x: 0, y: 1, z: 60 }],
+      flankenPunkte: [{ x: -26, y: 1, z: 47 }],
+      rng: createRng(seed),
+      spawn: (_d, p) => {
+        pos.push({ x: p.x, z: p.z });
+        lebend += 1;
+      },
+      melde: () => undefined,
+    };
+    for (let i = 0; i < 600 * 60 && s.phase !== "gebrochen"; i += 1) {
+      ctx.lebendeGegner = lebend;
+      updateWave(s, ctx, DT);
+      lebend = 0; // alle fallen sofort
+    }
+    return pos;
+  }
+
+  it("vor Etappe 3 nie von der Flanke, ab Etappe 3 selten", () => {
+    let flanke2 = 0;
+    let flanke3 = 0;
+    let alle3 = 0;
+    for (let seed = 1; seed <= 20; seed += 1) {
+      flanke2 += orte(2, seed).filter((p) => p.z === 47).length;
+      const o3 = orte(3, seed);
+      alle3 += o3.length;
+      flanke3 += o3.filter((p) => p.z === 47).length;
+    }
+    expect(flanke2).toBe(0);
+    expect(flanke3).toBeGreaterThan(0);
+    expect(flanke3 / alle3).toBeLessThan(0.2);
+  });
+
+  it("ein Trupp steht nebeneinander, die Gesamtzahl bleibt", () => {
+    const o = orte(3, 7);
+    expect(o).toHaveLength(wellenGroessen(3).reduce((a, b) => a + b, 0));
+    const xs = new Set(o.filter((p) => p.z === 60).map((p) => p.x));
+    expect([...xs].some((x) => Math.abs(x) > 0.5)).toBe(true);
   });
 });

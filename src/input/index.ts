@@ -64,12 +64,12 @@ const RAD_SPERRE_MS = 180;
 
 /**
  * Maustasten sind fest verdrahtet (nicht per `code` umbelegbar):
- * linke Taste = feuern, rechte Taste = Schlag (HL-04; wirkt nur mit dem
- * Nahkampf in der Hand oder P08 mit Dolch, HL-43). Zielen (`aim`)
- * bleibt im Kommando, ist aber vorerst immer false (Setzung HL-04).
+ * linke Taste = feuern, rechte Taste = `aim` (HL-39). Ob der Rechtsklick
+ * zielt oder schlägt (Nahkampf in der Hand oder P08 mit Dolch, HL-43),
+ * entscheidet die Sim; Halten oder Umschalten ebenso.
  */
 const MOUSE_BUTTON_FIRE = 0;
-const MOUSE_BUTTON_NAHKAMPF = 2;
+const MOUSE_BUTTON_RECHTS = 2;
 
 export interface Input {
   /** Schnappschuss des aktuellen Zustands; setzt die `look`-Deltas zurück. */
@@ -155,7 +155,7 @@ export function createInput(target: HTMLElement): Input {
   const gleicheTastenAb = (event: MouseEvent) => {
     const tasten: ReadonlyArray<[number, number]> = [
       [1, MOUSE_BUTTON_FIRE],
-      [2, MOUSE_BUTTON_NAHKAMPF],
+      [2, MOUSE_BUTTON_RECHTS],
     ];
     for (const [bit, taste] of tasten) {
       if ((event.buttons & bit) !== 0) {
@@ -175,7 +175,7 @@ export function createInput(target: HTMLElement): Input {
     gleicheTastenAb(event);
   };
   const onContextMenu = (event: Event) => {
-    // Rechtsklick = Schlag, kein Browser-Kontextmenü über dem Canvas.
+    // Rechtsklick = Zielen oder Schlag, kein Browser-Kontextmenü über dem Canvas.
     event.preventDefault();
   };
   const onPointerMove = (event: MouseEvent) => {
@@ -265,18 +265,20 @@ export function createInput(target: HTMLElement): Input {
           fire:
             pressedMouseButtons.has(MOUSE_BUTTON_FIRE) ||
             seitPollGedrueckt.has(MOUSE_BUTTON_FIRE),
-          // Zielen gibt es vorerst nicht (Setzung HL-04).
-          aim: false,
+          // Rechte Maustaste (HL-39): gehalten oder seit dem letzten poll()
+          // gedrückt, damit ein kurzer Klick (Umschalten, Stich) ankommt.
+          aim:
+            pressedMouseButtons.has(MOUSE_BUTTON_RECHTS) ||
+            seitPollGedrueckt.has(MOUSE_BUTTON_RECHTS),
           sprint: pressedKeys.has(bindings.sprint),
           schleichen: pressedKeys.has(bindings.schleichen),
           interact: pressedKeys.has(bindings.interact),
           ability: pressedKeys.has(bindings.ability),
           jump: pressedKeys.has(bindings.jump),
           reload: pressedKeys.has(bindings.reload),
-          // HL-43: Taste V entfällt, nur noch der Rechtsklick.
-          nahkampf:
-            pressedMouseButtons.has(MOUSE_BUTTON_NAHKAMPF) ||
-            seitPollGedrueckt.has(MOUSE_BUTTON_NAHKAMPF),
+          // HL-43: Taste V entfällt; der Rechtsklick kommt als `aim` und die
+          // Sim macht daraus den Schlag (HL-39).
+          nahkampf: false,
           leuchtrakete:
             pressedKeys.has(bindings.leuchtrakete) ||
             seitPollTasten.has(bindings.leuchtrakete),

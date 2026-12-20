@@ -25,6 +25,8 @@ import { allesFreigeschaltet, mitCheatSold } from "./cheats";
 import { createCheatPanel, istCheatTaste, type CheatPanel } from "./ui/cheats";
 import { createDebugOverlay } from "./ui/debug";
 import { createHud, haendeZeile } from "./ui/hud";
+import { streuPixel } from "./ui/fadenkreuz";
+import { zielSichtfeld } from "./render/sichtfeld";
 import { createMenue } from "./ui/einstellungen";
 import { verbindePause, type PauseSteuerung } from "./ui/pause";
 import {
@@ -59,6 +61,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // `starteSpielablauf` stehen, weil `neueSim` dort schon läuft.
   let unverwundbar = false;
   let trefferKoerper = false;
+  let kiAnzeige = false;
   // Jeder Einsatz ist eine frische Sim (HL-08) mit eigenem Seed; der Ablauf
   // baut sie beim Betreten des Unterstands (vorbereiteter nächster Einsatz).
   const ablauf = await starteSpielablauf({
@@ -70,6 +73,9 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       const o = simOptionen(kampfwerte(f, f.ausruestung));
       const sim = createSim(SEED + nr, sektorGreybox, {
         waves: true,
+        // HL-39: Schüsse streuen, Zielen nach der Einstellung.
+        streuung: true,
+        zielModus: f.einstellungen.zielen,
         etappe: startEtappe(params),
         ...o,
         weapon: startwaffe(params, o.weapon),
@@ -104,6 +110,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     input.setBlick(e.empfindlichkeit, e.yUmkehren);
     audio.setLautstaerke(e.lautstaerke);
     renderer.setSichtfeld(e.sichtfeldGrad);
+    ablauf.sim().setZielModus(e.zielen);
   };
   const einstellungen = ablauf.fortschritt().einstellungen;
   anwenden(einstellungen);
@@ -262,6 +269,20 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       haende: haendeZeile(state.player),
       ausdauer: state.player.ausdauer,
       schleicht: state.player.schleicht,
+      zielen: state.player.zielen,
+      // HL-44: Das Fadenkreuz zeigt den Streukreis des nächsten Schusses.
+      streuPx: streuPixel(
+        state.player.streuung,
+        // Dasselbe Sichtfeld wie der Renderer (beim Zielen enger).
+        (zielSichtfeld(
+          ablauf.fortschritt().einstellungen.sichtfeldGrad,
+          state.player.weapon?.defId,
+          state.player.zielen,
+        ) *
+          180) /
+          Math.PI,
+        window.innerHeight,
+      ),
       leuchtraketen: {
         uebrig: state.stellung.raketen,
         jeEtappe: state.stellung.raketenJeEtappe,
@@ -317,12 +338,17 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
         trefferKoerper = an;
         renderer.setTrefferKoerper(an);
       },
+      kiAnzeige: (an) => {
+        kiAnzeige = an;
+        renderer.setKiAnzeige(an);
+      },
     },
     () => ({
       ort: ablauf.ort(),
       phase: ablauf.sim().getState().einsatz.phase,
       unverwundbar,
       trefferKoerper,
+      kiAnzeige,
     }),
     () => document.pointerLockElement === el,
   );

@@ -35,6 +35,7 @@ const view = (over: Partial<EnemyView>): EnemyView => ({
   blick: { x: 0, z: -1 },
   bild: null,
   kriecht: false,
+  ki: "schlurfen",
   verloren: [],
   ...over,
 });
