@@ -1420,6 +1420,8 @@ export function createRenderer(
       },
       camera.rotation.y,
       camera.position.y - EYE_HEIGHT,
+      state.player.vel,
+      camera.position,
     );
     camera.fov = zielSichtfeld(
       sichtfeldGrad,

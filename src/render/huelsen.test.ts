@@ -2,41 +2,127 @@ import { NullEngine, Scene, Vector3 } from "@babylonjs/core";
 import { describe, expect, it } from "vitest";
 import { langgewehrM98, pistoleP08 } from "../data/waffen";
 import { AUSWURF_M98_MS, bewegung } from "./waffenmodelle";
-import { erzeugeHuelsen, huelsenBahn, huelsenLandung } from "./huelsen";
+import { erzeugeHuelsen, auswurfGeschwindigkeit } from "./huelsen";
 import type { LevelBox } from "../sim/collision";
 
-const start = { x: 0, y: 1, z: 0 };
-const geschw = { x: 1, y: 1, z: 0.5 };
 const boden: LevelBox = {
   center: { x: 0, y: -0.5, z: 0 },
-  size: { x: 20, y: 1, z: 20 },
+  size: { x: 100, y: 1, z: 100 },
 };
 
 describe("HL-38: Hülsen", () => {
-  it("fliegt seitwärts, steigt kurz und fällt unter Schwerkraft bis zum Boden", () => {
-    const landung = huelsenLandung(start, geschw, [boden], 0);
-    expect(huelsenBahn(start, geschw, 0, landung)).toEqual(start);
-    const oben = huelsenBahn(start, geschw, 0.1, landung);
-    expect(oben.x).toBeCloseTo(0.1);
-    expect(oben.y).toBeGreaterThan(start.y);
-    expect(huelsenBahn(start, geschw, 0.4, landung).y).toBeLessThan(start.y);
-    const unten = huelsenBahn(start, geschw, 10, landung);
-    expect(unten.y).toBeCloseTo(0.012);
-    expect(huelsenBahn(start, geschw, 20, landung)).toEqual(unten);
-    expect(unten.x).toBeGreaterThan(oben.x);
+  it("variiert den Auswurf und übernimmt den Schwung des Spielers", () => {
+    const steht = { x: 0, y: 0, z: 0 };
+    const laeuft = { x: 2, y: 0.5, z: -3 };
+    const a = auswurfGeschwindigkeit(false, 0, steht, () => 0.1);
+    const b = auswurfGeschwindigkeit(false, 0, steht, () => 0.9);
+    const c = auswurfGeschwindigkeit(false, 0, laeuft, () => 0.1);
+    expect(a.x).toBeGreaterThan(0);
+    expect(a.y).toBeGreaterThan(0);
+    expect(a).not.toEqual(b);
+    expect(c.x - a.x).toBeCloseTo(2);
+    expect(c.z - a.z).toBeCloseTo(-3);
+    expect(c.y - a.y).toBeCloseTo(0.5);
   });
 
-  it("landet auf der obersten getroffenen Stufe, nicht auf einer entfernten Box", () => {
+  function probe(boxen: LevelBox[], zufall = () => 0.5) {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const h = erzeugeHuelsen(scene, boxen, zufall);
+    const punkt = () => new Vector3(0, 1, 0);
+    const sichtbar = () => scene.meshes.filter((m) => m.isEnabled());
+    const tick = (zeit: number, ort = punkt) =>
+      h.aktualisieren(zeit, pistoleP08.id, ort, 0, 0);
+    return {
+      h,
+      tick,
+      sichtbar,
+      ende: () => {
+        h.dispose();
+        engine.dispose();
+      },
+    };
+  }
+
+  it("prallt an einer dünnen Seitenwand ab, auch bei einem langsamen Frame", () => {
+    const wand = {
+      center: { x: 0.43, y: 1, z: 0 },
+      size: { x: 0.04, y: 4, z: 8 },
+    };
+    const { h, tick, sichtbar, ende } = probe([boden, wand]);
+    h.schuss(pistoleP08.id, 0);
+    tick(0);
+    tick(230);
+    const vorher = sichtbar()[0]!.position.x;
+    tick(400);
+    expect(sichtbar()[0]!.position.x).toBeLessThan(vorher);
+    for (let t = 420; t <= 3000; t += 20) {
+      tick(t);
+      expect(sichtbar()[0]!.position.x).toBeLessThan(0.39);
+    }
+    expect(sichtbar()[0]!.position.y).toBeCloseTo(0.012, 2);
+    ende();
+  });
+
+  it("stoppt einen Auswurfpunkt hinter der Wand auf der Kameraseite", () => {
+    const wand = {
+      center: { x: 0.25, y: 1, z: 0 },
+      size: { x: 0.04, y: 4, z: 8 },
+    };
+    const { h, sichtbar, ende } = probe([boden, wand]);
+    h.schuss(pistoleP08.id, 0);
+    h.aktualisieren(
+      0,
+      pistoleP08.id,
+      () => new Vector3(0.4, 1, 0),
+      0,
+      0,
+      { x: 0, y: 0, z: 0 },
+      { x: 0, y: 1, z: 0 },
+    );
+    expect(sichtbar()[0]!.position.x).toBeLessThan(0.23);
+    ende();
+  });
+
+  it("setzt auf einer Stufe auf, springt zurück und kommt zur Ruhe", () => {
     const stufe = {
-      center: { x: 0.5, y: 0.2, z: 0 },
-      size: { x: 2, y: 0.4, z: 2 },
+      center: { x: 0, y: 0.2, z: 0 },
+      size: { x: 8, y: 0.4, z: 8 },
     };
-    const fern = {
-      center: { x: 10, y: 0.5, z: 0 },
-      size: { x: 1, y: 1, z: 1 },
-    };
-    const landung = huelsenLandung(start, geschw, [boden, stufe, fern], 0);
-    expect(huelsenBahn(start, geschw, 10, landung).y).toBeCloseTo(0.412);
+    const { h, tick, sichtbar, ende } = probe([boden, stufe]);
+    h.schuss(pistoleP08.id, 0);
+    tick(0);
+    const hoehen = [];
+    for (let t = 10; t <= 3000; t += 10) {
+      tick(t);
+      hoehen.push(sichtbar()[0]!.position.y);
+    }
+    expect(hoehen.every((y) => y >= 0.411)).toBe(true);
+    expect(
+      hoehen.slice(65, 110).some((y, i, a) => i > 0 && y > a[i - 1]! + 0.001),
+    ).toBe(true);
+    expect(hoehen.at(-1)).toBeCloseTo(0.412, 2);
+    ende();
+  });
+
+  it("schiebt selbst gleich ausgeworfene Hülsen am Boden auseinander", () => {
+    const { h, tick, sichtbar, ende } = probe([boden]);
+    h.schuss(pistoleP08.id, 0);
+    tick(0);
+    for (let t = 10; t <= 2000; t += 10) tick(t);
+    const erste = sichtbar()[0]!.position.clone();
+    h.schuss(pistoleP08.id, 2000);
+    tick(2000);
+    for (let t = 2010; t <= 5000; t += 10) tick(t);
+    const [a, b] = sichtbar();
+    expect(Vector3.Distance(a!.position, b!.position)).toBeGreaterThan(0.035);
+    expect(a!.position.y).toBeCloseTo(0.012, 2);
+    expect(b!.position.y).toBeCloseTo(0.012, 2);
+    expect(
+      Vector3.Distance(a!.position, erste) +
+        Vector3.Distance(b!.position, erste),
+    ).toBeGreaterThan(0.035);
+    ende();
   });
 
   it("wirft beim M98 erst mit geöffnetem Verschluss, bei der P08 sofort aus und nur einmal je Schuss", () => {
