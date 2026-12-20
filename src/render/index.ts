@@ -15,6 +15,7 @@ import {
   StandardMaterial,
   TransformNode,
   Vector3,
+  VertexBuffer,
   SceneInstrumentation,
 } from "@babylonjs/core";
 import type {
@@ -63,6 +64,11 @@ import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
 import { PARAPET_OBERKANTE } from "../data/module";
 import {
   baueSackReihe,
+  baueSackStapel,
+  baueErdwand,
+  baueLaufrost,
+  baueDraht,
+  faerbeMesh,
   baueTexturBox,
   baueTrichter,
   istStrebe,
@@ -584,7 +590,7 @@ export function createRenderer(
   texturiere(oberflaecheMat.get("holz")!, "bretter", [1, 0.98, 0.92]);
   texturiere(oberflaecheMat.get("sandsack")!, "sandsack", [1.2, 1.17, 1.06]);
   texturiere(oberflaecheMat.get("wellblech")!, "wellblech", [0.92, 0.94, 0.96]);
-  texturiere(oberflaecheMat.get("laufrost")!, "laufrost", [1, 0.98, 0.94]);
+  texturiere(oberflaecheMat.get("laufrost")!, "bretter", [0.95, 0.93, 0.86]);
   const balkenMat = flachMat("balken", 0.3, 0.23, 0.15);
   texturiere(balkenMat, "balken", [1.04, 1, 0.94]);
   const pflockMat = flachMat("draht_pflock", 0.3, 0.24, 0.17);
@@ -634,6 +640,9 @@ export function createRenderer(
     mesh.material = mat;
     mesh.isPickable = false;
     mesh.renderingGroupId = GROUP_WORLD;
+    // Einheitliches Vertex-Layout für alle zusammengefassten statischen Meshes.
+    if (!mesh.isVerticesDataPresent(VertexBuffer.ColorKind))
+      faerbeMesh(mesh, 1);
     const key = `${mat.name}#${bandVon(box)}`;
     const gruppe = statisch.get(key);
     if (gruppe) gruppe.meshes.push(mesh);
@@ -643,12 +652,36 @@ export function createRenderer(
     if (box.unsichtbar) {
       return; // Kartengrenze (AP5-03): Kollision ohne Mesh
     }
+    // Die ehemals aufgemalten Laufrost-Stege werden durch echte Fugen
+    // und Bohlen ersetzt. Die ursprünglichen Level-Kollider bleiben unverändert.
+    if (box.oberflaeche === "laufrost" && box.nurRender) return;
     const mat = boxMaterial(box);
     const zone = meta ? zoneAt(meta, box.center) : null;
     const trichter = istTrichter(box, zone);
     let mesh: Mesh;
     if (box.oberflaeche === "sandsack" && box.nurRender) {
-      mesh = baueSackReihe(`level_${i}`, box.size, scene);
+      mesh = baueSackStapel(`level_${i}`, box.size, scene, i);
+    } else if (box.oberflaeche === "laufrost") {
+      const schlamm = baueTexturBox(
+        `schlamm_${i}`,
+        { ...box.size, y: 0.02 },
+        1.8,
+        scene,
+        "erde",
+        box.center,
+      );
+      schlamm.position.set(box.center.x, box.center.y - 0.035, box.center.z);
+      statischDazu(schlamm, groundMat, box);
+      mesh = baueLaufrost(`rost_${i}`, box.size, box.center, scene);
+    } else if (
+      (!box.oberflaeche || box.oberflaeche === "erde") &&
+      zone === "frontlinie" &&
+      box.size.y >= 0.7 &&
+      box.center.y + box.size.y / 2 > -1.6 &&
+      box.center.y + box.size.y / 2 < 2 &&
+      !box.tag
+    ) {
+      mesh = baueErdwand(`erdwand_${i}`, box.size, box.center, scene, 1.8);
     } else if (trichter) {
       mesh = baueTrichter(`trichter_${i}`, box.size, scene);
       // Kurze, gebrochene Pfähle am Rand der vorhandenen Deckung. Sie
@@ -674,26 +707,35 @@ export function createRenderer(
       }
     } else {
       const holz = box.oberflaeche === "holz";
-      const rost = box.oberflaeche === "laufrost";
       const kachel = holz
         ? istStrebe(box)
           ? 0.8
           : 1.2
-        : rost
-          ? 1.4
-          : box.oberflaeche === "wellblech"
-            ? 0.9
-            : zone === "niemandsland" || mat === umlandMat
-              ? 3.5
-              : 2;
+        : box.oberflaeche === "wellblech"
+          ? 0.9
+          : zone === "niemandsland" || mat === umlandMat
+            ? 3.5
+            : 2;
       mesh = baueTexturBox(
         `level_${i}`,
         box.size,
         kachel,
         scene,
-        holz ? "bretter" : rost ? "rost" : "erde",
-        holz || rost ? undefined : box.center,
+        holz ? "bretter" : "erde",
+        box.center,
       );
+      if (holz && box.nurRender) {
+        const ton = 0.76 + 0.24 * (0.5 + 0.5 * Math.sin(i * 2.39));
+        faerbeMesh(mesh, ton);
+        const uv = mesh.getVerticesData(VertexBuffer.UVKind)!;
+        for (let k = 0; k < uv.length; k++)
+          uv[k] = uv[k]! + Math.sin(i * 1.77 + (k % 2)) * 0.63;
+        mesh.setVerticesData(VertexBuffer.UVKind, uv);
+        if (istStrebe(box)) {
+          mesh.rotation.x = Math.sin(i * 1.6) * 0.025;
+          mesh.rotation.z = Math.cos(i * 2.2) * 0.035;
+        }
+      }
     }
     mesh.position.set(box.center.x, box.center.y, box.center.z);
     mesh.material = mat;
@@ -805,7 +847,7 @@ export function createRenderer(
   }
   const SACK_HOEHE = 0.35;
   const SACK_TIEFE = 0.45;
-  const SACK_FUGE = 0.12;
+  const SACK_FUGE = 0.035;
   const segmentVisuals: SegmentVisual[] = [];
   let kegelMat: StandardMaterial | null = null;
   const sackMat = oberflaecheMat.get("sandsack") ?? parapetMat;
@@ -854,7 +896,7 @@ export function createRenderer(
     v.bloecke = [];
     const teilung = anzahl > 0 ? v.breite / anzahl : v.breite;
     for (let i = 0; i < anzahl; i += 1) {
-      const m = baueSackReihe(
+      const m = baueSackStapel(
         `sandsack_${v.id}_${i}`,
         {
           x: Math.max(0.1, teilung - SACK_FUGE),
@@ -862,6 +904,7 @@ export function createRenderer(
           z: SACK_TIEFE,
         },
         scene,
+        v.x0 + i,
       );
       m.position.set(
         v.x0 + teilung * (i + 0.5),
@@ -940,6 +983,7 @@ export function createRenderer(
   const holzMat = oberflaecheMat.get("holz") ?? parapetMat;
   const fassMat = oberflaecheMat.get("wellblech") ?? grenzeMat;
   const drahtMat = flachMat("drahtrolle", 0.2, 0.2, 0.21);
+  texturiere(drahtMat, "metall", [0.83, 0.76, 0.69]);
   let requisitMeshes: Mesh[] = [];
   let letzterWurf: Readonly<SimState>["abschnitt"] | undefined = undefined;
   const syncAbschnitt = (wurf: Readonly<SimState>["abschnitt"]): void => {
@@ -1209,6 +1253,7 @@ export function createRenderer(
   // nur, wenn die Sim Drahtzonen meldet (Upgrade gekauft).
   const drahtMeshes: Mesh[] = [];
   const strangMat = flachMat("draht_strang", 0.34, 0.34, 0.36);
+  texturiere(strangMat, "metall", [0.86, 0.8, 0.73]);
   if (meta) {
     const PFLOCK_ABSTAND = 1.5;
     const PFLOCK_HOEHE = 1.0;
@@ -1264,31 +1309,44 @@ export function createRenderer(
           new Vector3(x0, boden + 0.15, reihen[1]!),
         ]);
       }
-      // Liegende Drahtrollen in der Mitte des Gürtels, quer zum Anmarsch.
+      // Windungen statt einzelner isolierter Ringe. Unregelmäßige
+      // Radien und Höhen; separat gemergte, texturierte Metallröhren.
       const mz = (z.minZ + z.maxZ) / 2;
-      for (let i = 0; i < anzahl - 1; i += 1) {
-        const r = MeshBuilder.CreateTorus(
-          `draht_rolle_${n.id}_${i}`,
-          { diameter: 0.8, thickness: 0.035, tessellation: 14 },
-          scene,
+      const windungen = Math.max(2, Math.round((z.maxX - z.minX) / 0.52));
+      const pfad: Vector3[] = [];
+      for (let i = 0; i <= windungen * 12; i++) {
+        const t = i / (windungen * 12);
+        const a = t * windungen * Math.PI * 2;
+        const r = 0.37 + 0.035 * Math.sin(i * 0.39);
+        pfad.push(
+          new Vector3(
+            z.minX + (z.maxX - z.minX) * t,
+            boden + 0.41 + r * Math.cos(a),
+            mz + r * Math.sin(a),
+          ),
         );
-        r.rotation.x = Math.PI / 2;
-        r.rotation.y = Math.PI / 2;
-        r.position.set(z.minX + (i + 0.5) * schritt, boden + 0.4, mz);
-        rollen.push(r);
+      }
+      rollen.push(
+        MeshBuilder.CreateTube(
+          `draht_rolle_${n.id}`,
+          { path: pfad, radius: 0.012, tessellation: 5 },
+          scene,
+        ),
+      );
+      for (let i = 3; i < pfad.length; i += 7) {
+        const p = pfad[i]!;
+        linien.push([
+          p.add(new Vector3(-0.027, -0.032, -0.023)),
+          p.add(new Vector3(0.027, 0.032, 0.023)),
+        ]);
       }
       const holz = Mesh.MergeMeshes(pfloecke, true, true);
       const draht = Mesh.MergeMeshes(rollen, true, true);
-      const straenge = MeshBuilder.CreateLineSystem(
-        `draht_straenge_${n.id}`,
-        { lines: linien },
-        scene,
-      );
-      straenge.color = new Color3(0.42, 0.42, 0.44);
+      const straenge = baueDraht(`draht_straenge_${n.id}`, linien, scene);
       for (const [m, mat] of [
         [holz, pflockMat],
         [draht, strangMat],
-        [straenge, null],
+        [straenge, strangMat],
       ] as const) {
         if (!m) continue;
         if (mat) m.material = mat;

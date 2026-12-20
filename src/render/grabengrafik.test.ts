@@ -1,7 +1,12 @@
-import { NullEngine, Scene, VertexBuffer } from "@babylonjs/core";
+import { NullEngine, Scene, Vector3, VertexBuffer } from "@babylonjs/core";
 import { expect, it } from "vitest";
 import {
   baueSackReihe,
+  baueSackStapel,
+  baueErdwand,
+  laufrostBretter,
+  baueLaufrost,
+  baueDraht,
   baueTexturBox,
   istTrichter,
   trichterForm,
@@ -68,4 +73,96 @@ it("nur senkrechte, schmale Holzdetails erhalten die Balkentextur", () => {
   expect(istStrebe({ ...pfosten, size: { x: 3, y: 0.2, z: 0.06 } })).toBe(
     false,
   );
+});
+
+it("Erdwände haben echte unregelmäßige Silhouetten und bleiben nahe am Kollider", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const size = { x: 8, y: 3, z: 1.4 };
+  const mitte = { x: 12, y: -1, z: 20 };
+  const a = baueErdwand("a", size, mitte, scene, 2);
+  const b = baueErdwand("b", size, mitte, scene, 2);
+  const p = a.getVerticesData(VertexBuffer.PositionKind)!;
+  expect(p).toEqual(b.getVerticesData(VertexBuffer.PositionKind));
+  expect(a.getTotalVertices()).toBeGreaterThan(24);
+  const oben = p.filter((y, i) => i % 3 === 1 && y > 1.3);
+  expect(Math.max(...oben) - Math.min(...oben)).toBeGreaterThan(0.035);
+  expect(Math.max(...oben)).toBeLessThan(1.59);
+  expect(a.getVerticesData(VertexBuffer.ColorKind)).not.toBeNull();
+  scene.dispose();
+  engine.dispose();
+});
+
+it("Laufroste bestehen aus versetzten Brettern mit echten Fugen und leicht unebenen Oberkanten", () => {
+  const size = { x: 12, y: 0.04, z: 3.2 };
+  const mitte = { x: 0, y: -2.7, z: 18 };
+  const a = laufrostBretter(size, mitte);
+  expect(a).toEqual(laufrostBretter(size, mitte));
+  expect(a.length).toBeGreaterThan(35);
+  expect(new Set(a.map((b) => b.size.x.toFixed(3))).size).toBeGreaterThan(4);
+  expect(new Set(a.map((b) => b.center.y.toFixed(3))).size).toBeGreaterThan(4);
+  for (const b of a) {
+    expect(Math.abs(b.center.x) + b.size.x / 2).toBeLessThanOrEqual(
+      size.x / 2 + 0.00001,
+    );
+    expect(Math.abs(b.center.z) + b.size.z / 2).toBeLessThanOrEqual(
+      size.z / 2 + 0.00001,
+    );
+    expect(b.center.y + b.size.y / 2).toBeLessThan(0.06);
+  }
+  expect(a.reduce((sum, b) => sum + b.size.x * b.size.z, 0)).toBeLessThan(
+    size.x * size.z * 0.91,
+  );
+});
+
+it("gestaffelte Sandsacklagen behalten die Oberkante und bilden eine tiefere Brüstung", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const size = { x: 1.3, y: 0.35, z: 0.45 };
+  const reihe = baueSackReihe("reihe", size, scene);
+  const stapel = baueSackStapel("stapel", size, scene, 17);
+  expect(stapel.getTotalVertices()).toBeGreaterThan(
+    reihe.getTotalVertices() * 1.5,
+  );
+  const b = stapel.getBoundingInfo().boundingBox;
+  expect(b.maximum.y).toBeLessThanOrEqual(0.176);
+  expect(b.minimum.y).toBeLessThan(-0.3);
+  expect(b.maximum.x - b.minimum.x).toBeLessThanOrEqual(1.31);
+  expect(stapel.getVerticesData(VertexBuffer.ColorKind)).not.toBeNull();
+  scene.dispose();
+  engine.dispose();
+});
+
+it("Draht besteht aus texturierbaren Röhren samt Stacheln statt flachen Linien", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const mesh = baueDraht(
+    "draht",
+    [[new Vector3(0, 1, 0), new Vector3(2, 1, 0)]],
+    scene,
+  );
+  expect(mesh.getTotalVertices()).toBeGreaterThan(50);
+  expect(mesh.getVerticesData(VertexBuffer.UVKind)).not.toBeNull();
+  expect(mesh.getBoundingInfo().boundingBox.minimum.y).toBeLessThan(0.95);
+  scene.dispose();
+  engine.dispose();
+});
+
+it("jede Laufrostbohle verwendet einen einzelnen Holzstreifen ohne aufgemalte Fugen", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const mesh = baueLaufrost(
+    "rost",
+    { x: 2, y: 0.04, z: 1.4 },
+    { x: 0, y: -2.7, z: 18 },
+    scene,
+  );
+  const uv = mesh.getVerticesData(VertexBuffer.UVKind)!;
+  // Ein Quader hat 24 Vertices, jeweils zwei UV-Komponenten.
+  for (let i = 0; i < uv.length; i += 48) {
+    const u = Array.from(uv.slice(i, i + 48)).filter((_, j) => j % 2 === 0);
+    expect(Math.max(...u) - Math.min(...u)).toBeLessThan(0.16);
+  }
+  scene.dispose();
+  engine.dispose();
 });
