@@ -5,6 +5,7 @@ import {
   MeshBuilder,
   StandardMaterial,
   TransformNode,
+  Vector3,
   type Scene,
   type Node,
   type Mesh,
@@ -27,10 +28,12 @@ function rampe(t: number, a: number, b: number) {
   const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
   return x * x * (3 - 2 * x);
 }
+// HL-38: Die Hülse verlässt den Verschluss am Ende des Rücklaufs.
+export const AUSWURF_M98_MS = 480;
 export function bewegung(ms: number, laden: number) {
   const ladung = rampe(laden, 0, 0.32) - rampe(laden, 0.72, 1);
   const hub = rampe(ms, 110, 260) - rampe(ms, 800, 1020);
-  const weg = rampe(ms, 260, 480) - rampe(ms, 560, 800);
+  const weg = rampe(ms, 260, AUSWURF_M98_MS) - rampe(ms, 560, 800);
   return {
     hub: Math.max(hub, ladung),
     weg: Math.max(weg, rampe(laden, 0.14, 0.38) - rampe(laden, 0.72, 0.92)),
@@ -299,6 +302,24 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     spaten,
     faust,
     zeige,
+    /** Austritt am bewegten Viewmodel, in Weltkoordinaten. */
+    auswurfPunkt(id: string | undefined) {
+      const modell =
+        id === langgewehrM98.id
+          ? gewehr
+          : id === pistoleP08.id
+            ? pistole
+            : null;
+      if (!modell?.isEnabled()) return null;
+      const lokal =
+        id === langgewehrM98.id
+          ? new Vector3(0.032, 0.038, -0.105)
+          : new Vector3(0.029, 0.045, 0.018);
+      return Vector3.TransformCoordinates(
+        lokal,
+        modell.computeWorldMatrix(true),
+      );
+    },
     dispose() {
       for (const m of [...modelle, dolch, spaten, faust]) m.dispose();
       for (const mat of [

@@ -88,3 +88,26 @@ it("zielen (HL-39): Waffe in der Bildmitte, Korn und Kimme auf der Sichtlinie", 
   m.dispose();
   engine.dispose();
 });
+
+it("HL-38: der Auswurfpunkt folgt dem sichtbaren Verschluss in Weltkoordinaten", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const kamera = new TransformNode("kamera", scene);
+  const m = baueWaffen(scene, kamera, 1);
+  m.zeige(langgewehrM98.id, 0, 480, 0);
+  const punkt = m.auswurfPunkt(langgewehrM98.id)!;
+  expect(punkt.x).toBeGreaterThan(0);
+  expect(punkt.z).toBeGreaterThan(0.5);
+  kamera.position.set(3, 2, 1);
+  kamera.rotation.y = Math.PI / 2;
+  kamera.computeWorldMatrix(true);
+  const gedreht = m.auswurfPunkt(langgewehrM98.id)!;
+  expect(gedreht.x).toBeCloseTo(3 + punkt.z);
+  expect(gedreht.y).toBeCloseTo(2 + punkt.y);
+  expect(gedreht.z).toBeCloseTo(1 - punkt.x);
+  m.zeige(pistoleP08.id, 0, 0, 0);
+  expect(m.auswurfPunkt(langgewehrM98.id)).toBeNull();
+  expect(m.auswurfPunkt(pistoleP08.id)).not.toBeNull();
+  m.dispose();
+  engine.dispose();
+});
