@@ -18,9 +18,9 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Wartet auf Test durch Maximilian:** –
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche` auf GitHub löschen (Seite „Branches“).
-- **Ideen (21.12., Maximilian):** angenommen, Verwalter macht Pakete: #161 Magazin fliegt raus, #165 Schwanken/Luft anhalten, #166 Geräusche, #167 Toter weicht aus. Erst besprechen: #160 Funde/Währung, #162 Animationen, #163 Skins, #164 Kimme und Korn (nach Modellen), #168 Unterstand, #169 Perks/Waffen/Gegenstände
+- **Ideen zum Besprechen:** #160 Funde/Währung (zuerst), #162 Animationen, #163 Skins, #164 Kimme und Korn, #168 Unterstand, #169 Perks/Waffen/Gegenstände, #158 Grabenlayout (vorher FPS-Lastprobe auf dem Mac). Je mit Vorschlag im Issue.
 - **Offene Fragen an Maximilian:** HL-40: Sollen Tote, die nur etwas hören, auch zu deiner Nische kommen (siehe #148)?
-- **Als Nächstes:** Claude für @kwe3rtz: Bündel 2 schnüren (#119, #120, #121, #122) und Texturen aus #106 übernehmen; für @S4MW: – (Maximilian muss ein Paket zuweisen).
+- **Als Nächstes:** Neue Pakete HL-45 (#171), HL-46 (#172), HL-47 (#173, wartet auf den ersten Geräusche-PR) bei @kwe3rtz, HL-48 (#174) bei @S4MW – alle noch ohne `bereit`, Maximilian gibt frei. Codex an #140/#141 erinnert.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -28,8 +28,8 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Wer | Bereich | Pakete |
 | --- | --- | --- |
-| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, auf `main` #67) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) → HL-16 Gefundene Ausrüstung und Lager (#29, auf `main` #81) → HL-13 (#26, auf `main` #124) → HL-33 Trefferzonen (#100, auf `main` #125) → HL-34 Kriecher (#101) → HL-41 Tempo nach Waffe (#135, auf `main` #146) → HL-43 Fäuste (#142, auf `main` #150) → Sperren im Graben (#138) → Artilleriefeuer (#137) |
-| Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-07 (#20, zum Testen) → HL-23 (#51) → HL-24 (#52) → HL-29 (#65) → HL-30 (#66) → HL-17 (#30) |
+| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, auf `main` #67) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) → HL-16 Gefundene Ausrüstung und Lager (#29, auf `main` #81) → HL-13 (#26, auf `main` #124) → HL-33 Trefferzonen (#100, auf `main` #125) → HL-34 Kriecher (#101) → HL-41 Tempo nach Waffe (#135, auf `main` #146) → HL-43 Fäuste (#142, auf `main` #150) → Sperren im Graben (#138) → Artilleriefeuer (#137) → HL-48 Toter mit Kampferfahrung (#174) |
+| Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-07 (#20, zum Testen) → HL-23 (#51) → HL-24 (#52) → HL-29 (#65) → HL-30 (#66) → HL-17 (#30) → HL-45 Magazin fliegt raus (#171) → HL-46 Schwanken/Luft anhalten (#172) → HL-47 Geräusche (#173) |
 | Codex für @kwe3rtz | Bilder (`chatgpt`) und Pakete mit Label `codex` | – (Probelauf mit #72) |
 
 ## Version 1 – Pakete
@@ -72,13 +72,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-21 | Verwalter (außerplanmäßig): Ideen #161/#165/#166/#167 → HL-45 bis HL-48 (#171–#174), Rest mit Vorschlag; #158 als Idee; Codex an #140/#141 erinnert |
 | 2026-12-21 | Chat Maximilian: #170 Werkzeug „Geräusche erzeugen“ (ElevenLabs, Firmen- dann Privatschlüssel) auf `main`; wartet auf Geheimnisse und den ersten Lauf |
 | 2026-12-21 | Chat Maximilian: Bündel 4 (#159) freigegeben und gemergt, #154–#157 geschlossen; 10 Ideen als #160–#169 angelegt, #161/#165/#166/#167 mit „ja“ |
 | 2026-12-20 | Bau-Lauf (kwe3rtz): keine Freigabe, kein baubares Paket (offene `bereit`-Issues sind `codex` oder bei S4MW). Codex-PRs #156 (HL-38 Hülsen) und #157 (HL-42 Grafik) geprüft (CI grün, keine Sim-Änderung) → `geprueft`; Bündel 4 (#159) geschnürt aus #154, #155, #156, #157, `npm run check` grün (1194 Tests). Offen: FPS-Lastprobe auf dem Mac (#158) |
 | 2026-12-19 | Bau-Lauf (kwe3rtz): #139 Balance-Bot → PR #155 (`npm run playtest`, Schütze und Nahkämpfer je 500 Einsätze in ~90 s, `--json`, Test mit Kurzlauf), `npm run check` grün; ohne Freigaben/Rückmeldungen |
-| 2026-12-19 | Chat Maximilian: #153 auf `main` – Zentrale mit Passt/Nicht ok/Nachbessern, Labels `freigegeben`/`nacharbeiten`, `docs/KI-PROMPTS.md`; Bilder macht Codex (ChatGPT-Weg ruht); Prüf-Lauf wieder an (19:43); #143 geschlossen |
-| 2026-12-18 | Chat Maximilian („Hitboxen überarbeiten“, Variante 1, „anstoßen was offen ist“): Messung – Hüftstreuung HL-39 zu groß (M98 20 m Brust 60 %, P08 23 %), Kapseln 7–12 % zu knapp; HL-44 (#151) → PR #152 (Streuung ⅓, Fadenkreuz öffnet sich, neue Kapseln, Strahlenraster-Test; ein Review, 5 Befunde behoben) in Bündel 3 gemergt; `main` (HL-41, HL-43) ins Bündel geholt, Konflikt HL-39 ↔ HL-43 gelöst; Codex für #132, #136 erneut und #140, #141 neu angestoßen; #139 `bereit` |
-| 2026-12-18 | Chat S4MW („Nimm #142“, Rückmeldung „ablegen fehlt“, dann „passt“): HL-43 Nahkampf nur über Platz 3, sonst Fäuste → PR #150 (Taste V weg, Fäuste 15 Schaden/0,6 s/1,2 m, P08 + Dolch sticht weiter, „ablegen“ für Spaten und Dolch im Unterstand), gemergt, #142 geschlossen; Zweig `claude/awesome-gauss-b4g4jh` |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
