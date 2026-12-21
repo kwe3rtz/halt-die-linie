@@ -17,11 +17,11 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
 - **Geprüft, warten auf Bündel 6** (erst nach Abnahme von Bündel 5): HL-45 Magazin fliegt raus (#185, Codex), HL-46 Zielen als Handwerk (#187) · Vorschau `…/pr-187/`
-- **Wartet auf Test durch S4MW:** –
+- **Wartet auf Test durch S4MW:** Sperre im Graben (#138) → PR #188, Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-188/
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck`, `zentrale-zeitplan` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Besprechen:** #160 Funde/Währung (zuerst), #162 Animationen, #163 Skins, #164 Kimme und Korn, #168 Unterstand, #169 Perks/Waffen/Gegenstände, #158 Grabenlayout (vorher FPS-Lastprobe auf dem Mac). Je mit Vorschlag im Issue.
 - **Offene Fragen an Maximilian:** –
-- **Als Nächstes (alle `bereit` seit 21.12.):** Codex baut HL-45 (#171) und HL-47 (#173, Wiedergabe; Dateien kommen über „Geräusche erzeugen“), Claude für @kwe3rtz baut HL-46 (#172) im nächsten Bau-Lauf, Claude für @S4MW: HL-49 auf `main` (#179), HL-48 auf `main` (#183); als Nächstes Sperren im Graben (#138). Codex an #140/#141 erinnert.
+- **Als Nächstes (alle `bereit` seit 21.12.):** Codex baut HL-45 (#171) und HL-47 (#173, Wiedergabe; Dateien kommen über „Geräusche erzeugen“), Claude für @kwe3rtz baut HL-46 (#172) im nächsten Bau-Lauf, Claude für @S4MW: HL-49 auf `main` (#179), HL-48 auf `main` (#183); Sperre im Graben (#138) als PR #188 zum Testen; danach Artilleriefeuer (#137). Codex an #140/#141 erinnert.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -73,12 +73,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-21 | Chat S4MW („Sperren bauen“): #138 → PR #188 (B halten, 3 s, ab Etappe 2 einmal je Etappe, 200 Schaden, Tote im Graben gebremst und hängen fest; ein Review, Lücken Stoß/Klettern/Kante/Treppe behoben), `npm run check` grün (1263 Tests), `zum-testen`. Optionaler Browser-Smoke (#176) auch auf `main` rot (Leistungsgrenzen) |
 | 2026-12-21 | Verwalter (Chat Maximilian): HL-18 Konto (#31) nach Version 2 verschoben, Meilenstein „Version 2“ angelegt, #32 benachrichtigt |
 | 2026-12-21 | Chat Maximilian: HL-46 Rückmeldung (zu zittrig → weicher, ca. 8 % stärker) eingearbeitet; Bündel 5 (#184) freigegeben und gemergt, #140/#141/#176/#181 geschlossen |
 | 2026-12-21 | Bau-Lauf (Claude für @kwe3rtz): HL-46 → PR #187 (Schwanken beim Zielen, Luft anhalten mit Umschalt, genauer hinschauen mit F; Balance-Bot unverändert, Trefferquoten im PR), Codex-PR #185 (HL-45) geprüft → `geprueft`; `npm run check` grün (1237 Tests); Bündel 6 erst nach Abnahme von Bündel 5 |
 | 2026-12-21 | Bau-Lauf (S4MW): HL-48 → PR #183 (Veteran ab Etappe 3, 2 % je Totem, Zeichen nach 1,5 s Zielen, weicht ab 2 s gezielt 1–2× aus, Cheat „Veteran schicken“; Balance-Bot unverändert; ein Review, nur Kleinigkeiten), `npm run check` grün. Rückmeldung S4MW (Cheat-Veteran nicht zu sehen) → taucht jetzt 18 m vor der Brüstung auf, lila Marke; „Passt“ → gemergt, #174 geschlossen |
-| 2026-12-21 | Bau-Lauf (S4MW): HL-49 → PR #179 (keine Nischen-Zuteilung mehr, Ziel aus der eigenen Lage, Geräusch lockt nur Nahe, Schubs beim Spawnplatz; Balance-Bot Etappe 1 87 % wie vorher; ein Review, Kommentar berichtigt), `npm run check` grün (1205 Tests). Rückmeldung S4MW (Lastprobe: nach Schuss liefen alle zum Spieler) → nur die innere Hälfte der Hörweite kommt; „Passt“ → gemergt, #175 geschlossen |
-| 2026-12-21 | Verwalter (außerplanmäßig): Ideen #161/#165/#166/#167 → HL-45 bis HL-48 (#171–#174), Rest mit Vorschlag; #158 als Idee; Codex an #140/#141 erinnert |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
