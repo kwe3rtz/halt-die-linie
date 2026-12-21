@@ -70,3 +70,7 @@ Zahnrad → eigener GitHub-Token, bleibt nur im Browser (`localStorage`).
 Ohne Token: 60 GitHub-Abrufe pro Stunde, ein Laden braucht 4. Deshalb lädt
 die Seite ohne Token nur alle 5 Minuten selbst neu, mit Token jede Minute;
 im Hintergrund-Tab gar nicht.
+
+## Wann passiert was?
+
+Abschnitt unter „Was ist zu tun?“: alle automatischen Läufe mit Uhrzeit, wer und was, der nächste ist gelb markiert. Darunter der Weg eines Pakets von `bereit` bis `main`. Daten in `src/zentrale/zeitplan.ts` – ändert sich eine Uhrzeit in `WORKFLOW.md` „Zentrale und fester Takt“, dort mitziehen.
