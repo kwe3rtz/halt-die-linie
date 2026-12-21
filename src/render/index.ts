@@ -27,7 +27,7 @@ import type {
   ZonenId,
 } from "../sim";
 import { PITCH_LIMIT, zoneAt } from "../sim";
-import { KI_FARBE } from "./ki-anzeige";
+import { KI_FARBE, VETERAN_FARBE } from "./ki-anzeige";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { NACHT, leuchtBahn, type Rgb } from "./nachtlicht";
@@ -342,6 +342,9 @@ export function createRenderer(
     m.emissiveColor = Color3.FromHexString(hex);
     kiMats.set(zustand as KiZustand, m);
   }
+  const veteranMat = new StandardMaterial("kiMarke-veteran", scene);
+  veteranMat.disableLighting = true;
+  veteranMat.emissiveColor = Color3.FromHexString(VETERAN_FARBE);
   enemyBarBgMat.disableLighting = true;
   enemyBarBgMat.emissiveColor = new Color3(0.05, 0.05, 0.05);
 
@@ -515,7 +518,9 @@ export function createRenderer(
       }
       v.kiMarke.setEnabled(kiAnzeige && !tot);
       if (kiAnzeige && !tot) {
-        v.kiMarke.material = kiMats.get(e.ki) ?? null;
+        v.kiMarke.material = e.veteran
+          ? veteranMat
+          : (kiMats.get(e.ki) ?? null);
       }
 
       if (e.letzterTreffer !== v.lastHitTick) {

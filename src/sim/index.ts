@@ -16,7 +16,7 @@ import {
 } from "../data/waffen";
 import { GEHEN_M_S, SPRINT_M_S, ZIEHEN_S, type Hand } from "../data/mann";
 import { startHand, waehleHand, type Wechsel } from "./hand";
-import type { KiKontext, KiZustand } from "./ki";
+import { naechsteNische, type KiKontext, type KiZustand } from "./ki";
 import {
   advanceZielen,
   createZielState,
@@ -62,6 +62,7 @@ import {
 import { wuerfleWesen, type Wesen } from "./wesen";
 import { wuerflePanzerung, type Panzerung } from "./panzerung";
 import { spawnGewicht, zielNische } from "./druck";
+import { VETERAN_CHEAT_VOR_M } from "../data/veteran";
 import {
   beobachteVisier,
   duckTiefe,
@@ -2068,11 +2069,26 @@ export function createSim(
       }
     },
     _veteran: () => {
-      if (enemySpawnPunkte.length === 0) return;
-      const p =
-        enemySpawnPunkte[veteranRng.int(0, enemySpawnPunkte.length - 1)] ??
-        enemySpawnPunkte[0];
-      if (!p) return;
+      const sp = enemySpawnPunkte[0];
+      if (!sp) return;
+      // Test S4MW: Die Spawnplätze liegen außer Sicht, 40 m weit weg. Der
+      // Cheat stellt ihn deshalb sichtbar ins Niemandsland vor den Spieler:
+      // seitlich auf Höhe des Spielers, `VETERAN_CHEAT_VOR_M` vor der
+      // Brüstung (ohne Sektor: so weit vor dem Spieler).
+      const n = nischen[naechsteNische(nischen, player.pos)];
+      const linieZ = n
+        ? (n.angriffsLinie.a.z + n.angriffsLinie.b.z) / 2
+        : player.pos.z;
+      const xs = nischen.flatMap((m) => [
+        m.angriffsLinie.a.x,
+        m.angriffsLinie.b.x,
+      ]);
+      const x =
+        xs.length > 0
+          ? Math.min(Math.max(...xs), Math.max(Math.min(...xs), player.pos.x))
+          : player.pos.x;
+      const richtung = sp.z >= linieZ ? 1 : -1;
+      const p = { x, y: sp.y, z: linieZ + richtung * VETERAN_CHEAT_VOR_M };
       spawnEnemyById(
         "schlurfer",
         p,

@@ -32,3 +32,6 @@ export const DUCKEN_TIEFE_M = 0.75;
 export const DUCKEN_S = 0.7;
 /** Ab- bzw. Aufrichten dauert je so lange (s). */
 export const DUCKEN_RAMPE_S = 0.12;
+
+/** Cheat „Veteran schicken“: so weit (m) vor der Brüstung taucht er auf. */
+export const VETERAN_CHEAT_VOR_M = 18;
