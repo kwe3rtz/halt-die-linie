@@ -16,11 +16,11 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
 - **Wartet auf Test durch Maximilian:** –
-- **Wartet auf Test durch S4MW:** –
+- **Wartet auf Test durch S4MW:** HL-49 Tote ziehen frei umher (#175) → PR #179, Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-179/
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Besprechen:** #160 Funde/Währung (zuerst), #162 Animationen, #163 Skins, #164 Kimme und Korn, #168 Unterstand, #169 Perks/Waffen/Gegenstände, #158 Grabenlayout (vorher FPS-Lastprobe auf dem Mac). Je mit Vorschlag im Issue.
 - **Offene Fragen an Maximilian:** –
-- **Als Nächstes (alle `bereit` seit 21.12.):** Codex baut HL-45 (#171) und HL-47 (#173, Wiedergabe; Dateien kommen über „Geräusche erzeugen“), Claude für @kwe3rtz baut HL-46 (#172) im nächsten Bau-Lauf, Claude für @S4MW baut HL-49 (#175), dann HL-48 (#174). Codex an #140/#141 erinnert.
+- **Als Nächstes (alle `bereit` seit 21.12.):** Codex baut HL-45 (#171) und HL-47 (#173, Wiedergabe; Dateien kommen über „Geräusche erzeugen“), Claude für @kwe3rtz baut HL-46 (#172) im nächsten Bau-Lauf, Claude für @S4MW: HL-49 (#175) als PR #179 zum Testen, danach HL-48 (#174). Codex an #140/#141 erinnert.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -72,11 +72,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-21 | Bau-Lauf (S4MW): HL-49 → PR #179 (keine Nischen-Zuteilung mehr, Ziel aus der eigenen Lage, Geräusch lockt nur Nahe, Schubs beim Spawnplatz; Balance-Bot Etappe 1 87 % wie vorher; ein Review, Kommentar berichtigt), `npm run check` grün (1205 Tests), `zum-testen` |
 | 2026-12-21 | Verwalter (außerplanmäßig): Ideen #161/#165/#166/#167 → HL-45 bis HL-48 (#171–#174), Rest mit Vorschlag; #158 als Idee; Codex an #140/#141 erinnert |
 | 2026-12-21 | Chat Maximilian: #170 Werkzeug „Geräusche erzeugen“ (ElevenLabs, Firmen- dann Privatschlüssel) auf `main`; wartet auf Geheimnisse und den ersten Lauf |
 | 2026-12-21 | Chat Maximilian: Bündel 4 (#159) freigegeben und gemergt, #154–#157 geschlossen; 10 Ideen als #160–#169 angelegt, #161/#165/#166/#167 mit „ja“ |
 | 2026-12-20 | Bau-Lauf (kwe3rtz): keine Freigabe, kein baubares Paket (offene `bereit`-Issues sind `codex` oder bei S4MW). Codex-PRs #156 (HL-38 Hülsen) und #157 (HL-42 Grafik) geprüft (CI grün, keine Sim-Änderung) → `geprueft`; Bündel 4 (#159) geschnürt aus #154, #155, #156, #157, `npm run check` grün (1194 Tests). Offen: FPS-Lastprobe auf dem Mac (#158) |
-| 2026-12-19 | Bau-Lauf (kwe3rtz): #139 Balance-Bot → PR #155 (`npm run playtest`, Schütze und Nahkämpfer je 500 Einsätze in ~90 s, `--json`, Test mit Kurzlauf), `npm run check` grün; ohne Freigaben/Rückmeldungen |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
