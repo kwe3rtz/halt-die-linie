@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **#138** · #188 · Auf `main` am 21.12.2026 · **Sperre im Graben.** Ab Etappe 2
+  kann man einmal pro Etappe mit gehaltenem B (3 s) eine Holzsperre quer in den
+  Graben bauen. Tote im Graben werden davor langsamer, bleiben hängen und
+  schlagen sie kaputt (200 Schaden). Grüne/rote Vorschau zeigt, ob sie passt.
+
 - **HL-48** · #183 · Auf `main` am 21.12.2026 · **Der Veteran.** Ab Etappe 3
   ist selten ein Toter mit Kampferfahrung dabei. Wer ihn lange gezielt im
   Visier hat, sieht ihn stehen bleiben und herschauen; beim Schuss duckt er
