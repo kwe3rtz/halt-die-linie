@@ -3,6 +3,7 @@
 // bleibt; ein Knopf führt zurück in den Unterstand.
 import { fundText, todesGutschrift, todesVerlust, type SimState } from "../sim";
 import { baueBildschirm, rekordText, type Bildschirm } from "./stopp";
+import type { FeedbackZugang } from "./feedback";
 
 export interface GefallenTexte {
   titel: string;
@@ -35,10 +36,11 @@ export function gefallenTexte(
 
 export function createGefallenBildschirm(
   parent: HTMLElement,
-  aktionen: { onWeiter(): void },
+  aktionen: { onWeiter(): void; feedback?: FeedbackZugang },
 ): Bildschirm<GefallenTexte> {
   return baueBildschirm<GefallenTexte>(parent, {
     name: "Gefallen",
+    ...(aktionen.feedback ? { feedback: aktionen.feedback } : {}),
     modifier: "hdl-bildschirm--gefallen",
     zeilen: [
       { feld: "verloren", art: "gross" },

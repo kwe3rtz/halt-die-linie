@@ -3,6 +3,7 @@
 import { normalisiereEinstellungen } from "../sim";
 import { farbStil, farbwaehler } from "./farbwaehler";
 import { zeichneFadenkreuz } from "./fadenkreuz";
+import { FEEDBACK_KNOPF, type FeedbackZugang } from "./feedback";
 import {
   FORMEN,
   STANDARD_EINSTELLUNGEN,
@@ -131,7 +132,11 @@ const ZIEL_TEXT: Record<ZielModus, string> = {
 export function createMenue(
   parent: HTMLElement,
   startwerte: Einstellungen,
-  aufrufe: { onAendern(e: Einstellungen): void; onWeiter(): void },
+  aufrufe: {
+    onAendern(e: Einstellungen): void;
+    onWeiter(): void;
+    feedback?: FeedbackZugang;
+  },
 ): Menue {
   const doc = parent.ownerDocument;
   ensureStyle(doc);
@@ -305,7 +310,18 @@ export function createMenue(
     rechts,
   );
   const optionen = el("div");
-  optionen.append(seite, weiter, tasten);
+  optionen.append(seite, weiter);
+  const feedbackKnopf = aufrufe.feedback
+    ? taste(FEEDBACK_KNOPF, () => {
+        if (feedbackKnopf && !feedbackKnopf.hidden)
+          aufrufe.feedback?.zeigen(feedbackKnopf);
+      })
+    : null;
+  if (feedbackKnopf) {
+    feedbackKnopf.hidden = true;
+    optionen.append(feedbackKnopf);
+  }
+  optionen.append(tasten);
   const start = el("div");
   const neu = el("div");
   const meldung = el("p");
@@ -319,6 +335,11 @@ export function createMenue(
   let imHauptmenue = false;
   let gespielt = false;
   function anzeigen(name: string, inhalt: HTMLElement) {
+    if (feedbackKnopf) {
+      feedbackKnopf.hidden =
+        inhalt !== optionen || name !== "Pause · Einstellungen";
+      if (feedbackKnopf.hidden) aufrufe.feedback?.verbergen(root);
+    }
     titel.textContent = name;
     panel.setAttribute("aria-label", name);
     panel.classList.toggle("hdl-menue__panel--breit", inhalt === optionen);
@@ -353,6 +374,7 @@ export function createMenue(
     hinweisZeile.textContent = text ?? "";
   }
   function verbergen() {
+    aufrufe.feedback?.verbergen(root);
     if (!root.hidden) gespielt = true;
     imHauptmenue = false;
     const aktiv = doc.activeElement;
@@ -374,6 +396,9 @@ export function createMenue(
     verbergen,
     sichtbar: () => !root.hidden,
     hinweis,
-    dispose: () => root.remove(),
+    dispose: () => {
+      aufrufe.feedback?.verbergen(root);
+      root.remove();
+    },
   };
 }

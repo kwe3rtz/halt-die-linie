@@ -1,0 +1,19 @@
+{
+  "frameMs": 347.1,
+  "viewport": "960 × 540",
+  "last": "30 Tote, Blick zur Brustwehr, Etappe 1",
+  "renderer": "Chromium 158.0.8127.0 Headless, SwiftShader",
+  "messumgebung": "Cloud-Testumgebung, AMD EPYC 9V74, 9 sichtbare vCPU",
+  "messdatum": "2026-12-21",
+  "spielstand": "0294c32115bda994f843550164be8ba69f78d2fa",
+  "messungen": [
+    {
+      "dauerMs": 20165.8,
+      "frameIntervalle": 64
+    },
+    {
+      "dauerMs": 20099.2,
+      "frameIntervalle": 52
+    }
+  ]
+}

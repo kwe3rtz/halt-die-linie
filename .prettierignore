@@ -12,3 +12,6 @@ STATUS.md
 CHANGELOG.md
 WORKFLOW.md
 .superpowers/
+
+playwright-report/
+test-results/
