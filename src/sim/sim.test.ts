@@ -636,7 +636,7 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     expect(s.enemies.length).toBe(3);
     const nach = [...s.enemies].sort((a, b) => a.id - b.id);
     // HL-25 (Neubaseline, begründet): **regelabhängig** und BEWUSST anders —
-    // die Nische würfelt jetzt die Druck-Steuerung (`waehleNische`: Trupp-Wurf,
+    // die Nische würfelte damals die Druck-Steuerung (Trupp-Wurf,
     // dann gewichtet nach unbewacht/Schaden) statt gleichverteilt, aus
     // demselben Strom `nischenRng`. Der Spieler steht bei x 0,7, also sind die
     // Nischen 1 und 4 (x −21 / 21) unbewacht. Nischen 2 · 1 · 1 statt 4 · 3 · 4.
@@ -646,8 +646,8 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // HL-49 (begründet, Wert gleich): Die Nische wählt jetzt `zielNische`
     // aus der Lage am Spawnplatz (ein Zug aus `nischenRng` wie vorher), der
     // Spawnplatz kommt gewichtet aus `waveRng` (ebenfalls ein Zug wie vorher).
-    // Bei dieser Saat fallen beide Würfe gleich aus: Nische 2 (x −7) liegt
-    // vom westlichen Platz nur 1,5 m weiter weg als Nische 1.
+    // Bei dieser Saat fallen beide Würfe gleich aus: Index 1 (x −7) liegt
+    // vom westlichen Platz nur 1,5 m weiter weg als Index 0 (x −21).
     expect(nach.map((e) => e.nische)).toEqual([1, 1, 1]);
     expect(nach.map((e) => e.zielKnoten)).toEqual(["vor-2", "vor-2", "vor-2"]);
     expect(nach.every((e) => e.zustand === "anmarsch")).toBe(true);
