@@ -4,44 +4,50 @@
     {
       "id": "m98-schuss",
       "wofuer": "Schuss Langgewehr M98",
-      "prompt": "Single gunshot of a WW1 Mauser bolt-action rifle outdoors at night, sharp loud crack with a short echo along a trench",
+      "prompt": "Extremely loud, powerful close-up gunshot of a Mauser Gewehr 98 bolt-action rifle fired right next to the listener: violent sharp crack, heavy punchy boom with deep low-end thump, then a short echo rolling along a trench. Realistic, no music, no reverb wash.",
       "dauer": 1.5,
-      "varianten": 3
+      "varianten": 3,
+      "einfluss": 0.7
     },
     {
       "id": "m98-repetieren",
       "wofuer": "Kammer auf, zurück, vor, zu",
-      "prompt": "Bolt-action rifle bolt being worked: lift, pull back, push forward, lock down, crisp metallic clicks, close up",
+      "prompt": "Close-up, crisp and heavy: a soldier quickly works the bolt of a Mauser Gewehr 98 rifle – bolt lifted, yanked back with a hard metallic clack, an empty brass casing pinging out, bolt slammed forward and locked down with a solid clunk. Realistic, no music.",
       "dauer": 1.2,
-      "varianten": 2
+      "varianten": 2,
+      "einfluss": 0.7
     },
     {
       "id": "m98-ladestreifen",
       "wofuer": "Nachladen mit 5er-Ladestreifen",
-      "prompt": "Five rifle cartridges pressed from a stripper clip into a bolt-action rifle magazine, metallic scrape, then the empty clip flicks away",
+      "prompt": "Close-up: five rifle cartridges forcefully pressed from a stripper clip into a Mauser rifle's magazine with a rough metallic scrape, the empty clip flicked away, then the bolt slammed shut with a heavy clunk. Realistic, no music.",
       "dauer": 1.8,
-      "varianten": 1
+      "varianten": 1,
+      "einfluss": 0.7
     },
     {
       "id": "p08-schuss",
       "wofuer": "Schuss Pistole P08",
-      "prompt": "Single 9mm Luger P08 pistol shot outdoors at night, short sharp crack",
-      "dauer": 1,
-      "varianten": 3
+      "prompt": "Loud, punchy close-up gunshot of a 9mm Luger P08 pistol fired right next to the listener: hard snappy crack with a solid thump and a brief metallic toggle clack, short echo. Realistic, no music.",
+      "dauer": 1.0,
+      "varianten": 3,
+      "einfluss": 0.7
     },
     {
       "id": "p08-nachladen",
       "wofuer": "Magazin raus, neues rein, Kniegelenk spannen",
-      "prompt": "Pistol magazine released and dropped, new magazine slapped in, toggle-lock action pulled back and released, metallic clicks",
+      "prompt": "Close-up, crisp: empty pistol magazine released and clattering out, a fresh magazine slapped hard into the grip, the Luger P08 toggle pulled back and snapping forward with a sharp metallic clack. Realistic, no music.",
       "dauer": 1.5,
-      "varianten": 1
+      "varianten": 1,
+      "einfluss": 0.7
     },
     {
       "id": "leer",
       "wofuer": "Abzug ohne Munition",
-      "prompt": "Dry fire click of an empty rifle, small metallic click",
+      "prompt": "Close-up dry fire of an empty rifle: hard metallic click of the firing pin, nothing else",
       "dauer": 0.5,
-      "varianten": 1
+      "varianten": 1,
+      "einfluss": 0.7
     },
     {
       "id": "huelse",
