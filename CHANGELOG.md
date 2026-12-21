@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-49** · #179 · Auf `main` am 21.12.2026 · **Die Toten ziehen frei
+  umher statt fester Nischen.** Keine Zuteilung mehr: Jeder sucht sich den
+  Grabenteil aus seiner Lage. Nach einem Schuss kommen nur die Nahen (innere
+  Hälfte der Hörweite), die übrigen werden zügig und behalten ihren Weg.
+  Übrig bleibt ein leichter Schubs bei der Wahl des Spawnplatzes.
 - **Bündel 4** · #159 · Auf `main` am 21.12.2026:
   - **HL-38** · #156 · **Hülsen fliegen beim Repetieren seitlich raus**, prallen
     ab und verschwinden nach 20 s (höchstens 20).
