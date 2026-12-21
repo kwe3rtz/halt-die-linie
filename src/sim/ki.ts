@@ -1,6 +1,7 @@
 // Zombie-KI im Niemandsland (HL-40): Schlurfen, Hören, Sehen, Jagen, Rufen.
 // Ein Vor-Durchlauf je Tick vor `updateEnemies`: Er setzt für jeden Toten
-// draußen Zustand, Fährte, Nische und Pausen. Die Bewegung selbst macht
+// draußen Zustand, Fährte, Ziel-Nische und Pausen. Seit HL-49 hat keiner eine
+// feste Nische: Das Ziel folgt seiner Lage oder dem, was er bemerkt hat. Die Bewegung selbst macht
 // weiter `updateEnemies` (Tempo über `kiTempo`, Pause = stehen).
 // Im Graben gilt die Wahrnehmung aus HL-25; dort setzt `kiImGraben` nur den
 // Zustand fürs Anzeigen. Deterministisch: Zufall nur über `zufall`.
@@ -12,6 +13,7 @@ import { bemerkt, type WahrnehmungsKontext } from "./wahrnehmung";
 import { jagdTempo } from "./wesen";
 import {
   GEDAECHTNIS_S,
+  HOER_KOMMT_ANTEIL,
   RUF_M,
   SCHLURF_PAUSE_JE_S,
   SCHLURF_PAUSE_MAX_S,
@@ -109,8 +111,9 @@ function schlurfPause(e: EnemyEntity, zufall: () => number, dt: number) {
 /**
  * Vor-Durchlauf für die Toten draußen. Sieht oder riecht einer den Spieler,
  * jagt er, geht zur Nische am Spieler und ruft die anderen in `RUF_M` mit.
- * Hört er nur etwas, wird er aufmerksam: volles Tempo, keine Pausen, Nische
- * bleibt. Nach dem Gedächtnis schlurft er wieder, zurück zur Druck-Nische.
+ * Hört er nur etwas, wird er aufmerksam: volles Tempo, keine Pausen, er geht
+ * zum Grabenteil am Geräusch (HL-49). Nach dem Gedächtnis schlurft er von dort
+ * aus weiter, zum Grabenteil vor ihm.
  */
 export function denkeDraussen(
   enemies: readonly EnemyEntity[],
@@ -135,6 +138,16 @@ export function denkeDraussen(
       }
       if (spuertIhn || e.ki !== "jagen") {
         merke(e, b.ort);
+        // HL-49: Nur wer nah am Geräusch ist, geht zum Grabenteil dort; wer
+        // es von weit her hört, wird zügig, behält aber seinen Weg.
+        if (
+          !spuertIhn &&
+          b.anteil <= HOER_KOMMT_ANTEIL &&
+          e.zustand === "anmarsch" &&
+          k.nischen.length > 0
+        ) {
+          e.nische = naechsteNische(k.nischen, b.ort);
+        }
       } else {
         // Jagt schon: ein Geräusch frischt nur das Gedächtnis auf.
         e.gedaechtnis = GEDAECHTNIS_S * e.wesen.aggression;
@@ -146,8 +159,11 @@ export function denkeDraussen(
         e.ki = "schlurfen";
         e.faehrte = null;
         e.gedaechtnis = 0;
-        // Zurück zur Nische der Druck-Steuerung (nur im Anmarsch).
-        if (e.zustand === "anmarsch") e.nische = e.druckNische;
+        // HL-49: von hier aus weiter, zum nächsten Grabenteil (nur im
+        // Anmarsch; ohne Nischen bleibt es bei −1).
+        if (e.zustand === "anmarsch" && k.nischen.length > 0) {
+          e.nische = naechsteNische(k.nischen, e.pos);
+        }
       }
     }
     if (e.ki === "schlurfen") {
@@ -168,9 +184,8 @@ export function denkeDraussen(
   if (k.nischen.length === 0) {
     return;
   }
-  // Nur wer jagt, wechselt zur Nische am Spieler. Wer bloß etwas gehört hat,
-  // bleibt bei der Nische der Druck-Steuerung (HL-25 [M]: unbewachte Segmente
-  // ziehen an, Trupps fallen in den Rücken), kommt aber zügig und ohne Pause.
+  // Wer jagt, geht zum Grabenteil an der Fährte. Wer nur etwas gehört hat,
+  // wurde oben schon umgelenkt, falls er nah genug war (HL-49).
   for (const e of enemies) {
     if (
       draussen(e) &&

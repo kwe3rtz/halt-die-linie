@@ -1,7 +1,9 @@
-// Druck verteilen (HL-25, design.md §6): Eine Steuerung im Hintergrund teilt
-// jedem neuen Toten eine Nische zu. Unbewachte und beschädigte Segmente ziehen
-// mehr an, ab und zu geht ein Trupp gezielt zur Nische am weitesten vom
-// Spieler. Deterministisch, Zufall nur aus dem übergebenen `Rng`.
+// Freies Ziehen (HL-49, design.md §6): Kein Toter bekommt mehr eine Nische
+// zugeteilt. Jeder wählt den Grabenteil aus seiner Lage – meist den nächsten,
+// von weit draußen mit mehr Streuung. Übrig von der alten Druck-Steuerung
+// (HL-25) ist nur ein leichter Schubs beim Erscheinen: Spawnplätze vor der
+// unbewachten oder beschädigten Seite kommen etwas häufiger dran.
+// Deterministisch, Zufall nur aus dem übergebenen `Rng`.
 import type { Vec3 } from "./math";
 import type { Rng } from "./rng";
 import type { NischeDef } from "./sektor";
@@ -9,96 +11,70 @@ import type { SegmentZustand } from "./bruestung";
 import {
   DRUCK_SCHADEN,
   DRUCK_UNBEWACHT,
-  TRUPP_CHANCE,
-  TRUPP_CHANCE_JE_ETAPPE,
-  TRUPP_CHANCE_MAX,
-  TRUPP_GROESSE,
+  SCHUBS_NAH_M,
   UNBEWACHT_AB_M,
+  ZIEL_STREU_M,
 } from "../data/wahrnehmung";
 
-/** Laufender Trupp: so viele Tote gehen noch zur fernsten Nische. */
-export interface TruppZustand {
-  rest: number;
-}
-
-function mitte(n: NischeDef): Vec3 {
+function mitteX(n: NischeDef): number {
   const l = n.bruestungsLinie;
-  return {
-    x: (l.a.x + l.b.x) / 2,
-    y: (l.a.y + l.b.y) / 2,
-    z: (l.a.z + l.b.z) / 2,
-  };
+  return (l.a.x + l.b.x) / 2;
 }
 
-function abstandXZ(a: Vec3, b: Vec3): number {
-  return Math.hypot(a.x - b.x, a.z - b.z);
-}
-
-/** Chance je Spawn auf einen Trupp in Etappe `n`. */
-export function truppChance(etappe: number): number {
-  return Math.min(
-    TRUPP_CHANCE_MAX,
-    TRUPP_CHANCE + TRUPP_CHANCE_JE_ETAPPE * Math.max(0, etappe - 1),
-  );
-}
-
-/** Anziehung eines Segments: `1 + unbewacht + Schaden`. */
-export function nischenGewicht(
-  n: NischeDef,
-  sg: SegmentZustand | undefined,
-  spieler: Vec3,
-): number {
-  const unbewacht =
-    abstandXZ(mitte(n), spieler) > UNBEWACHT_AB_M ? DRUCK_UNBEWACHT : 0;
-  const schaden =
-    sg && sg.maxHp > 0 ? DRUCK_SCHADEN * (1 - sg.hp / sg.maxHp) : 0;
-  return 1 + unbewacht + schaden;
-}
-
-/** Index der Nische am weitesten vom Spieler. */
-export function fernsteNische(
-  nischen: readonly NischeDef[],
-  spieler: Vec3,
-): number {
-  let best = 0;
-  let bestD = -1;
-  nischen.forEach((n, i) => {
-    const d = abstandXZ(mitte(n), spieler);
-    if (d > bestD) {
-      bestD = d;
-      best = i;
-    }
-  });
-  return best;
+/** Abstand (XZ) von `ort` zur Mitte der Angriffslinie der Nische. */
+function abstandZurNische(n: NischeDef, ort: Vec3): number {
+  const l = n.angriffsLinie;
+  return Math.hypot((l.a.x + l.b.x) / 2 - ort.x, (l.a.z + l.b.z) / 2 - ort.z);
 }
 
 /**
- * Nische für einen neuen Toten. Im laufenden Trupp kein Zug aus `rng`, sonst
- * einer für den Trupp-Wurf und ggf. einer für die gewichtete Wahl. Mutiert
- * `trupp`. Ohne Nischen: −1.
+ * Grabenteil für einen Toten an `ort`: Gewicht `exp(−(d − d_min) / Streuung)`.
+ * Nah an der Brüstung fast immer der nächste, von weit draußen kommen auch
+ * die Nachbarn dran. Genau ein Zug aus `rng` (mit Nischen). Ohne Nischen: −1.
  */
-export function waehleNische(
+export function zielNische(
   nischen: readonly NischeDef[],
-  segmente: readonly SegmentZustand[],
-  spieler: Vec3,
+  ort: Vec3,
   rng: Rng,
-  trupp: TruppZustand,
-  etappe: number,
 ): number {
   if (nischen.length === 0) {
     return -1;
   }
-  if (trupp.rest > 0) {
-    trupp.rest -= 1;
-    return fernsteNische(nischen, spieler);
+  const d = nischen.map((n) => abstandZurNische(n, ort));
+  const dMin = Math.min(...d);
+  const gewichte = d.map((x) => Math.exp(-(x - dMin) / ZIEL_STREU_M));
+  return waehleGewichtet(gewichte, rng);
+}
+
+/**
+ * Leichter Schubs beim Erscheinen: Gewicht eines Spawnplatzes
+ * `1 + unbewacht + Schaden`. Unbewacht: seitlich über `UNBEWACHT_AB_M` vom
+ * Spieler. Schaden: das am stärksten beschädigte Segment in `SCHUBS_NAH_M`
+ * (seitlich) vor dem Platz.
+ */
+export function spawnGewicht(
+  p: Vec3,
+  nischen: readonly NischeDef[],
+  segmente: readonly SegmentZustand[],
+  spieler: Vec3,
+): number {
+  const unbewacht =
+    Math.abs(p.x - spieler.x) > UNBEWACHT_AB_M ? DRUCK_UNBEWACHT : 0;
+  let schaden = 0;
+  nischen.forEach((n, i) => {
+    const sg = segmente[i];
+    if (sg && sg.maxHp > 0 && Math.abs(mitteX(n) - p.x) <= SCHUBS_NAH_M) {
+      schaden = Math.max(schaden, DRUCK_SCHADEN * (1 - sg.hp / sg.maxHp));
+    }
+  });
+  return 1 + unbewacht + schaden;
+}
+
+/** Index nach Gewichten, ein Zug aus `rng`. Leere Liste: −1. */
+export function waehleGewichtet(gewichte: readonly number[], rng: Rng): number {
+  if (gewichte.length === 0) {
+    return -1;
   }
-  if (rng.next() < truppChance(etappe)) {
-    trupp.rest = TRUPP_GROESSE - 1;
-    return fernsteNische(nischen, spieler);
-  }
-  const gewichte = nischen.map((n, i) =>
-    nischenGewicht(n, segmente[i], spieler),
-  );
   const summe = gewichte.reduce((a, b) => a + b, 0);
   let wurf = rng.next() * summe;
   for (let i = 0; i < gewichte.length; i += 1) {
@@ -107,5 +83,5 @@ export function waehleNische(
       return i;
     }
   }
-  return nischen.length - 1;
+  return gewichte.length - 1;
 }

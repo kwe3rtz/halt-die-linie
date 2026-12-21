@@ -77,6 +77,11 @@ export { LAERM_NAHKAMPF_M };
 export interface Bemerkt {
   art: "sicht" | "geruch" | "laerm";
   ort: Vec3;
+  /**
+   * Nur bei Lärm (HL-49): Abstand zur Quelle als Anteil der Hörweite (0 =
+   * direkt daneben, 1 = gerade noch gehört). Bei Sicht und Geruch 0.
+   */
+  anteil: number;
 }
 
 /**
@@ -101,21 +106,23 @@ export function bemerkt(
   const dz = spieler.z - pos.z;
   const d = Math.hypot(dx, dz);
   if (d <= wesen.geruchM * f) {
-    return { art: "geruch", ort: { ...spieler } };
+    return { art: "geruch", ort: { ...spieler }, anteil: 0 };
   }
   if (siehtSpieler(pos, blick, spieler, world, d, SICHT_M * fs)) {
-    return { art: "sicht", ort: { ...spieler } };
+    return { art: "sicht", ort: { ...spieler }, anteil: 0 };
   }
   let naechstes: Laerm | null = null;
   let naechsteD = Infinity;
+  let anteil = 1;
   for (const l of k.laerm) {
     const ld = Math.hypot(l.pos.x - pos.x, l.pos.z - pos.z);
     if (ld <= l.radius * fs && ld < naechsteD) {
       naechstes = l;
       naechsteD = ld;
+      anteil = l.radius * fs > 0 ? ld / (l.radius * fs) : 0;
     }
   }
-  return naechstes ? { art: "laerm", ort: { ...naechstes.pos } } : null;
+  return naechstes ? { art: "laerm", ort: { ...naechstes.pos }, anteil } : null;
 }
 
 function siehtSpieler(

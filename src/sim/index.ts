@@ -61,7 +61,7 @@ import {
 } from "./wahrnehmung";
 import { wuerfleWesen, type Wesen } from "./wesen";
 import { wuerflePanzerung, type Panzerung } from "./panzerung";
-import { waehleNische, type TruppZustand } from "./druck";
+import { spawnGewicht, zielNische } from "./druck";
 import { naechsterKnoten as naechsterNavKnoten } from "./navgraph";
 import { SCHLEICH_TEMPO } from "../data/wahrnehmung";
 import { LEUCHTRAKETE_DAUER_S, LEUCHTRAKETE_VORAUS_M } from "../data/upgrades";
@@ -875,9 +875,8 @@ export function createSim(
   const wesenRng = createRng((seed ^ 0x6f6f6f6f) >>> 0);
   // Eigener Strom für die Panzerung (HL-27b), damit Wesen unverändert bleiben.
   const panzerRng = createRng((seed ^ 0x5a5a5a5a) >>> 0);
-  // HL-25: Lärm des Spielers im laufenden Tick, Trupp der Druck-Steuerung.
+  // HL-25: Lärm des Spielers im laufenden Tick.
   let tickLaerm: Laerm[] = [];
-  const trupp: TruppZustand = { rest: 0 };
   let schleicht = false;
   // HL-08: Übergang (Dauer, Nachzügler-Zahl und -Platz) und Abschnitts-Wurf
   // aus eigenen Strömen — die übrigen bleiben unverschoben.
@@ -1048,19 +1047,10 @@ export function createSim(
     if (!def) {
       return;
     }
-    // Nische vorgegeben oder von der Druck-Steuerung gewählt (HL-25: unbewachte
-    // und beschädigte Segmente ziehen an, ab und zu ein Trupp in den Rücken).
+    // Nische vorgegeben oder aus der eigenen Lage gewählt (HL-49: keine
+    // Zuteilung mehr, meist der nächste Grabenteil, mit etwas Zufall).
     // Nur mit Nischen, damit der Strom ohne Sektor unberührt bleibt.
-    const n =
-      nische ??
-      waehleNische(
-        nischen,
-        segmente,
-        player.pos,
-        nischenRng,
-        trupp,
-        einsatzState.etappe,
-      );
+    const n = nische ?? zielNische(nischen, pos, nischenRng);
     enemies.push(
       spawnEnemy(
         def,
@@ -1108,7 +1098,6 @@ export function createSim(
       return;
     }
     vorruecken(einsatzState, einsatzRng);
-    trupp.rest = 0; // HL-25: kein Trupp aus der alten Etappe
     // Die Leichen der Etappe verschwinden mit dem Wechsel des Abschnitts.
     enemies = [];
     wellenGegner.clear();
@@ -1728,6 +1717,13 @@ export function createSim(
           lebendeGegner: zaehleLebende(enemies),
           spawnPunkte: enemySpawnPunkte,
           flankenPunkte: flankenSpawnPunkte,
+          // HL-49: leichter Schubs zur unbewachten oder beschädigten Seite.
+          ...(nischen.length > 0
+            ? {
+                spawnGewicht: (p: Vec3) =>
+                  spawnGewicht(p, nischen, segmente, player.pos),
+              }
+            : {}),
           rng: waveRng,
           spawn: (defId, pos, faktor, folgt) => {
             const id = nextEnemyId;

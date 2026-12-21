@@ -1,5 +1,5 @@
 // HL-25: Die Toten jagen – Wahrnehmung, Jagen/Streifen im Graben,
-// Druck-Steuerung, Nachdrücken, Schleichen.
+// freies Ziehen (HL-49), Nachdrücken, Schleichen.
 import { describe, expect, it } from "vitest";
 import { createCollisionWorld } from "./collision";
 import { spawnEnemy, updateEnemies, type EnemyEntity } from "./enemies";
@@ -12,12 +12,7 @@ import {
   type Laerm,
   type WahrnehmungsKontext,
 } from "./wahrnehmung";
-import {
-  fernsteNische,
-  nischenGewicht,
-  truppChance,
-  waehleNische,
-} from "./druck";
+import { spawnGewicht, zielNische } from "./druck";
 import { createBruestung } from "./bruestung";
 import { createRng } from "./rng";
 import { createSim, WALK_SPEED, type InputCommand } from "./index";
@@ -29,7 +24,6 @@ import {
   LAERM_SCHLEICHEN_M,
   LAERM_SPRINT_M,
   SCHLEICH_TEMPO,
-  TRUPP_GROESSE,
 } from "../data/wahrnehmung";
 
 const DT = 1 / 60;
@@ -229,45 +223,57 @@ describe("Gedränge (HL-25)", () => {
   });
 });
 
-describe("Druck verteilen (HL-25)", () => {
+describe("Freies Ziehen und Schubs beim Erscheinen (HL-49)", () => {
   const nischen = meta.nischen;
   const segmente = () => createBruestung(nischen, 1);
   const amSegment2 = { x: -7, y: -2.5, z: 21 };
 
-  it("unbewachte und beschädigte Segmente ziehen mehr an", () => {
-    const sg = segmente();
-    const bewacht = nischenGewicht(nischen[1]!, sg[1], amSegment2);
-    const unbewacht = nischenGewicht(nischen[3]!, sg[3], amSegment2);
-    expect(unbewacht).toBeGreaterThan(bewacht);
-    sg[3]!.hp = 0;
-    expect(nischenGewicht(nischen[3]!, sg[3], amSegment2)).toBeGreaterThan(
-      unbewacht,
-    );
-  });
-
-  it("die meisten Toten gehen nicht zum Segment des Spielers", () => {
+  it("ein Toter wählt den Grabenteil aus seiner Lage: meist den nächsten", () => {
     const rng = createRng(7);
     const zaehler = [0, 0, 0, 0];
-    const trupp = { rest: 0 };
+    // Kurz vor der Brüstung im Westen.
+    const ort = { x: -21, y: 0, z: 28 };
     for (let i = 0; i < 2000; i += 1) {
-      const n = waehleNische(nischen, segmente(), amSegment2, rng, trupp, 1);
+      const n = zielNische(nischen, ort, rng);
       zaehler[n] = (zaehler[n] ?? 0) + 1;
     }
-    expect(zaehler[1]!).toBeLessThan(zaehler[3]!);
-    expect(zaehler.every((z) => z > 0)).toBe(true);
+    expect(zaehler[0]!).toBeGreaterThan(1900);
+    expect(zaehler[3]!).toBe(0);
   });
 
-  it("ein Trupp geht geschlossen zur Nische am weitesten vom Spieler", () => {
-    expect(fernsteNische(nischen, amSegment2)).toBe(3);
-    // Ein Rng, dessen erster Wurf den Trupp auslöst.
-    const rng = { next: () => 0, range: () => 0, int: () => 0 };
-    const trupp = { rest: 0 };
-    const wahl = Array.from({ length: TRUPP_GROESSE }, () =>
-      waehleNische(nischen, segmente(), amSegment2, rng, trupp, 1),
+  it("von weit draußen streut die Wahl, die Nachbarn kommen auch dran", () => {
+    const rng = createRng(7);
+    const zaehler = [0, 0, 0, 0];
+    const mitte = { x: 0, y: 0, z: 61.5 }; // mittlerer Spawnplatz
+    for (let i = 0; i < 2000; i += 1) {
+      const n = zielNische(nischen, mitte, rng);
+      zaehler[n] = (zaehler[n] ?? 0) + 1;
+    }
+    expect(zaehler.every((z) => z > 0)).toBe(true);
+    expect(zaehler[1]! + zaehler[2]!).toBeGreaterThan(
+      zaehler[0]! + zaehler[3]!,
     );
-    expect(wahl).toEqual(Array(TRUPP_GROESSE).fill(3));
-    expect(trupp.rest).toBe(0);
-    expect(truppChance(10)).toBeGreaterThan(truppChance(1));
+  });
+
+  it("gleiche Saat → gleiche Wahl; ohne Nischen −1", () => {
+    const ort = { x: 0, y: 0, z: 61.5 };
+    const a = createRng(3);
+    const b = createRng(3);
+    const wa = Array.from({ length: 50 }, () => zielNische(nischen, ort, a));
+    const wb = Array.from({ length: 50 }, () => zielNische(nischen, ort, b));
+    expect(wa).toEqual(wb);
+    expect(zielNische([], ort, a)).toBe(-1);
+  });
+
+  it("Spawnplätze auf der unbewachten oder beschädigten Seite kommen öfter dran", () => {
+    const sg = segmente();
+    const mitte = { x: 0, y: 0, z: 61.5 }; // 7 m vom Spieler: bewacht
+    const ost = { x: 18, y: 0, z: 61.5 }; // 25 m: unbewacht
+    const gMitte = spawnGewicht(mitte, nischen, sg, amSegment2);
+    const gOst = spawnGewicht(ost, nischen, sg, amSegment2);
+    expect(gOst).toBeGreaterThan(gMitte);
+    sg[2]!.hp = 0; // Segment bei x 7 zerstört
+    expect(spawnGewicht(mitte, nischen, sg, amSegment2)).toBeGreaterThan(gOst);
   });
 });
 
