@@ -464,7 +464,12 @@ export function createRenderer(
       const bild = e.bild;
       if (!tot && bild) {
         const versatz = bildVersatz(bild);
-        v.kipp.position.set(e.pos.x + versatz.x, e.pos.y, e.pos.z + versatz.z);
+        // HL-48: Ein Veteran duckt sich (einfache Ausweichbewegung).
+        v.kipp.position.set(
+          e.pos.x + versatz.x,
+          e.pos.y - e.duck,
+          e.pos.z + versatz.z,
+        );
         v.kipp.rotation.set(0, bild.dreh, bildRollen(bild));
         v.modell.stelle(bildStand(artVon(e.defId), bild));
         v.blick = bild.dreh;

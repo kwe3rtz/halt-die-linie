@@ -8,6 +8,7 @@
 // Nahkampf-Verhalten. Den Zielknoten liefert der Aufrufer (`nav.zielFuer`),
 // den verdeckten Reloc-Knoten (`reinfKnoten`) die Sektor-Metadaten.
 // Deterministisch, kein Babylon/Math.random.
+import type { Veteran } from "./veteran";
 import type { Vec3 } from "./math";
 import { moveCapsule, sichtlinie, type CollisionWorld } from "./collision";
 import { kuerzesterPfad, naechsterKnoten } from "./navgraph";
@@ -155,6 +156,8 @@ export interface EnemyEntity {
   ki: KiZustand;
   /** Sekunden, die ein Schlurfer noch stehen bleibt (HL-40). */
   pauseRest: number;
+  /** Veteran (HL-48): weicht dem lange gezielten Schuss aus; sonst `null`. */
+  veteran: Veteran | null;
 }
 
 /**
@@ -328,6 +331,7 @@ export function spawnEnemy(
     panzerung,
     ki: "schlurfen",
     pauseRest: 0,
+    veteran: null,
   };
 }
 
@@ -995,7 +999,10 @@ export function updateEnemies(
       const zd = Math.hypot(zdx, zdz);
       // HL-27a: Wer jagt, läuft je nach Aggression schneller oder langsamer.
       // HL-40: Draußen nach dem Zustand (Schlurfen langsam, Pause = stehen).
-      const pausiert = ki !== undefined && e.pauseRest > 0 && !e.drinnen;
+      // HL-48: Ein Veteran, der sein Zeichen gibt, bleibt kurz stehen.
+      const pausiert =
+        (ki !== undefined && e.pauseRest > 0 && !e.drinnen) ||
+        (e.veteran !== null && e.veteran.zeichenRest > 0);
       const speed = pausiert
         ? 0
         : BASIS_TEMPO *
@@ -1087,7 +1094,8 @@ export function updateEnemies(
       abstandZurLinie(moved.pos, nischeDef.angriffsLinie) <= WARTE_ABSTAND_M;
     const laeuft =
       (e.zustand === "anmarsch" || e.zustand === "im_graben") &&
-      !(ki !== undefined && e.pauseRest > 0 && !e.drinnen);
+      !(ki !== undefined && e.pauseRest > 0 && !e.drinnen) &&
+      !(e.veteran !== null && e.veteran.zeichenRest > 0);
     // HL-08: Auch ein Nachzügler zählt Stillstand; `loeseFest` versetzt ihn
     // aber nie nach draußen, sondern entfernt ihn nach der Neuplanung.
     if (nav && laeuft && !wartet) {

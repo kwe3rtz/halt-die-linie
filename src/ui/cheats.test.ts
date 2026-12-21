@@ -52,6 +52,7 @@ describe("Cheat-Panel", () => {
       unverwundbar: vi.fn(),
       etappeBeenden: vi.fn(),
       lastprobe: vi.fn(),
+      veteran: vi.fn(),
       trefferKoerper: vi.fn(),
       kiAnzeige: vi.fn(),
     };
@@ -135,6 +136,24 @@ describe("Cheat-Panel", () => {
     expect(knopf("Lastprobe: 30 Tote").disabled).toBe(false);
     knopf("Lastprobe").click();
     expect(a.lastprobe).toHaveBeenCalledTimes(1);
+    p.dispose();
+  });
+
+  it("Veteran schicken (HL-48): nur in der Etappe, ruft die Aktion", () => {
+    const p = createCheatPanel(root, a, () => ort);
+    p.zeigen();
+    expect(knopf("Veteran").disabled).toBe(true);
+    ort = {
+      ort: "einsatz",
+      phase: "etappe",
+      unverwundbar: false,
+      trefferKoerper: false,
+      kiAnzeige: false,
+    };
+    p.zeigen();
+    expect(knopf("Veteran schicken").disabled).toBe(false);
+    knopf("Veteran").click();
+    expect(a.veteran).toHaveBeenCalledTimes(1);
     p.dispose();
   });
 

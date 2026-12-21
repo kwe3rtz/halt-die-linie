@@ -334,6 +334,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       },
       etappeBeenden: () => ablauf.sim()._brichWelle(),
       lastprobe: () => ablauf.sim()._lastprobe(),
+      veteran: () => ablauf.sim()._veteran(),
       trefferKoerper: (an) => {
         trefferKoerper = an;
         renderer.setTrefferKoerper(an);
