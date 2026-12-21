@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Bündel 5** · #184 · Auf `main` am 21.12.2026:
+  - **Browser-Test** · #140/#176 · **Automatisch:** startet das Spiel,
+    schießt, lädt nach, misst FPS und Speicher (nur für uns, im Spiel unsichtbar).
+  - **Feedback-Knopf** · #141/#181 · **Fehler melden im Spiel** (Pause, Stopp,
+    „Gefallen“); erscheint erst, wenn eine Zieladresse eingerichtet ist.
 - **HL-49** · #179 · Auf `main` am 21.12.2026 · **Die Toten ziehen frei
   umher statt fester Nischen.** Keine Zuteilung mehr: Jeder sucht sich den
   Grabenteil aus seiner Lage. Nach einem Schuss kommen nur die Nahen (innere

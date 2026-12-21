@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 21. Dezember 2026 · Bündel 4 (#159) auf `main`, Bündel 5 (#184) zum Testen.
+**Stand:** 21. Dezember 2026 · Bündel 4 (#159) auf `main`, Bündel 5 (#184) auf `main`.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -11,11 +11,11 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 ## Jetzt
 
 - **Läuft:** Codex: HL-38 Hülsen (#132), HL-42 Umgebung mit Texturen aus #143 (#136), #140 Smoke-Test, #141 Feedback-Knopf (alle 18.12. 22:5x angestoßen). #139 Balance-Bot als PR #155 zum Prüfen (`geprueft`).
+- **Bündel 5 auf `main`** (21.12., #184): #176 Browser-Test, #181 Feedback-Knopf (Knopf unsichtbar, bis eine Zieladresse eingerichtet ist).
 - **Bündel 4 auf `main`** (21.12., #159): #154 KI-Prompts, #155 Balance-Bot, #156 HL-38 Hülsen, #157 HL-42 Grafik. Rückmeldung zum Grabenlayout in #158.
 - **Bündel 3 auf `main`** (20.12., #149): HL-39 Zielen (#145), HL-40 Zombie-KI (#148), HL-44 Treffer ehrlich (#152), HL-37 Farbwähler (#144).
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
-- **Wartet auf Test durch Maximilian:** Bündel 5 (#184): #176 Browser-Test, #181 Feedback-Knopf · Vorschau `…/pr-184/`
 - **Geprüft, warten auf Bündel 6** (erst nach Abnahme von Bündel 5): HL-45 Magazin fliegt raus (#185, Codex), HL-46 Zielen als Handwerk (#187) · Vorschau `…/pr-187/`
 - **Wartet auf Test durch S4MW:** HL-48 Veteran (#174) → PR #183, Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-183/
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck`, `zentrale-zeitplan` auf GitHub löschen (Seite „Branches“).
@@ -73,11 +73,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-21 | Chat Maximilian: HL-46 Rückmeldung (zu zittrig → weicher, ca. 8 % stärker) eingearbeitet; Bündel 5 (#184) freigegeben und gemergt, #140/#141/#176/#181 geschlossen |
 | 2026-12-21 | Bau-Lauf (Claude für @kwe3rtz): HL-46 → PR #187 (Schwanken beim Zielen, Luft anhalten mit Umschalt, genauer hinschauen mit F; Balance-Bot unverändert, Trefferquoten im PR), Codex-PR #185 (HL-45) geprüft → `geprueft`; `npm run check` grün (1237 Tests); Bündel 6 erst nach Abnahme von Bündel 5 |
 | 2026-12-21 | Bau-Lauf (S4MW): HL-48 → PR #183 (Veteran ab Etappe 3, 2 % je Totem, Zeichen nach 1,5 s Zielen, weicht ab 2 s gezielt 1–2× aus, Cheat „Veteran schicken“; Balance-Bot unverändert; ein Review, nur Kleinigkeiten), `npm run check` grün (1220 Tests), `zum-testen` |
 | 2026-12-21 | Bau-Lauf (S4MW): HL-49 → PR #179 (keine Nischen-Zuteilung mehr, Ziel aus der eigenen Lage, Geräusch lockt nur Nahe, Schubs beim Spawnplatz; Balance-Bot Etappe 1 87 % wie vorher; ein Review, Kommentar berichtigt), `npm run check` grün (1205 Tests). Rückmeldung S4MW (Lastprobe: nach Schuss liefen alle zum Spieler) → nur die innere Hälfte der Hörweite kommt; „Passt“ → gemergt, #175 geschlossen |
 | 2026-12-21 | Verwalter (außerplanmäßig): Ideen #161/#165/#166/#167 → HL-45 bis HL-48 (#171–#174), Rest mit Vorschlag; #158 als Idee; Codex an #140/#141 erinnert |
-| 2026-12-21 | Chat Maximilian: #170 Werkzeug „Geräusche erzeugen“ (ElevenLabs, Firmen- dann Privatschlüssel) auf `main`; wartet auf Geheimnisse und den ersten Lauf |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
