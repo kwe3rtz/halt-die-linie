@@ -150,6 +150,14 @@ arbeitet, wenn ein Issue oder PR `@codex` ruft. Regeln für Codex: `AGENTS.md`.
   bekommen `codex` und im Issue `@codex`. Claude für `kwe3rtz` baut selbst nur
   Pakete mit Kern in `src/sim/**`, prüft, bündelt und leitet. Pakete der
   Mitbauer bleiben bei deren Claude.
+- **Grafik und Animation immer an Codex** [M] (Maximilian, 21.12.2026: „so
+  weit und bestmöglich an Codex auslagern, der ist da besser“): Modelle,
+  Texturen, Icons, Animationen von Spieler und Toten, Effekte und reine
+  Darstellung in `src/render/**` bekommen `codex` und `@codex` – egal, in
+  wessen Bereich das Paket liegt. Steckt ein Teil in `src/sim/**` (z. B. ein
+  neuer Zustand, den die Animation zeigt), wird geteilt: Sim-Teil baut der
+  zuständige Claude, Darstellung Codex, „Abhängig von“ setzen. Gilt auch nach
+  dem Tages-Sprint.
 
 ## Aufgaben für ChatGPT
 

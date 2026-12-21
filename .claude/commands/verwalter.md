@@ -44,7 +44,9 @@ geändert und keine Erinnerung fällig (Punkt 4) → **still beenden**.
    beheben, wenn eindeutig, sonst melden. „Arbeitsteilung“ in `STATUS.md` an die
    Zuweisungen anpassen. Im Tages-Sprint (`WORKFLOW.md` „Codex“): neue
    `bereit`-Pakete von `kwe3rtz` ohne Kern in `src/sim/**` bekommen `codex`
-   und `@codex`.
+   und `@codex`. Pakete mit Grafik oder Animation
+   (`WORKFLOW.md` „Codex“, „Grafik und Animation immer an Codex“) bekommen
+   immer `codex` und `@codex`, auch bei Mitbauern; mit Sim-Anteil teilen.
 6. **Ideen und Ablauf:** Für jedes offene `idee`- und `ablauf`-Issue die
    Kommentare holen (`--jq '.[] | {u: .user.login, d: .created_at, b: .body}'`).
    - **Antwort von `kwe3rtz` vorhanden** (Kommentar beginnt mit „ja“ oder
