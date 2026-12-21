@@ -6,6 +6,7 @@
 // Deterministisch: Zeit nur als `dt`, Zufall nur aus dem injizierten `Rng`.
 import type { Vec3 } from "./math";
 import type { Rng } from "./rng";
+import { waehleGewichtet } from "./druck";
 import type { SimEreignis } from "./ereignisse";
 import {
   ETAPPE_AUFBAU_S,
@@ -137,6 +138,11 @@ export interface WaveContext {
    * zu ein Trupp heraus. Fehlt: nie.
    */
   flankenPunkte?: readonly Vec3[];
+  /**
+   * HL-49: leichter Schubs beim Erscheinen – Gewicht eines Spawnplatzes
+   * (nicht der Flanken). Fehlt: alle gleich.
+   */
+  spawnGewicht?: (p: Vec3) => number;
   rng: Rng;
   /**
    * `folgt` (HL-40): gehört zum Trupp des vorigen Spawns (dieselbe Nische).
@@ -197,7 +203,11 @@ function spawneNaechsten(
     ctx.rng.next() < FLANKE_CHANCE;
   const punkte =
     flanke && ctx.flankenPunkte ? ctx.flankenPunkte : ctx.spawnPunkte;
-  const p = punkte[ctx.rng.int(0, punkte.length - 1)] ?? punkte[0];
+  const gewicht = flanke ? undefined : ctx.spawnGewicht;
+  const idx = gewicht
+    ? waehleGewichtet(punkte.map(gewicht), ctx.rng)
+    : ctx.rng.int(0, punkte.length - 1);
+  const p = punkte[idx] ?? punkte[0];
   for (let i = 0; i < groesse; i += 1) {
     const defId = state.warteschlange.shift();
     if (defId !== undefined && p) {

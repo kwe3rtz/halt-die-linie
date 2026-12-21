@@ -643,6 +643,11 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // Positionen, Welle und Segmente unverändert (im 10-s-Fenster ist noch
     // niemand im Graben, die Wahrnehmung greift erst dort).
     // HL-40: Der Trupp geht geschlossen zur Nische seines ersten (2).
+    // HL-49 (begründet, Wert gleich): Die Nische wählt jetzt `zielNische`
+    // aus der Lage am Spawnplatz (ein Zug aus `nischenRng` wie vorher), der
+    // Spawnplatz kommt gewichtet aus `waveRng` (ebenfalls ein Zug wie vorher).
+    // Bei dieser Saat fallen beide Würfe gleich aus: Nische 2 (x −7) liegt
+    // vom westlichen Platz nur 1,5 m weiter weg als Nische 1.
     expect(nach.map((e) => e.nische)).toEqual([1, 1, 1]);
     expect(nach.map((e) => e.zielKnoten)).toEqual(["vor-2", "vor-2", "vor-2"]);
     expect(nach.every((e) => e.zustand === "anmarsch")).toBe(true);

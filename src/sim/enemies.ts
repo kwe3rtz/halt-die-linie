@@ -66,7 +66,10 @@ export interface EnemyEntity {
   totRest: number;
   /** Tick des letzten HP-Rückgangs (für den Render-Trefferblitz). */
   letzterTreffer: number;
-  /** Index der zugeteilten Nische (HL-06); −1 = keine (ohne Sektor). */
+  /**
+   * Index der Nische, auf die er gerade zuhält (HL-06); −1 = keine (ohne
+   * Sektor). Seit HL-49 keine feste Zuteilung: folgt Lage und Wahrnehmung.
+   */
   nische: number;
   /** Schon über die Brüstung in den Graben geklettert (HL-06, Task 3). */
   drinnen: boolean;
@@ -152,11 +155,6 @@ export interface EnemyEntity {
   ki: KiZustand;
   /** Sekunden, die ein Schlurfer noch stehen bleibt (HL-40). */
   pauseRest: number;
-  /**
-   * Nische der Druck-Steuerung (HL-25) beim Spawn. Wer jagt, geht zur Nische
-   * am Spieler; verliert er ihn, kehrt er hierher zurück (HL-40).
-   */
-  druckNische: number;
 }
 
 /**
@@ -330,7 +328,6 @@ export function spawnEnemy(
     panzerung,
     ki: "schlurfen",
     pauseRest: 0,
-    druckNische: nische,
   };
 }
 

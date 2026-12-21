@@ -39,23 +39,21 @@ export const GEDAECHTNIS_S = 5;
 /** Sinne werden je Etappe um diesen Anteil schärfer (härter, §6). **[C]** */
 export const SINNE_JE_ETAPPE = 0.08;
 
-// --- Druck verteilen (src/sim/druck.ts) -------------------------------------
+// --- Freies Ziehen (src/sim/druck.ts, HL-49) -------------------------------
 
-/** Ab diesem Abstand (m) zum Spieler gilt ein Segment als unbewacht. **[C]** */
-export const UNBEWACHT_AB_M = 10;
-/** Gewicht bei der Nischenwahl: 1 + unbewacht + Schaden. **[C]** */
-export const DRUCK_UNBEWACHT = 1;
-/** Ein ganz zerstörtes Segment zieht so viel mehr an (anteilig). **[C]** */
-export const DRUCK_SCHADEN = 2;
 /**
- * Chance je Spawn, dass ein Trupp gezielt zur Nische am weitesten vom Spieler
- * geht („in den Rücken fallen“), Etappe 1, und Zuwachs je Etappe. **[C]**
+ * Streuung (m) bei der Wahl des Grabenteils: Ein Teil, der d m weiter weg ist
+ * als der nächste, hat das Gewicht exp(−d / Streuung). **[C]**
  */
-export const TRUPP_CHANCE = 0.06;
-export const TRUPP_CHANCE_JE_ETAPPE = 0.02;
-export const TRUPP_CHANCE_MAX = 0.2;
-/** So viele Tote gehören zu einem Trupp. **[C]** */
-export const TRUPP_GROESSE = 3;
+export const ZIEL_STREU_M = 4;
+/** Ab diesem seitlichen Abstand (m) zum Spieler gilt eine Seite als unbewacht. **[C]** */
+export const UNBEWACHT_AB_M = 10;
+/** Schubs beim Erscheinen: Gewicht 1 + unbewacht + Schaden. **[C]** */
+export const DRUCK_UNBEWACHT = 1;
+/** Ein ganz zerstörtes Segment vor dem Spawnplatz zählt so viel (anteilig). **[C]** */
+export const DRUCK_SCHADEN = 2;
+/** Segmente bis so weit (m, seitlich) vor einem Spawnplatz zählen. **[C]** */
+export const SCHUBS_NAH_M = 12;
 
 // --- Gedränge (src/sim/enemies.ts) --------------------------------------------
 

@@ -64,10 +64,9 @@ describe("Zombie-KI draußen (HL-40)", () => {
     expect(e.pauseRest).toBe(0);
   });
 
-  it("ein schuss in hörweite macht aufmerksam: volles tempo, keine pause, nische der druck-steuerung bleibt", () => {
+  it("ein schuss in hörweite macht aufmerksam: volles tempo, keine pause, er geht zur stelle des geräuschs", () => {
     const e = toter(0, 50);
-    e.nische = 3;
-    e.druckNische = 3;
+    e.nische = 0;
     const schuss = { x: 20, y: 0, z: 10 };
     denkeDraussen(
       [e],
@@ -79,7 +78,9 @@ describe("Zombie-KI draußen (HL-40)", () => {
     );
     expect(e.ki).toBe("aufmerksam");
     expect(e.faehrte).toEqual(schuss);
-    expect(e.nische).toBe(3);
+    // HL-49: keine eigene Nische mehr, sondern zum Grabenteil am Geräusch.
+    expect(e.nische).toBe(naechsteNische(nischen, schuss));
+    expect(e.nische).not.toBe(0);
     expect(kiTempo(e)).toBe(1);
     // Aufmerksam: keine Schlurf-Pause, auch wenn der Zufall sie wollte.
     denkeDraussen(
@@ -107,10 +108,9 @@ describe("Zombie-KI draußen (HL-40)", () => {
     expect(seher.pauseRest).toBe(0);
   });
 
-  it("verliert er die spur, schlurft er nach dem gedächtnis wieder, zurück zur druck-nische", () => {
+  it("verliert er die spur, schlurft er nach dem gedächtnis von dort aus weiter", () => {
     const e = toter(0, 15);
     e.nische = 3;
-    e.druckNische = 3;
     denkeDraussen([e], SPIELER, true, world, kontext(), DT);
     expect(e.ki).toBe("jagen");
     // Wer jagt, geht zur Nische am Spieler.
@@ -121,7 +121,28 @@ describe("Zombie-KI draußen (HL-40)", () => {
     }
     expect(e.ki).toBe("schlurfen");
     expect(e.faehrte).toBeNull();
-    expect(e.nische).toBe(3);
+    // HL-49: nicht zurück zu einer alten Nische, sondern zum Graben vor ihm.
+    expect(e.nische).toBe(naechsteNische(nischen, e.pos));
+  });
+
+  it("nur wer in hörweite ist, kommt zur schussstelle; die übrigen ziehen frei weiter", () => {
+    const nah = toter(20, 40);
+    nah.nische = 0;
+    const fern = toter(-20, 40);
+    fern.nische = 0;
+    const schuss = { x: 21, y: 0, z: 25 };
+    denkeDraussen(
+      [nah, fern],
+      { x: 200, y: 0, z: 0 },
+      true,
+      world,
+      kontext([{ pos: schuss, radius: 20 }]),
+      DT,
+    );
+    expect(nah.ki).toBe("aufmerksam");
+    expect(nah.nische).toBe(3);
+    expect(fern.ki).toBe("schlurfen");
+    expect(fern.nische).toBe(0);
   });
 
   it("tote im graben und nachzügler bleiben außen vor", () => {
