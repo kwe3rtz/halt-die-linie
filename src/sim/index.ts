@@ -16,7 +16,7 @@ import {
 } from "../data/waffen";
 import { GEHEN_M_S, SPRINT_M_S, ZIEHEN_S, type Hand } from "../data/mann";
 import { startHand, waehleHand, type Wechsel } from "./hand";
-import type { KiKontext, KiZustand } from "./ki";
+import { naechsteNische, type KiKontext, type KiZustand } from "./ki";
 import {
   advanceZielen,
   createZielState,
@@ -62,6 +62,16 @@ import {
 import { wuerfleWesen, type Wesen } from "./wesen";
 import { wuerflePanzerung, type Panzerung } from "./panzerung";
 import { spawnGewicht, zielNische } from "./druck";
+import { VETERAN_CHEAT_VOR_M } from "../data/veteran";
+import {
+  beobachteVisier,
+  duckTiefe,
+  imVisier,
+  kannAusweichen,
+  ungreifbar,
+  weicheAus,
+  wuerfleVeteran,
+} from "./veteran";
 import { naechsterKnoten as naechsterNavKnoten } from "./navgraph";
 import { SCHLEICH_TEMPO } from "../data/wahrnehmung";
 import { LEUCHTRAKETE_DAUER_S, LEUCHTRAKETE_VORAUS_M } from "../data/upgrades";
@@ -475,6 +485,10 @@ export interface EnemyView {
   ki: KiZustand;
   /** Abgeschossene Glieder (HL-34). */
   verloren: readonly Gliedmasse[];
+  /** Veteran (HL-48): weicht dem lange gezielten Schuss aus. */
+  veteran: boolean;
+  /** Wie tief (m) er gerade geduckt ist (HL-48, Renderer); sonst 0. */
+  duck: number;
 }
 
 /**
@@ -558,6 +572,11 @@ export interface Sim {
    * aber die 30er-Grenze — solange sie leben, spawnt die Welle nicht nach.
    */
   _lastprobe: () => void;
+  /**
+   * HL-48-Cheat: ein Veteran (Schlurfer, weicht zweimal aus) an einem
+   * zufälligen Spawnpunkt, sofort und in jeder Etappe.
+   */
+  _veteran: () => void;
   /**
    * Heimkehren (HL-08): am Stopp mit dem vollen Einsatz-Sold, nach dem Tod mit
    * der Gutschrift nach der Verlustregel. In `etappe`/`uebergang` wirft es.
@@ -875,6 +894,8 @@ export function createSim(
   const wesenRng = createRng((seed ^ 0x6f6f6f6f) >>> 0);
   // Eigener Strom für die Panzerung (HL-27b), damit Wesen unverändert bleiben.
   const panzerRng = createRng((seed ^ 0x5a5a5a5a) >>> 0);
+  // HL-48: Veteranen würfeln und ausweichen (eigener Strom).
+  const veteranRng = createRng((seed ^ 0x48484848) >>> 0);
   // HL-25: Lärm des Spielers im laufenden Tick.
   let tickLaerm: Laerm[] = [];
   let schleicht = false;
@@ -1042,6 +1063,7 @@ export function createSim(
     pos: Vec3,
     hpFaktor = 1,
     nische?: number,
+    veteranErzwingen = false,
   ): void => {
     const def = gegnerDefs.find((d) => d.id === defId);
     if (!def) {
@@ -1066,6 +1088,15 @@ export function createSim(
         wuerflePanzerung(panzerRng, einsatzState.etappe),
       ),
     );
+    // HL-48: selten ein Veteran (ab Etappe 3), aus eigenem Strom.
+    const neu = enemies.at(-1);
+    if (neu) {
+      neu.veteran = wuerfleVeteran(
+        veteranRng,
+        einsatzState.etappe,
+        veteranErzwingen,
+      );
+    }
     nextEnemyId += 1;
   };
 
@@ -1330,12 +1361,28 @@ export function createSim(
       // HL-39: Jeder Schuss streut, beim Zielen ×0,4. Gewürfelt wird nur,
       // solange der Abzug gedrückt ist.
       const blick = dirFromYawPitch(player.yaw, player.pitch);
+      // HL-48: Veteranen merken, wer sie gezielt im Visier hat. Wer jetzt
+      // ausweichen darf, ist für diesen Schuss kein Ziel; geht der Schuss
+      // wirklich los, weicht er aus.
+      const gezielt = ziel.zielt && ziel.anteil >= 1;
+      const ausweicher: EnemyEntity[] = [];
+      for (const e of enemies) {
+        if (e.veteran === null || e.zustand === "tot") continue;
+        const sieht = imVisier(eye, blick, e, world);
+        beobachteVisier(e, sieht, gezielt, player.pos, dt);
+        if (cmd.buttons.fire && sieht && kannAusweichen(e, gezielt)) {
+          ausweicher.push(e);
+        }
+      }
       const dir =
         mitStreuung && cmd.buttons.fire
           ? streueRichtung(blick, streuWinkel(weaponDef, ziel.anteil), streuRng)
           : blick;
       const ziele = enemies
-        .filter((e) => e.zustand !== "tot")
+        .filter(
+          (e) =>
+            e.zustand !== "tot" && !ungreifbar(e) && !ausweicher.includes(e),
+        )
         .map((e) => ({
           id: e.id,
           pos: e.pos,
@@ -1362,6 +1409,7 @@ export function createSim(
         neu({ art: "leer", waffe: weaponDef.id });
       }
       if (shot.schuss) {
+        for (const e of ausweicher) weicheAus(e, player.pos, veteranRng);
         const reichweite = weaponDef.handling.reichweiteMax;
         const nach: Vec3 = shot.treffer
           ? shot.treffer.punkt
@@ -1449,6 +1497,12 @@ export function createSim(
       }
     } else {
       // Ohne Schusswaffe in der Hand (oder im Tod) kein Zielen.
+      // HL-48: Die Zielzeit der Veteranen baut sich ab.
+      for (const e of enemies) {
+        if (e.veteran !== null && e.zustand !== "tot") {
+          beobachteVisier(e, false, false, player.pos, dt);
+        }
+      }
       advanceZielen(
         ziel,
         {
@@ -1907,6 +1961,8 @@ export function createSim(
             kriecht: e.kriecht,
             ki: e.ki,
             verloren: Object.freeze(verloreneGlieder(e)),
+            veteran: e.veteran !== null,
+            duck: duckTiefe(e.veteran),
           }),
         ),
       ),
@@ -2011,6 +2067,37 @@ export function createSim(
         if (p && art) spawnEnemyById(art, p);
         i += 1;
       }
+    },
+    _veteran: () => {
+      const sp = enemySpawnPunkte[0];
+      if (!sp) return;
+      // Test S4MW: Die Spawnplätze liegen außer Sicht, 40 m weit weg. Der
+      // Cheat stellt ihn deshalb sichtbar ins Niemandsland vor den Spieler:
+      // seitlich auf Höhe des Spielers, `VETERAN_CHEAT_VOR_M` vor der
+      // Brüstung (ohne Sektor: so weit vor dem Spieler).
+      const n = nischen[naechsteNische(nischen, player.pos)];
+      const linieZ = n
+        ? (n.angriffsLinie.a.z + n.angriffsLinie.b.z) / 2
+        : player.pos.z;
+      const xs = nischen.flatMap((m) => [
+        m.angriffsLinie.a.x,
+        m.angriffsLinie.b.x,
+      ]);
+      const x =
+        xs.length > 0
+          ? Math.min(Math.max(...xs), Math.max(Math.min(...xs), player.pos.x))
+          : player.pos.x;
+      const richtung = sp.z >= linieZ ? 1 : -1;
+      const p = { x, y: sp.y, z: linieZ + richtung * VETERAN_CHEAT_VOR_M };
+      spawnEnemyById(
+        "schlurfer",
+        p,
+        hpFaktor(einsatzState.etappe),
+        undefined,
+        true,
+      );
+      const v = enemies.at(-1)?.veteran;
+      if (v) v.rest = 2;
     },
     _brichWelle: () => {
       wave.warteschlange.length = 0;

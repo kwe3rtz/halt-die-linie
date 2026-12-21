@@ -10,5 +10,8 @@ export const KI_FARBE: Readonly<Record<KiZustand, string>> = {
   belagern: "#f08a1c",
 };
 
+/** HL-48: Ein Veteran trägt immer diese Farbe, damit man ihn findet. */
+export const VETERAN_FARBE = "#a35cff";
+
 export const KI_LEGENDE =
-  "grau schlurft · gelb aufmerksam · rot jagt · orange belagert";
+  "grau schlurft · gelb aufmerksam · rot jagt · orange belagert · lila Veteran";
