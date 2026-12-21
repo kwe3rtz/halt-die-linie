@@ -67,12 +67,16 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-29 | Hauptmenü und Einstellungen (Wunsch 15.12.) | auf `main` (#91, Bündel 1) |
 | HL-30 | Projekt-Übersicht (Wunsch 15.12., Werkzeug) | auf `main` (#123) |
 | HL-19 | Abnahme Version 1 | offen |
+| HL-50 | Grabenlayout: Frontlinie und Wegenetz (#190, Idee #158, nach FPS-Lastprobe) | offen |
+| HL-51 | Grabenlayout: Verbau und Deckung (#191) | offen |
+| HL-52 | Grabenlayout: Boden und Feinschliff (#192, Codex) | offen |
 | #38 | Einstellungen-Menü (Wunsch 10.12.) | auf `main` (#40) |
 
 ## Letzte Läufe
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-21 | Verwalter (Lauf auf Wunsch): Idee #158 von Maximilian angenommen → HL-50/51/52 (#190–#192, Version 1.1, ohne `bereit`), #158 geschlossen. Ideen #160, #162–#164, #168, #169: „ja“ steht vor dem Vorschlag, daher weiter offen; nichts zurückgenommen oder liegengeblieben |
 | 2026-12-21 | Chat S4MW: #138 gemergt (#188). „Artilleriefeuer bauen“: #137 → PR #189 (Feldtelefon im Laufgang, E, 150 Einsatz-Sold, 1× je Etappe, 6 Granaten nach 4 s, Radius 6 m, ≥ 8 m von Brüstung und Spieler; Cheat „+150 Einsatz-Sold“; ein Review, Einschlag im Stopp behoben), `npm run check` grün (1284 Tests), `zum-testen` |
 | 2026-12-21 | Chat S4MW („Sperren bauen“): #138 → PR #188 (B halten, 3 s, ab Etappe 2 einmal je Etappe, 200 Schaden, Tote im Graben gebremst und hängen fest; ein Review, Lücken Stoß/Klettern/Kante/Treppe behoben), `npm run check` grün (1263 Tests), `zum-testen`. Optionaler Browser-Smoke (#176) auch auf `main` rot (Leistungsgrenzen) |
 | 2026-12-21 | Verwalter (Chat Maximilian): HL-18 Konto (#31) nach Version 2 verschoben, Meilenstein „Version 2“ angelegt, #32 benachrichtigt |
