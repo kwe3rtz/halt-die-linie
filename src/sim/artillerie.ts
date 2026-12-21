@@ -57,8 +57,13 @@ export function artillerieNeueEtappe(z: ArtillerieZustand): void {
   z.bisEinschlag = 0;
 }
 
-/** Etappe vorbei (gebrochen, gefallen): nichts mehr anfordern, Rest fällt aus. */
+/**
+ * Etappe vorbei (gebrochen, gefallen): nichts mehr anfordern, Rest fällt aus.
+ * Auch die Einschläge gehen weg – im Stopp altert nichts mehr, sie stünden
+ * sonst den ganzen Stopp über im Bild.
+ */
 export function artillerieWeg(z: ArtillerieZustand): void {
+  z.einschlaege = [];
   z.verfuegbar = false;
   z.offen = 0;
   z.bisEinschlag = 0;

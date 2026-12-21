@@ -121,4 +121,33 @@ describe("Artilleriefeuer in der Sim (#137)", () => {
     druckeE(s);
     expect(s.getState().artillerie.laeuft).toBe(false);
   });
+
+  it("bricht eine Granate die Welle, bleibt kein Einschlag im Stopp stehen", () => {
+    const s = createSim(1, sektorGreybox, {
+      waves: true,
+      abschnitt,
+      enemies: [{ defId: "schlurfer", pos: { x: 0, y: 0, z: 45 } }],
+    });
+    const t = abschnitt.feldtelefon;
+    s._setSpielerPos({ x: t.x, y: t.y, z: t.z + 0.4 });
+    s._gibEinsatzSold(ARTILLERIE_PREIS);
+    s.tick(cmd(), DT);
+    druckeE(s);
+    // Erst einschlagen lassen, dann bricht die Welle (wie beim letzten Toten).
+    for (
+      let i = 0;
+      i < 600 && s.getState().artillerie.einschlaege.length === 0;
+      i++
+    ) {
+      s.tick(cmd(), DT);
+    }
+    expect(s.getState().artillerie.einschlaege.length).toBeGreaterThan(0);
+    s._brichWelle();
+    for (let i = 0; i < 600 && s.getState().einsatz.phase === "etappe"; i++) {
+      s.tick(cmd(), DT);
+    }
+    expect(s.getState().einsatz.phase).toBe("stopp");
+    expect(s.getState().artillerie.einschlaege).toHaveLength(0);
+    expect(s.getState().artillerie.laeuft).toBe(false);
+  });
 });
