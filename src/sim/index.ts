@@ -14,7 +14,13 @@ import {
   pistoleP08,
   standardWaffe,
 } from "../data/waffen";
-import { GEHEN_M_S, SPRINT_M_S, ZIEHEN_S, type Hand } from "../data/mann";
+import {
+  GEHEN_M_S,
+  SPRINT_DAUER_S,
+  SPRINT_M_S,
+  ZIEHEN_S,
+  type Hand,
+} from "../data/mann";
 import { startHand, waehleHand, type Wechsel } from "./hand";
 import type { KiKontext, KiZustand } from "./ki";
 import {
@@ -26,6 +32,12 @@ import {
   zielTempo,
   type ZielModus,
 } from "./zielen";
+import {
+  advanceSchwanken,
+  createSchwankenState,
+  schwankenDaempfung,
+  schwankenVerbrauch,
+} from "./schwanken";
 import {
   advanceAusdauer,
   ausdauerWerte,
@@ -323,6 +335,16 @@ export interface SimState {
     /** Zielen über Kimme und Korn (HL-39): 0 = Hüfte, 1 = voll. */
     zielen: number;
     /**
+     * HL-46: Versatz des Zielpunkts durch das Schwanken (rad, wie `yaw` und
+     * `pitch`). Die Darstellung dreht die Kamera darum; der Schuss geht genau
+     * dorthin. 0 ohne Schwanken.
+     */
+    schwanken: { yaw: number; pitch: number };
+    /** HL-46: Luft wird gerade angehalten (für Anzeige und Geräusch). */
+    luftAnhalten: boolean;
+    /** HL-46: Zusatz-Zoom „genauer hinschauen“, 0…1. */
+    genau: number;
+    /**
      * HL-44: Größter Abweichungswinkel des nächsten Schusses (rad), damit das
      * Fadenkreuz ihn zeigen kann. 0 ohne Streuung oder ohne Schusswaffe.
      */
@@ -494,6 +516,16 @@ export interface InputCommand {
      */
     aim: boolean;
     sprint: boolean;
+    /**
+     * Luft anhalten (HL-46, Standard Umschalt): beim Zielen ruhiger, kostet
+     * Ausdauer. Fehlt = nein.
+     */
+    luftAnhalten?: boolean;
+    /**
+     * Genauer hinschauen (HL-46, Standard F): beim Zielen zusätzlicher Zoom,
+     * kostet laufend Ausdauer. Fehlt = nein.
+     */
+    genauHinschauen?: boolean;
     /** Schleichen (HL-25): langsam und fast lautlos. Fehlt = nein. */
     schleichen?: boolean;
     interact: boolean;
@@ -724,6 +756,11 @@ export interface SimOptions {
    * schaltet sie an.
    */
   streuung?: boolean;
+  /**
+   * HL-46: Der Zielpunkt schwankt beim Zielen, Luft anhalten und genauer
+   * hinschauen wirken. Standard aus (Tests opten ein); das Spiel schaltet es an.
+   */
+  schwanken?: boolean;
 }
 
 export function createSim(
@@ -758,6 +795,10 @@ export function createSim(
   let zielModus: ZielModus = options.zielModus ?? "halten";
   const streuRng = createRng((seed ^ 0x39393939) >>> 0);
   const mitStreuung = options.streuung === true;
+  // HL-46: Schwanken mit eigenem Zufallsstrom.
+  const schwanken = createSchwankenState();
+  const schwankenRng = createRng((seed ^ 0x46464646) >>> 0);
+  const mitSchwanken = options.schwanken === true;
   // Restzeit des Ziehens nach einem Wechsel: so lange kein Zielen.
   let ziehRest = 0;
   // Ein gehaltener Rechtsklick, der gezielt hat, schlägt nach einem Wechsel
@@ -1185,6 +1226,7 @@ export function createSim(
       ausdauerTakt,
       alive && cmd.buttons.sprint && !schleicht && bewegtSich,
       dt,
+      mitSchwanken ? schwankenVerbrauch(schwanken) : 0,
     );
     // HL-39: Beim Zielen geht man langsamer (Anteil vom letzten Tick).
     const speed =
@@ -1329,7 +1371,27 @@ export function createSim(
       };
       // HL-39: Jeder Schuss streut, beim Zielen ×0,4. Gewürfelt wird nur,
       // solange der Abzug gedrückt ist.
-      const blick = dirFromYawPitch(player.yaw, player.pitch);
+      if (mitSchwanken) {
+        advanceSchwanken(
+          schwanken,
+          {
+            zielt: ziel.zielt,
+            zielAnteil: ziel.anteil,
+            luftTaste: cmd.buttons.luftAnhalten === true,
+            genauTaste: cmd.buttons.genauHinschauen === true,
+            sprintet,
+            gewichtKg: weaponDef.gewichtKg,
+            daempfung: schwankenDaempfung(ausdauerTakt.sprintS, SPRINT_DAUER_S),
+            ausdauer,
+          },
+          dt,
+          schwankenRng,
+        );
+      }
+      const blick = dirFromYawPitch(
+        player.yaw + schwanken.yaw,
+        player.pitch + schwanken.pitch,
+      );
       const dir =
         mitStreuung && cmd.buttons.fire
           ? streueRichtung(blick, streuWinkel(weaponDef, ziel.anteil), streuRng)
@@ -1460,6 +1522,23 @@ export function createSim(
         },
         dt,
       );
+      if (mitSchwanken) {
+        advanceSchwanken(
+          schwanken,
+          {
+            zielt: false,
+            zielAnteil: 0,
+            luftTaste: false,
+            genauTaste: false,
+            sprintet,
+            gewichtKg: 0,
+            daempfung: 1,
+            ausdauer,
+          },
+          dt,
+          schwankenRng,
+        );
+      }
     }
     // Flanke nie über den Tod hinweg aufstauen.
     firePrev = cmd.buttons.fire;
@@ -1876,6 +1955,12 @@ export function createSim(
         }),
         schleicht,
         zielen: ziel.anteil,
+        schwanken: Object.freeze({
+          yaw: schwanken.yaw,
+          pitch: schwanken.pitch,
+        }),
+        luftAnhalten: schwanken.luft,
+        genau: schwanken.genau,
         streuung: (() => {
           const w = aktiv();
           return mitStreuung && !combat.tot && w
