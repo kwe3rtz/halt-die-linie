@@ -2,7 +2,7 @@ name: Geräusche erzeugen
 
 # Knopf unter „Actions“ → „Geräusche erzeugen“ → „Run workflow“ (#166).
 # Erzeugt fehlende Geräusche aus tools/geraeusche/liste.json über ElevenLabs,
-# zuerst mit ELEVENLABS_API_KEY (Firmenzugang), ist der leer, mit
+# zuerst mit ELEVENLABS_API_KEY_FIRMA (Firmenzugang), ist der leer, mit
 # ELEVENLABS_API_KEY_PRIVAT; legt sie als Pull Request ab und hängt sie zum Anhören als ZIP an den Lauf.
 on:
   workflow_dispatch:
@@ -38,7 +38,7 @@ jobs:
 
       - name: Geräusche erzeugen
         env:
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY_FIRMA || secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_API_KEY_PRIVAT: ${{ secrets.ELEVENLABS_API_KEY_PRIVAT }}
           NUR: ${{ inputs.nur }}
           MAX_CREDITS: ${{ inputs.max_credits }}

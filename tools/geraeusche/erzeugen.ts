@@ -2,7 +2,7 @@
 // erzeugt fehlende Geräusche aus `tools/geraeusche/liste.json` über ElevenLabs
 // (#166) nach `public/assets/geraeusche/`. Läuft über den GitHub-Knopf
 // „Geräusche erzeugen“ (.github/workflows/geraeusche.yml); der Schlüssel kommt
-// aus dem Geheimnis ELEVENLABS_API_KEY und landet nie im Spiel.
+// aus den Geheimnissen ELEVENLABS_API_KEY_FIRMA bzw. ELEVENLABS_API_KEY_PRIVAT und landet nie im Spiel.
 // `--plan` zeigt nur, was fehlt und was es kostet (ohne Schlüssel).
 import {
   existsSync,
@@ -94,7 +94,7 @@ const schluessel = [
 ].filter((k): k is string => !!k);
 if (schluessel.length === 0)
   abbruch(
-    "Kein Schlüssel: Das Geheimnis ELEVENLABS_API_KEY fehlt oder ist leer (GitHub → Settings → Secrets and variables → Actions → Repository secrets).",
+    "Kein Schlüssel: Die Geheimnisse ELEVENLABS_API_KEY_FIRMA und ELEVENLABS_API_KEY_PRIVAT fehlen oder sind leer (GitHub → Settings → Secrets and variables → Actions → Repository secrets).",
   );
 let k = 0;
 
