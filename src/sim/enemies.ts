@@ -9,6 +9,18 @@
 // den verdeckten Reloc-Knoten (`reinfKnoten`) die Sektor-Metadaten.
 // Deterministisch, kein Babylon/Math.random.
 import type { Veteran } from "./veteran";
+import {
+  abstandZurSperre,
+  beruehrt,
+  haltAnSperre,
+  schadeSperre,
+  type SperrenZustand,
+} from "./sperre";
+import {
+  SPERRE_BREMS_M,
+  SPERRE_BREMSE,
+  SPERRE_SCHADEN_PRO_S,
+} from "../data/sperre";
 import type { Vec3 } from "./math";
 import { moveCapsule, sichtlinie, type CollisionWorld } from "./collision";
 import { kuerzesterPfad, naechsterKnoten } from "./navgraph";
@@ -257,6 +269,11 @@ export interface BruestungsKontext {
    * schlagen die Toten davor ihn statt der Sandsäcke.
    */
   spielerAmSegment: readonly boolean[];
+  /**
+   * Selbst gebaute Sperre (#138): Die Toten im Graben werden davor langsamer,
+   * bleiben an ihr hängen und schlagen sie. Fehlt: keine.
+   */
+  sperre?: SperrenZustand;
 }
 
 // Muss zu PLAYER_RADIUS in `src/sim/index.ts` passen (beides Platzhalter).
@@ -761,7 +778,14 @@ export function updateEnemies(
         ENEMY_HEIGHT,
         dt,
       );
-      e.pos = moved.pos;
+      // #138: Auch ein Stoß schiebt ihn nicht in die Sperre hinein.
+      const stossSperre = e.drinnen ? bruestung?.sperre?.steht : undefined;
+      const inSperre =
+        stossSperre !== undefined &&
+        stossSperre !== null &&
+        beruehrt(stossSperre.box, moved.pos, ENEMY_RADIUS) &&
+        !beruehrt(stossSperre.box, e.pos, ENEMY_RADIUS);
+      e.pos = inSperre ? { ...e.pos, y: moved.pos.y } : moved.pos;
       e.vel = { x: 0, y: moved.vel.y, z: 0 };
       const stossLief = e.stossRest > 0;
       e.stossRest = e.stossRest - dt < 1e-9 ? 0 : e.stossRest - dt;
@@ -1077,6 +1101,16 @@ export function updateEnemies(
       }
     }
 
+    // #138: Vor der Sperre im Graben geht es nur halb so schnell.
+    const sperre = e.drinnen ? bruestung?.sperre?.steht : undefined;
+    if (
+      sperre &&
+      abstandZurSperre(sperre.box, e.pos) < SPERRE_BREMS_M + ENEMY_RADIUS
+    ) {
+      e.vel.x *= SPERRE_BREMSE;
+      e.vel.z *= SPERRE_BREMSE;
+    }
+
     const moved = moveCapsule(
       world,
       e.pos,
@@ -1085,13 +1119,40 @@ export function updateEnemies(
       ENEMY_HEIGHT,
       dt,
     );
+    // #138: Durch die Sperre kommt er nicht: er bleibt stehen und schlägt
+    // auf sie ein (wie auf die Brüstung). Das zählt nicht als festgefahren.
+    // Streift er sie nur, gleitet er vorbei; wer drinsteht (gestoßen,
+    // hineingeklettert), kommt auf der Feindseite heraus.
+    let anSperre = false;
+    if (sperre && bruestung?.sperre) {
+      const halt = haltAnSperre(
+        sperre.box,
+        e.pos,
+        moved.pos,
+        ENEMY_RADIUS,
+        playerPos,
+      );
+      if (halt.pos !== moved.pos) {
+        moved.pos = halt.pos;
+        moved.vel = { x: 0, y: moved.vel.y, z: 0 };
+      }
+      if (halt.schlaegt) {
+        anSperre = true;
+        e.zustand = "angriff"; // schlägt (Animation), der Spieler bleibt heil
+        schadeSperre(
+          bruestung.sperre,
+          SPERRE_SCHADEN_PRO_S * armFaktor(e) * dt,
+        );
+      }
+    }
 
     // Watchdog (AP4-06): will der Gegner laufen, kommt aber nicht vom Fleck?
     // HL-06: wer nah vor seiner Angriffslinie wartet (Gedränge), steckt nicht
     // fest.
     const wartet =
-      vorBruestung &&
-      abstandZurLinie(moved.pos, nischeDef.angriffsLinie) <= WARTE_ABSTAND_M;
+      anSperre ||
+      (vorBruestung &&
+        abstandZurLinie(moved.pos, nischeDef.angriffsLinie) <= WARTE_ABSTAND_M);
     const laeuft =
       (e.zustand === "anmarsch" || e.zustand === "im_graben") &&
       !(ki !== undefined && e.pauseRest > 0 && !e.drinnen) &&

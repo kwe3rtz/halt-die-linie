@@ -302,6 +302,16 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
           Math.PI,
         window.innerHeight,
       ),
+      sperre: {
+        verfuegbar: state.stellung.sperre.verfuegbar,
+        steht: state.stellung.sperre.steht,
+        bau: state.stellung.sperre.vorschau
+          ? {
+              anteil: state.stellung.sperre.vorschau.anteil,
+              ok: state.stellung.sperre.vorschau.ok,
+            }
+          : null,
+      },
       leuchtraketen: {
         uebrig: state.stellung.raketen,
         jeEtappe: state.stellung.raketenJeEtappe,

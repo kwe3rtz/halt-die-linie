@@ -5,6 +5,7 @@ import {
   createCollisionWorld,
   moveCapsule,
   sichtlinie,
+  type Aabb,
   type CollisionWorld,
   type LevelData,
 } from "./collision";
@@ -62,6 +63,15 @@ import {
 import { wuerfleWesen, type Wesen } from "./wesen";
 import { wuerflePanzerung, type Panzerung } from "./panzerung";
 import { spawnGewicht, zielNische } from "./druck";
+import {
+  baueSperre,
+  createSperrenZustand,
+  sperreNeueEtappe,
+  sperrenPlatz,
+  sperreWeg,
+  type SperrenZustand,
+} from "./sperre";
+import { SPERRE_BAU_S } from "../data/sperre";
 import { VETERAN_CHEAT_VOR_M } from "../data/veteran";
 import {
   beobachteVisier,
@@ -376,6 +386,16 @@ export interface SimState {
     raketen: number;
     raketenJeEtappe: number;
     leuchtrakete: { pos: Vec3; rest: number; dauer: number } | null;
+    /**
+     * Selbst gebaute Sperre (#138): `steht` (oder `null`), ob in dieser
+     * Etappe noch eine frei ist, und beim Halten von B die Vorschau samt
+     * Baufortschritt 0..1.
+     */
+    sperre: {
+      steht: { box: Aabb; hp: number; maxHp: number } | null;
+      verfuegbar: boolean;
+      vorschau: { box: Aabb; ok: boolean; anteil: number } | null;
+    };
   };
   /**
    * Die Brüstung (HL-06): je Nische ein Segment in Daten-Reihenfolge (West →
@@ -516,6 +536,8 @@ export interface InputCommand {
     reload: boolean;
     /** Leuchtrakete schießen (HL-14, Taste G). Fehlt = nein. */
     leuchtrakete?: boolean;
+    /** Sperre bauen (#138, Taste B gehalten). Fehlt = nein. */
+    sperre?: boolean;
     /**
      * Rechte Maustaste (HL-04): Schlag mit der Waffe im Nahkampf-Platz, aber
      * nur mit dem Nahkampf in der Hand oder P08 mit Dolch (HL-43); gehalten =
@@ -771,6 +793,8 @@ export function createSim(
     LEUCHTRAKETE_DAUER_S,
   );
   let leuchtPrev = false;
+  // #138: die selbst gebaute Sperre im Graben (ab Etappe 2, einmal je Etappe).
+  const sperren: SperrenZustand = createSperrenZustand(options.etappe ?? 1);
   // HL-39: Zielen. Die Streuung hat einen eigenen Zufallsstrom, damit kein
   // anderer Wurf verschoben wird.
   const ziel = createZielState();
@@ -958,6 +982,7 @@ export function createSim(
           nischen,
           segmente,
           spielerAmSegment,
+          sperre: sperren,
         }
       : undefined;
   // Einsatz über Etappen (HL-08): etappe → stopp → uebergang → etappe …;
@@ -1632,6 +1657,28 @@ export function createSim(
     }
     leuchtPrev = leuchtWunsch;
 
+    // #138: Sperre bauen – B halten zeigt den Platz, 3 s stillstehen baut.
+    const sperreHalten = cmd.buttons.sperre === true;
+    const sperreDarf =
+      alive && player.onGround && einsatzState.phase === "etappe";
+    baueSperre(
+      sperren,
+      sperreHalten,
+      sperreDarf,
+      bewegtSich,
+      sperreHalten && sperreDarf && sperren.verfuegbar && !sperren.steht
+        ? sperrenPlatz(
+            player.pos,
+            player.yaw,
+            world,
+            enemies
+              .filter((e) => e.zustand !== "tot")
+              .map((e) => ({ pos: e.pos, radius: ENEMY_RADIUS })),
+          )
+        : null,
+      dt,
+    );
+
     // Stacheldraht (HL-14): bremst die Toten draußen im Draht.
     for (const e of enemies) {
       e.drahtFaktor =
@@ -1869,6 +1916,11 @@ export function createSim(
       wellenGegner.clear();
       fuelleBruestung(segmente);
       fuelleRaketen(leucht);
+      sperreNeueEtappe(sperren, einsatzState.etappe);
+    }
+    // #138: Mit dem Ende der Etappe verschwindet die Sperre.
+    if (phaseVorher === "etappe" && phaseNachher !== "etappe") {
+      sperreWeg(sperren);
     }
     // HL-28: Die Magazine liegen bis zum Ende der Etappe.
     if (phaseVorher !== phaseNachher) {
@@ -1980,6 +2032,23 @@ export function createSim(
         drahtZonen: zonen,
         raketen: leucht.uebrig,
         raketenJeEtappe: leucht.jeEtappe,
+        sperre: Object.freeze({
+          steht: sperren.steht
+            ? Object.freeze({
+                box: Object.freeze({ ...sperren.steht.box }),
+                hp: sperren.steht.hp,
+                maxHp: sperren.steht.maxHp,
+              })
+            : null,
+          verfuegbar: sperren.verfuegbar,
+          vorschau: sperren.vorschau
+            ? Object.freeze({
+                box: Object.freeze({ ...sperren.vorschau }),
+                ok: sperren.vorschauOk,
+                anteil: Math.min(1, sperren.bau / SPERRE_BAU_S),
+              })
+            : null,
+        }),
         leuchtrakete:
           leucht.pos === null
             ? null
