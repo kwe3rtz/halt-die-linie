@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-48** · #183 · Auf `main` am 21.12.2026 · **Der Veteran.** Ab Etappe 3
+  ist selten ein Toter mit Kampferfahrung dabei. Wer ihn lange gezielt im
+  Visier hat, sieht ihn stehen bleiben und herschauen; beim Schuss duckt er
+  sich oder springt zur Seite (höchstens zweimal, aus der Hüfte nie). Cheat
+  „Veteran schicken“, lila Marke bei „Was die Toten denken“.
 - **Bündel 5** · #184 · Auf `main` am 21.12.2026:
   - **Browser-Test** · #140/#176 · **Automatisch:** startet das Spiel,
     schießt, lädt nach, misst FPS und Speicher (nur für uns, im Spiel unsichtbar).
