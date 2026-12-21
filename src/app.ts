@@ -312,6 +312,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
             }
           : null,
       },
+      artillerie: state.artillerie,
       leuchtraketen: {
         uebrig: state.stellung.raketen,
         jeEtappe: state.stellung.raketenJeEtappe,
@@ -364,6 +365,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       etappeBeenden: () => ablauf.sim()._brichWelle(),
       lastprobe: () => ablauf.sim()._lastprobe(),
       veteran: () => ablauf.sim()._veteran(),
+      einsatzSold: () => ablauf.sim()._gibEinsatzSold(150),
       trefferKoerper: (an) => {
         trefferKoerper = an;
         renderer.setTrefferKoerper(an);

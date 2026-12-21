@@ -7,6 +7,8 @@ import {
   haendeZeile,
   leuchtText,
   sperreText,
+  telefonText,
+  artillerieZeile,
   munitionText,
   type Hud,
   type HudData,
@@ -724,5 +726,34 @@ describe("sperreText (#138)", () => {
     expect(
       sperreText({ verfuegbar: false, steht: null, bau: null }),
     ).toBeNull();
+  });
+});
+
+describe("Artilleriefeuer in der HUD (#137)", () => {
+  const a = {
+    inReichweite: true,
+    verfuegbar: true,
+    preis: 150,
+    laeuft: false,
+    bisEinschlag: 0,
+  };
+  it("Telefon-Hinweis: anrufen, zu wenig Sold, schon angefordert", () => {
+    expect(telefonText(a, 200)).toBe("E · Artillerie anfordern (150 Sold)");
+    expect(telefonText(a, 90)).toBe(
+      "Feldtelefon · Artillerie 150 Sold (du hast 90)",
+    );
+    expect(telefonText({ ...a, verfuegbar: false }, 500)).toBe(
+      "Feldtelefon · Artillerie schon angefordert",
+    );
+    expect(telefonText({ ...a, inReichweite: false }, 500)).toBeNull();
+  });
+  it("Zeile nur, solange die Granaten unterwegs sind", () => {
+    expect(artillerieZeile(a)).toBeNull();
+    expect(artillerieZeile({ ...a, laeuft: true, bisEinschlag: 3.2 })).toBe(
+      "Artillerie im Anflug … 4 s",
+    );
+    expect(artillerieZeile({ ...a, laeuft: true, bisEinschlag: 0.3 })).toBe(
+      "Artillerie schlägt ein",
+    );
   });
 });

@@ -35,6 +35,7 @@ import { atmosphaere } from "./atmosphaere";
 import { erzeugeSpielerKamera, richteKamera } from "./kamera";
 import { sichtfeldRad, zielSichtfeld } from "./sichtfeld";
 import { createVerlauf } from "./verlauf";
+import { erzeugeArtillerie } from "./artillerie";
 import {
   bildschirmRuck,
   dolchStich,
@@ -1451,6 +1452,9 @@ export function createRenderer(
     }
   };
 
+  // #137: Feldtelefon und Einschläge im Vorfeld.
+  const artillerieBild = erzeugeArtillerie(scene, GROUP_WORLD);
+
   const syncStellung = (
     stellung: Readonly<SimState>["stellung"],
     now: number,
@@ -1645,6 +1649,7 @@ export function createRenderer(
     trefferKoerper.aktualisieren(state.enemies);
     syncBruestung(state.bruestung);
     syncStellung(state.stellung, now);
+    artillerieBild.sync(state.artillerie);
     syncMagazine(state.magazine);
     syncAbschnitt(state.abschnitt);
     syncFundstellen(state);
@@ -1688,6 +1693,7 @@ export function createRenderer(
       nachDemBild.remove();
       messung.dispose();
       schussEffekt.dispose();
+      artillerieBild.dispose();
       kopfSplitter.dispose();
       trefferKoerper.dispose();
       huelsen.dispose();

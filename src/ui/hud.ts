@@ -69,6 +69,36 @@ export function sperreText(s: SperreAnzeige): string | null {
   return s.verfuegbar ? "B · Sperre (halten)" : null;
 }
 
+/** Was die HUD über das Artilleriefeuer wissen muss (#137). */
+export interface ArtillerieAnzeige {
+  inReichweite: boolean;
+  verfuegbar: boolean;
+  preis: number;
+  laeuft: boolean;
+  bisEinschlag: number;
+}
+
+/**
+ * Hinweis am Feldtelefon (#137): anrufen, zu wenig Sold oder schon
+ * angefordert. `null`: nicht am Telefon.
+ */
+export function telefonText(a: ArtillerieAnzeige, sold: number): string | null {
+  if (!a.inReichweite) return null;
+  if (!a.verfuegbar) return "Feldtelefon · Artillerie schon angefordert";
+  if (sold < a.preis) {
+    return `Feldtelefon · Artillerie ${a.preis} Sold (du hast ${sold})`;
+  }
+  return `E · Artillerie anfordern (${a.preis} Sold)`;
+}
+
+/** Zeile, solange die Granaten unterwegs sind (#137); sonst `null`. */
+export function artillerieZeile(a: ArtillerieAnzeige): string | null {
+  if (!a.laeuft) return null;
+  return a.bisEinschlag > 0.5
+    ? `Artillerie im Anflug … ${Math.ceil(a.bisEinschlag)} s`
+    : "Artillerie schlägt ein";
+}
+
 /**
  * Munitionsanzeige (HL-28): Kugeln im Magazin · Kugeln gesamt · Magazine in der
  * Reserve, z. B. `3 · 43 · 8 Magazine`. Einzeln ladende Waffen zählen nur
@@ -115,6 +145,8 @@ export interface HudData {
   streuPx?: number;
   /** Sperre im Graben (#138). Fehlt: keine Zeile. */
   sperre?: SperreAnzeige;
+  /** Artilleriefeuer (#137). Fehlt: kein Telefon-Hinweis, keine Zeile. */
+  artillerie?: ArtillerieAnzeige;
   /** Leuchtraketen (HL-14). Fehlt oder `jeEtappe` 0: keine Zeile. */
   leuchtraketen?: { uebrig: number; jeEtappe: number; brennt: boolean };
   /** Belegte Hände (HL-12, `haendeZeile`). Fehlt/leer: keine Zeile. */
@@ -347,6 +379,9 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   // #138: Zeile der Sperre, im Stil der Leuchtraketen.
   const sperrenZeile = el("div", "hdl-hud__raketen");
   sperrenZeile.hidden = true;
+  // #137: Zeile, solange die Artillerie unterwegs ist.
+  const artillerieZeileEl = el("div", "hdl-hud__raketen");
+  artillerieZeileEl.hidden = true;
   hpPanel.append(
     hpRow,
     hpBar,
@@ -354,6 +389,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
     schleichHinweis,
     raketenZeile,
     sperrenZeile,
+    artillerieZeileEl,
   );
 
   // Munition
@@ -581,6 +617,11 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       const sperreZeile = data.sperre ? sperreText(data.sperre) : null;
       sperrenZeile.hidden = sperreZeile === null;
       if (sperreZeile !== null) sperrenZeile.textContent = sperreZeile;
+      const artZeile = data.artillerie
+        ? artillerieZeile(data.artillerie)
+        : null;
+      artillerieZeileEl.hidden = artZeile === null;
+      if (artZeile !== null) artillerieZeileEl.textContent = artZeile;
 
       const waffe = data.weapon;
       ammoPanel.hidden = waffe === null;
@@ -596,11 +637,17 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       zeigeHaende(data.haende ?? []);
       const depot = data.depotInReichweite ?? null;
       const magazin = data.magazinInReichweite ?? null;
-      depotHinweis.hidden = depot === null && magazin === null;
+      const telefon = data.artillerie
+        ? telefonText(data.artillerie, data.sold)
+        : null;
+      depotHinweis.hidden =
+        depot === null && magazin === null && telefon === null;
       if (magazin !== null) {
         depotHinweis.textContent = `E · Magazin aufheben (${magazin.kugeln} Schuss)`;
       } else if (depot !== null) {
         depotHinweis.textContent = `E · Munition auffüllen (Depot ${depot})`;
+      } else if (telefon !== null) {
+        depotHinweis.textContent = telefon;
       }
 
       zeigeBruestung(data.bruestung ?? []);

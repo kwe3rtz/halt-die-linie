@@ -7,6 +7,8 @@
 //   - Lage gelegt      → Sandsack (HL-06, `segmentGeflickt`)
 //   - Vorrücken        → Pfiff (HL-08, `uebergangStart`)
 //   - Leuchtrakete     → Abschuss und Zischen (HL-14, `leuchtrakete`)
+//   - Feldtelefon      → Kurbelklingeln (#137, `artillerieAngefordert`)
+//   - Granate          → Pfeifen und dumpfer Einschlag (#137, `einschlag`)
 // Platzhalter-Töne (Oszillatoren), stummschaltbar (Taste `T`), Default leise.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
@@ -43,7 +45,9 @@ export type KlangId =
   | "einbruch"
   | "sandsack"
   | "ziehen"
-  | "leuchtrakete";
+  | "leuchtrakete"
+  | "telefon"
+  | "einschlag";
 
 /**
  * Ordnet ein Sim-Ereignis einem Klang zu (rein). `kill` → null: der Treffer-Ton
@@ -90,6 +94,11 @@ export function klangFuer(
     // Plündern (HL-15): kurzer Klick, wenn der Fund im Brotbeutel ist.
     case "fund":
       return { klang: "ziehen" };
+    // Artilleriefeuer (#137): Klingeln am Feldtelefon, dann die Granaten.
+    case "artillerieAngefordert":
+      return { klang: "telefon" };
+    case "einschlag":
+      return { klang: "einschlag" };
   }
 }
 
@@ -453,6 +462,16 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         schlag(ac, 90, 0.12, 0.26);
         rauschen(ac, "highpass", 2400, 0.9, 0.08, 0.05);
         rauschen(ac, "bandpass", 700, 0.25, 0.1, 1.0);
+        break;
+      case "telefon":
+        // Kurbel-Feldtelefon: zwei kurze, schnarrende Klingelstöße.
+        ton(880, 0.12, 0, "square");
+        rauschen(ac, "bandpass", 2200, 0.15, 0.06, 0.2);
+        break;
+      case "einschlag":
+        // Schwerer, dumpfer Einschlag, danach rieselt Erde.
+        schlag(ac, 45, 0.7, 0.42);
+        rauschen(ac, "lowpass", 300, 0.9, 0.3, 0.05);
         break;
     }
   };

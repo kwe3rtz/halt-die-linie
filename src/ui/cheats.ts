@@ -23,6 +23,8 @@ export interface CheatAktionen {
   lastprobe(): void;
   /** HL-48: sofort einen Veteranen schicken (weicht zweimal aus). */
   veteran(): void;
+  /** #137: Einsatz-Sold fürs Feldtelefon. */
+  einsatzSold(): void;
   /** HL-33: Trefferkörper als Drahtgitter ein- oder ausblenden. */
   trefferKoerper(an: boolean): void;
   /** HL-40: Farbmarke „was er denkt“ ein- oder ausblenden. */
@@ -163,6 +165,9 @@ export function createCheatPanel(
     );
     knopf("Veteran schicken", imEinsatz && o.phase === "etappe", () =>
       a.veteran(),
+    );
+    knopf("+150 Einsatz-Sold", imEinsatz && o.phase === "etappe", () =>
+      a.einsatzSold(),
     );
     knopf(
       "Etappe beenden (nach ‚Weiter‘)",

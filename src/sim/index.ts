@@ -72,6 +72,18 @@ import {
   type SperrenZustand,
 } from "./sperre";
 import { SPERRE_BAU_S } from "../data/sperre";
+import {
+  artillerieLaeuft,
+  artillerieNeueEtappe,
+  artillerieTick,
+  artillerieWeg,
+  createArtillerie,
+  fordereArtillerieAn,
+  granatenSchaden,
+  waehleEinschlag,
+  type ArtillerieZustand,
+} from "./artillerie";
+import { ARTILLERIE_PREIS, FELDTELEFON_REICHWEITE_M } from "../data/artillerie";
 import { VETERAN_CHEAT_VOR_M } from "../data/veteran";
 import {
   beobachteVisier,
@@ -409,6 +421,22 @@ export interface SimState {
     offen: boolean;
   }[];
   /**
+   * Artilleriefeuer (#137): `telefon` = Lage des Feldtelefons (ohne Abschnitt
+   * `null`), `inReichweite`: E würde dort anrufen. `verfuegbar`: in dieser
+   * Etappe noch nicht angefordert. `laeuft`: Granaten unterwegs,
+   * `bisEinschlag` s bis zur nächsten. `einschlaege`: frische Einschläge
+   * fürs Bild, `alter` in s.
+   */
+  artillerie: {
+    telefon: Vec3 | null;
+    inReichweite: boolean;
+    verfuegbar: boolean;
+    preis: number;
+    laeuft: boolean;
+    bisEinschlag: number;
+    einschlaege: readonly { id: number; pos: Vec3; alter: number }[];
+  };
+  /**
    * Einsatz über Etappen (HL-08): `etappe` → (die Welle bricht) `stopp` →
    * (vorrücken) `uebergang` → nächste `etappe`; der Tod führt in `gefallen`.
    * Sold: Kill-Sold sofort, Grundsold beim Halten (design.md §16).
@@ -599,6 +627,8 @@ export interface Sim {
    * zufälligen Spawnpunkt, sofort und in jeder Etappe.
    */
   _veteran: () => void;
+  /** #137-Cheat: `menge` Einsatz-Sold dazu (z. B. fürs Feldtelefon). */
+  _gibEinsatzSold: (menge: number) => void;
   /**
    * Heimkehren (HL-08): am Stopp mit dem vollen Einsatz-Sold, nach dem Tod mit
    * der Gutschrift nach der Verlustregel. In `etappe`/`uebergang` wirft es.
@@ -795,6 +825,10 @@ export function createSim(
   let leuchtPrev = false;
   // #138: die selbst gebaute Sperre im Graben (ab Etappe 2, einmal je Etappe).
   const sperren: SperrenZustand = createSperrenZustand(options.etappe ?? 1);
+  // #137: Artilleriefeuer am Feldtelefon, einmal je Etappe (ab der ersten).
+  const artillerie: ArtillerieZustand = createArtillerie();
+  artillerieNeueEtappe(artillerie);
+  let telefonInReichweite = false;
   // HL-39: Zielen. Die Streuung hat einen eigenen Zufallsstrom, damit kein
   // anderer Wurf verschoben wird.
   const ziel = createZielState();
@@ -920,6 +954,8 @@ export function createSim(
   const panzerRng = createRng((seed ^ 0x5a5a5a5a) >>> 0);
   // HL-48: Veteranen würfeln und ausweichen (eigener Strom).
   const veteranRng = createRng((seed ^ 0x48484848) >>> 0);
+  // #137: eigener Strom für die Einschläge (Streuung, Ersatzziel).
+  const artillerieRng = createRng((seed ^ 0x41524954) >>> 0);
   // HL-25: Lärm des Spielers im laufenden Tick.
   let tickLaerm: Laerm[] = [];
   let schleicht = false;
@@ -1728,6 +1764,32 @@ export function createSim(
       }
     }
 
+    // #137: Artilleriefeuer. Jede Granate sucht sich die dichteste Gruppe
+    // draußen; ein Kill zahlt wie ein Schuss (wie der Draht, Setzung).
+    for (const einschlag of artillerieTick(artillerie, dt, () =>
+      waehleEinschlag(
+        enemies,
+        nischen,
+        player.pos,
+        abschnittDef?.spawnPunkte ?? [],
+        artillerieRng,
+      ),
+    )) {
+      neu({ art: "einschlag", pos: { ...einschlag.pos } });
+      for (const t of granatenSchaden(enemies, einschlag.pos)) {
+        if (damageEnemy(t.gegner, t.menge, tickCount)) {
+          schreibeKillGut(einsatzState, "koerper");
+          neu({
+            art: "kill",
+            gegnerId: t.gegner.id,
+            kopf: false,
+            nahkampf: false,
+            pos: { ...t.gegner.pos },
+          });
+        }
+      }
+    }
+
     // HL-33: Körperbilder fortschreiben; Tote und Verschwundene fallen raus.
     const naechsteBilder = new Map<number, KoerperBild>();
     for (const e of enemies) {
@@ -1866,6 +1928,15 @@ export function createSim(
       }
     }
 
+    // #137: Feldtelefon in Reichweite? Nur lebendig und mitten in der Etappe.
+    const telefon = abschnittDef?.feldtelefon ?? null;
+    telefonInReichweite =
+      telefon !== null &&
+      !combat.tot &&
+      einsatzState.phase === "etappe" &&
+      Math.hypot(player.pos.x - telefon.x, player.pos.z - telefon.z) <=
+        FELDTELEFON_REICHWEITE_M;
+
     // E am Munitionsdepot (Flanke, damit ein gehaltener Knopf nicht mehrfach
     // zündet).
     const interactFlanke = cmd.buttons.interact && !interactPrev;
@@ -1890,6 +1961,13 @@ export function createSim(
       }
       if (neben !== null && nebenDef !== null) {
         fuelleReserve(neben, nebenDef);
+      }
+    } else if (interactFlanke && telefonInReichweite) {
+      // #137: Artillerie anfordern, bezahlt aus dem Einsatz-Sold.
+      const rest = fordereArtillerieAn(artillerie, einsatzState.einsatzSold);
+      if (rest !== null) {
+        einsatzState.einsatzSold = rest;
+        neu({ art: "artillerieAngefordert" });
       }
     }
 
@@ -1917,10 +1995,12 @@ export function createSim(
       fuelleBruestung(segmente);
       fuelleRaketen(leucht);
       sperreNeueEtappe(sperren, einsatzState.etappe);
+      artillerieNeueEtappe(artillerie);
     }
     // #138: Mit dem Ende der Etappe verschwindet die Sperre.
     if (phaseVorher === "etappe" && phaseNachher !== "etappe") {
       sperreWeg(sperren);
+      artillerieWeg(artillerie);
     }
     // HL-28: Die Magazine liegen bis zum Ende der Etappe.
     if (phaseVorher !== phaseNachher) {
@@ -2068,6 +2148,26 @@ export function createSim(
           }),
         ),
       ),
+      artillerie: Object.freeze({
+        telefon:
+          abschnittDef === undefined
+            ? null
+            : Object.freeze({ ...abschnittDef.feldtelefon }),
+        inReichweite: telefonInReichweite,
+        verfuegbar: artillerie.verfuegbar,
+        preis: ARTILLERIE_PREIS,
+        laeuft: artillerieLaeuft(artillerie),
+        bisEinschlag: artillerie.bisEinschlag,
+        einschlaege: Object.freeze(
+          artillerie.einschlaege.map((e) =>
+            Object.freeze({
+              id: e.id,
+              pos: Object.freeze({ ...e.pos }),
+              alter: e.alter,
+            }),
+          ),
+        ),
+      }),
       einsatz: Object.freeze({
         phase: einsatzState.phase,
         etappe: einsatzState.etappe,
@@ -2239,6 +2339,9 @@ export function createSim(
         fuelleReserve(neben, nebenDef);
         brichNachladenAb(neben);
       }
+    },
+    _gibEinsatzSold: (menge) => {
+      einsatzState.einsatzSold += Math.max(0, menge);
     },
     _setSpielerPos: (pos) => {
       player.pos = { x: pos.x, y: pos.y, z: pos.z };
