@@ -24,6 +24,20 @@ const API = "https://api.elevenlabs.io/v1";
 const FORMAT = "mp3_44100_96";
 const ZIEL = "public/assets/geraeusche";
 
+/** Fehler sichtbar machen: im Log, auf GitHub als Annotation und in der Zusammenfassung. */
+function abbruch(text: string): never {
+  console.log(process.env.GITHUB_ACTIONS ? `::error::${text}` : text);
+  if (process.env.GITHUB_STEP_SUMMARY)
+    writeFileSync(
+      process.env.GITHUB_STEP_SUMMARY,
+      `## Geräusche\n\n❌ ${text}\n`,
+      {
+        flag: "a",
+      },
+    );
+  process.exit(1);
+}
+
 const args = process.argv.slice(2);
 const wert = (name: string): string | undefined => {
   const i = args.indexOf(`--${name}`);
@@ -44,17 +58,14 @@ const liste = (
 
 const fehler = fehlerInListe(liste);
 if (fehler.length > 0) {
-  console.error(`Liste fehlerhaft:\n- ${fehler.join("\n- ")}`);
-  process.exit(1);
+  abbruch(`Liste fehlerhaft: ${fehler.join(" · ")}`);
 }
 const unbekannt = nur.filter((id) => !liste.some((g) => g.id === id));
 if (unbekannt.length > 0) {
-  console.error(`Unbekannte IDs: ${unbekannt.join(", ")}`);
-  process.exit(1);
+  abbruch(`Unbekannte IDs: ${unbekannt.join(", ")}`);
 }
 if (!Number.isFinite(maxCredits) || maxCredits <= 0) {
-  console.error(`--max-credits muss eine Zahl > 0 sein`);
-  process.exit(1);
+  abbruch(`--max-credits muss eine Zahl > 0 sein`);
 }
 
 mkdirSync(ZIEL, { recursive: true });
@@ -81,22 +92,49 @@ const schluessel = [
   process.env.ELEVENLABS_API_KEY,
   process.env.ELEVENLABS_API_KEY_PRIVAT,
 ].filter((k): k is string => !!k);
-if (schluessel.length === 0) {
-  console.error(
-    "ELEVENLABS_API_KEY fehlt. Auf GitHub unter Settings → Secrets and variables → Actions anlegen.",
+if (schluessel.length === 0)
+  abbruch(
+    "Kein Schlüssel: Das Geheimnis ELEVENLABS_API_KEY fehlt oder ist leer (GitHub → Settings → Secrets and variables → Actions → Repository secrets).",
   );
-  process.exit(1);
-}
 let k = 0;
 
 const bericht: string[] = [];
 let ok = 0;
-const erzeuge = (key: string, g: Geraeusch): Promise<Response> =>
-  fetch(`${API}/sound-generation?output_format=${FORMAT}`, {
-    method: "POST",
-    headers: { "xi-api-key": key, "Content-Type": "application/json" },
-    body: JSON.stringify(anfrage(g)),
-  });
+/** Anfrage an ElevenLabs; Netzfehler werden zu Status 0 statt eines Absturzes. */
+const erzeuge = async (
+  key: string,
+  g: Geraeusch,
+): Promise<{
+  status: number;
+  ok: boolean;
+  text: () => Promise<string>;
+  bytes: () => Promise<ArrayBuffer>;
+}> => {
+  try {
+    const res = await fetch(`${API}/sound-generation?output_format=${FORMAT}`, {
+      method: "POST",
+      headers: { "xi-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify(anfrage(g)),
+    });
+    return {
+      status: res.status,
+      ok: res.ok,
+      text: () => res.text(),
+      bytes: () => res.arrayBuffer(),
+    };
+  } catch (e) {
+    const grund =
+      e instanceof Error
+        ? `${e.message} ${String((e as { cause?: unknown }).cause ?? "")}`
+        : String(e);
+    return {
+      status: 0,
+      ok: false,
+      text: () => Promise.resolve(`Netzfehler: ${grund}`),
+      bytes: () => Promise.resolve(new ArrayBuffer(0)),
+    };
+  }
+};
 let leer = false;
 for (const a of auftraege) {
   let res = await erzeuge(schluessel[k] ?? "", a.geraeusch);
@@ -112,8 +150,9 @@ for (const a of auftraege) {
   if (!res.ok) {
     const text = (await res.text()).slice(0, 300);
     bericht.push(`❌ ${a.datei}: HTTP ${res.status} ${text}`);
-    // Kein Guthaben mehr oder zu viele Anfragen: der Rest scheitert genauso.
-    if (res.status === 401 || res.status === 402 || res.status === 429) {
+    console.log(bericht[bericht.length - 1]);
+    // Kein Guthaben, falscher Schlüssel, zu viele Anfragen oder kein Netz: der Rest scheitert genauso.
+    if ([0, 401, 402, 403, 429].includes(res.status)) {
       leer = true;
       break;
     }
@@ -121,13 +160,13 @@ for (const a of auftraege) {
   }
   const pfad = `${ZIEL}/${a.datei}`;
   if (existsSync(pfad)) continue;
-  writeFileSync(pfad, new Uint8Array(await res.arrayBuffer()));
+  writeFileSync(pfad, new Uint8Array(await res.bytes()));
   ok += 1;
   bericht.push(`✅ ${a.datei} – ${a.geraeusch.wofuer}`);
+  console.log(bericht[bericht.length - 1]);
 }
 
-const zusammenfassung = `Erzeugt: ${ok} von ${auftraege.length}\n${bericht.join("\n")}`;
-console.log(zusammenfassung);
+console.log(`Erzeugt: ${ok} von ${auftraege.length}`);
 if (process.env.GITHUB_STEP_SUMMARY)
   writeFileSync(
     process.env.GITHUB_STEP_SUMMARY,
@@ -138,4 +177,7 @@ if (leer)
   console.log(
     "Abgebrochen: kein Guthaben mehr oder Schlüssel ungültig. Bereits erzeugte Dateien kommen trotzdem in den PR.",
   );
-if (ok === 0) process.exit(1);
+if (ok === 0)
+  abbruch(
+    `Nichts erzeugt. Erster Fehler: ${bericht.find((b) => b.startsWith("❌")) ?? "unbekannt"}`,
+  );
