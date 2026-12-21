@@ -17,7 +17,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
 - **Wartet auf Test durch Maximilian:** –
 - **Wartet auf Test durch S4MW:** –
-- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4` auf GitHub löschen (Seite „Branches“).
+- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche` auf GitHub löschen (Seite „Branches“).
 - **Ideen (21.12., Maximilian):** angenommen, Verwalter macht Pakete: #161 Magazin fliegt raus, #165 Schwanken/Luft anhalten, #166 Geräusche, #167 Toter weicht aus. Erst besprechen: #160 Funde/Währung, #162 Animationen, #163 Skins, #164 Kimme und Korn (nach Modellen), #168 Unterstand, #169 Perks/Waffen/Gegenstände
 - **Offene Fragen an Maximilian:** HL-40: Sollen Tote, die nur etwas hören, auch zu deiner Nische kommen (siehe #148)?
 - **Als Nächstes:** Claude für @kwe3rtz: Bündel 2 schnüren (#119, #120, #121, #122) und Texturen aus #106 übernehmen; für @S4MW: – (Maximilian muss ein Paket zuweisen).
@@ -72,6 +72,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-21 | Chat Maximilian: #170 Werkzeug „Geräusche erzeugen“ (ElevenLabs, Firmen- dann Privatschlüssel) auf `main`; wartet auf Geheimnisse und den ersten Lauf |
 | 2026-12-21 | Chat Maximilian: Bündel 4 (#159) freigegeben und gemergt, #154–#157 geschlossen; 10 Ideen als #160–#169 angelegt, #161/#165/#166/#167 mit „ja“ |
 | 2026-12-20 | Bau-Lauf (kwe3rtz): keine Freigabe, kein baubares Paket (offene `bereit`-Issues sind `codex` oder bei S4MW). Codex-PRs #156 (HL-38 Hülsen) und #157 (HL-42 Grafik) geprüft (CI grün, keine Sim-Änderung) → `geprueft`; Bündel 4 (#159) geschnürt aus #154, #155, #156, #157, `npm run check` grün (1194 Tests). Offen: FPS-Lastprobe auf dem Mac (#158) |
 | 2026-12-19 | Bau-Lauf (kwe3rtz): #139 Balance-Bot → PR #155 (`npm run playtest`, Schütze und Nahkämpfer je 500 Einsätze in ~90 s, `--json`, Test mit Kurzlauf), `npm run check` grün; ohne Freigaben/Rückmeldungen |
