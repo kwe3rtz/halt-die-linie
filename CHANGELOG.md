@@ -6,6 +6,13 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Bündel 4** · #159 · Auf `main` am 21.12.2026:
+  - **HL-38** · #156 · **Hülsen fliegen beim Repetieren seitlich raus**, prallen
+    ab und verschwinden nach 20 s (höchstens 20).
+  - **HL-42** · #157 · **Graben und Umgebung mit echter Grafik** (Erdwände,
+    Bohlen, Sandsäcke, Stützen, Draht, Vorfeld).
+  - **Balance-Bot** · #155 (siehe unten, #139).
+  - **KI-Prompts** · #154 · Aufgaben von S4MW nutzen das Repo als Quelle.
 - **Balance-Bot** · #139 · **`npm run playtest`.** Bots (Vorsichtiger Schütze,
   Aggressiver Nahkämpfer, auf Wunsch Gemischt) spielen je 500 Einsätze mit den
   Saaten 1 bis 500 ohne Browser durch, nur über Eingaben an die echte Sim.
