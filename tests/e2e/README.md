@@ -36,7 +36,9 @@ bleibt im Bericht erkennbar. `npm run check` startet keinen Browser.
 
 ## Richtwert
 
-Die Datei enthält die Referenz einer Software-3D-Messung des Spiels. Auf
+Die Datei enthält den gepoolten Mittelwert zweier initialer Software-3D-
+Messungen desselben unveränderten Spielstands (Summe der Zeiten geteilt durch
+die Summe der Frame-Intervalle). Die Einzelmessungen bleiben nachvollziehbar. Auf
 unterschiedlichen Rechnern kann SwiftShader erheblich schwanken. Nur auf
 vergleichbarer Hardware und bei gleichem Browser, gleicher Auflösung und
 Lastprobe vergleichen. Einen Richtwert nicht allein deshalb anheben, weil ein
