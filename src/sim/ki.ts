@@ -13,6 +13,7 @@ import { bemerkt, type WahrnehmungsKontext } from "./wahrnehmung";
 import { jagdTempo } from "./wesen";
 import {
   GEDAECHTNIS_S,
+  HOER_KOMMT_ANTEIL,
   RUF_M,
   SCHLURF_PAUSE_JE_S,
   SCHLURF_PAUSE_MAX_S,
@@ -137,6 +138,16 @@ export function denkeDraussen(
       }
       if (spuertIhn || e.ki !== "jagen") {
         merke(e, b.ort);
+        // HL-49: Nur wer nah am Geräusch ist, geht zum Grabenteil dort; wer
+        // es von weit her hört, wird zügig, behält aber seinen Weg.
+        if (
+          !spuertIhn &&
+          b.anteil <= HOER_KOMMT_ANTEIL &&
+          e.zustand === "anmarsch" &&
+          k.nischen.length > 0
+        ) {
+          e.nische = naechsteNische(k.nischen, b.ort);
+        }
       } else {
         // Jagt schon: ein Geräusch frischt nur das Gedächtnis auf.
         e.gedaechtnis = GEDAECHTNIS_S * e.wesen.aggression;
@@ -173,13 +184,13 @@ export function denkeDraussen(
   if (k.nischen.length === 0) {
     return;
   }
-  // Wer jagt oder etwas gehört hat, geht zum Grabenteil an der Fährte
-  // (HL-49 [M]: keine Nischen-Zuteilung mehr, nur die Nahen kommen).
+  // Wer jagt, geht zum Grabenteil an der Fährte. Wer nur etwas gehört hat,
+  // wurde oben schon umgelenkt, falls er nah genug war (HL-49).
   for (const e of enemies) {
     if (
       draussen(e) &&
       e.zustand === "anmarsch" &&
-      e.ki !== "schlurfen" &&
+      e.ki === "jagen" &&
       e.faehrte
     ) {
       e.nische = naechsteNische(k.nischen, e.faehrte);

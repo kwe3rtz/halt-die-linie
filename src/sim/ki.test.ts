@@ -73,7 +73,7 @@ describe("Zombie-KI draußen (HL-40)", () => {
       { x: 200, y: 0, z: 0 },
       true,
       world,
-      kontext([{ pos: schuss, radius: 45 }]),
+      kontext([{ pos: schuss, radius: 100 }]),
       DT,
     );
     expect(e.ki).toBe("aufmerksam");
@@ -136,13 +136,31 @@ describe("Zombie-KI draußen (HL-40)", () => {
       { x: 200, y: 0, z: 0 },
       true,
       world,
-      kontext([{ pos: schuss, radius: 20 }]),
+      kontext([{ pos: schuss, radius: 35 }]),
       DT,
     );
     expect(nah.ki).toBe("aufmerksam");
     expect(nah.nische).toBe(3);
     expect(fern.ki).toBe("schlurfen");
     expect(fern.nische).toBe(0);
+  });
+
+  it("wer den schuss nur von weit her hört, wird zügig, behält aber seinen weg (test S4MW)", () => {
+    const e = toter(-20, 40);
+    e.nische = 0;
+    const schuss = { x: 21, y: 0, z: 25 };
+    // 43,7 m bei 45 m Hörweite: gehört, aber im äußeren Ring.
+    denkeDraussen(
+      [e],
+      { x: 200, y: 0, z: 0 },
+      true,
+      world,
+      kontext([{ pos: schuss, radius: 45 }]),
+      DT,
+    );
+    expect(e.ki).toBe("aufmerksam");
+    expect(kiTempo(e)).toBe(1);
+    expect(e.nische).toBe(0);
   });
 
   it("tote im graben und nachzügler bleiben außen vor", () => {

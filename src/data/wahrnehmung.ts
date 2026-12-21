@@ -98,6 +98,12 @@ export const SCHLURF_PAUSE_MIN_S = 1;
 export const SCHLURF_PAUSE_MAX_S = 2.5;
 /** Wer den Spieler sieht, ruft die anderen in diesem Umkreis (m) mit. **[C]** */
 export const RUF_M = 10;
+/**
+ * HL-49 (Test S4MW): Nur wer in diesem Anteil der Hörweite steht, kommt zur
+ * Stelle des Geräuschs. Wer weiter weg ist, wird nur aufmerksam (zügig, ohne
+ * Pausen) und behält seinen Weg. Beim M98 (40 m) also 20 m. **[C]**
+ */
+export const HOER_KOMMT_ANTEIL = 0.5;
 /** Ab dieser Etappe kommen ab und zu Trupps von den Flanken. **[C]** */
 export const FLANKE_AB_ETAPPE = 3;
 /** Chance je Trupp, dass er von einer Flanke kommt (ab `FLANKE_AB_ETAPPE`). **[C]** */
