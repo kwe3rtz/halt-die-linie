@@ -1,0 +1,235 @@
+{
+  "hinweis": "Geräusche für #166. prompt auf Englisch (versteht ElevenLabs am besten), dauer in Sekunden (0,5–30), varianten = wie viele Fassungen (z. B. drei Schüsse, damit es nicht gleich klingt). Neue Einträge hier ergänzen, dann auf GitHub „Geräusche erzeugen“ starten.",
+  "geraeusche": [
+    {
+      "id": "m98-schuss",
+      "wofuer": "Schuss Langgewehr M98",
+      "prompt": "Single gunshot of a WW1 Mauser bolt-action rifle outdoors at night, sharp loud crack with a short echo along a trench",
+      "dauer": 1.5,
+      "varianten": 3
+    },
+    {
+      "id": "m98-repetieren",
+      "wofuer": "Kammer auf, zurück, vor, zu",
+      "prompt": "Bolt-action rifle bolt being worked: lift, pull back, push forward, lock down, crisp metallic clicks, close up",
+      "dauer": 1.2,
+      "varianten": 2
+    },
+    {
+      "id": "m98-ladestreifen",
+      "wofuer": "Nachladen mit 5er-Ladestreifen",
+      "prompt": "Five rifle cartridges pressed from a stripper clip into a bolt-action rifle magazine, metallic scrape, then the empty clip flicks away",
+      "dauer": 1.8,
+      "varianten": 1
+    },
+    {
+      "id": "p08-schuss",
+      "wofuer": "Schuss Pistole P08",
+      "prompt": "Single 9mm Luger P08 pistol shot outdoors at night, short sharp crack",
+      "dauer": 1,
+      "varianten": 3
+    },
+    {
+      "id": "p08-nachladen",
+      "wofuer": "Magazin raus, neues rein, Kniegelenk spannen",
+      "prompt": "Pistol magazine released and dropped, new magazine slapped in, toggle-lock action pulled back and released, metallic clicks",
+      "dauer": 1.5,
+      "varianten": 1
+    },
+    {
+      "id": "leer",
+      "wofuer": "Abzug ohne Munition",
+      "prompt": "Dry fire click of an empty rifle, small metallic click",
+      "dauer": 0.5,
+      "varianten": 1
+    },
+    {
+      "id": "huelse",
+      "wofuer": "Hülse fällt auf Holzbohlen",
+      "prompt": "Single brass rifle shell casing falling and bouncing a few times on wooden planks",
+      "dauer": 0.8,
+      "varianten": 3
+    },
+    {
+      "id": "magazin-faellt",
+      "wofuer": "Magazin oder Ladestreifen fällt in den Graben",
+      "prompt": "Small empty metal magazine dropping onto muddy wooden duckboards, one dull clatter",
+      "dauer": 0.8,
+      "varianten": 2
+    },
+    {
+      "id": "spaten-schwung",
+      "wofuer": "Grabenspaten holt aus",
+      "prompt": "Fast swing of a heavy trench shovel through the air, short whoosh",
+      "dauer": 0.6,
+      "varianten": 2
+    },
+    {
+      "id": "spaten-treffer",
+      "wofuer": "Spaten trifft einen Toten",
+      "prompt": "Heavy shovel blade striking a body, dull meaty thud",
+      "dauer": 0.6,
+      "varianten": 2
+    },
+    {
+      "id": "dolch-stich",
+      "wofuer": "Grabendolch sticht",
+      "prompt": "Knife stab into flesh, short wet thrust",
+      "dauer": 0.5,
+      "varianten": 2
+    },
+    {
+      "id": "tote-stoehnen",
+      "wofuer": "Tote stöhnen in der Ferne",
+      "prompt": "Low raspy groan of an undead soldier at night, creepy zombie moan, slightly distant",
+      "dauer": 2,
+      "varianten": 4
+    },
+    {
+      "id": "tote-schrei",
+      "wofuer": "Toter entdeckt dich und rennt los",
+      "prompt": "Aggressive raspy inhuman zombie scream as it starts to charge",
+      "dauer": 1.5,
+      "varianten": 2
+    },
+    {
+      "id": "tote-angriff",
+      "wofuer": "Toter schlägt zu",
+      "prompt": "Zombie lunging attack with a guttural growl and torn clothes rustling",
+      "dauer": 1,
+      "varianten": 2
+    },
+    {
+      "id": "tote-schritte",
+      "wofuer": "Schlurfen im Schlamm",
+      "prompt": "One slow heavy shuffling footstep dragging through thick mud",
+      "dauer": 0.8,
+      "varianten": 3
+    },
+    {
+      "id": "tote-treffer",
+      "wofuer": "Kugel trifft Körper",
+      "prompt": "Bullet impact into flesh, short wet thud",
+      "dauer": 0.5,
+      "varianten": 3
+    },
+    {
+      "id": "tote-kopftreffer",
+      "wofuer": "Kugel trifft Kopf",
+      "prompt": "Bullet impact on a skull, sharp crack with a wet splatter",
+      "dauer": 0.5,
+      "varianten": 2
+    },
+    {
+      "id": "tote-sterben",
+      "wofuer": "Toter bricht zusammen",
+      "prompt": "Zombie dying gurgle, then a body collapsing onto mud",
+      "dauer": 1.5,
+      "varianten": 2
+    },
+    {
+      "id": "tote-klettern",
+      "wofuer": "Toter klettert über die Brüstung",
+      "prompt": "Body scrambling over sandbags and a wooden trench wall, scraping and grunting",
+      "dauer": 1.5,
+      "varianten": 1
+    },
+    {
+      "id": "spieler-atmen",
+      "wofuer": "Außer Atem nach dem Sprint",
+      "prompt": "Soldier breathing heavily after sprinting, close microphone",
+      "dauer": 2,
+      "varianten": 1
+    },
+    {
+      "id": "luft-anhalten",
+      "wofuer": "Luft anhalten beim Zielen (#165)",
+      "prompt": "Man takes a quick deep breath and holds it, silence, then a slow exhale",
+      "dauer": 2.5,
+      "varianten": 1
+    },
+    {
+      "id": "spieler-schritte",
+      "wofuer": "Stiefel auf Holzbohlen",
+      "prompt": "Single military boot footstep on wooden trench duckboards",
+      "dauer": 0.5,
+      "varianten": 3
+    },
+    {
+      "id": "spieler-getroffen",
+      "wofuer": "Spieler wird getroffen",
+      "prompt": "Man grunting in pain after being hit, short",
+      "dauer": 0.8,
+      "varianten": 2
+    },
+    {
+      "id": "stahlhelm-treffer",
+      "wofuer": "Schlag auf den Stahlhelm",
+      "prompt": "Metal impact on a steel helmet, short ringing clang",
+      "dauer": 0.6,
+      "varianten": 1
+    },
+    {
+      "id": "pfiff",
+      "wofuer": "Welle beginnt, Vorrücken",
+      "prompt": "Officer's metal trench whistle, two short sharp blasts, outdoors",
+      "dauer": 1.5,
+      "varianten": 1
+    },
+    {
+      "id": "signalhorn",
+      "wofuer": "Welle bricht",
+      "prompt": "Short military bugle call heard in the distance at night",
+      "dauer": 3,
+      "varianten": 1
+    },
+    {
+      "id": "leuchtrakete",
+      "wofuer": "Leuchtrakete steigt auf",
+      "prompt": "Flare pistol shot, then the flare whooshing upward and fizzing",
+      "dauer": 3,
+      "varianten": 1
+    },
+    {
+      "id": "stacheldraht",
+      "wofuer": "Toter verfängt sich im Draht",
+      "prompt": "Barbed wire rattling and snagging on cloth",
+      "dauer": 1,
+      "varianten": 1
+    },
+    {
+      "id": "sandsack",
+      "wofuer": "Brüstung flicken",
+      "prompt": "Heavy sandbag dropped onto a stack of sandbags",
+      "dauer": 0.8,
+      "varianten": 1
+    },
+    {
+      "id": "umgebung-wind",
+      "wofuer": "Hintergrund: Wind über dem Schlachtfeld",
+      "prompt": "Cold night wind over a desolate WW1 battlefield, low and steady, no other sounds",
+      "dauer": 12,
+      "varianten": 1,
+      "schleife": true,
+      "modell": "eleven_text_to_sound_v2"
+    },
+    {
+      "id": "umgebung-artillerie",
+      "wofuer": "Hintergrund: ferne Artillerie",
+      "prompt": "Distant WW1 artillery rumbling at night, far away booms, no wind",
+      "dauer": 12,
+      "varianten": 1,
+      "schleife": true,
+      "modell": "eleven_text_to_sound_v2"
+    },
+    {
+      "id": "umgebung-regen",
+      "wofuer": "Hintergrund: Regen im Graben",
+      "prompt": "Steady rain falling on mud and wooden planks in a trench",
+      "dauer": 12,
+      "varianten": 1,
+      "schleife": true,
+      "modell": "eleven_text_to_sound_v2"
+    }
+  ]
+}
