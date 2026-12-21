@@ -54,7 +54,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-15 | Plündern und Brotbeutel | auf `main` (#68) |
 | HL-16 | Gefundene Ausrüstung und Lager | offen |
 | HL-17 | Atmosphäre | offen |
-| HL-18 | Konto | offen |
+| HL-18 | Konto | verschoben nach Version 2 (#31, 21.12.) |
 | HL-20 | Cheat-Menü zum Testen (Wunsch 14.12., fliegt in HL-19 raus) | auf `main` (#54) |
 | HL-21 | Hardcore-Nachladen (Wunsch 14.12.) | auf `main` (#57) |
 | HL-22 | Nahkampf zahlt besser (Wunsch 14.12.) | auf `main` (#59) |
