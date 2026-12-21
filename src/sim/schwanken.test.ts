@@ -115,6 +115,25 @@ describe("schwanken (HL-46): Zielpunkt", () => {
   });
 });
 
+describe("schwanken: weich (Rückmeldung 21.12.)", () => {
+  it("springt von Tick zu Tick höchstens winzig (kein Zittern)", () => {
+    const a = createAusdauer();
+    const s = createSchwankenState();
+    const rng = createRng(11);
+    let letzt = 0;
+    let maxSchritt = 0;
+    let maxAusschlag = 0;
+    for (let i = 0; i < 60 * 30; i++) {
+      advanceSchwanken(s, eingabe(a), DT, rng);
+      if (i > 0) maxSchritt = Math.max(maxSchritt, Math.abs(s.yaw - letzt));
+      letzt = s.yaw;
+      maxAusschlag = Math.max(maxAusschlag, Math.abs(s.yaw));
+    }
+    // Höchstens 3,5 % des Ausschlags je Tick (die Atmung allein macht ≈ 3 %, das alte Zufallsrauschen allein ≈ 8 %).
+    expect(maxSchritt).toBeLessThan(maxAusschlag * 0.035);
+  });
+});
+
 describe("luft anhalten (HL-46)", () => {
   /** Zielt eine Sekunde ein, damit das Schwanken läuft. */
   function eingezielt() {

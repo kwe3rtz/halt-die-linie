@@ -7,8 +7,8 @@
 import type { Rng } from "./rng";
 import type { AusdauerState } from "./ausdauer";
 
-/** Größter Atmungsausschlag bei voller Ausdauer, rad [C]: ≈ 0,2° (14 cm auf 40 m). */
-export const SCHWANKEN_RAD = 0.0035;
+/** Größter Atmungsausschlag bei voller Ausdauer, rad [C]: ≈ 0,22° (15 cm auf 40 m). */
+export const SCHWANKEN_RAD = 0.0038;
 /** Atmung: Frequenzen von Yaw und Pitch, Hz [C] (verschieden → leichte Acht). */
 export const ATMUNG_YAW_HZ = 0.27;
 export const ATMUNG_PITCH_HZ = 0.41;
@@ -16,8 +16,8 @@ export const ATMUNG_PITCH_HZ = 0.41;
 export const ATMUNG_PITCH_ANTEIL = 0.8;
 /** Zufallsanteil gegenüber der Atmung (Standardabweichung, 0…1) [C]. */
 export const ZUFALL_ANTEIL = 0.35;
-/** Wie schnell der Zufall wieder abklingt, s [C]. */
-export const ZUFALL_ZEIT_S = 0.6;
+/** Der Zufall wandert weich zu einem neuen Zielwert; alle so viele s ein neuer [C]. */
+export const ZUFALL_WECHSEL_S = 1.1;
 /** Schwere Waffe: je kg über `GEWICHT_FREI_KG` mehr Schwanken [C]. */
 export const GEWICHT_FREI_KG = 2;
 export const GEWICHT_JE_KG = 0.06;
@@ -51,6 +51,12 @@ export interface SchwankenState {
   /** Zufallsanteil, −1…1 je Achse. */
   zufallX: number;
   zufallY: number;
+  /** Weicher Zufall: von … nach …, Fortschritt 0…1. */
+  zufallVonX: number;
+  zufallVonY: number;
+  zufallNachX: number;
+  zufallNachY: number;
+  zufallT: number;
   /** Versatz des Zielpunkts, rad (positiv wie `yaw`/`pitch` der Sim). */
   yaw: number;
   pitch: number;
@@ -76,6 +82,11 @@ export function createSchwankenState(): SchwankenState {
     zeit: 0,
     zufallX: 0,
     zufallY: 0,
+    zufallVonX: 0,
+    zufallVonY: 0,
+    zufallNachX: 0,
+    zufallNachY: 0,
+    zufallT: 1,
     yaw: 0,
     pitch: 0,
     luft: false,
@@ -173,13 +184,26 @@ export function advanceSchwanken(
     s.pitch = 0;
     s.zufallX = 0;
     s.zufallY = 0;
+    s.zufallVonX = 0;
+    s.zufallVonY = 0;
+    s.zufallNachX = 0;
+    s.zufallNachY = 0;
+    s.zufallT = 1;
     return;
   }
-  const abklingen = Math.exp(-dt / ZUFALL_ZEIT_S);
-  const rausch =
-    ZUFALL_ANTEIL * Math.sqrt(1 - abklingen * abklingen) * Math.sqrt(3);
-  s.zufallX = clamp1(s.zufallX * abklingen + (rng.next() * 2 - 1) * rausch);
-  s.zufallY = clamp1(s.zufallY * abklingen + (rng.next() * 2 - 1) * rausch);
+  // Zufall: weich (Smoothstep) von einem Zielwert zum nächsten, kein Zittern
+  // von Tick zu Tick. Der Rng wird nur bei einem neuen Zielwert gezogen.
+  s.zufallT += dt / ZUFALL_WECHSEL_S;
+  if (s.zufallT >= 1) {
+    s.zufallT -= 1;
+    s.zufallVonX = s.zufallNachX;
+    s.zufallVonY = s.zufallNachY;
+    s.zufallNachX = clamp1((rng.next() * 2 - 1) * ZUFALL_ANTEIL * Math.sqrt(3));
+    s.zufallNachY = clamp1((rng.next() * 2 - 1) * ZUFALL_ANTEIL * Math.sqrt(3));
+  }
+  const w = s.zufallT * s.zufallT * (3 - 2 * s.zufallT);
+  s.zufallX = s.zufallVonX + (s.zufallNachX - s.zufallVonX) * w;
+  s.zufallY = s.zufallVonY + (s.zufallNachY - s.zufallVonY) * w;
 
   const gewicht =
     1 + GEWICHT_JE_KG * Math.max(0, e.gewichtKg - GEWICHT_FREI_KG);
