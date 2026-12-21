@@ -168,10 +168,11 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   );
   const streifen = knoten("Ladestreifen", gewehr);
   block("Halter", streifen, stahl, [0, 0, -0.101], [0.038, 0.102, 0.008]);
+  const patronen = knoten("Streifenpatronen", streifen);
   for (let i = 0; i < 5; i++)
     rund(
       "Patrone",
-      streifen,
+      patronen,
       messing,
       [0, i * 0.018 - 0.036, -0.074],
       0.016,
@@ -272,7 +273,10 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     // HL-39: Beim Zielen wandert die Waffe in die Bildmitte, das Korn auf
     // die Sichtlinie.
     const a = weich(zielen);
-    const huefte = -0.15 - 0.055 * ladung;
+    // Beim Lösen des Magazins die P08 etwas anheben, damit dessen
+    // Austrittsstelle nicht unter dem unteren Bildschirmrand liegt.
+    const anheben = aktiv === pistole ? 0.12 * rampe(laden, 0.2, 0.85) : 0;
+    const huefte = -0.15 - 0.055 * ladung + anheben;
     const visier =
       aktiv === pistole
         ? -kornOben(KORN_PISTOLE)
@@ -288,9 +292,13 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     aktiv.rotation.y = aktiv === ersatz ? 0 : -0.12 * (1 - a);
     kammer.rotation.z = hub * 1.12;
     kammer.position.z = -0.16 - 0.108 * weg;
-    streifen.setEnabled(laden > 0.32 && laden < 0.75);
-    streifen.position.y = 0.185 - 0.195 * rampe(laden, 0.32, 0.71);
-    magazin.position.y = -0.1 - 0.155 * ladung;
+    // HL-45: Patronen hineindrücken, danach den leeren Streifen lösen.
+    // Das alte P08-Magazin verlässt den Griff am Ende des Nachladeblocks.
+    streifen.setEnabled(laden > 0.32);
+    patronen.setEnabled(laden < 0.72);
+    streifen.position.y =
+      0.185 - 0.195 * rampe(laden, 0.32, 0.71) + 0.12 * rampe(laden, 0.72, 1);
+    magazin.position.y = -0.1 - 0.12 * rampe(laden, 0.1, 1);
     knie.rotation.x =
       0.72 * Math.max(ladung, rampe(alter, 0, 55) - rampe(alter, 55, 145));
   }
@@ -319,6 +327,20 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
         lokal,
         modell.computeWorldMatrix(true),
       );
+    },
+    /** Position am Ende der Ladebewegung, bevor das neue Magazin erscheint. */
+    magazinAuswurfPunkt(id: string) {
+      if (id === pistoleP08.id && pistole.isEnabled())
+        return Vector3.TransformCoordinates(
+          new Vector3(0, -0.22, 0),
+          heft.computeWorldMatrix(true),
+        );
+      if (id === langgewehrM98.id && gewehr.isEnabled())
+        return Vector3.TransformCoordinates(
+          new Vector3(0, 0.11, -0.101),
+          gewehr.computeWorldMatrix(true),
+        );
+      return null;
     },
     dispose() {
       for (const m of [...modelle, dolch, spaten, faust]) m.dispose();
