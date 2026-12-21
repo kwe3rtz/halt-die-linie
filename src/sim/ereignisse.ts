@@ -67,6 +67,10 @@ export type SimEreignis =
   | { art: "segmentGeflickt"; segment: string; hp: number; pos: Vec3 }
   /** Eine Leuchtrakete steigt auf (HL-14); `pos` = über diesem Punkt (y = 0). */
   | { art: "leuchtrakete"; pos: Vec3 }
+  /** #137: Am Feldtelefon ist Artillerie angefordert (der Sold ist weg). */
+  | { art: "artillerieAngefordert" }
+  /** #137: Eine Granate schlägt im Vorfeld ein. */
+  | { art: "einschlag"; pos: Vec3 }
   /** Ein Fund ist im Brotbeutel (HL-15); `pos` = die Fundstelle. */
   | { art: "fund"; fundArt: FundArt; name: string; pos: Vec3 };
 
