@@ -12,6 +12,7 @@ import {
   SPERRE_ABSTAND_M,
   SPERRE_BAU_S,
   SPERRE_BREITE_MAX_M,
+  SPERRE_BODEN_TOLERANZ_M,
   SPERRE_BREITE_MIN_M,
   SPERRE_HOEHE_M,
   SPERRE_HP,
@@ -56,6 +57,7 @@ export function sperreNeueEtappe(z: SperrenZustand, etappe: number): void {
 /** Etappe vorbei (Stopp, Tod, Übergang): die Sperre verschwindet. */
 export function sperreWeg(z: SperrenZustand): void {
   z.steht = null;
+  z.verfuegbar = false;
   z.bau = 0;
   z.vorschau = null;
   z.vorschauOk = false;
@@ -134,7 +136,26 @@ export function sperrenPlatz(
       }),
   );
   const imWeg = hindernisse.some((h) => beruehrt(box, h.pos, h.radius));
-  return { box, ok: !inWand && breite >= SPERRE_BREITE_MIN_M && !imWeg };
+  // Nur auf ebenem Boden (nicht auf Stufen oder Treppen): unter Mitte und
+  // beiden Enden liegt der Boden auf Fußhöhe.
+  const eben = [-0.45, 0, 0.45].every((f) => {
+    const px = cx + quer.x * breite * f;
+    const pz = cz + quer.z * breite * f;
+    const boden = raycast(
+      world,
+      { x: px, y: fuss.y + SPERRE_PRUEF_HOEHE_M, z: pz },
+      { x: 0, y: -1, z: 0 },
+      SPERRE_PRUEF_HOEHE_M + SPERRE_BODEN_TOLERANZ_M,
+    );
+    return (
+      boden !== undefined &&
+      Math.abs(boden.punkt.y - fuss.y) <= SPERRE_BODEN_TOLERANZ_M
+    );
+  });
+  return {
+    box,
+    ok: !inWand && breite >= SPERRE_BREITE_MIN_M && !imWeg && eben,
+  };
 }
 
 /**
@@ -183,6 +204,56 @@ export function beruehrt(box: Aabb, pos: Vec3, radius: number): boolean {
     pos.y < box.maxY &&
     pos.y + 0.1 > box.minY - 0.5
   );
+}
+
+/**
+ * Ein Toter will von `von` nach `nach` (#138). Liefert, wo er landet und ob
+ * er auf die Sperre einschlägt:
+ * - Steht er schon in ihr (gestoßen, hineingeklettert), kommt er auf der
+ *   dem Spieler abgewandten Seite heraus und schlägt.
+ * - Berührt er sie nach dem Schritt nicht: frei.
+ * - Streift er sie nur (mehr Weg längs als quer): er gleitet längs vorbei.
+ * - Sonst bleibt er stehen und schlägt.
+ */
+export function haltAnSperre(
+  box: Aabb,
+  von: Vec3,
+  nach: Vec3,
+  radius: number,
+  spieler: Vec3,
+): { pos: Vec3; schlaegt: boolean } {
+  // Die dünne Achse der Sperre ist die, durch die man hindurch müsste.
+  const dueneX = box.maxX - box.minX <= box.maxZ - box.minZ;
+  if (beruehrt(box, von, radius - 0.05)) {
+    const mitte = dueneX
+      ? (box.minX + box.maxX) / 2
+      : (box.minZ + box.maxZ) / 2;
+    const sp = dueneX ? spieler.x : spieler.z;
+    const raus =
+      sp >= mitte
+        ? (dueneX ? box.minX : box.minZ) - radius
+        : (dueneX ? box.maxX : box.maxZ) + radius;
+    return {
+      pos: dueneX
+        ? { x: raus, y: nach.y, z: nach.z }
+        : { x: nach.x, y: nach.y, z: raus },
+      schlaegt: true,
+    };
+  }
+  if (!beruehrt(box, nach, radius)) {
+    return { pos: nach, schlaegt: false };
+  }
+  const quer = dueneX ? nach.x - von.x : nach.z - von.z;
+  const laengs = dueneX ? nach.z - von.z : nach.x - von.x;
+  if (Math.abs(laengs) > Math.abs(quer)) {
+    const gleiten = dueneX
+      ? { x: von.x, y: nach.y, z: nach.z }
+      : { x: nach.x, y: nach.y, z: von.z };
+    if (!beruehrt(box, gleiten, radius)) {
+      return { pos: gleiten, schlaegt: false };
+    }
+  }
+  return { pos: { x: von.x, y: nach.y, z: von.z }, schlaegt: true };
 }
 
 /** Waagerechter Abstand eines Punkts zur Sperre (0 = drin). */

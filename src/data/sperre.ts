@@ -30,3 +30,5 @@ export const SPERRE_BREITE_MAX_M = 3;
 export const SPERRE_BREITE_MIN_M = 1;
 /** Prüfhöhe (m über dem Boden) für die Wände links und rechts. */
 export const SPERRE_PRUEF_HOEHE_M = 0.6;
+/** So weit (m) darf der Boden unter der Sperre von der Fußhöhe abweichen. */
+export const SPERRE_BODEN_TOLERANZ_M = 0.15;

@@ -8,6 +8,7 @@ import {
   baueSperre,
   beruehrt,
   createSperrenZustand,
+  haltAnSperre,
   schadeSperre,
   sperreNeueEtappe,
   sperrenPlatz,
@@ -205,5 +206,71 @@ describe("Die Toten an der Sperre (#138)", () => {
     const wegMit = 3.3 - e.pos.x;
     expect(wegMit).toBeGreaterThan(0);
     expect(wegMit).toBeLessThan(wegFrei * 0.6);
+  });
+});
+
+describe("Nachbesserung aus dem Review (#138)", () => {
+  const box = {
+    minX: 1.1,
+    maxX: 1.7,
+    minY: 0,
+    maxY: 1.2,
+    minZ: -1.2,
+    maxZ: 1.2,
+  };
+  const spieler = { x: -3, y: 0, z: 0 };
+
+  it("wer drinsteht, kommt auf der Feindseite heraus und schlägt", () => {
+    const h = haltAnSperre(
+      box,
+      { x: 1.4, y: 0, z: 0 },
+      { x: 1.35, y: 0, z: 0 },
+      0.35,
+      spieler,
+    );
+    expect(h.schlaegt).toBe(true);
+    expect(h.pos.x).toBeCloseTo(1.7 + 0.35, 6);
+  });
+
+  it("wer nur die Kante streift, gleitet vorbei", () => {
+    // Läuft fast längs (z) an der Ostkante entlang, mit etwas Zug nach Westen.
+    const von = { x: 2.06, y: 0, z: 0.5 };
+    const nach = { x: 2.04, y: 0, z: 0.6 };
+    const h = haltAnSperre(box, von, nach, 0.35, spieler);
+    expect(h.schlaegt).toBe(false);
+    expect(h.pos.z).toBeCloseTo(0.6, 6);
+    expect(h.pos.x).toBeCloseTo(2.06, 6);
+  });
+
+  it("wer direkt drauf zuläuft, bleibt stehen und schlägt", () => {
+    const h = haltAnSperre(
+      box,
+      { x: 2.06, y: 0, z: 0 },
+      { x: 2.0, y: 0, z: 0.01 },
+      0.35,
+      spieler,
+    );
+    expect(h.schlaegt).toBe(true);
+    expect(h.pos.x).toBeCloseTo(2.06, 6);
+  });
+
+  it("nicht auf Stufen", () => {
+    const stufe = createCollisionWorld({
+      boxes: [
+        { center: { x: 0, y: -0.5, z: 0 }, size: { x: 100, y: 1, z: 100 } },
+        { center: { x: 0, y: 1.5, z: 1.7 }, size: { x: 100, y: 3, z: 1 } },
+        { center: { x: 0, y: 1.5, z: -1.7 }, size: { x: 100, y: 3, z: 1 } },
+        // Eine Stufe (0,4 m) unter dem Nordteil des Platzes.
+        { center: { x: 1.4, y: 0.2, z: 0.8 }, size: { x: 2, y: 0.4, z: 0.8 } },
+      ],
+      spawnPoints: [{ x: 0, y: 0, z: 0 }],
+    });
+    expect(sperrenPlatz(FUSS, NACH_X, stufe).ok).toBe(false);
+  });
+
+  it("nach dem Ende der Etappe keine Sperre mehr angeboten", () => {
+    const z = createSperrenZustand(2);
+    sperreWeg(z);
+    expect(z.verfuegbar).toBe(false);
   });
 });
