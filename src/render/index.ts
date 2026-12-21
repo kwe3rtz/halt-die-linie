@@ -1392,10 +1392,70 @@ export function createRenderer(
   glut.renderingGroupId = GROUP_WORLD;
   glut.setEnabled(false);
 
+  // #138: Die Sperre im Graben – vorerst ein Holzgestell (Platzhalter) aus
+  // Einheitswürfeln, auf die Box der Sim skaliert; dazu die Vorschau beim
+  // Halten von B (grün = passt, rot = kein Platz).
+  const sperreMat = flachMat("sperre", 0.36, 0.26, 0.16);
+  const sperreKoerper = MeshBuilder.CreateBox("sperre", { size: 1 }, scene);
+  sperreKoerper.material = sperreMat;
+  sperreKoerper.isPickable = false;
+  sperreKoerper.setEnabled(false);
+  const vorschauMat = new StandardMaterial("sperre_vorschau", scene);
+  vorschauMat.disableLighting = true;
+  vorschauMat.alpha = 0.35;
+  const sperreVorschau = MeshBuilder.CreateBox(
+    "sperre_vorschau",
+    { size: 1 },
+    scene,
+  );
+  sperreVorschau.material = vorschauMat;
+  sperreVorschau.isPickable = false;
+  sperreVorschau.setEnabled(false);
+  const stelleBox = (
+    m: Mesh,
+    b: {
+      minX: number;
+      maxX: number;
+      minY: number;
+      maxY: number;
+      minZ: number;
+      maxZ: number;
+    },
+    hoehe = 1,
+  ): void => {
+    const h = (b.maxY - b.minY) * hoehe;
+    m.position.set(
+      (b.minX + b.maxX) / 2,
+      b.minY + h / 2,
+      (b.minZ + b.maxZ) / 2,
+    );
+    m.scaling.set(b.maxX - b.minX, h, b.maxZ - b.minZ);
+  };
+  const syncSperre = (s: Readonly<SimState>["stellung"]["sperre"]): void => {
+    sperreKoerper.setEnabled(s.steht !== null);
+    if (s.steht) {
+      // Je mehr Schaden, desto niedriger (bis auf ein Drittel).
+      const rest = s.steht.maxHp > 0 ? s.steht.hp / s.steht.maxHp : 0;
+      stelleBox(sperreKoerper, s.steht.box, 1 / 3 + (2 / 3) * rest);
+    }
+    sperreVorschau.setEnabled(s.vorschau !== null);
+    if (s.vorschau) {
+      stelleBox(
+        sperreVorschau,
+        s.vorschau.box,
+        0.15 + 0.85 * s.vorschau.anteil,
+      );
+      vorschauMat.emissiveColor = s.vorschau.ok
+        ? new Color3(0.3, 0.9, 0.35)
+        : new Color3(0.95, 0.25, 0.2);
+    }
+  };
+
   const syncStellung = (
     stellung: Readonly<SimState>["stellung"],
     now: number,
   ): void => {
+    syncSperre(stellung.sperre);
     const draht = stellung.drahtZonen.length > 0;
     if (draht !== drahtSichtbar) {
       drahtSichtbar = draht;

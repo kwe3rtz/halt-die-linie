@@ -45,6 +45,30 @@ export function leuchtText(
   return `G · Leuchtrakete ${uebrig}/${jeEtappe}${brennt ? " (brennt)" : ""}`;
 }
 
+/** Was die HUD über die Sperre im Graben wissen muss (#138). */
+export interface SperreAnzeige {
+  verfuegbar: boolean;
+  steht: { hp: number; maxHp: number } | null;
+  /** Beim Halten von B: Fortschritt 0..1 und ob der Platz passt. */
+  bau: { anteil: number; ok: boolean } | null;
+}
+
+/**
+ * Zeile der Sperre (#138): „B · Sperre (halten)“, beim Bauen der Fortschritt,
+ * danach ihr Zustand. `null`: keine Zeile (Etappe 1 oder schon verbraucht).
+ */
+export function sperreText(s: SperreAnzeige): string | null {
+  if (s.bau) {
+    return s.bau.ok
+      ? `B · Sperre bauen … ${Math.round(s.bau.anteil * 100)} %`
+      : "B · Hier passt keine Sperre";
+  }
+  if (s.steht) {
+    return `Sperre ${Math.ceil(s.steht.hp)}/${s.steht.maxHp}`;
+  }
+  return s.verfuegbar ? "B · Sperre (halten)" : null;
+}
+
 /**
  * Munitionsanzeige (HL-28): Kugeln im Magazin · Kugeln gesamt · Magazine in der
  * Reserve, z. B. `3 · 43 · 8 Magazine`. Einzeln ladende Waffen zählen nur
@@ -89,6 +113,8 @@ export interface HudData {
   zielen?: number;
   /** HL-44: Streukreis in Bildschirm-Pixeln; das Fadenkreuz öffnet sich so weit. */
   streuPx?: number;
+  /** Sperre im Graben (#138). Fehlt: keine Zeile. */
+  sperre?: SperreAnzeige;
   /** Leuchtraketen (HL-14). Fehlt oder `jeEtappe` 0: keine Zeile. */
   leuchtraketen?: { uebrig: number; jeEtappe: number; brennt: boolean };
   /** Belegte Hände (HL-12, `haendeZeile`). Fehlt/leer: keine Zeile. */
@@ -318,7 +344,17 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   schleichHinweis.hidden = true;
   const raketenZeile = el("div", "hdl-hud__raketen");
   raketenZeile.hidden = true;
-  hpPanel.append(hpRow, hpBar, ausdauerBar, schleichHinweis, raketenZeile);
+  // #138: Zeile der Sperre, im Stil der Leuchtraketen.
+  const sperrenZeile = el("div", "hdl-hud__raketen");
+  sperrenZeile.hidden = true;
+  hpPanel.append(
+    hpRow,
+    hpBar,
+    ausdauerBar,
+    schleichHinweis,
+    raketenZeile,
+    sperrenZeile,
+  );
 
   // Munition
   const ammoPanel = el("div", "hdl-hud__panel hdl-hud__ammo");
@@ -542,6 +578,9 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       if (r !== undefined && r.jeEtappe > 0) {
         raketenZeile.textContent = leuchtText(r.uebrig, r.jeEtappe, r.brennt);
       }
+      const sperreZeile = data.sperre ? sperreText(data.sperre) : null;
+      sperrenZeile.hidden = sperreZeile === null;
+      if (sperreZeile !== null) sperrenZeile.textContent = sperreZeile;
 
       const waffe = data.weapon;
       ammoPanel.hidden = waffe === null;
