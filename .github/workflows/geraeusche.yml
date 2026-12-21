@@ -1,0 +1,74 @@
+name: Geräusche erzeugen
+
+# Knopf unter „Actions“ → „Geräusche erzeugen“ → „Run workflow“ (#166).
+# Erzeugt fehlende Geräusche aus tools/geraeusche/liste.json über ElevenLabs,
+# zuerst mit ELEVENLABS_API_KEY (Firmenzugang), ist der leer, mit
+# ELEVENLABS_API_KEY_PRIVAT; legt sie als Pull Request ab und hängt sie zum Anhören als ZIP an den Lauf.
+on:
+  workflow_dispatch:
+    inputs:
+      nur:
+        description: "Nur diese Geräusche (IDs mit Komma, leer = alle fehlenden)"
+        required: false
+        default: ""
+      max_credits:
+        description: "Höchstens so viele Credits verbrauchen"
+        required: false
+        default: "8000"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: geraeusche
+
+jobs:
+  erzeugen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Geräusche erzeugen
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_API_KEY_PRIVAT: ${{ secrets.ELEVENLABS_API_KEY_PRIVAT }}
+          NUR: ${{ inputs.nur }}
+          MAX_CREDITS: ${{ inputs.max_credits }}
+        run: npm run geraeusche -- --nur "$NUR" --max-credits "$MAX_CREDITS"
+
+      - name: Zum Anhören anhängen
+        uses: actions/upload-artifact@v4
+        with:
+          name: geraeusche-zum-anhoeren
+          path: public/assets/geraeusche/*.mp3
+          if-no-files-found: ignore
+
+      - name: Als Pull Request ablegen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          LAUF: ${{ github.run_number }}
+          LAUF_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          git add public/assets/geraeusche
+          if git diff --cached --quiet; then
+            echo "Nichts Neues erzeugt."
+            exit 0
+          fi
+          zweig="geraeusche-$LAUF"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$zweig"
+          git commit -m "Geräusche erzeugt (ElevenLabs, Lauf $LAUF)"
+          git push origin "$zweig"
+          body="Neue Geräusche aus Lauf $LAUF für #166. Zum Anhören: ZIP „geraeusche-zum-anhoeren“ unten auf $LAUF_URL. Eingebaut ins Spiel werden sie im Paket zu #166."
+          gh api "repos/$REPO/pulls" -f title="Geräusche (Lauf $LAUF)" -f head="$zweig" -f base=main -f body="$body" --jq .html_url \
+            || echo "PR konnte nicht angelegt werden. Zweig $zweig liegt bereit, Claude legt den PR an."
