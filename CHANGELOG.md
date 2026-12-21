@@ -6,6 +6,12 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **#137** · #189 · Auf `main` am 21.12.2026 · **Artilleriefeuer.** Am
+  Feldtelefon im Laufgang fordert man mit E einmal pro Etappe für 150 Einsatz-Sold
+  Artillerie an. Nach 4 s schlagen 6 Granaten im Vorfeld ein, wo die meisten
+  Toten stehen (Radius 6 m: Schlurfer und Läufer tot, Brocken −60 %), nie näher
+  als 8 m an Brüstung oder Spieler.
+
 - **#138** · #188 · Auf `main` am 21.12.2026 · **Sperre im Graben.** Ab Etappe 2
   kann man einmal pro Etappe mit gehaltenem B (3 s) eine Holzsperre quer in den
   Graben bauen. Tote im Graben werden davor langsamer, bleiben hängen und
