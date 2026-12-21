@@ -15,6 +15,8 @@ export interface Geraeusch {
   dauer: number;
   varianten?: number;
   schleife?: boolean;
+  /** Wie eng ElevenLabs der Beschreibung folgt, 0–1 (Standard 0,4). */
+  einfluss?: number;
   modell?: string;
 }
 
@@ -44,6 +46,8 @@ export function fehlerInListe(liste: Geraeusch[]): string[] {
       );
     if (g.prompt.length === 0 || g.prompt.length > MAX_PROMPT)
       out.push(`${g.id}: Prompt leer oder länger als ${MAX_PROMPT} Zeichen`);
+    if (g.einfluss !== undefined && !(g.einfluss >= 0 && g.einfluss <= 1))
+      out.push(`${g.id}: einfluss muss 0 bis 1 sein`);
     const v = g.varianten ?? 1;
     if (!Number.isInteger(v) || v < 1 || v > 5)
       out.push(`${g.id}: varianten muss 1 bis 5 sein`);
@@ -88,7 +92,7 @@ export function anfrage(g: Geraeusch): Record<string, unknown> {
   return {
     text: g.prompt,
     duration_seconds: g.dauer,
-    prompt_influence: 0.4,
+    prompt_influence: g.einfluss ?? 0.4,
     loop: g.schleife ?? false,
     model_id: g.modell ?? STANDARD_MODELL,
   };
