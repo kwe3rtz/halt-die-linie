@@ -56,6 +56,7 @@ const CSS = `
   border: 1px solid rgba(216, 226, 208, 0.18);
   border-radius: 4px;
 }
+.hdl-cheats[hidden] { display: none; }
 .hdl-cheats h2 {
   margin: 0 0 4px;
   font-size: 12px;
