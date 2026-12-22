@@ -491,11 +491,11 @@ describe("HL-47: echte Wiedergabe im Audio-System", () => {
   let fehlt = false;
   const audioContext = window.AudioContext;
   const fetchAlt = window.fetch;
-  let uhr = { currentTime: 1 };
+  const uhren: { currentTime: number }[] = [];
   class DateiCtx extends MockCtx {
     constructor() {
       super();
-      uhr = this;
+      uhren.push(this);
     }
     decodeAudioData() {
       dekodiert++;
@@ -582,7 +582,7 @@ describe("HL-47: echte Wiedergabe im Audio-System", () => {
       quellen = [];
       audio.ereignisse([start], stand(true));
       expect(quellen).toHaveLength(1);
-      uhr.currentTime += 0.3;
+      uhren.at(-1)!.currentTime += 0.3;
       audio.ereignisse([], stand(true));
       expect(quellen[0]!.gestoppt).toBe(false);
       return quellen[0]!;
@@ -607,7 +607,7 @@ describe("HL-47: echte Wiedergabe im Audio-System", () => {
     });
     it("klingt nach fertigem Nachladen aus", async () => {
       const q = await laden();
-      uhr.currentTime = 1 + 1.6;
+      uhren.at(-1)!.currentTime = 1 + 1.6;
       audio.ereignisse([], stand(false));
       audio.ereignisse([], { ...stand(false), weapon: null });
       expect(q.gestoppt).toBe(false);
