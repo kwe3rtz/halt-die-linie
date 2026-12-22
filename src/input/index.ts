@@ -75,7 +75,7 @@ const RAD_SPERRE_MS = 180;
 /**
  * Maustasten sind fest verdrahtet (nicht per `code` umbelegbar):
  * linke Taste = feuern, rechte Taste = `aim` (HL-39). Ob der Rechtsklick
- * zielt oder schlägt (Nahkampf in der Hand oder P08 mit Dolch, HL-43),
+ * zielt (Schusswaffe in der Hand) oder schlägt (Nahkampf in der Hand, HL-43),
  * entscheidet die Sim; Halten oder Umschalten ebenso.
  */
 const MOUSE_BUTTON_FIRE = 0;
