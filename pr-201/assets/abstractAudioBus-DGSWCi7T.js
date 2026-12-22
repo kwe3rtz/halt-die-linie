@@ -1,1 +1,0 @@
-import{bh as o}from"./index-Yue_eLJN.js";class a extends o{constructor(s,t){super(s,t,3)}}export{a as A};
