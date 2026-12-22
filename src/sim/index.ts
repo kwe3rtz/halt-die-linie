@@ -1834,6 +1834,7 @@ export function createSim(
         }
         if (damageEnemy(e, draht.schadenProS * dt, tickCount, false)) {
           schreibeKillGut(einsatzState, "koerper");
+          beiKill(e);
           neu({
             art: "kill",
             gegnerId: e.id,
@@ -1860,6 +1861,7 @@ export function createSim(
       for (const t of granatenSchaden(enemies, einschlag.pos)) {
         if (damageEnemy(t.gegner, t.menge, tickCount)) {
           schreibeKillGut(einsatzState, "koerper");
+          beiKill(t.gegner);
           neu({
             art: "kill",
             gegnerId: t.gegner.id,
