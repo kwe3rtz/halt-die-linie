@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 22. Dezember 2026 · Bündel 5 (#184) auf `main`. Bündel 6 (#201) getestet, nicht angenommen, geschlossen; Nacharbeit läuft.
+**Stand:** 22. Dezember 2026 · Bündel 5 (#184) auf `main`, Bündel 7 (#212) zum Testen.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,18 +10,19 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Läuft:** Codex bessert HL-45 Magazin (#185, dazu Merge-Konflikt mit `main`) und HL-47 Geräusche (#200) nach. Geprüft und bereit fürs nächste Bündel: HL-46 Zielen (#187), Zentrale „Nicht ok“ je Paket (#205).
+- **Läuft:** Codex bessert HL-45 Magazin (#185, dazu Merge-Konflikt mit `main`) und HL-47 Geräusche (#200, mit den vorhandenen Dateien) nach.
+- **Bündel 7 zum Testen** (22.12., PR #212, Vorschau `…/pr-212/`): HL-46 Zielen (#187), Zentrale „Nicht ok“ je Paket (#205).
 - **Bündel 5 auf `main`** (21.12., #184): #176 Browser-Test, #181 Feedback-Knopf (Knopf unsichtbar, bis eine Zieladresse eingerichtet ist).
 - **Bündel 4 auf `main`** (21.12., #159): #154 KI-Prompts, #155 Balance-Bot, #156 HL-38 Hülsen, #157 HL-42 Grafik. Rückmeldung zum Grabenlayout in #158.
 - **Bündel 3 auf `main`** (20.12., #149): HL-39 Zielen (#145), HL-40 Zombie-KI (#148), HL-44 Treffer ehrlich (#152), HL-37 Farbwähler (#144).
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
-- **Bündel 6 nicht angenommen** (22.12., #201 geschlossen): Maximilian hat getestet, die Rückmeldungen stehen in #185, #187 und #200. HL-46 (#187) ist schon nachgebessert. Aus dem Test kam HL-60 Waffenplätze (#202). Neues Bündel, sobald 3 PRs `geprueft` sind.
-- **Wartet auf Test durch S4MW:** –
+- **Bündel 6 nicht angenommen** (22.12., #201 geschlossen): Maximilian hat getestet, die Rückmeldungen stehen in #185, #187 und #200. HL-46 (#187) ist schon nachgebessert. Aus dem Test kam HL-60 Waffenplätze (#202).
+- **Wartet auf Test durch S4MW:** HL-53 Funde (#211).
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck`, `zentrale-zeitplan`, `hl-138-sperren`, `hl-137-artillerie` auf GitHub löschen (Seite „Branches“).
-- **Offene Fragen an Maximilian:** #209 (wer übernimmt `codex`-Issues nach ChatGPT Plus); ob #195 (Bewegungen der Toten) freigegeben wird.
-- **Zu tun für Maximilian:** Regel-PR #210 mergen, danach Prompt der Codex-Automation ersetzen; bis Ende Dezember FPS-Lastprobe auf dem Mac (Voraussetzung für #190 bis #192).
-- **Als Nächstes:** Claude für @kwe3rtz: #182 Zeitmess-Test, dann HL-60 (#202). Claude für @S4MW: HL-53 Funde (#193). Codex nach der Nacharbeit: HL-61 Waffenmodelle (#206, `bereit`). Vorab freigegeben, sobald #206 auf `main` ist: erst HL-57 (#197), dann HL-54 (#194); dann `bereit` setzen und Codex rufen. HL-62 Ideenimport (#208) ist freigegeben: `bereit` setzen und Codex rufen, sobald #205 auf `main` ist.
+- **Offene Fragen an Maximilian:** –
+- **Zu tun für Maximilian:** Bündel 7 testen; Regel-PR #210 mergen, danach Prompt der Codex-Automation ersetzen; bis Ende Dezember FPS-Lastprobe auf dem Mac (Voraussetzung für #190 bis #192). Nicht dringend: neuer ElevenLabs-Zugang, um schlechte Geräusche neu zu erzeugen (Liste kommt mit #200).
+- **Als Nächstes:** Claude für @kwe3rtz: #182 Zeitmess-Test, dann HL-60 (#202). Claude für @S4MW: HL-55a Bewegungen der Toten (#195, `bereit`). Codex (ChatGPT Plus bis Ende Januar) nach der Nacharbeit: HL-61 Waffenmodelle (#206, `bereit`). Vorab freigegeben, sobald #206 auf `main` ist: erst HL-57 (#197), dann HL-54 (#194); dann `bereit` setzen und Codex rufen. HL-62 Ideenimport (#208) ist freigegeben: `bereit` setzen und Codex rufen, sobald #205 auf `main` ist.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -29,7 +30,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Wer | Bereich | Pakete |
 | --- | --- | --- |
-| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, auf `main` #67) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) → HL-16 Gefundene Ausrüstung und Lager (#29, auf `main` #81) → HL-13 (#26, auf `main` #124) → HL-33 Trefferzonen (#100, auf `main` #125) → HL-34 Kriecher (#101) → HL-41 Tempo nach Waffe (#135, auf `main` #146) → HL-43 Fäuste (#142, auf `main` #150) → Sperren im Graben (#138) → Artilleriefeuer (#137) → HL-49 Tote ziehen frei umher (#175) → HL-48 Toter mit Kampferfahrung (#174) |
+| Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, auf `main` #67) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) → HL-16 Gefundene Ausrüstung und Lager (#29, auf `main` #81) → HL-13 (#26, auf `main` #124) → HL-33 Trefferzonen (#100, auf `main` #125) → HL-34 Kriecher (#101) → HL-41 Tempo nach Waffe (#135, auf `main` #146) → HL-43 Fäuste (#142, auf `main` #150) → Sperren im Graben (#138) → Artilleriefeuer (#137) → HL-49 Tote ziehen frei umher (#175) → HL-48 Toter mit Kampferfahrung (#174) → HL-53 Funde (#193, zum Testen #211) → HL-55a Bewegungen der Toten (#195) |
 | Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-07 (#20, zum Testen) → HL-23 (#51) → HL-24 (#52) → HL-29 (#65) → HL-30 (#66) → HL-17 (#30) → HL-45 Magazin fliegt raus (#171) → HL-46 Schwanken/Luft anhalten (#172) → #182 Zeitmess-Test → HL-60 Waffenplätze (#202) |
 | Codex | Bilder, **Grafik und Animation für alle** (seit 21.12., [M]) und Pakete mit Label `codex` | HL-45 (#171), HL-47 (#173) → HL-61 (#206) → HL-57 (#197) → HL-54 (#194) → HL-62 (#208) → HL-55b (#207) |
 
@@ -86,7 +87,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
-| 2026-12-22 | Chat Maximilian (KI-Zusammenarbeit): #204 geschlossen (doppelt mit #202), `in-arbeit` von #172 entfernt, #182 `bereit`, Konflikt an #185 gemeldet. Neu: HL-61 Waffenmodelle (#206), HL-55b (#207), HL-62 Ideenimport (#208), Ablauf-Frage #209. Regel-PR #210 offen (Ideen mit allen KIs, Gemini als Berater, Zweitmeinungen) |
+| 2026-12-22 | Chat Maximilian (KI-Zusammenarbeit): #204 geschlossen (doppelt mit #202), `in-arbeit` von #172 entfernt, #182 `bereit`, Konflikt an #185 gemeldet. Neu: HL-61 Waffenmodelle (#206), HL-55b (#207), HL-62 Ideenimport (#208). #206 und #195 freigegeben, Bündel 7 → PR #212. Regel-PR #210 offen (Ideen mit allen KIs, Gemini als Berater, Zweitmeinungen) |
 | 2026-12-22 | Bau-Lauf (Claude für @kwe3rtz): Codex-PR #200 (HL-47 Geräusche) geprüft → `geprueft` (`npm run check` grün, 1297 Tests); Bündel 6 geschnürt → PR #201 (#185 HL-45, #187 HL-46, #200 HL-47; zwei Konflikte gelöst: `src/render/index.ts`, `src/sim/index.ts`), `npm run check` grün (1333 Tests), `zum-testen`. Kein weiteres freies Paket für `kwe3rtz` (`bereit` nur noch `codex`) |
 | 2026-12-21 | Verwalter (Chat Maximilian: „ja galt den Vorschlägen“): Ideen #160, #162, #163, #164, #168, #169 angenommen → HL-53 bis HL-59 (#193–#199, ohne `bereit`), Ideen geschlossen |
 | 2026-12-21 | Verwalter (Lauf auf Wunsch): Idee #158 von Maximilian angenommen → HL-50/51/52 (#190–#192, Version 1.1, ohne `bereit`), #158 geschlossen. Ideen #160, #162–#164, #168, #169: „ja“ steht vor dem Vorschlag, daher weiter offen; nichts zurückgenommen oder liegengeblieben |
