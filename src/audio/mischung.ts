@@ -13,6 +13,11 @@ const MISCHUNG: Partial<Record<DateiGruppe, Mischung>> = {
   "spaten-schwung": { spitze: 0.6, dauer: 0.45, fade: 0.08 },
   "spaten-treffer": { spitze: 0.68, dauer: 0.45, fade: 0.08 },
   "dolch-stich": { spitze: 0.62, dauer: 0.42, fade: 0.08 },
+  // Aufnahmen bis 30 dB auseinander: sonst wäre jeder dritte Treffer stumm.
+  "tote-treffer": { spitze: 0.6, dauer: 0.45, fade: 0.08 },
+  "tote-kopftreffer": { spitze: 0.8, dauer: 0.45, fade: 0.08 },
+  sandsack: { spitze: 0.6, dauer: 0.8, fade: 0.1 },
+  "luft-anhalten": { spitze: 0.5, dauer: 2.4, fade: 0.1 },
 };
 export const dateiMischung = (gruppe: DateiGruppe) => MISCHUNG[gruppe];
 

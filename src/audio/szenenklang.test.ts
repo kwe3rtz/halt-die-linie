@@ -12,15 +12,15 @@ describe("HL-47: Geräusche aus sichtbarem Spielzustand", () => {
   it("macht echte Schritte und HP-Verlust hörbar, nicht stehende Frames oder Teleport", () => {
     const k = erzeugeSzenenklang(() => 0.5);
     expect(k.abgleichen(s(0, 0))).toEqual([]);
-    expect(k.abgleichen(s(1, 0.3))).toEqual([]);
-    const schritte = k.abgleichen(s(2, 1.1));
+    expect(k.abgleichen(s(10, 0.8))).toEqual([]);
+    const schritte = k.abgleichen(s(20, 2.6));
     expect(schritte.map((x) => x.gruppe)).toContain("spieler-schritte");
     expect(schritte[0]?.pegel).toBeLessThan(0.18);
-    expect(k.abgleichen(s(2, 1.1))).toEqual([]);
-    expect(k.abgleichen(s(3, 1.1, 85)).map((x) => x.gruppe)).toContain(
+    expect(k.abgleichen(s(20, 2.6))).toEqual([]);
+    expect(k.abgleichen(s(21, 2.6, 85)).map((x) => x.gruppe)).toContain(
       "spieler-getroffen",
     );
-    expect(k.abgleichen(s(4, 10, 85))).toEqual([]);
+    expect(k.abgleichen(s(22, 10, 85))).toEqual([]);
     k.zuruecksetzen();
     expect(k.abgleichen(s(0, 0, 100))).toEqual([]);
   });
@@ -41,6 +41,47 @@ describe("HL-47: Geräusche aus sichtbarem Spielzustand", () => {
     }
     expect(abstaende.length).toBeGreaterThan(1);
     expect(Math.min(...abstaende)).toBeGreaterThanOrEqual(18);
+  });
+  it("geht unregelmäßig, sprintet schneller als er geht, nie öfter als bisher", () => {
+    // Fester Pseudozufall, damit der Test immer gleich läuft.
+    let r = 7;
+    const zufall = () => (r = (r * 48271) % 2147483647) / 2147483647;
+    function abstaende(tempo: number) {
+      const k = erzeugeSzenenklang(zufall);
+      const ticks: number[] = [];
+      for (let i = 0; i <= 1800; i++)
+        if (k.abgleichen(s(i, (i * tempo) / 60)).length) ticks.push(i);
+      return ticks.slice(1).map((t, i) => t - ticks[i]!);
+    }
+    const mittel = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
+    const gehen = abstaende(4.5);
+    const sprint = abstaende(7);
+    for (const l of [gehen, sprint]) {
+      expect(Math.min(...l)).toBeGreaterThanOrEqual(18);
+      expect(new Set(l).size).toBeGreaterThan(3);
+    }
+    expect(mittel(gehen)).toBeGreaterThan(mittel(sprint) + 3);
+  });
+  it("Luft anhalten: ein Atemzug beim Beginn, Ausatmen erst beim Loslassen", () => {
+    const k = erzeugeSzenenklang(() => 0.5);
+    const luft = (tick: number, luftAnhalten: boolean): SimState => {
+      const z = s(tick, 0);
+      return { ...z, player: { ...z.player, luftAnhalten } };
+    };
+    k.abgleichen(luft(0, false));
+    const ein = k.abgleichen(luft(1, true));
+    expect(ein.map((x) => x.gruppe)).toEqual(["luft-anhalten"]);
+    // Das Ausatmen der Aufnahme beginnt bei 1,0 s: nicht mit abspielen.
+    expect(ein[0]!.ausschnitt!.ab + ein[0]!.ausschnitt!.dauer).toBeLessThan(1);
+    for (let i = 2; i < 60; i++)
+      expect(k.abgleichen(luft(i, true))).toEqual([]);
+    const aus = k.abgleichen(luft(60, false));
+    expect(aus.map((x) => x.gruppe)).toEqual(["luft-anhalten"]);
+    expect(aus[0]!.ausschnitt!.ab).toBeGreaterThanOrEqual(0.9);
+    expect(k.abgleichen(luft(61, false))).toEqual([]);
+    // Nur angetippt: kein Ausatmen hinterher.
+    k.abgleichen(luft(62, true));
+    expect(k.abgleichen(luft(64, false))).toEqual([]);
   });
   it("klettern und jagen werden je Übergang einmal hörbar", () => {
     const sim = createSim(1);

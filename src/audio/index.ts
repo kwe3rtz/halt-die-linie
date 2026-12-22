@@ -14,7 +14,12 @@
 // Stummschaltbar (Taste `T`), getrennte Effekt- und Umgebungslautstärke.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
-import { grabendolch, grabenspaten, pistoleP08 } from "../data/waffen";
+import {
+  grabendolch,
+  grabenspaten,
+  langgewehrM98,
+  pistoleP08,
+} from "../data/waffen";
 import type { SimState, SimEreignis } from "../sim";
 import {
   dateiKlaenge,
@@ -185,7 +190,10 @@ export interface Audio {
     spieler?: {
       pos: Ort;
       yaw: number;
-      weapon?: { defId: string; imLauf: number } | null;
+      /** Wechsel auf `true`: der tödliche Treffer wird hörbar. */
+      tot?: boolean;
+      /** `reloading: false` vor der Zeit beendet das Ladegeräusch. */
+      weapon?: { defId: string; imLauf: number; reloading?: boolean } | null;
     },
   ): void;
   setStumm(stumm: boolean): void;
@@ -203,6 +211,22 @@ const BUS_GAIN = 0.8;
 /** Spitzenpegel der Platzhalter-Töne vor dem Bus; ergibt wie bisher ~0,22. */
 const TON_PEAK = 0.22 / BUS_GAIN;
 type AudioCtor = new () => AudioContext;
+
+/**
+ * Zwei kurze, helle Metall-Klicks nach dem vorletzten Schuss: [Hz, Dauer s,
+ * Spitze, Verzögerung s]. Beim M98 später und kräftiger, sonst gingen sie im
+ * lauten Schussausklang unter.
+ */
+const WARNTON = [
+  [5800, 0.037, 0.21, 0.18],
+  [6900, 0.024, 0.16, 0.245],
+] as const;
+const WARNTON_M98 = [
+  [5800, 0.09, 0.3, 0.38],
+  [6900, 0.07, 0.3, 0.48],
+] as const;
+/** So kurz vor dem Ende gilt das Nachladen als fertig (Bild- und Audio-Uhr). */
+const LADEN_TOLERANZ_S = 0.1;
 
 export function createAudio(parent: HTMLElement = document.body): Audio {
   const doc = parent.ownerDocument;
@@ -336,6 +360,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     loop = false,
     tempo = 1,
     maxDauer?: number,
+    ab = 0,
   ) {
     const quelle = ac.createBufferSource();
     quelle.buffer = puffer;
@@ -356,8 +381,8 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     if (!loop && maxDauer !== undefined)
       quelle.start(
         ac.currentTime + versatz,
-        0,
-        Math.min(puffer.duration, maxDauer),
+        ab,
+        Math.min(puffer.duration - ab, maxDauer),
       );
     else quelle.start(ac.currentTime + versatz);
     return quelle;
@@ -370,24 +395,46 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     ausgang: AudioNode,
     versatz = 0,
     tempo = 1,
-  ): boolean {
+    ausschnitt?: { ab: number; dauer: number },
+  ): AudioBufferSourceNode | "voll" | null {
     const p = holeDateien(ac)?.hole(gruppe);
-    if (!p) return false;
+    if (!p) return null;
     // Bei Last lieber einen einzelnen Klang weglassen, als Quellen stapeln.
-    if (aktiveDateien.size < MAX_DATEIEN_GLEICHZEITIG)
-      starteDatei(
-        ac,
-        p,
-        ausgang,
-        pegel,
-        pan,
-        versatz,
-        false,
-        tempo,
-        dateiMischung(gruppe)?.dauer,
-      );
-    return true;
+    if (aktiveDateien.size >= MAX_DATEIEN_GLEICHZEITIG) return "voll";
+    return starteDatei(
+      ac,
+      p,
+      ausgang,
+      pegel,
+      pan,
+      versatz,
+      false,
+      tempo,
+      ausschnitt?.dauer ?? dateiMischung(gruppe)?.dauer,
+      ausschnitt?.ab,
+    );
   }
+
+  // Das laufende Ladegeräusch; `bis` = wann das Nachladen fertig wäre.
+  let laden: {
+    quelle: AudioBufferSourceNode;
+    waffe: string;
+    bis: number;
+  } | null = null;
+  const stoppeLaden = () => {
+    laden?.quelle.stop();
+    laden = null;
+  };
+  /** Abgebrochen (Sprint, Klick, Wechsel) → still; fertig → ausklingen. */
+  const pruefeLaden = (
+    waffe: { defId: string; reloading?: boolean } | null | undefined,
+  ) => {
+    if (!laden) return;
+    if (ctx && ctx.currentTime >= laden.bis - LADEN_TOLERANZ_S) laden = null;
+    else if (waffe?.defId !== laden.waffe || waffe.reloading === false)
+      stoppeLaden();
+  };
+  let warTot = true;
 
   // Rauschpuffer einmal je Kontext (0,25 s Weißrauschen).
   let rauschPuffer: AudioBuffer | null = null;
@@ -632,6 +679,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
   };
   const ruhe = () => {
     stoppeUmgebung();
+    stoppeLaden();
     stimmenKulisse?.disconnect();
     stimmenKulisse = null;
     szenenklang.zuruecksetzen();
@@ -673,6 +721,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         "tote-klettern",
         "spieler-getroffen",
         "spieler-atmen",
+        "luft-anhalten",
         "leuchtrakete",
         "sandsack",
       ]);
@@ -780,7 +829,16 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         k.gruppe === "spieler-schritte" || k.gruppe === "tote-schritte"
           ? 0.94 + Math.random() * 0.13
           : 1;
-      spieleDatei(ac, k.gruppe, k.pegel, pan, stimmenKulisse, 0, tempo);
+      spieleDatei(
+        ac,
+        k.gruppe,
+        k.pegel,
+        pan,
+        stimmenKulisse,
+        0,
+        tempo,
+        k.ausschnitt,
+      );
     }
     if (jetzt >= stimmenAb) {
       const stimmen = naechsteLaute(state.player, state.enemies).filter(
@@ -806,7 +864,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     }
   };
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (e.code === "KeyT") {
+    if (e.code === "KeyT" && !e.repeat) {
       stumm = !stumm;
       badge.hidden = !stumm;
       busAbgleichen();
@@ -846,6 +904,15 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
             haupt.versatz,
             haupt.tempo,
           );
+        if (e.art === "nachladen") {
+          stoppeLaden();
+          if (echt && echt !== "voll")
+            laden = {
+              quelle: echt,
+              waffe: e.waffe,
+              bis: ac.currentTime + e.dauerS,
+            };
+        }
         if (!echt && k)
           spieleKlang(
             ac,
@@ -864,13 +931,22 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
           );
         n++;
       }
-      // Zwei kurze, helle Metall-Klicks nach dem vorletzten Schuss. Keine
-      // Meldung durch Waffenwechsel, Nachladen, Stillstand oder Leer-Klick.
+      if (spieler) pruefeLaden(spieler.weapon);
+      // Mit dem Tod schweigt die Kulisse im selben Bild; der letzte Treffer
+      // kommt deshalb von hier.
+      if (spieler?.tot && !warTot) {
+        const ac = sicherCtx();
+        if (ac) spieleDatei(ac, "spieler-getroffen", 0.5, 0, holeBus(ac));
+      }
+      if (spieler) warTot = spieler.tot === true;
+      // Keine Meldung durch Waffenwechsel, Nachladen, Stillstand, Leer-Klick.
       if (fastLeer(liste, spieler?.weapon)) {
         const ac = sicherCtx();
         if (ac) {
-          rauschen(ac, "highpass", 5800, 0.037, 0.21, 0.18);
-          rauschen(ac, "highpass", 6900, 0.024, 0.16, 0.245);
+          const toene =
+            spieler?.weapon?.defId === langgewehrM98.id ? WARNTON_M98 : WARNTON;
+          for (const [hz, dauer, spitze, ab] of toene)
+            rauschen(ac, "highpass", hz, dauer, spitze, ab);
         }
       }
     },

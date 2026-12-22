@@ -269,7 +269,9 @@ describe("audio — klangFuer", () => {
       klang: "schuss",
       waffe: "sturm-mp-18",
     });
-    expect(klangFuer({ art: "nachladen", waffe: "langgewehr-m98" })).toEqual({
+    expect(
+      klangFuer({ art: "nachladen", waffe: "langgewehr-m98", dauerS: 1.6 }),
+    ).toEqual({
       klang: "nachladen",
       waffe: "langgewehr-m98",
     });
@@ -409,7 +411,7 @@ describe("audio — ereignisse (gemocktes WebAudio)", () => {
   it("alle Klänge laufen über den Bus, nur der Kompressor hängt am Ausgang", () => {
     audio.ereignisse([
       schuss("langgewehr-m98"),
-      { art: "nachladen", waffe: "langgewehr-m98" },
+      { art: "nachladen", waffe: "langgewehr-m98", dauerS: 1.6 },
       { art: "leer", waffe: "langgewehr-m98" },
       treffer(false),
       treffer(true),
@@ -446,7 +448,9 @@ describe("audio — ereignisse (gemocktes WebAudio)", () => {
   });
 
   it("zweiter Nachladeklick liegt auf der Audio-Uhr (currentTime + 0,22)", () => {
-    audio.ereignisse([{ art: "nachladen", waffe: "langgewehr-m98" }]);
+    audio.ereignisse([
+      { art: "nachladen", waffe: "langgewehr-m98", dauerS: 1.6 },
+    ]);
     expect(startZeiten).toHaveLength(2);
     expect(startZeiten[0]).toBeCloseTo(1, 5);
     expect(startZeiten[1]).toBeCloseTo(1.22, 5);
@@ -487,7 +491,12 @@ describe("HL-47: echte Wiedergabe im Audio-System", () => {
   let fehlt = false;
   const audioContext = window.AudioContext;
   const fetchAlt = window.fetch;
+  const uhren: { currentTime: number }[] = [];
   class DateiCtx extends MockCtx {
+    constructor() {
+      super();
+      uhren.push(this);
+    }
     decodeAudioData() {
       dekodiert++;
       return Promise.resolve(echt);
@@ -555,6 +564,99 @@ describe("HL-47: echte Wiedergabe im Audio-System", () => {
       weapon: { ...player.weapon, imLauf: 0 },
     });
     expect(quellen).toHaveLength(4);
+  });
+  describe("Ladegeräusch", () => {
+    const stand = (reloading: boolean, defId = "langgewehr-m98") => ({
+      pos: { x: 0, z: 0 },
+      yaw: 0,
+      weapon: { defId, imLauf: 5, reloading },
+    });
+    const start = {
+      art: "nachladen",
+      waffe: "langgewehr-m98",
+      dauerS: 1.6,
+    } as const;
+    async function laden() {
+      audio.ereignisse([start]);
+      await vi.waitFor(() => expect(dekodiert).toBe(1));
+      quellen = [];
+      audio.ereignisse([start], stand(true));
+      expect(quellen).toHaveLength(1);
+      uhren.at(-1)!.currentTime += 0.3;
+      audio.ereignisse([], stand(true));
+      expect(quellen[0]!.gestoppt).toBe(false);
+      return quellen[0]!;
+    }
+    it("verstummt, wenn Sprint das Nachladen abbricht", async () => {
+      const q = await laden();
+      audio.ereignisse([], stand(false));
+      expect(q.gestoppt).toBe(true);
+    });
+    it("verstummt beim Wechsel zu Nahkampf oder anderer Waffe", async () => {
+      const q = await laden();
+      audio.ereignisse([], { ...stand(false), weapon: null });
+      expect(q.gestoppt).toBe(true);
+      audio.ereignisse([start], stand(true));
+      audio.ereignisse([], stand(true, "pistole-p08"));
+      expect(quellen[1]!.gestoppt).toBe(true);
+    });
+    it("verstummt in der Pause und beim Tod (umgebung(null))", async () => {
+      const q = await laden();
+      audio.umgebung(null);
+      expect(q.gestoppt).toBe(true);
+    });
+    it("klingt nach fertigem Nachladen aus", async () => {
+      const q = await laden();
+      uhren.at(-1)!.currentTime = 1 + 1.6;
+      audio.ereignisse([], stand(false));
+      audio.ereignisse([], { ...stand(false), weapon: null });
+      expect(q.gestoppt).toBe(false);
+    });
+  });
+  it("macht den tödlichen Treffer genau einmal hörbar, auch wenn die Kulisse schweigt", async () => {
+    const state = createSim(1).getState();
+    audio.umgebung(state);
+    audio.umgebung(state);
+    await vi.waitFor(() => expect(dekodiert).toBeGreaterThan(40));
+    quellen = [];
+    const spieler = { pos: { x: 0, z: 0 }, yaw: 0, tot: false };
+    audio.ereignisse([], spieler);
+    expect(quellen).toHaveLength(0);
+    for (let i = 0; i < 3; i++) {
+      audio.ereignisse([], { ...spieler, tot: true });
+      audio.umgebung(null);
+    }
+    expect(quellen).toHaveLength(1);
+    expect(quellen[0]!.gestoppt).toBe(false);
+  });
+  it("setzt den Warnton beim M98 hinter den lauten Schussausklang", async () => {
+    audio.ereignisse([schuss("langgewehr-m98")]);
+    await vi.waitFor(() => expect(dekodiert).toBe(5));
+    startZeiten = [];
+    audio.ereignisse([schuss("langgewehr-m98")], {
+      pos: { x: 0, z: 0 },
+      yaw: 0,
+      weapon: { defId: "langgewehr-m98", imLauf: 1 },
+    });
+    // Schuss, Repetieren, zwei Warnklicks vor dem nächsten möglichen Schuss.
+    expect(startZeiten).toHaveLength(4);
+    expect(startZeiten[2]).toBeGreaterThanOrEqual(1.35);
+    expect(startZeiten[3]).toBeLessThan(1 + 60 / 50 - 0.2);
+  });
+  it("T wechselt nur einmal, auch wenn die Taste gehalten wird", () => {
+    const badge = [...document.querySelectorAll("div")].find((d) =>
+      d.textContent?.includes("Ton aus"),
+    )!;
+    const taste = (repeat: boolean) =>
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { code: "KeyT", repeat }),
+      );
+    taste(false);
+    expect(badge.hidden).toBe(false);
+    taste(true);
+    expect(badge.hidden).toBe(false);
+    taste(false);
+    expect(badge.hidden).toBe(true);
   });
   it("fehlende Samples fallen zurück, ohne jedes Mal erneut anzufragen", async () => {
     fehlt = true;

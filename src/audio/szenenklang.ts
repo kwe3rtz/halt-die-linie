@@ -8,14 +8,38 @@ export interface Szenenklang {
   gruppe: DateiGruppe;
   pegel: number;
   pos?: Punkt;
+  /** Nur diesen Teil der Datei spielen, in s. */
+  ausschnitt?: { ab: number; dauer: number };
 }
 const dist = (a: Punkt, b: Punkt) => Math.hypot(a.x - b.x, a.z - b.z);
 const NAH_M = 18;
 
+// Schrittweite in m: zügig und bewusst selten (Rückmeldung 22.12.2026), im
+// Sprint dichter als beim Gehen, Schleichen kleinschrittig und sehr leise.
+const SCHRITT_M = { schleichen: 1.05, gehen: 1.85, sprint: 2.4 } as const;
+/** Ab diesem Tempo klingt es nach Sprint (zwischen Gehen und Sprint). */
+const SPRINT_AB_M_S = 5.3;
+const SCHRITT_PEGEL = {
+  schleichen: 0.035,
+  gehen: 0.11,
+  sprint: 0.135,
+} as const;
+/** Mindestabstand 18 Sim-Ticks (0,3 s bei 60 Hz): nichts stapeln. */
+const SCHRITT_MIN_TICKS = 18;
+
+// Die Aufnahme „luft-anhalten“: Einatmen, Stille, ab 1,0 s Ausatmen. Gehalten
+// wird bis zu 4 s, deshalb kommt das Ausatmen getrennt beim Loslassen.
+const EINATMEN = { ab: 0, dauer: 0.7 };
+const AUSATMEN = { ab: 0.95, dauer: 1.3 };
+/** Kürzer angetippt (0,5 s): kein Ausatmen hinterher. */
+const AUSATMEN_AB_TICKS = 30;
+
 export function erzeugeSzenenklang(zufall = Math.random) {
   let vorher: Readonly<SimState> | null = null;
   let spielerWeg = 0;
-  const schrittweite = () => 0.9 + zufall() * 0.3;
+  let luftSeit: number | null = null;
+  // Streuung ±14 %, damit die Schritte nicht wie ein Metronom kommen.
+  const schrittweite = () => 0.86 + zufall() * 0.28;
   let spielerSchritt = schrittweite();
   let letzterSchritt = -Infinity;
   const gegnerSchritt = new Map<number, number>();
@@ -27,6 +51,7 @@ export function erzeugeSzenenklang(zufall = Math.random) {
     gegnerSchritt.clear();
     spielerSchritt = schrittweite();
     letzterSchritt = -Infinity;
+    luftSeit = null;
   }
 
   return {
@@ -40,6 +65,7 @@ export function erzeugeSzenenklang(zufall = Math.random) {
         gegnerSchritt.clear();
         spielerSchritt = schrittweite();
         letzterSchritt = -Infinity;
+        luftSeit = null;
         return [];
       }
       if (state.tick === alt.tick) return [];
@@ -48,26 +74,46 @@ export function erzeugeSzenenklang(zufall = Math.random) {
       const p = alt.player;
       const weg = dist(s.pos, p.pos);
       if (s.onGround && weg < 2) {
-        spielerWeg = Math.min(spielerWeg + weg, spielerSchritt * 1.2);
-        // Schritte bei schnellen Bewegungen nicht übereinander stapeln
-        // (18 Sim-Ticks = 0,3 s bei 60 Hz).
+        const gang = s.schleicht
+          ? "schleichen"
+          : (weg * 60) / (state.tick - alt.tick) >= SPRINT_AB_M_S
+            ? "sprint"
+            : "gehen";
+        const schwelle = SCHRITT_M[gang] * spielerSchritt;
+        spielerWeg = Math.min(spielerWeg + weg, schwelle * 1.2);
         if (
           weg > 0 &&
-          spielerWeg >= spielerSchritt &&
-          state.tick - letzterSchritt >= 18
+          spielerWeg >= schwelle &&
+          state.tick - letzterSchritt >= SCHRITT_MIN_TICKS
         ) {
           letzterSchritt = state.tick;
-          spielerWeg %= spielerSchritt;
+          spielerWeg %= schwelle;
           spielerSchritt = schrittweite();
           aus.push({
             gruppe: "spieler-schritte",
-            pegel: (s.schleicht ? 0.035 : 0.135) * (0.85 + zufall() * 0.3),
+            pegel: SCHRITT_PEGEL[gang] * (0.85 + zufall() * 0.3),
           });
         }
       } else spielerWeg = 0;
       if (s.hp < p.hp) aus.push({ gruppe: "spieler-getroffen", pegel: 0.5 });
       if (s.ausdauer.erschoepft && !p.ausdauer.erschoepft)
         aus.push({ gruppe: "spieler-atmen", pegel: 0.32 });
+      if (s.luftAnhalten && !p.luftAnhalten) {
+        luftSeit = state.tick;
+        aus.push({
+          gruppe: "luft-anhalten",
+          pegel: 0.9,
+          ausschnitt: EINATMEN,
+        });
+      } else if (!s.luftAnhalten && luftSeit !== null) {
+        if (state.tick - luftSeit >= AUSATMEN_AB_TICKS)
+          aus.push({
+            gruppe: "luft-anhalten",
+            pegel: 0.25,
+            ausschnitt: AUSATMEN,
+          });
+        luftSeit = null;
+      }
 
       const altGegner = new Map(alt.enemies.map((e) => [e.id, e]));
       const nahe = state.enemies
