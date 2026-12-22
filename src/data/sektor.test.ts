@@ -251,6 +251,15 @@ describe("Grabenabschnitt (HL-02)", () => {
     }
   });
 
+  it("Spieler startet vor einer Nische, nicht mit Blick auf eine Traverse", () => {
+    for (const s of meta.spielerSpawn) {
+      const nische = abschnitt.nischen.some(
+        (n) => Math.abs(n.kletterPunkt.x - s.x) < 1,
+      );
+      expect(nische, `Start bei x ${s.x}`).toBe(true);
+    }
+  });
+
   it("feldtelefon (#137) hängt im laufgang und ist begehbar erreichbar", () => {
     const t = abschnitt.feldtelefon;
     expect(t.z).toBeGreaterThan(17.0);
