@@ -31,6 +31,7 @@ import {
   schadeSegment,
   type SegmentZustand,
 } from "./bruestung";
+import { SCHLAG_HOEHE_M } from "../data/gegner";
 import type { EnemyDef } from "../data/schema";
 import { LEICHE_LIEGEZEIT_S } from "../data/treffer";
 import { WUCHT_DAUER_S } from "../data/waffen";
@@ -980,7 +981,12 @@ export function updateEnemies(
         // weniger ohne Arm).
         schadeSegment(segment, BRUESTUNG_SCHADEN_PRO_S * armFaktor(e) * dt);
       }
-    } else if (dist <= NAHKAMPF_REICHWEITE && direkt && jagt) {
+    } else if (
+      dist <= NAHKAMPF_REICHWEITE &&
+      Math.abs(playerPos.y - e.pos.y) <= SCHLAG_HOEHE_M &&
+      direkt &&
+      jagt
+    ) {
       e.zustand = "angriff";
       e.vel.x = 0;
       e.vel.z = 0;

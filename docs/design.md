@@ -107,6 +107,7 @@ Version 1 ist ein **Einzelspieler-Spiel, das man von vorn bis hinten spielen kan
 - **Munitionskiste** im Laufgang füllt die Reserve auf. Das ist das bestehende Depot aus AP5-02. **[C]**
 - **3 Fundstellen pro Etappe** (Leiche, Kiste, Tornister), zufällig verteilt aus festen Kandidaten-Plätzen. Plündern: E 1 s halten, höchstens 1,5 m entfernt. Steht man zugleich an einer Fundstelle und an der Brüstung, geht Plündern vor. Loslassen oder Weggehen setzt die Sekunde zurück. **[C]**
 - **Vorrücken (Übergang):** Ein Pfiff, dann 20 bis 30 s Weg durch ein kurzes Stück Verbindungsgraben mit 3 bis 5 Nachzüglern (Schlurfer). Danach steht der Spieler im „nächsten“ Abschnitt: dieselbe Geometrie, aber neu gewürfelte Requisiten, Fundstellen und Lichtstimmung. **[C]** Für Version 1 reicht das. Echte neue Abschnitte kommen in Version 2.
+- **Nicht betretbare Kronen** **[M]** (Entscheidung 22.12.2026, #217, Variante A): Oben auf den Traversen kann der Spieler nicht stehen, dort käme kein Toter hin. Eine unsichtbare Sperre hält ihn ab, Schüsse und Blicke gehen hindurch. **[C]** Dasselbe gilt für den Parados und die hohen Ruinen im Niemandsland. Ins Vorfeld und zurück geht es aus jeder Nische mit einem Sprung über das eigene Brüstungs-Segment. Mit HL-50 sollen die Toten klettern lernen.
 - Aus dem alten Sektor fallen weg: Home-Line, Hinterland und Verbindungsgräben als begehbare Zonen, Lagekarte, Kompass. **[M]**
 
 ## 6. Gegner
@@ -134,7 +135,7 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 | **Brocken**   | 180           | 0,65 ×        | 16                  | 4         | 15                      |
 
 - Ein neuer Typ in Etappe 2 und 4 ist selbst ein sichtbarer Sprung. **[C]**
-- Ein Nahkampfschlag kommt alle 1,1 s, so wie bisher.
+- Ein Nahkampfschlag kommt alle 1,1 s, so wie bisher. Er trifft nur, wenn der Höhenunterschied höchstens **2,2 m** beträgt (#217): vom Laufgang bis auf den Feuertritt, nicht bis auf eine Krone. **[C]** (`SCHLAG_HOEHE_M` in `src/data/gegner.ts`)
 - **Kopf** ist eine eigene Trefferzone. Kopftreffer mit Schusswaffen machen **×2 Schaden** und haben einen eigenen Effekt. **[M]**/**[C]**
 - **HP-Faktor je Etappe:** `1 + 0,20 × (n − 1)`. Im Code bisher je Welle +12 %, jetzt je Etappe +20 %. **[C]**
 - Feindliche Soldaten, Gas-Tote und weitere Typen kommen später. **[M]**
