@@ -111,3 +111,36 @@ it("HL-38: der Auswurfpunkt folgt dem sichtbaren Verschluss in Weltkoordinaten",
   m.dispose();
   engine.dispose();
 });
+
+it("HL-45: Abwurf sitzt am vollständig gelösten Magazin bzw. leeren Streifen", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const kamera = new TransformNode("kamera", scene);
+  const m = baueWaffen(scene, kamera, 1);
+  m.zeige(pistoleP08.id, 0, Infinity, 0.999);
+  const magazin = scene.getMeshByName("Magazin")!;
+  magazin.computeWorldMatrix(true);
+  const unten = m.magazinAuswurfPunkt(pistoleP08.id)!;
+  expect(magazin.position.y).toBeLessThan(-0.2);
+  expect(unten.subtract(magazin.getAbsolutePosition()).length()).toBeLessThan(
+    0.005,
+  );
+  expect(m.magazinAuswurfPunkt(langgewehrM98.id)).toBeNull();
+
+  m.zeige(langgewehrM98.id, 0, Infinity, 0.999);
+  const halter = scene.getMeshByName("Halter")!;
+  halter.computeWorldMatrix(true);
+  expect(halter.isEnabled()).toBe(true);
+  expect(
+    scene.meshes.filter((x) => x.name === "Patrone" && x.isEnabled()),
+  ).toHaveLength(0);
+  const oben = m.magazinAuswurfPunkt(langgewehrM98.id)!;
+  expect(oben.subtract(halter.getAbsolutePosition()).length()).toBeLessThan(
+    0.005,
+  );
+  expect(oben.y).toBeGreaterThan(m.gewehr.position.y);
+  m.zeige(langgewehrM98.id, 0, Infinity, 0);
+  expect(halter.isEnabled()).toBe(false);
+  m.dispose();
+  engine.dispose();
+});
