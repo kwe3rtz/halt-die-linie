@@ -22,6 +22,23 @@ describe("Nacharbeit HL-47: Pegel und Ausklingen", () => {
     expect(m98[40]).toBeGreaterThan(0); // kurzer räumlicher Nachhall bleibt
     expect(m98[100]).toBe(0);
   });
+  it("gleicht Treffer, Kopftreffer, Sandsack und Luftanhalten an", () => {
+    // Aufnahmespitzen der leisesten und lautesten Variante (gemessen).
+    for (const [gruppe, leise, laut] of [
+      ["tote-treffer", 0.029, 0.88],
+      ["tote-kopftreffer", 0.175, 0.98],
+      ["sandsack", 0.036, 0.036],
+      ["luft-anhalten", 0.042, 0.042],
+    ] as const) {
+      for (const spitze of [leise, laut]) {
+        const k = new Float32Array(300);
+        k[1] = spitze;
+        expect(mischePcm([k], 100, gruppe)).toBe(true);
+        expect(k[1], `${gruppe} ${spitze}`).toBeGreaterThan(0.4);
+        expect(k[1]).toBeLessThan(0.9);
+      }
+    }
+  });
   it("lässt Schuss und Repetieren vor der nächsten normalen Schussfolge ausklingen", () => {
     const m98 = dateiMischung("m98-schuss")!;
     const p08 = dateiMischung("p08-schuss")!;
