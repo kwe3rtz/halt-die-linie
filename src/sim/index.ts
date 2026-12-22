@@ -2001,7 +2001,12 @@ export function createSim(
         magazineAmBoden = magazineAmBoden.filter((m) => m.id !== ziel.id);
         magazinInReichweite = null;
       }
-    } else if (interactFlanke && depotInReichweite !== null) {
+    } else if (
+      interactFlanke &&
+      depotInReichweite !== null &&
+      // HL-53: Plündern geht vor, sonst wäre die Füllung der Welle nebenbei weg.
+      (pluendern === null || pluendern.voll)
+    ) {
       // Munition auffüllen (AP5-02): volle Reserve jeder getragenen
       // Schusswaffe (HL-12), keine Kosten, einmal je Welle (HL-53). Ist
       // nichts aufzufüllen, bleibt die Kiste voll; gefundene Munition über dem

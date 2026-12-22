@@ -446,6 +446,20 @@ describe("Munition in der Sim (HL-53)", () => {
     expect(sim.getState().player.munitionskiste).toBe("reserveVoll");
   });
 
+  it("Plündern neben der Munitionskiste verbraucht deren Füllung nicht", () => {
+    const sim = createSim(1, sektorGreybox, {
+      ...optionen,
+      abschnitt: { ...abschnitt, fundKandidaten: [kiste, kiste, kiste] },
+    });
+    anDieKiste(sim);
+    sim._setReserve(0);
+    sim.tick(cmd(false), DT);
+    expect(sim.getState().player.pluendern).not.toBeNull();
+    sim.tick(cmd(true), DT);
+    expect(sim.getState().player.munitionskiste).toBe("bereit");
+    expect(sim.getState().player.weapon?.reserve).toBe(0);
+  });
+
   it("die Munitionskiste füllt einmal je Welle, die nächste Welle macht sie voll", () => {
     const sim = createSim(1, sektorGreybox, optionen);
     anDieKiste(sim);
