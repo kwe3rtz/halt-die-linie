@@ -60,32 +60,13 @@ jobs:
         env:
           VITE_BASE: ${{ steps.ziel.outputs.base }}
 
-      # keep_files: andere PR-Ordner (bzw. beim PR der main-Stand) bleiben stehen.
-      # Ein paralleler Deploy (andere Gruppe) kann den Push abweisen → ein
-      # zweiter Versuch nach kurzer Pause.
-      - id: versuch1
-        continue-on-error: true
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_branch: gh-pages
-          publish_dir: dist
-          destination_dir: ${{ steps.ziel.outputs.ordner }}
-          keep_files: true
-          commit_message: "Vorschau: ${{ steps.ziel.outputs.ordner || 'main' }}"
-
-      - if: steps.versuch1.outcome == 'failure'
-        run: sleep 20
-
-      - if: steps.versuch1.outcome == 'failure'
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_branch: gh-pages
-          publish_dir: dist
-          destination_dir: ${{ steps.ziel.outputs.ordner }}
-          keep_files: true
-          commit_message: "Vorschau: ${{ steps.ziel.outputs.ordner || 'main' }}"
+      # Andere PR-Ordner (bzw. beim PR der main-Stand) bleiben stehen. Läufe
+      # anderer Gruppen dürfen gleichzeitig schreiben: Das Skript versucht es
+      # mit zufälliger Pause erneut, immer auf dem neuesten Stand.
+      - name: Nach gh-pages hochladen
+        run: bash tools/pages-zweig.sh hochladen dist "$ORDNER"
+        env:
+          ORDNER: ${{ steps.ziel.outputs.ordner }}
 
       - name: Link am Pull Request
         if: github.event_name == 'pull_request'
@@ -105,38 +86,10 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - name: Gibt es gh-pages schon?
-        id: zweig
-        run: |
-          if git ls-remote --exit-code "https://github.com/${{ github.repository }}" gh-pages >/dev/null; then
-            echo "da=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "da=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/checkout@v4
-        if: steps.zweig.outputs.da == 'true'
-        with:
-          ref: gh-pages
 
       - name: Ordner pr-${{ github.event.number }} löschen
-        if: steps.zweig.outputs.da == 'true'
-        run: |
-          ordner="pr-${{ github.event.number }}"
-          if [ -d "$ordner" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git rm -rq "$ordner"
-            git commit -m "Vorschau entfernt: $ordner"
-            for i in 1 2 3; do
-              git push origin gh-pages && exit 0
-              sleep 10
-              git pull --rebase origin gh-pages
-            done
-            exit 1
-          else
-            echo "Kein Ordner $ordner – nichts zu tun."
-          fi
+        run: bash tools/pages-zweig.sh entfernen "pr-${{ github.event.number }}"
 
       - name: Kommentar aktualisieren
         uses: marocchino/sticky-pull-request-comment@v2
