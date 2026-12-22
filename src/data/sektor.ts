@@ -747,9 +747,9 @@ const meta: SektorMeta = {
   ],
   // Leit-„Spines" (AP4-05) — seit AP5-05 nicht mehr gezeichnet (KONZEPT.md §10).
   spineRouten: [],
-  // Spieler-Startpunkte im Feuergraben-Laufgang, klar zwischen den Traversen.
+  // Spieler-Startpunkte im Feuergraben-Laufgang, je vor einer Nische: Der erste
+  // Blick geht zur Brüstung. In der Mitte stünde man vor der Traversen-Wand.
   spielerSpawn: [
-    { x: 0, y: SOHLE + 0.4, z: LAUFGANG_Z },
     { x: NISCHEN_X[1]!, y: SOHLE + 0.4, z: LAUFGANG_Z },
     { x: NISCHEN_X[2]!, y: SOHLE + 0.4, z: LAUFGANG_Z },
   ],
