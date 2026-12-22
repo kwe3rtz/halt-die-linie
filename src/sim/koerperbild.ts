@@ -10,7 +10,7 @@ import {
   mischeStand,
   mitZuck,
   tempoFaktor,
-  ZOMBIE_SOLL_TEMPO,
+  zombieSollTempo,
   zuckRuck,
   type GelenkStand,
   type ZombieArt,
@@ -213,7 +213,7 @@ export function schreibeBild(
     b.zeit = 0;
     b.blende = 0;
   } else {
-    const soll = ZOMBIE_SOLL_TEMPO[ziel];
+    const soll = zombieSollTempo(artVon(q.defId), ziel);
     b.zeit += dt * (soll ? tempoFaktor(b.tempo, soll) : 1);
   }
   if (ziel === "klettern") b.zeit = q.kletterDauer - q.kletterRest;

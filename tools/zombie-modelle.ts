@@ -14,7 +14,7 @@ import {
   unterschenkelLaenge,
   weltLage,
   ZOMBIE_ANIMATIONEN,
-  ZOMBIE_DAUER_S,
+  zombieDauer,
   ZOMBIE_SCHLEIFE,
   type Bau,
   type Gelenk,
@@ -687,7 +687,7 @@ export function baueZombie(art: ZombieArt, png: Uint8Array): Uint8Array {
   ];
 
   j.animations = ZOMBIE_ANIMATIONEN.map((anim) => {
-    const dauer = ZOMBIE_DAUER_S[anim];
+    const dauer = zombieDauer(art, anim);
     const n = SCHRITTE + 1;
     const zeiten = new Float32Array(n).map((_, i) => (i / SCHRITTE) * dauer);
     const posen = Array.from({ length: n }, (_, i) => {
