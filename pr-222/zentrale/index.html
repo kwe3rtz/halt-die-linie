@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Zentrale · Halt die Linie</title>
+    <script type="module" crossorigin src="/halt-die-linie/pr-222/assets/zentrale-DhPatDeE.js"></script>
+    <link rel="modulepreload" crossorigin href="/halt-die-linie/pr-222/assets/modulepreload-polyfill-B5Qt9EMX.js">
+    <link rel="stylesheet" crossorigin href="/halt-die-linie/pr-222/assets/zentrale-CUc5Rm1P.css">
+  </head>
+  <body>
+    <header class="kopf">
+      <div class="kopf__zeile">
+        <h1>Zentrale <span>Halt die Linie</span></h1>
+        <div class="kopf__knoepfe">
+          <nav class="kopf__links" aria-label="Dokumente">
+            <a id="link-design" target="_blank" rel="noopener">design.md</a>
+            <a id="link-changelog" target="_blank" rel="noopener"
+              >CHANGELOG.md</a
+            >
+          </nav>
+          <a
+            id="live"
+            class="knopf knopf--primaer"
+            target="_blank"
+            rel="noopener"
+            >Live-Spiel starten (main)</a
+          >
+          <a
+            id="buendel"
+            class="knopf"
+            target="_blank"
+            rel="noopener"
+            aria-disabled="true"
+            >Kein Test-Bündel offen</a
+          >
+          <button
+            id="neu-laden"
+            class="knopf knopf--icon"
+            title="Neu laden"
+            aria-label="Neu laden"
+          >
+            ⟳
+          </button>
+          <button
+            id="auto"
+            class="knopf"
+            type="button"
+            aria-pressed="true"
+            title="Selbst aktualisieren an/aus"
+          >
+            ⏸ Auto
+          </button>
+          <button
+            id="zahnrad"
+            class="knopf knopf--icon"
+            title="Einstellungen"
+            aria-label="Einstellungen"
+          >
+            ⚙
+          </button>
+        </div>
+      </div>
+      <div class="fortschritt">
+        <div class="fortschritt__text" id="fortschritt-text">
+          Version 1: wird geladen …
+        </div>
+        <div class="fortschritt__balken">
+          <div id="fortschritt-balken"></div>
+        </div>
+      </div>
+      <p class="kopf__stand">
+        <span id="stand" role="status"></span>
+        <span id="lebenszeichen" class="puls"></span>
+      </p>
+    </header>
+
+    <main>
+      <section class="radar" aria-labelledby="radar-titel">
+        <h2 id="radar-titel">Was ist zu tun?</h2>
+        <div class="radar__gitter">
+          <div class="radar__feld" id="todo-wer"></div>
+          <div class="radar__feld" id="todo-haengt"></div>
+          <div class="radar__feld" id="todo-luft"></div>
+        </div>
+      </section>
+
+      <section class="plan" aria-labelledby="plan-titel">
+        <div class="brett__kopf">
+          <h2 id="plan-titel">Wann passiert was?</h2>
+          <span
+            id="plan-naechster"
+            class="plan__naechster"
+            role="status"
+          ></span>
+        </div>
+        <ol id="plan-laeufe" class="plan__liste"></ol>
+        <h3 class="plan__unterkopf">Weg eines Pakets</h3>
+        <ol id="plan-weg" class="plan__weg"></ol>
+      </section>
+
+      <section class="brett" aria-labelledby="brett-titel">
+        <div class="brett__kopf">
+          <div>
+            <h2 id="brett-titel">Aktueller Stand</h2>
+            <p class="leise brett__hilfe">
+              Jede Karte zeigt, wer gerade dran ist und was als Nächstes
+              passiert. Klick öffnet die Details, ⧉ kopiert einen Befehl für den
+              Claude-Chat.
+            </p>
+          </div>
+          <div class="filter" role="group" aria-label="Filter">
+            <button data-filter="alle" aria-pressed="true">Alle</button>
+            <button data-filter="meine" aria-pressed="false">
+              Nur meine (kwe3rtz)
+            </button>
+            <button data-filter="codex" aria-pressed="false">Codex</button>
+            <button data-filter="s4mw" aria-pressed="false">@S4MW</button>
+            <button data-filter="blocker" aria-pressed="false">
+              Nur Blocker
+            </button>
+            <button data-filter="assets" aria-pressed="false">Assets</button>
+          </div>
+        </div>
+        <div class="spalten">
+          <div class="spalte">
+            <h3>Offen <small id="z-offen"></small></h3>
+            <p class="spalte__hilfe">noch nicht angefangen</p>
+            <div id="s-offen"></div>
+          </div>
+          <div class="spalte">
+            <h3>In Bearbeitung <small id="z-arbeit"></small></h3>
+            <p class="spalte__hilfe">wird gerade gebaut</p>
+            <div id="s-arbeit"></div>
+          </div>
+          <div class="spalte">
+            <h3>
+              Prüfung &amp; Zusammenführung <small id="z-pruefung"></small>
+            </h3>
+            <p class="spalte__hilfe">
+              fertig gebaut → geprüft → im Bündel → main
+            </p>
+            <div id="s-pruefung"></div>
+          </div>
+          <div class="spalte">
+            <h3>Fertig auf main <small>letzte 10</small></h3>
+            <p class="spalte__hilfe">im Live-Spiel</p>
+            <div id="s-fertig"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="neu" aria-labelledby="neu-titel">
+        <h2 id="neu-titel">Was ist neu im Spiel?</h2>
+        <ul id="changelog" class="neu__liste">
+          <li class="leise">wird geladen …</li>
+        </ul>
+      </section>
+
+      <section class="ticket" id="ticket" hidden aria-labelledby="ticket-titel">
+        <h2 id="ticket-titel">Schnell-Ticket</h2>
+        <form id="ticket-form">
+          <input id="t-titel" required maxlength="120" placeholder="Titel" />
+          <textarea
+            id="t-text"
+            rows="3"
+            placeholder="Kurzbeschreibung"
+          ></textarea>
+          <div class="ticket__zeile">
+            <select id="t-art" aria-label="Art">
+              <option value="idee">Idee</option>
+              <option value="aufgabe">Aufgabe</option>
+              <option value="bug">Bug</option>
+            </select>
+            <select id="t-an" aria-label="An wen">
+              <option value="verwalter">An: Verwalter (sortiert ein)</option>
+              <option value="claude">An: Claude</option>
+              <option value="codex">An: Codex</option>
+              <option value="s4mw">An: @S4MW</option>
+            </select>
+            <select id="t-meilenstein" aria-label="Meilenstein">
+              <option value="Version 1">Version 1</option>
+              <option value="Version 1.1">Version 1.1</option>
+              <option value="">ohne Meilenstein</option>
+            </select>
+            <button class="knopf knopf--primaer" type="submit">Anlegen</button>
+          </div>
+          <p id="t-meldung" role="status"></p>
+        </form>
+      </section>
+
+      <section class="ki" aria-labelledby="ki-titel">
+        <div class="brett__kopf">
+          <h2 id="ki-titel">KI-Radar-Export</h2>
+          <div class="filter">
+            <button id="kopiere-md">KI-Status kopieren (Markdown)</button>
+            <button id="kopiere-json">JSON</button>
+          </div>
+        </div>
+        <pre id="ki-radar-summary">wird geladen …</pre>
+      </section>
+    </main>
+
+    <dialog id="details" aria-labelledby="d-titel">
+      <form method="dialog" class="dialog">
+        <h2 id="d-titel"></h2>
+        <div id="d-links" class="ticket__zeile"></div>
+        <div id="d-aktion" class="aktion"></div>
+        <h3 id="d-neu-kopf">Was ist neu</h3>
+        <pre id="d-neu"></pre>
+        <h3 id="d-test-kopf">Bitte testen</h3>
+        <ul id="d-test" class="checkliste"></ul>
+        <h3>Beschreibung</h3>
+        <pre id="d-text"></pre>
+        <div class="ticket__zeile">
+          <button class="knopf" value="zu">Schließen</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="einstellungen">
+      <form method="dialog" class="dialog">
+        <h2>GitHub-Token (optional)</h2>
+        <p>
+          Ohne Token ist die Zentrale nur zum Lesen. Mit einem eigenen
+          <em>Fine-grained Token</em> (nur Repo
+          <code>kwe3rtz/halt-die-linie</code>, Rechte „Issues“ und „Pull
+          requests“: Read and write) kannst du hier Ideen entscheiden und
+          Tickets anlegen. Der Token bleibt nur in diesem Browser – nur auf dem
+          eigenen Gerät speichern.
+        </p>
+        <input
+          id="token"
+          type="password"
+          autocomplete="off"
+          placeholder="github_pat_…"
+        />
+        <p id="token-status" role="status"></p>
+        <div class="ticket__zeile">
+          <button id="token-loeschen" class="knopf" type="button">
+            Token löschen
+          </button>
+          <button
+            id="token-speichern"
+            class="knopf knopf--primaer"
+            type="button"
+          >
+            Speichern
+          </button>
+          <button class="knopf" value="zu">Schließen</button>
+        </div>
+      </form>
+    </dialog>
+
+  </body>
+</html>
