@@ -77,6 +77,7 @@ describe("unterstandTexte", () => {
       strang: "Waffe",
       ast: "Schütze",
       name: "Spitzgeschoss",
+      wirkung: "M98: 85 → 98 Schaden je Treffer, Kopf 170 → 196",
       stufe: "Stufe 0/3",
       knopf: "50 Sold",
       kaufbar: true,
@@ -742,6 +743,29 @@ describe("createUnterstand", () => {
     k.click();
     expect(onUmruesten).toHaveBeenCalledTimes(1);
     expect(onUmruesten).toHaveBeenCalledWith("nahkampf", "grabendolch");
+  });
+
+  it("HL-64: jede Zeile zeigt ihre Wirkung und folgt dem Kauf", () => {
+    b = createUnterstand(document.body, {
+      onInDenGraben: vi.fn(),
+      onEinstellungen: vi.fn(),
+      onKaufen: vi.fn(),
+      onUmruesten: vi.fn(),
+    });
+    const pruefe = (f: Fortschritt): void => {
+      const t = unterstandTexte(f, []);
+      b?.zeigen(t);
+      for (const z of t.upgrades) {
+        const k = document.querySelector(`button[data-upgrade="${z.id}"]`);
+        const zeile = k?.closest(".hdl-unterstand__upgrade");
+        const w = zeile?.querySelector(".hdl-unterstand__upgrade-wirkung");
+        expect(w?.textContent).toBe(z.wirkung);
+        // Auch die Vorlesehilfe nennt die Wirkung zum Knopf.
+        expect(k?.getAttribute("aria-describedby")).toBe(w?.id);
+      }
+    };
+    pruefe(fortschritt());
+    pruefe(fortschritt({ upgrades: { spitzgeschoss: 3, bruestung: 1 } }));
   });
 
   it("gliedert nach Strang (Überschrift) und Ast (Unterzeile)", () => {
