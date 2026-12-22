@@ -11,6 +11,9 @@ export function zielZoom(defId: string): number {
   return defId === pistoleP08.id ? 0.15 : 0.25;
 }
 
+/** Zusätzlicher Zoom durch „genauer hinschauen“ (HL-46) [C]: −30 % Sichtfeld. */
+export const GENAU_ZOOM = 0.3;
+
 /** Weicher Übergang 0..1 (Smoothstep), damit das Zielen nicht ruckt. */
 export function weich(anteil: number): number {
   const a = Math.min(1, Math.max(0, anteil));
@@ -19,13 +22,19 @@ export function weich(anteil: number): number {
 
 /**
  * Sichtfeld in Bogenmaß beim Zielen (HL-39): das eingestellte Sichtfeld,
- * je nach Anteil um den Zoom der Waffe enger.
+ * je nach Anteil um den Zoom der Waffe enger, mit `genau` (HL-46, 0…1) noch
+ * um `GENAU_ZOOM` weiter.
  */
 export function zielSichtfeld(
   grad: number,
   defId: string | undefined,
   anteil: number,
+  genau = 0,
 ): number {
   const zoom = defId === undefined ? 0 : zielZoom(defId);
-  return sichtfeldRad(grad) * (1 - zoom * weich(anteil));
+  return (
+    sichtfeldRad(grad) *
+    (1 - zoom * weich(anteil)) *
+    (1 - GENAU_ZOOM * weich(genau))
+  );
 }

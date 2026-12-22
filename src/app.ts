@@ -78,6 +78,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
         waves: true,
         // HL-39: Schüsse streuen, Zielen nach der Einstellung.
         streuung: true,
+        schwanken: true,
         zielModus: f.einstellungen.zielen,
         etappe: startEtappe(params),
         ...o,
@@ -297,6 +298,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
           ablauf.fortschritt().einstellungen.sichtfeldGrad,
           state.player.weapon?.defId,
           state.player.zielen,
+          state.player.genau,
         ) *
           180) /
           Math.PI,
