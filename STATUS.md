@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 22. Dezember 2026 · Bündel 5 (#184) auf `main`, Bündel 7 (#212) zum Testen.
+**Stand:** 22. Dezember 2026, abends · Bündel 7 (#212) auf `main`, **Bündel 8 (#222) zum Testen**.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,7 +10,8 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Läuft:** Codex bessert HL-45 Magazin (#185, dazu Merge-Konflikt mit `main`) und HL-47 Geräusche (#200, mit den vorhandenen Dateien) nach.
+- **Zum Testen (Maximilian): Bündel 8 (#222)** – HL-61 Waffenmodelle (#213), HL-45 Magazine (#185), HL-47 Geräusche (#200) samt Nachbesserung (#220), HL-60 Waffenplätze (#215), fünf Fehler der Spiellogik (#221), Zeitmess-Test (#214).
+- **Läuft:** Codex: HL-62 Ideenimport (#208), am 22.12. freigegeben und gerufen.
 - **Bündel 7 auf `main`** (22.12., #212, von Maximilian gemergt): HL-46 Zielen (#187, M98 ×1,5), Zentrale „Nicht ok“ je Paket (#205). HL-46 ist damit fertig.
 - **Bündel 5 auf `main`** (21.12., #184): #176 Browser-Test, #181 Feedback-Knopf (Knopf unsichtbar, bis eine Zieladresse eingerichtet ist).
 - **Bündel 4 auf `main`** (21.12., #159): #154 KI-Prompts, #155 Balance-Bot, #156 HL-38 Hülsen, #157 HL-42 Grafik. Rückmeldung zum Grabenlayout in #158.
@@ -20,9 +21,9 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Bündel 6 nicht angenommen** (22.12., #201 geschlossen): Maximilian hat getestet, die Rückmeldungen stehen in #185, #187 und #200. HL-46 (#187) ist schon nachgebessert. Aus dem Test kam HL-60 Waffenplätze (#202).
 - **Wartet auf Test durch S4MW:** HL-53 Funde (#211).
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck`, `zentrale-zeitplan`, `hl-138-sperren`, `hl-137-artillerie` auf GitHub löschen (Seite „Branches“).
-- **Offene Fragen an Maximilian:** –
-- **Zu tun für Maximilian:** Bündel 7 testen; Regel-PR #210 mergen, danach Prompt der Codex-Automation ersetzen; bis Ende Dezember FPS-Lastprobe auf dem Mac (Voraussetzung für #190 bis #192). Nicht dringend: neuer ElevenLabs-Zugang, um schlechte Geräusche neu zu erzeugen (Liste kommt mit #200).
-- **Als Nächstes:** Claude für @kwe3rtz: #182 Zeitmess-Test, dann HL-60 (#202). Claude für @S4MW: HL-55a Bewegungen der Toten (#195, `bereit`). Codex (ChatGPT Plus bis Ende Januar) nach der Nacharbeit: HL-61 Waffenmodelle (#206, `bereit`). Vorab freigegeben, sobald #206 auf `main` ist: erst HL-57 (#197), dann HL-54 (#194); dann `bereit` setzen und Codex rufen. HL-62 Ideenimport (#208) ist freigegeben: `bereit` setzen und Codex rufen, sobald #205 auf `main` ist.
+- **Offene Fragen an Maximilian:** #217 (Tote schlagen aus 3 m Tiefe: A, B oder C), Ideen #218 (Steuerung zeigen) und #219 (Upgrades erklären): ja oder nein. Bestandsaufnahme zur Abnahme steht in #32.
+- **Zu tun für Maximilian:** Bündel 8 testen; Regel-PR #210 mergen, danach Prompt der Codex-Automation ersetzen. Die FPS-Lastprobe auf dem Mac ist erledigt (120 FPS, siehe #190), offen ist der Büro-Laptop. Nicht dringend: neuer ElevenLabs-Zugang.
+- **Als Nächstes:** Claude für @kwe3rtz: Rückmeldungen zu Bündel 8, dann #217 bis #219, je nach Antwort. Claude für @S4MW: HL-55a Bewegungen der Toten (#195, `bereit`). Codex: HL-62 (#208); sobald Bündel 8 auf `main` ist, erst HL-57 (#197), dann HL-54 (#194) (vorab freigegeben: `bereit` setzen und Codex rufen).
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -53,14 +54,14 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-13 | Klettern, Zucken, Fallen | auf `main` (#124) |
 | HL-14 | Stacheldraht und Leuchtraketen | auf `main` (#67) |
 | HL-15 | Plündern und Brotbeutel | auf `main` (#68) |
-| HL-16 | Gefundene Ausrüstung und Lager | offen |
-| HL-17 | Atmosphäre | offen |
+| HL-16 | Gefundene Ausrüstung und Lager | auf `main` (#81) |
+| HL-17 | Atmosphäre | auf `main` (#121) |
 | HL-18 | Konto | verschoben nach Version 2 (#31, 21.12.) |
 | HL-20 | Cheat-Menü zum Testen (Wunsch 14.12., fliegt in HL-19 raus) | auf `main` (#54) |
 | HL-21 | Hardcore-Nachladen (Wunsch 14.12.) | auf `main` (#57) |
 | HL-22 | Nahkampf zahlt besser (Wunsch 14.12.) | auf `main` (#59) |
 | HL-23 | Pistole und Dolch zugleich (Wunsch 14.12.) | auf `main` (#89, Bündel 1) |
-| HL-24 | Waffen bekommen Gestalt (Wunsch 14.12.) | offen (#52) |
+| HL-24 | Waffen bekommen Gestalt (Wunsch 14.12.) | auf `main` (#120) |
 | HL-25 | Die Toten jagen – Zombie-KI (Wunsch 14.12.) | auf `main` (#60) |
 | HL-26 | Durchschlag und Trefferzonen, Tankgewehr (Wunsch 14.12.) | auf `main` (#63) |
 | HL-27 | Neue Arten von Toten, Panzerung (Wunsch 14.12.) | geteilt: HL-27a (#61, auf `main` #64), HL-27b (#62, auf `main` #77) |
@@ -78,20 +79,20 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-57 | Kimme und Korn je Modell (#197, Idee #164) | offen |
 | HL-58 | Unterstand gestalten und bauen (#198, Version 2, Idee #168) | offen |
 | HL-59 | Perks, Waffen, Gegenstände, Munition (#199, Version 2, Idee #169) | offen |
-| HL-60 | Drei feste Waffenplätze (#202) | offen, `bereit` |
-| HL-61 | Bessere Waffenmodelle (#206, Codex) | offen, `bereit` |
-| HL-62 | Zentrale: Ideentext übernehmen (#208, Codex) | offen, nach #205 |
+| HL-60 | Drei feste Waffenplätze (#202) | zum Testen (#215, Bündel 8) |
+| HL-61 | Bessere Waffenmodelle (#206, Codex) | zum Testen (#213, Bündel 8) |
+| HL-62 | Zentrale: Ideentext übernehmen (#208, Codex) | offen, `bereit` |
 | #38 | Einstellungen-Menü (Wunsch 10.12.) | auf `main` (#40) |
 
 ## Letzte Läufe
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-22 | Chat Maximilian (abends, „bau was offen ist“, mehrere Agenten): #182 → #214, HL-60 → #215 gebaut; Codex-PR #213 (HL-61) geprüft; Fehlersuche: Ton → #220, Spiellogik #216 → #221, offen #217; Ideen #218, #219; Bestandsaufnahme zur Abnahme in #32; HL-62 (#208) an Codex. Bündel 8 → PR #222, `npm run check` grün (1384 Tests) |
 | 2026-12-22 | Chat Maximilian (KI-Zusammenarbeit): #204 geschlossen (doppelt mit #202), `in-arbeit` von #172 entfernt, #182 `bereit`, Konflikt an #185 gemeldet. Neu: HL-61 Waffenmodelle (#206), HL-55b (#207), HL-62 Ideenimport (#208). #206 und #195 freigegeben, Bündel 7 → PR #212. Regel-PR #210 offen (Ideen mit allen KIs, Gemini als Berater, Zweitmeinungen) |
 | 2026-12-22 | Bau-Lauf (Claude für @kwe3rtz): Codex-PR #200 (HL-47 Geräusche) geprüft → `geprueft` (`npm run check` grün, 1297 Tests); Bündel 6 geschnürt → PR #201 (#185 HL-45, #187 HL-46, #200 HL-47; zwei Konflikte gelöst: `src/render/index.ts`, `src/sim/index.ts`), `npm run check` grün (1333 Tests), `zum-testen`. Kein weiteres freies Paket für `kwe3rtz` (`bereit` nur noch `codex`) |
 | 2026-12-21 | Verwalter (Chat Maximilian: „ja galt den Vorschlägen“): Ideen #160, #162, #163, #164, #168, #169 angenommen → HL-53 bis HL-59 (#193–#199, ohne `bereit`), Ideen geschlossen |
 | 2026-12-21 | Verwalter (Lauf auf Wunsch): Idee #158 von Maximilian angenommen → HL-50/51/52 (#190–#192, Version 1.1, ohne `bereit`), #158 geschlossen. Ideen #160, #162–#164, #168, #169: „ja“ steht vor dem Vorschlag, daher weiter offen; nichts zurückgenommen oder liegengeblieben |
-| 2026-12-21 | Chat S4MW: #138 gemergt (#188). „Artilleriefeuer bauen“: #137 → PR #189 (Feldtelefon im Laufgang, E, 150 Einsatz-Sold, 1× je Etappe, 6 Granaten nach 4 s, Radius 6 m, ≥ 8 m von Brüstung und Spieler; Cheat „+150 Einsatz-Sold“; ein Review, Einschlag im Stopp behoben), `npm run check` grün (1284 Tests), `zum-testen` |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
