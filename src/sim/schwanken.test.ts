@@ -3,6 +3,7 @@ import {
   advanceSchwanken,
   createSchwankenState,
   schwankenVerbrauch,
+  LANGWAFFE_FAKTOR,
   LUFT_MAX_S,
   NACHZITTERN_S,
   type SchwankenEingabe,
@@ -131,6 +132,23 @@ describe("schwanken: weich (Rückmeldung 21.12.)", () => {
     }
     // Höchstens 3,5 % des Ausschlags je Tick (die Atmung allein macht ≈ 3 %, das alte Zufallsrauschen allein ≈ 8 %).
     expect(maxSchritt).toBeLessThan(maxAusschlag * 0.035);
+  });
+});
+
+describe("schwanken: Langwaffe (Rückmeldung 22.12.)", () => {
+  it("Langwaffe schwankt etwa ×1,5 gegenüber der Pistole", () => {
+    const a = createAusdauer();
+    const pistole = ausschlag(
+      createSchwankenState(),
+      eingabe(a, { gewichtKg: 0.9 }),
+      20,
+    );
+    const lang = ausschlag(
+      createSchwankenState(),
+      eingabe(a, { gewichtKg: 0.9, waffenFaktor: LANGWAFFE_FAKTOR }),
+      20,
+    );
+    expect(lang / pistole).toBeCloseTo(LANGWAFFE_FAKTOR, 5);
   });
 });
 

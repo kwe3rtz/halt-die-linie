@@ -7,8 +7,10 @@
 import type { Rng } from "./rng";
 import type { AusdauerState } from "./ausdauer";
 
-/** Größter Atmungsausschlag bei voller Ausdauer, rad [C]: ≈ 0,25° (18 cm auf 40 m). */
-export const SCHWANKEN_RAD = 0.0044;
+/** Größter Atmungsausschlag bei voller Ausdauer, rad [C]: ≈ 0,22° (15 cm auf 40 m). */
+export const SCHWANKEN_RAD = 0.0038;
+/** Langwaffen (M98) schwanken ×1,5 gegenüber diesem Stand (Rückmeldung Bündel 6, 22.12.) [C]; die Pistole bleibt, wie getestet. */
+export const LANGWAFFE_FAKTOR = 1.5;
 /** Atmung: Frequenzen von Yaw und Pitch, Hz [C] (verschieden → leichte Acht). */
 export const ATMUNG_YAW_HZ = 0.27;
 export const ATMUNG_PITCH_HZ = 0.41;
@@ -111,6 +113,8 @@ export interface SchwankenEingabe {
   sprintet: boolean;
   /** Gewicht der Waffe in der Hand, kg. */
   gewichtKg: number;
+  /** Faktor je Waffenart (Langwaffe `LANGWAFFE_FAKTOR`, Pistole 1). Fehlt = 1. */
+  waffenFaktor?: number;
   /** Faktor aus dem Ausdauer-Upgrade: 1 = keins, kleiner = ruhiger. */
   daempfung: number;
   ausdauer: Readonly<AusdauerState>;
@@ -210,7 +214,9 @@ export function advanceSchwanken(
   const muede =
     1 + (1 - Math.min(1, Math.max(0, e.ausdauer.anteil / AUSDAUER_RUHIG_AB)));
   const nachSprint = 1 + NACH_SPRINT_PLUS * (s.nachSprint / NACH_SPRINT_S);
-  const zuschlag = Math.min(SCHWANKEN_MAX_FAKTOR, gewicht * muede * nachSprint);
+  const zuschlag =
+    Math.min(SCHWANKEN_MAX_FAKTOR, gewicht * muede * nachSprint) *
+    (e.waffenFaktor ?? 1);
   const luft = s.luft
     ? LUFT_FAKTOR
     : 1 + NACHZITTERN_PLUS * (s.nachzittern / NACHZITTERN_S);

@@ -36,6 +36,7 @@ import {
 import {
   advanceSchwanken,
   createSchwankenState,
+  LANGWAFFE_FAKTOR,
   schwankenDaempfung,
   schwankenVerbrauch,
 } from "./schwanken";
@@ -1473,6 +1474,7 @@ export function createSim(
             genauTaste: cmd.buttons.genauHinschauen === true,
             sprintet,
             gewichtKg: weaponDef.gewichtKg,
+            waffenFaktor: weaponDef.id === pistoleP08.id ? 1 : LANGWAFFE_FAKTOR,
             daempfung: schwankenDaempfung(ausdauerTakt.sprintS, SPRINT_DAUER_S),
             ausdauer,
           },
