@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 21. Dezember 2026 · Bündel 4 (#159) auf `main`, Bündel 5 (#184) auf `main`.
+**Stand:** 22. Dezember 2026 · Bündel 5 (#184) auf `main`, Bündel 6 (#201) zum Testen.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -16,7 +16,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Bündel 3 auf `main`** (20.12., #149): HL-39 Zielen (#145), HL-40 Zombie-KI (#148), HL-44 Treffer ehrlich (#152), HL-37 Farbwähler (#144).
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
-- **Geprüft, warten auf Bündel 6** (erst nach Abnahme von Bündel 5): HL-45 Magazin fliegt raus (#185, Codex), HL-46 Zielen als Handwerk (#187) · Vorschau `…/pr-187/`
+- **Bündel 6 zum Testen** (22.12., PR #201, Vorschau `…/pr-201/`): HL-45 Magazin fliegt raus (#185), HL-46 Zielen als Handwerk (#187), HL-47 Geräusche (#200).
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck`, `zentrale-zeitplan`, `hl-138-sperren`, `hl-137-artillerie` auf GitHub löschen (Seite „Branches“).
 - **Ideen zum Besprechen:** #160 Funde/Währung (zuerst), #162 Animationen, #163 Skins, #164 Kimme und Korn, #168 Unterstand, #169 Perks/Waffen/Gegenstände, #158 Grabenlayout (vorher FPS-Lastprobe auf dem Mac). Je mit Vorschlag im Issue.
@@ -83,13 +83,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-22 | Bau-Lauf (Claude für @kwe3rtz): Codex-PR #200 (HL-47 Geräusche) geprüft → `geprueft` (`npm run check` grün, 1297 Tests); Bündel 6 geschnürt → PR #201 (#185 HL-45, #187 HL-46, #200 HL-47; zwei Konflikte gelöst: `src/render/index.ts`, `src/sim/index.ts`), `npm run check` grün (1333 Tests), `zum-testen`. Kein weiteres freies Paket für `kwe3rtz` (`bereit` nur noch `codex`) |
 | 2026-12-21 | Verwalter (Chat Maximilian: „ja galt den Vorschlägen“): Ideen #160, #162, #163, #164, #168, #169 angenommen → HL-53 bis HL-59 (#193–#199, ohne `bereit`), Ideen geschlossen |
 | 2026-12-21 | Verwalter (Lauf auf Wunsch): Idee #158 von Maximilian angenommen → HL-50/51/52 (#190–#192, Version 1.1, ohne `bereit`), #158 geschlossen. Ideen #160, #162–#164, #168, #169: „ja“ steht vor dem Vorschlag, daher weiter offen; nichts zurückgenommen oder liegengeblieben |
 | 2026-12-21 | Chat S4MW: #138 gemergt (#188). „Artilleriefeuer bauen“: #137 → PR #189 (Feldtelefon im Laufgang, E, 150 Einsatz-Sold, 1× je Etappe, 6 Granaten nach 4 s, Radius 6 m, ≥ 8 m von Brüstung und Spieler; Cheat „+150 Einsatz-Sold“; ein Review, Einschlag im Stopp behoben), `npm run check` grün (1284 Tests), `zum-testen` |
 | 2026-12-21 | Chat S4MW („Sperren bauen“): #138 → PR #188 (B halten, 3 s, ab Etappe 2 einmal je Etappe, 200 Schaden, Tote im Graben gebremst und hängen fest; ein Review, Lücken Stoß/Klettern/Kante/Treppe behoben), `npm run check` grün (1263 Tests), `zum-testen`. Optionaler Browser-Smoke (#176) auch auf `main` rot (Leistungsgrenzen) |
-| 2026-12-21 | Verwalter (Chat Maximilian): HL-18 Konto (#31) nach Version 2 verschoben, Meilenstein „Version 2“ angelegt, #32 benachrichtigt |
-| 2026-12-21 | Chat Maximilian: HL-46 Rückmeldung (zu zittrig → weicher, ca. 8 % stärker) eingearbeitet; Bündel 5 (#184) freigegeben und gemergt, #140/#141/#176/#181 geschlossen |
-| 2026-12-21 | Bau-Lauf (Claude für @kwe3rtz): HL-46 → PR #187 (Schwanken beim Zielen, Luft anhalten mit Umschalt, genauer hinschauen mit F; Balance-Bot unverändert, Trefferquoten im PR), Codex-PR #185 (HL-45) geprüft → `geprueft`; `npm run check` grün (1237 Tests); Bündel 6 erst nach Abnahme von Bündel 5 |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
