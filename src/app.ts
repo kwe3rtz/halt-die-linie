@@ -20,6 +20,7 @@ import {
   type SimState,
 } from "./sim";
 import { createLokalerSpeicher } from "./platform/spielstand";
+import { ladeUmgebung, speichereUmgebung } from "./platform/ton-einstellungen";
 import { starteSpielablauf } from "./spielablauf";
 import { allesFreigeschaltet, mitCheatSold } from "./cheats";
 import { createCheatPanel, istCheatTaste, type CheatPanel } from "./ui/cheats";
@@ -66,8 +67,9 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   let kiAnzeige = false;
   // Jeder Einsatz ist eine frische Sim (HL-08) mit eigenem Seed; der Ablauf
   // baut sie beim Betreten des Unterstands (vorbereiteter nächster Einsatz).
+  const speicher = holeSpeicher();
   const ablauf = await starteSpielablauf({
-    speicher: createLokalerSpeicher(holeSpeicher()),
+    speicher: createLokalerSpeicher(speicher),
     // Upgrades (HL-10) und Ausrüstung (HL-11: Tempo, Ausdauer, Helm) wirken
     // über `simOptionen`; `?mp18` geht weiter vor. Ohne Langwaffe ist
     // `o.weapon` `null`: nur der Spaten.
@@ -118,6 +120,13 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   };
   const einstellungen = ablauf.fortschritt().einstellungen;
   anwenden(einstellungen);
+  const umgebungsLautstaerke = ladeUmgebung(
+    speicher,
+    einstellungen.lautstaerke,
+  );
+  audio.setUmgebungsLautstaerke(umgebungsLautstaerke);
+  // Bei alten Spielständen den bisherigen Wert einmal getrennt übernehmen.
+  speichereUmgebung(speicher, umgebungsLautstaerke);
   let pause: PauseSteuerung | null = null;
   let cheats: CheatPanel | null = null;
   // #141: gemeinsames Formular liest nur den aktuellen Zustand, nie den
@@ -133,22 +142,33 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       ),
   });
   const feedbackOption = feedback ? { feedback } : {};
-  const menue = createMenue(document.body, einstellungen, {
-    ...feedbackOption,
-    onAendern: (e) => {
-      anwenden(e);
-      ablauf.einstellungenAendern(e);
+  const menue = createMenue(
+    document.body,
+    einstellungen,
+    {
+      ...feedbackOption,
+      onAendern: (e) => {
+        anwenden(e);
+        ablauf.einstellungenAendern(e);
+      },
+      // Aus dem Unterstand geöffnet („Zurück“): nur schließen, die Maus bleibt
+      // frei. Im Einsatz ist es das Pause-Menü: weiterspielen.
+      onWeiter: () => {
+        if (ablauf.ort() === "unterstand") {
+          menue.verbergen();
+        } else {
+          pause?.weiter();
+        }
+      },
     },
-    // Aus dem Unterstand geöffnet („Zurück“): nur schließen, die Maus bleibt
-    // frei. Im Einsatz ist es das Pause-Menü: weiterspielen.
-    onWeiter: () => {
-      if (ablauf.ort() === "unterstand") {
-        menue.verbergen();
-      } else {
-        pause?.weiter();
-      }
+    {
+      start: umgebungsLautstaerke,
+      onAendern(wert) {
+        audio.setUmgebungsLautstaerke(wert);
+        speichereUmgebung(speicher, wert);
+      },
     },
-  });
+  );
 
   // Stopp- und Gefallen-Bildschirm (HL-08). Der Klick auf einen Knopf ist die
   // Nutzergeste, mit der `pause.weiter()` die Maus wieder fangen darf.
@@ -416,7 +436,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
         drawCalls: renderer.drawCalls(),
       });
       zeigeHud(state, frame.ereignisse);
-      audio.ereignisse(frame.ereignisse);
+      audio.ereignisse(frame.ereignisse, state.player);
       audio.umgebung(
         document.pointerLockElement === el &&
           ablauf.ort() === "einsatz" &&

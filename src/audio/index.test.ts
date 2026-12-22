@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createAudio,
   klangFuer,
@@ -34,7 +34,13 @@ describe("audio — reine Helfer", () => {
 // --- WebAudio-Mock -----------------------------------------------------------
 const panners: { pan: { value: number } }[] = [];
 let ctxCount = 0;
-let quellen: { onended: (() => void) | null; disconnected: boolean }[] = [];
+let quellen: {
+  onended: (() => void) | null;
+  disconnected: boolean;
+  buffer: unknown;
+  loop: boolean;
+  gestoppt: boolean;
+}[] = [];
 let puffer = 0;
 // Welche Knotenarten sich direkt mit `destination` verbinden; Startzeiten der Rauschquellen.
 const DEST = { ziel: "destination" };
@@ -106,6 +112,9 @@ class MockCtx {
       buffer: null as unknown,
       onended: null as (() => void) | null,
       disconnected: false,
+      loop: false,
+      playbackRate: { value: 1 },
+      gestoppt: false,
       connect(n: unknown) {
         return n;
       },
@@ -115,7 +124,9 @@ class MockCtx {
       start(zeit?: number) {
         startZeiten.push(zeit ?? 0);
       },
-      stop() {},
+      stop() {
+        q.gestoppt = true;
+      },
     };
     quellen.push(q);
     return q;
@@ -139,6 +150,7 @@ class MockCtx {
     const p = {
       pan: { value: 0 },
       connect: (n: unknown) => verbinde("panner", n),
+      disconnect() {},
     };
     panners.push(p);
     return p;
@@ -460,4 +472,120 @@ it("HL-17: höchstens vier lebende Stimmen, nächste zuerst und mit Richtung", (
   expect(
     naechsteLaute({ pos: { x: 0, z: 0 }, yaw: Math.PI }, ziele)[0]?.pan,
   ).toBeCloseTo(1);
+});
+
+describe("HL-47: echte Wiedergabe im Audio-System", () => {
+  let audio: Audio;
+  const echt = {
+    duration: 1.5,
+    sampleRate: 100,
+    numberOfChannels: 1,
+    getChannelData: () =>
+      Float32Array.from({ length: 150 }, (_, i) => (i === 1 ? 0.1 : 0.001)),
+  };
+  let dekodiert = 0;
+  let fehlt = false;
+  const audioContext = window.AudioContext;
+  const fetchAlt = window.fetch;
+  class DateiCtx extends MockCtx {
+    decodeAudioData() {
+      dekodiert++;
+      return Promise.resolve(echt);
+    }
+  }
+  const lade = vi.fn(
+    async () =>
+      ({
+        ok: !fehlt,
+        arrayBuffer: async () => new ArrayBuffer(16),
+      }) as Response,
+  );
+  beforeEach(() => {
+    quellen = [];
+    startZeiten = [];
+    gains = [];
+    panners.length = 0;
+    ctxCount = 0;
+    puffer = 0;
+    anDestination = [];
+    fehlt = false;
+    dekodiert = 0;
+    lade.mockClear();
+    window.fetch = lade;
+    (window as unknown as { AudioContext: unknown }).AudioContext = DateiCtx;
+    audio = createAudio();
+  });
+  afterEach(() => {
+    audio.dispose();
+    window.fetch = fetchAlt;
+    window.AudioContext = audioContext;
+  });
+  it("ersetzt Oszillatoren durch geladene Samples und spielt Repetieren verzögert", async () => {
+    expect(lade).not.toHaveBeenCalled();
+    audio.ereignisse([schuss("langgewehr-m98")]); // sofortiger alter Ton, solange Dateien laden
+    await vi.waitFor(() => expect(dekodiert).toBe(5));
+    quellen = [];
+    startZeiten = [];
+    audio.ereignisse([schuss("langgewehr-m98")]);
+    expect(quellen.map((q) => q.buffer)).toEqual([echt, echt]);
+    expect(startZeiten[0]).toBeCloseTo(1);
+    expect(startZeiten[1]).toBeCloseTo(1.29);
+    expect(lade).toHaveBeenCalledTimes(5);
+    quellen[0]?.onended?.();
+    expect(quellen[0]?.disconnected).toBe(true);
+  });
+  it("der Fast-leer-Hinweis ertönt einmal nach dem passenden Schuss und nicht beim nächsten Frame", async () => {
+    const player = {
+      pos: { x: 0, z: 0 },
+      yaw: 0,
+      weapon: { defId: "pistole-p08", imLauf: 1 },
+    };
+    audio.ereignisse([schuss("pistole-p08")]);
+    await vi.waitFor(() => expect(dekodiert).toBe(3));
+    quellen = [];
+    startZeiten = [];
+    audio.ereignisse([schuss("pistole-p08")], player);
+    expect(quellen.map((q) => q.buffer === echt)).toEqual([true, false, false]);
+    expect(startZeiten[1]).toBeCloseTo(1.18);
+    expect(startZeiten[2]).toBeCloseTo(1.245);
+    audio.ereignisse([], player);
+    expect(quellen).toHaveLength(3);
+    audio.ereignisse([schuss("pistole-p08")], {
+      ...player,
+      weapon: { ...player.weapon, imLauf: 0 },
+    });
+    expect(quellen).toHaveLength(4);
+  });
+  it("fehlende Samples fallen zurück, ohne jedes Mal erneut anzufragen", async () => {
+    fehlt = true;
+    audio.ereignisse([schuss("pistole-p08")]);
+    await vi.waitFor(() => expect(lade).toHaveBeenCalledTimes(3));
+    await Promise.resolve();
+    quellen = [];
+    audio.ereignisse([schuss("pistole-p08")]);
+    expect(quellen).toHaveLength(1);
+    expect(quellen[0]?.buffer).not.toBe(echt);
+    expect(lade).toHaveBeenCalledTimes(3);
+  });
+  it("startet drei echte Hintergrund-Loops, trennt Pegel und stoppt sie in der Pause", async () => {
+    audio.setUmgebungsLautstaerke(0.65);
+    const state = createSim(1).getState();
+    audio.umgebung(state);
+    await vi.waitFor(() => expect(dekodiert).toBeGreaterThanOrEqual(13));
+    audio.umgebung(state);
+    const loops = quellen.filter((q) => q.loop && q.buffer === echt);
+    expect(loops).toHaveLength(3);
+    audio.umgebung(state);
+    expect(quellen.filter((q) => q.loop && q.buffer === echt)).toHaveLength(3);
+    const busse = gains.filter(
+      (g) => (g.ziel as { art?: string } | null)?.art === "kompressor",
+    );
+    expect(busse.map((g) => g.gain.value)).toEqual([0.8 * 0.65, 0.8]);
+    audio.setLautstaerke(0.2);
+    expect(busse.map((g) => g.gain.value)).toEqual([0.8 * 0.65, 0.8 * 0.2]);
+    audio.umgebung(null);
+    expect(loops.every((q) => q.gestoppt)).toBe(true);
+    audio.setStumm(true);
+    expect(busse.map((g) => g.gain.value)).toEqual([0, 0]);
+  });
 });

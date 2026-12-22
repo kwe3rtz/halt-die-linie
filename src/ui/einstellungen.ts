@@ -118,7 +118,7 @@ const BESCHRIFTUNG: Record<keyof Einstellungen, string> = {
   skalierung: "Skalierung",
   yUmkehren: "Maus-Y-Achse umkehren",
   empfindlichkeit: "Maus-Empfindlichkeit",
-  lautstaerke: "Lautstärke",
+  lautstaerke: "Lautstärke Effekte",
   sichtfeldGrad: "Sichtfeld",
   zielen: "Zielen (rechte Maustaste)",
 };
@@ -137,6 +137,7 @@ export function createMenue(
     onWeiter(): void;
     feedback?: FeedbackZugang;
   },
+  ton?: { start: number; onAendern(wert: number): void },
 ): Menue {
   const doc = parent.ownerDocument;
   ensureStyle(doc);
@@ -290,15 +291,46 @@ export function createMenue(
   });
   weiter.classList.add("hdl-menue__weiter");
   const rechts = el("div");
+  const tonBereich = bereich("Ton", ["lautstaerke"]);
+  if (ton) {
+    const zeile = el("label", "hdl-menue__zeile");
+    const kopf = el("span", "hdl-menue__kopf");
+    kopf.textContent = "Lautstärke Umgebung";
+    const wert = el("span", "hdl-menue__wert");
+    kopf.append(wert);
+    const input = el("input");
+    input.type = "range";
+    input.name = "umgebungsLautstaerke";
+    input.min = String(GRENZEN.lautstaerke.min);
+    input.max = String(GRENZEN.lautstaerke.max);
+    input.step = String(GRENZEN.lautstaerke.schritt);
+    function setzen(v: number) {
+      input.value = String(v);
+      wert.textContent = FORMAT.lautstaerke(v);
+    }
+    setzen(ton.start);
+    input.addEventListener("input", () => {
+      const v = Number(input.value);
+      setzen(v);
+      ton.onAendern(v);
+    });
+    zeile.append(kopf, input);
+    const reset = tonBereich.querySelector("button")!;
+    tonBereich.insertBefore(zeile, reset);
+    reset.addEventListener("click", () => {
+      setzen(STANDARD_EINSTELLUNGEN.lautstaerke);
+      ton.onAendern(STANDARD_EINSTELLUNGEN.lautstaerke);
+    });
+  }
   rechts.append(
     bereich("Oberfläche", ["akzent", "hudFarbe", "skalierung"]),
-    bereich("Steuerung und Ton", [
+    bereich("Steuerung", [
       "empfindlichkeit",
       "yUmkehren",
       "zielen",
-      "lautstaerke",
       "sichtfeldGrad",
     ]),
+    tonBereich,
   );
   const seite = el("div", "hdl-menue__seite");
   seite.append(
@@ -362,6 +394,9 @@ export function createMenue(
     }),
     taste("Was ist neu", () => anzeigen("Was ist neu", neu)),
   );
+  const tonQuelle = el("div", "hdl-menue__tasten");
+  tonQuelle.textContent = "Geräusche: erzeugt mit ElevenLabs";
+  start.append(tonQuelle);
   titel.tabIndex = -1;
   const hinweisZeile = el("div", "hdl-menue__hinweis");
   hinweisZeile.hidden = true;
