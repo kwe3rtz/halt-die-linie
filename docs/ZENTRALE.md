@@ -39,8 +39,12 @@ Abnahmen auch „Testen & Rückmeldung →“):
 
 - **✓ Passt** (nur `kwe3rtz`): Kommentar „passt … (Maximilian über die
   Zentrale)“ + Label `freigegeben` → nächster Claude-Lauf merged (`freigabe.md`).
-- **✗ Nicht ok** (nur `kwe3rtz`): bei Bündeln PRs zum Rausnehmen ankreuzen →
-  „nein zu #x – …“; sonst „nicht ok – …“. Label `nacharbeiten`.
+- **✗ Nicht ok** (nur `kwe3rtz`): bei **Bündeln** gibt es je enthaltenem Paket
+  ein eigenes Feld. Was dort steht, geht direkt an den PR (Kommentar +
+  `nacharbeiten`, `geprueft` weg; bei Codex mit `@codex`, Codex reagiert
+  sofort). Das obere Feld „Allgemein / neue Wünsche“ bleibt am Bündel; Claude
+  macht daraus im nächsten Lauf Tickets und schließt das Bündel. Bei einzelnen
+  PRs: „nicht ok – …“ + `nacharbeiten`.
 - **Nur kommentieren** (jeder mit Token), mit Häkchen „… soll nachbessern“ →
   Label `nacharbeiten`. Gehört der PR Codex, beginnt der Kommentar mit
   `@codex` – weil er vom echten Konto kommt, reagiert Codex sofort.

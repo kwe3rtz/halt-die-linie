@@ -211,7 +211,7 @@ export function prIssues(pr: GhPull): number[] {
 }
 
 const istBuendel = (pr: GhPull) =>
-  /^buendel/i.test(pr.head.ref) || /^Bündel\b/i.test(pr.title);
+  /^buendel-\d+$/i.test(pr.head.ref) || /^Bündel\s+\d+\b/i.test(pr.title);
 const istDependabot = (pr: GhPull) => pr.user?.login === "dependabot[bot]";
 
 /** Neuester offener Bündel-PR, sonst neuester PR mit `zum-testen`. */
@@ -1023,5 +1023,50 @@ export function rueckmeldung(
     body: `${anCodex}${kern || auftrag}${nachbessern && anCodex ? "\n\nBitte im selben PR umsetzen und das Label `nacharbeiten` danach entfernen." : ""}${fuss}`,
     labelHinzu: nachbessern ? ["nacharbeiten"] : [],
     labelWeg: nachbessern ? ["freigegeben"] : [],
+  };
+}
+
+export interface BuendelPrRueckmeldung {
+  nr: number;
+  codex: boolean;
+  text: string;
+}
+
+/**
+ * „Nicht ok“ an einem Bündel: Feedback je PR geht direkt an den PR (Kommentar,
+ * `nacharbeiten`, bei Codex mit `@codex`), das Bündel bekommt eine Übersicht
+ * plus den allgemeinen Teil (neue Wünsche macht Claude zu Issues).
+ */
+export function buendelNichtOk(opt: {
+  buendel: number;
+  allgemein: string;
+  prs: BuendelPrRueckmeldung[];
+  name?: string;
+}): {
+  buendel: { body: string; labelHinzu: string[]; labelWeg: string[] };
+  prs: { nr: number; body: string; labelHinzu: string[]; labelWeg: string[] }[];
+} {
+  const name = opt.name ?? "Maximilian";
+  const fuss = `\n\n(${name} über die Zentrale)`;
+  const mitText = opt.prs.filter((p) => p.text.trim());
+  const prs = mitText.map((p) => ({
+    nr: p.nr,
+    body:
+      `${p.codex ? "@codex " : ""}Rückmeldung aus dem Test von Bündel #${opt.buendel}:\n\n${p.text.trim()}` +
+      `\n\nBitte im selben PR umsetzen und das Label \`nacharbeiten\` danach entfernen.${fuss}`,
+    labelHinzu: ["nacharbeiten"],
+    labelWeg: ["geprueft", "freigegeben"],
+  }));
+  const liste = mitText.length
+    ? ` – Rückmeldung direkt an ${mitText.map((p) => `#${p.nr}`).join(", ")}`
+    : "";
+  const allgemein = opt.allgemein.trim();
+  return {
+    buendel: {
+      body: `nicht ok${liste}${allgemein ? `\n\nAllgemein / neue Wünsche:\n${allgemein}` : ""}${fuss}`,
+      labelHinzu: ["nacharbeiten"],
+      labelWeg: ["freigegeben"],
+    },
+    prs,
   };
 }

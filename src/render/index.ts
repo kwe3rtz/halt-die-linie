@@ -61,6 +61,7 @@ import { artVon, bildRollen, bildStand, bildVersatz } from "../sim/koerperbild";
 import { ZIEHEN_S } from "../data/mann";
 import { baueWaffen } from "./waffenmodelle";
 import { erzeugeHuelsen } from "./huelsen";
+import { erzeugeMagazine } from "./magazin";
 import { faeuste, grabendolch, grabenspaten } from "../data/waffen";
 import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
 import { PARAPET_OBERKANTE } from "../data/module";
@@ -932,42 +933,8 @@ export function createRenderer(
     v.hp = NaN; // Sichtbarkeit neu setzen
   };
 
-  // HL-28: abgeworfene Magazine als kleine Kästchen am Boden; leere dunkler.
-  const magazinMeshes = new Map<number, Mesh>();
-  let magazinMat: StandardMaterial | null = null;
-  let magazinLeerMat: StandardMaterial | null = null;
-  const syncMagazine = (magazine: Readonly<SimState>["magazine"]): void => {
-    if (magazinMat === null || magazinLeerMat === null) {
-      magazinMat = new StandardMaterial("magazin", scene);
-      magazinMat.diffuseColor = new Color3(0.55, 0.5, 0.3);
-      magazinMat.emissiveColor = new Color3(0.25, 0.22, 0.1);
-      magazinMat.specularColor = new Color3(0, 0, 0);
-      magazinLeerMat = new StandardMaterial("magazinLeer", scene);
-      magazinLeerMat.diffuseColor = new Color3(0.2, 0.2, 0.2);
-      magazinLeerMat.specularColor = new Color3(0, 0, 0);
-    }
-    const da = new Set<number>();
-    for (const m of magazine) {
-      da.add(m.id);
-      if (magazinMeshes.has(m.id)) continue;
-      const mesh = MeshBuilder.CreateBox(
-        `magazin_${m.id}`,
-        { width: 0.12, height: 0.05, depth: 0.22 },
-        scene,
-      );
-      mesh.position.set(m.pos.x, m.pos.y + 0.03, m.pos.z);
-      mesh.material = m.kugeln > 0 ? magazinMat : magazinLeerMat;
-      mesh.isPickable = false;
-      mesh.renderingGroupId = GROUP_WORLD;
-      magazinMeshes.set(m.id, mesh);
-    }
-    for (const [id, mesh] of magazinMeshes) {
-      if (!da.has(id)) {
-        mesh.dispose();
-        magazinMeshes.delete(id);
-      }
-    }
-  };
+  // HL-45: reine Darstellung der von der Sim abgeworfenen Magazine.
+  const magazine = erzeugeMagazine(scene, level.boxes);
 
   const syncBruestung = (bruestung: Readonly<SimState>["bruestung"]): void => {
     bruestung.forEach((sg, i) => {
@@ -1572,8 +1539,13 @@ export function createRenderer(
     const stoss = schussEffekt.stoss(now);
     richteKamera(
       camera,
-      pitchMitStoss(lerp(prev.pitch, curr.pitch, t), stoss.pitch, PITCH_LIMIT),
-      lerpAngle(prev.yaw, curr.yaw, t) + stoss.yaw,
+      pitchMitStoss(
+        lerp(prev.pitch, curr.pitch, t),
+        // HL-46: Das Schwanken ist der Zielpunkt der Sim; der Schuss geht dorthin.
+        stoss.pitch + state.player.schwanken.pitch,
+        PITCH_LIMIT,
+      ),
+      lerpAngle(prev.yaw, curr.yaw, t) + stoss.yaw + state.player.schwanken.yaw,
       bildschirmRuck(now - ruckSeit),
     );
 
@@ -1597,8 +1569,8 @@ export function createRenderer(
     const stich = dolchStich(now - stichSeit);
     const haltung = handhaltung(
       state.player.hand,
-      state.player.weapon?.defId,
       nahId,
+      state.player.dolchLinks,
       stich,
       zieh,
       schwung,
@@ -1615,6 +1587,20 @@ export function createRenderer(
 
     // HL-11: Ohne Schusswaffe in der Hand kein Viewmodel (nur der Nahkampf).
     const waffe = state.player.weapon;
+    // Der vorherige Viewmodel-Zustand ist noch sichtbar (auch wenn die
+    // Sim im Abschluss-Tick die Waffe wechselt). Erst abwerfen, dann das
+    // geladene Magazin bzw. den geschlossenen Verschluss zeichnen.
+    magazine.sync(
+      state.magazine,
+      now,
+      (id) => {
+        camera.getViewMatrix(true);
+        return modelle.magazinAuswurfPunkt(id);
+      },
+      camera.rotation.y,
+      state.player.vel,
+      camera.position,
+    );
     modelle.zeige(
       waffe?.defId ?? null,
       haltung.schusswaffenSenkung,
@@ -1640,6 +1626,7 @@ export function createRenderer(
       sichtfeldGrad,
       waffe?.defId,
       state.player.zielen,
+      state.player.genau,
     );
     schussEffekt.aktualisieren(now);
     kopfSplitter.aktualisieren(now);
@@ -1650,7 +1637,6 @@ export function createRenderer(
     syncBruestung(state.bruestung);
     syncStellung(state.stellung, now);
     artillerieBild.sync(state.artillerie);
-    syncMagazine(state.magazine);
     syncAbschnitt(state.abschnitt);
     syncFundstellen(state);
 
@@ -1683,6 +1669,7 @@ export function createRenderer(
     sync,
     springen: (state) => {
       huelsen.zuruecksetzen();
+      magazine.springen(state.magazine);
       verlauf.springen(toSnapshot(state), state.tick);
       sync(state, 1, []);
     },
@@ -1697,6 +1684,7 @@ export function createRenderer(
       kopfSplitter.dispose();
       trefferKoerper.dispose();
       huelsen.dispose();
+      magazine.dispose();
       modelle.dispose();
       screenFx.material?.dispose();
       screenFx.dispose();

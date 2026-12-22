@@ -57,7 +57,10 @@ export const PARAPET_OBERKANTE = 0.7;
 export const PARADOS_OBERKANTE = 0.3;
 
 const WAND = 0.4; // Wandstärke der Restbausteine
-const GRENZE_HOEHE = 6; // Kartengrenze-Sperrwand (unsichtbar, AP5-03)
+// Kartengrenze-Sperrwand (unsichtbar, AP5-03): bis unter die Grabensohle, sonst
+// liefe man im Feuergraben unter ihr hindurch aus der Karte.
+const GRENZE_OBEN = OBERFLAECHE + 5.5;
+const GRENZE_UNTEN = GRABEN_SOHLE - 0.6;
 const LIP = 0.3; // wie weit ein Erdblock über die Oberfläche ragt
 
 export type Drehung = 0 | 90 | 180 | 270;
@@ -141,10 +144,10 @@ function kartengrenze(laenge: number): LevelBox[] {
     {
       ...box(
         0,
-        OBERFLAECHE + GRENZE_HOEHE / 2 - 0.5,
+        (GRENZE_OBEN + GRENZE_UNTEN) / 2,
         laenge / 2,
         WAND,
-        GRENZE_HOEHE,
+        GRENZE_OBEN - GRENZE_UNTEN,
         laenge,
       ),
       unsichtbar: true,

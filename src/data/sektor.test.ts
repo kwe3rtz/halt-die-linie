@@ -391,6 +391,41 @@ describe("Grabenabschnitt (HL-02)", () => {
   });
 });
 
+describe("Kein Weg hinter den Parados", () => {
+  // Dort gibt es keinen Nav-Knoten: Kein Toter käme hin, der Platz wäre sicher.
+  it("Anlauf und Sprung über den Laufgang enden vor dem Parados", () => {
+    const tempo = 8.5; // Sprint, leichteste Ausrüstung, Nahkampf in der Hand
+    // Krone der drei Traversen (auch neben und über der Stummel-Mündung).
+    for (const x of [-14, -1.9, 0, 1.9, 14]) {
+      let pos: Vec3 = { x, y: OBERFLAECHE + 0.35, z: 23 };
+      let vel: Vec3 = { x: 0, y: 0, z: 0 };
+      let boden = false;
+      for (let i = 0; i < 180; i += 1) {
+        const absprung = boden && pos.z < 21 && pos.y > 0;
+        vel = { x: 0, y: absprung ? 7.2 : vel.y, z: -tempo };
+        const m = moveCapsule(world, pos, vel, R, H, DT);
+        ({ pos, vel, onGround: boden } = m);
+      }
+      // Er landet im Laufgang (Parados-Innenfläche z 17), nicht dahinter. An
+      // der Mündung darf er unten in den Stummel laufen.
+      const unten = pos.y < GRABEN_SOHLE + 0.3;
+      expect(unten, `x ${x}: y ${pos.y}, z ${pos.z}`).toBe(true);
+    }
+  });
+
+  it("die Kartengrenze reicht bis auf die Grabensohle: Der Laufgang endet dort", () => {
+    // Sonst liefe man unter ihr hindurch aus der Karte und außen herum.
+    for (const x of [-60, 60]) {
+      const lauf = laufe(
+        { x: Math.sign(x) * 27, y: -2.5, z: 18.2 },
+        { x, z: 18.2 },
+        5,
+      );
+      expect(Math.abs(lauf.pos.x)).toBeLessThan(32);
+    }
+  });
+});
+
 describe("Graben-Look — Tiefe & Feuertritt (AP6-01d)", () => {
   it("auf der Sohle im Feuergraben sieht das Auge nicht über die Brustwehr", () => {
     // Laufgang hinter der zweiten Feuernische.

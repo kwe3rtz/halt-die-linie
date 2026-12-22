@@ -102,7 +102,7 @@ describe("hud", () => {
     expect(Number(cs.zIndex)).toBeLessThan(2147483647); // Debug-Overlay liegt drüber
   });
 
-  it("zeigt HP, Munition, Welle und Sold", () => {
+  it("zeigt LP, Munition, Welle und Sold", () => {
     hud.update({
       ...base,
       hp: 60,
@@ -110,6 +110,7 @@ describe("hud", () => {
       wave: { ...base.wave, welle: 2 },
     });
     expect(q(".hdl-hud__hp")?.textContent).toContain("60 / 100");
+    expect(q(".hdl-hud__hp")?.textContent).toContain("LP");
     expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 · 50 · 9 Streifen");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Etappe 1");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Welle 2/4");

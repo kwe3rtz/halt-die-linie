@@ -34,11 +34,15 @@ const sampleData: DebugData = {
     schleicht: false,
     zielen: 0,
     streuung: 0,
+    schwanken: { yaw: 0, pitch: 0 },
+    luftAnhalten: false,
+    genau: 0,
     hand: "langwaffe",
     haende: [
       { hand: "langwaffe", defId: "langgewehr-m98" },
       { hand: "nahkampf", defId: "grabenspaten" },
     ],
+    dolchLinks: false,
   },
   command: {
     move: { x: 0, y: 1 },

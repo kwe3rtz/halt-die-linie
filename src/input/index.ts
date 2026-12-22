@@ -16,6 +16,8 @@ export type InputAction =
   | "moveRight"
   | "sprint"
   | "schleichen"
+  | "luftAnhalten"
+  | "genauHinschauen"
   | "interact"
   | "ability"
   | "jump"
@@ -37,6 +39,11 @@ export const defaultBindings: KeyBindings = {
   sprint: "ShiftLeft",
   // Schleichen (HL-25): langsam und fast lautlos.
   schleichen: "KeyC",
+  // Zielen als Handwerk (HL-46): Luft anhalten (teilt sich Umschalt mit dem
+  // Sprint; beim Zielen ohne Bewegung gilt nur Luft anhalten) und genauer
+  // hinschauen (Zusatz-Zoom beim Zielen).
+  luftAnhalten: "ShiftLeft",
+  genauHinschauen: "KeyF",
   interact: "KeyE",
   ability: "KeyQ",
   jump: "Space",
@@ -68,7 +75,7 @@ const RAD_SPERRE_MS = 180;
 /**
  * Maustasten sind fest verdrahtet (nicht per `code` umbelegbar):
  * linke Taste = feuern, rechte Taste = `aim` (HL-39). Ob der Rechtsklick
- * zielt oder schlägt (Nahkampf in der Hand oder P08 mit Dolch, HL-43),
+ * zielt (Schusswaffe in der Hand) oder schlägt (Nahkampf in der Hand, HL-43),
  * entscheidet die Sim; Halten oder Umschalten ebenso.
  */
 const MOUSE_BUTTON_FIRE = 0;
@@ -275,6 +282,8 @@ export function createInput(target: HTMLElement): Input {
             seitPollGedrueckt.has(MOUSE_BUTTON_RECHTS),
           sprint: pressedKeys.has(bindings.sprint),
           schleichen: pressedKeys.has(bindings.schleichen),
+          luftAnhalten: pressedKeys.has(bindings.luftAnhalten),
+          genauHinschauen: pressedKeys.has(bindings.genauHinschauen),
           interact: pressedKeys.has(bindings.interact),
           ability: pressedKeys.has(bindings.ability),
           jump: pressedKeys.has(bindings.jump),

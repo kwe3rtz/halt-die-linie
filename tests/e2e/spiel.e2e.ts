@@ -189,7 +189,8 @@ test("startet, schießt, lädt nach und bleibt unter Last spielbar", async ({
 
   try {
     await test.step("Hauptmenü, Unterstand, Pistole kaufen, Graben", async () => {
-      await page.goto("/");
+      // Feste Saat: sonst wechseln Startplatz und Welle bei jedem Lauf.
+      await page.goto("/?seed=1");
       await page
         .getByRole("button", { name: "Spielen", exact: true })
         .first()

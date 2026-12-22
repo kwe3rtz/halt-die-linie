@@ -6,6 +6,25 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Bündel 8** · #222 · Auf `main` am 22.12.2026:
+  - **HL-61** · #213 · **Neue Waffenmodelle.** M98, P08, Dolch und Spaten nach
+    den Bauvorlagen.
+  - **HL-45** · #185 · **Magazine und Ladestreifen fliegen raus** und bleiben
+    liegen, wo sie landen.
+  - **HL-47** · #200/#220 · **Echte Geräusche.** Luftzug beim Schlag ins Leere,
+    Warnton bei der letzten Patrone, Atmen beim Luftanhalten.
+  - **HL-60** · #215 · **Drei feste Waffenplätze.** Taste 2 ist nur die Pistole,
+    der Rechtsklick zielt immer.
+  - **Fehler** · #221 · Kein unerreichbarer Platz mehr hinter dem Graben, der
+    letzte Tote bleibt nicht mehr hängen, die Munitionskiste nimmt keine Kugeln
+    weg, der erste Einsatz ist nach dem Neuladen nicht mehr immer derselbe.
+  - **Prüftechnik** · #214 · Der Zeitmess-Test vergleicht jetzt relativ.
+- **Bündel 7** · #212 · Auf `main` am 22.12.2026:
+  - **HL-46** · #187 · **Zielen als Handwerk.** Beim Zielen schwankt die Waffe
+    weich (das M98 ×1,5 stärker als die P08), Umschalt hält die Luft an (höchstens
+    4 s, kostet Ausdauer, danach kurzes Nachzittern), F schaut genauer hin
+    (Zusatz-Zoom, kostet Ausdauer).
+  - **Zentrale** · #205 · **„Nicht ok“ am Bündel mit eigenem Feld je Paket.**
 - **#137** · #189 · Auf `main` am 21.12.2026 · **Artilleriefeuer.** Am
   Feldtelefon im Laufgang fordert man mit E einmal pro Etappe für 150 Einsatz-Sold
   Artillerie an. Nach 4 s schlagen 6 Granaten im Vorfeld ein, wo die meisten

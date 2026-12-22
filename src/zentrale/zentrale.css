@@ -839,3 +839,14 @@ dialog::backdrop {
     grid-column: 1 / -1;
   }
 }
+
+.aktion__jepr {
+  display: grid;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+}
+
+.aktion__pr {
+  display: grid;
+  gap: 0.25rem;
+}

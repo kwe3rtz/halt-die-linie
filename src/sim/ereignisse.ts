@@ -40,7 +40,13 @@ export type SimEreignis =
    * Kommt nach `uebergangStart` und vor `nachladen`/`leer`/`schuss`.
    */
   | { art: "ziehen"; hand: Hand; waffe: string }
-  | { art: "nachladen" | "leer"; waffe: string }
+  | {
+      art: "nachladen";
+      waffe: string;
+      /** Dauer des Nachlade-Blocks in s, samt Drill (für das Ladegeräusch). */
+      dauerS: number;
+    }
+  | { art: "leer"; waffe: string }
   /** Jeder Spatenschwung, auch ins Leere (HL-04). */
   | { art: "schlag"; waffe: string }
   | {

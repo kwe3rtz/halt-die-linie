@@ -9,13 +9,14 @@ import {
   type CollisionWorld,
   type LevelData,
 } from "./collision";
+import { grabenspaten, pistoleP08, standardWaffe } from "../data/waffen";
 import {
-  grabendolch,
-  grabenspaten,
-  pistoleP08,
-  standardWaffe,
-} from "../data/waffen";
-import { GEHEN_M_S, SPRINT_M_S, ZIEHEN_S, type Hand } from "../data/mann";
+  GEHEN_M_S,
+  SPRINT_DAUER_S,
+  SPRINT_M_S,
+  ZIEHEN_S,
+  type Hand,
+} from "../data/mann";
 import { startHand, waehleHand, type Wechsel } from "./hand";
 import { naechsteNische, type KiKontext, type KiZustand } from "./ki";
 import {
@@ -23,10 +24,18 @@ import {
   createZielState,
   streueRichtung,
   streuWinkel,
+  istDolchLinks,
   zielenMoeglich,
   zielTempo,
   type ZielModus,
 } from "./zielen";
+import {
+  advanceSchwanken,
+  createSchwankenState,
+  LANGWAFFE_FAKTOR,
+  schwankenDaempfung,
+  schwankenVerbrauch,
+} from "./schwanken";
 import {
   advanceAusdauer,
   ausdauerWerte,
@@ -362,6 +371,16 @@ export interface SimState {
     /** Zielen über Kimme und Korn (HL-39): 0 = Hüfte, 1 = voll. */
     zielen: number;
     /**
+     * HL-46: Versatz des Zielpunkts durch das Schwanken (rad, wie `yaw` und
+     * `pitch`). Die Darstellung dreht die Kamera darum; der Schuss geht genau
+     * dorthin. 0 ohne Schwanken.
+     */
+    schwanken: { yaw: number; pitch: number };
+    /** HL-46: Luft wird gerade angehalten (für Anzeige und Geräusch). */
+    luftAnhalten: boolean;
+    /** HL-46: Zusatz-Zoom „genauer hinschauen“, 0…1. */
+    genau: number;
+    /**
      * HL-44: Größter Abweichungswinkel des nächsten Schusses (rad), damit das
      * Fadenkreuz ihn zeigen kann. 0 ohne Streuung oder ohne Schusswaffe.
      */
@@ -373,6 +392,11 @@ export interface SimState {
      * Nahkampf. Der Nahkampf ist immer belegt.
      */
     haende: readonly { hand: Hand; defId: string }[];
+    /**
+     * HL-23: P08 rechts, Dolch links, der Rechtsklick sticht. Nur mit
+     * `SimOptions.pistoleMitDolch`, sonst immer `false` (HL-60).
+     */
+    dolchLinks: boolean;
   };
   /** Gegner, eingefroren nach außen (wie `player`). */
   enemies: readonly EnemyView[];
@@ -559,10 +583,20 @@ export interface InputCommand {
     fire: boolean;
     /**
      * Rechte Maustaste (HL-39): mit Schusswaffe in der Hand Zielen, mit dem
-     * Nahkampf in der Hand (oder P08 mit Dolch) ein Schlag.
+     * Nahkampf in der Hand (oder dem Dolch links, `dolchLinks`) ein Schlag.
      */
     aim: boolean;
     sprint: boolean;
+    /**
+     * Luft anhalten (HL-46, Standard Umschalt): beim Zielen ruhiger, kostet
+     * Ausdauer. Fehlt = nein.
+     */
+    luftAnhalten?: boolean;
+    /**
+     * Genauer hinschauen (HL-46, Standard F): beim Zielen zusätzlicher Zoom,
+     * kostet laufend Ausdauer. Fehlt = nein.
+     */
+    genauHinschauen?: boolean;
     /** Schleichen (HL-25): langsam und fast lautlos. Fehlt = nein. */
     schleichen?: boolean;
     interact: boolean;
@@ -575,8 +609,8 @@ export interface InputCommand {
     sperre?: boolean;
     /**
      * Rechte Maustaste (HL-04): Schlag mit der Waffe im Nahkampf-Platz, aber
-     * nur mit dem Nahkampf in der Hand oder P08 mit Dolch (HL-43); gehalten =
-     * Schlag, sobald sie bereit ist.
+     * nur mit dem Nahkampf in der Hand (HL-43) oder dem Dolch links
+     * (`dolchLinks`); gehalten = Schlag, sobald sie bereit ist.
      */
     nahkampf: boolean;
   };
@@ -802,6 +836,17 @@ export interface SimOptions {
    * schaltet sie an.
    */
   streuung?: boolean;
+  /**
+   * HL-46: Der Zielpunkt schwankt beim Zielen, Luft anhalten und genauer
+   * hinschauen wirken. Standard aus (Tests opten ein); das Spiel schaltet es an.
+   */
+  schwanken?: boolean;
+  /**
+   * HL-23: Taste 2 nimmt mit P08 und Dolch beides, der Rechtsklick sticht.
+   * Standard aus (HL-60: streng drei Plätze, der Rechtsklick zielt); gedacht
+   * für einen späteren kaufbaren Perk (#199).
+   */
+  pistoleMitDolch?: boolean;
 }
 
 export function createSim(
@@ -842,6 +887,12 @@ export function createSim(
   let zielModus: ZielModus = options.zielModus ?? "halten";
   const streuRng = createRng((seed ^ 0x39393939) >>> 0);
   const mitStreuung = options.streuung === true;
+  // HL-46: Schwanken mit eigenem Zufallsstrom.
+  const schwanken = createSchwankenState();
+  const schwankenRng = createRng((seed ^ 0x46464646) >>> 0);
+  const mitSchwanken = options.schwanken === true;
+  // HL-23 hinter dem Schalter (HL-60).
+  const pistoleMitDolch = options.pistoleMitDolch === true;
   // Restzeit des Ziehens nach einem Wechsel: so lange kein Zielen.
   let ziehRest = 0;
   // Ein gehaltener Rechtsklick, der gezielt hat, schlägt nach einem Wechsel
@@ -939,6 +990,8 @@ export function createSim(
     }
     return null;
   };
+  const dolchIstLinks = (): boolean =>
+    istDolchLinks(pistoleMitDolch, hand, aktiv()?.def.id, nahDef.id);
   const nahkampf: NahkampfState = createNahkampfState();
   const combat: PlayerCombat = createPlayerCombat();
   // Ausdauer gehört zur Sim und beginnt jeden Einsatz voll (HL-11).
@@ -1311,6 +1364,7 @@ export function createSim(
       ausdauerTakt,
       alive && cmd.buttons.sprint && !schleicht && bewegtSich,
       dt,
+      mitSchwanken ? schwankenVerbrauch(schwanken) : 0,
     );
     // HL-39: Beim Zielen geht man langsamer (Anteil vom letzten Tick).
     const speed =
@@ -1415,9 +1469,11 @@ export function createSim(
     }
 
     const inHand = aktiv();
-    // HL-39: Rechtsklick zielt mit einer Schusswaffe in der Hand (außer P08
-    // mit Dolch); sonst schlägt er (siehe Nahkampf unten).
-    const kannZielen = alive && zielenMoeglich(hand, inHand?.def.id, nahDef.id);
+    // HL-39: Rechtsklick zielt mit einer Schusswaffe in der Hand; mit dem
+    // Nahkampf in der Hand oder dem Dolch links schlägt er (siehe unten).
+    const dolchLinks = dolchIstLinks();
+    const kannZielen =
+      alive && zielenMoeglich(hand, inHand?.def.id, dolchLinks);
     if (!cmd.buttons.aim) {
       rechtsGesperrt = false;
     } else if (kannZielen) {
@@ -1434,7 +1490,11 @@ export function createSim(
         brichNachladenAb(weapon);
       }
       if (!sprintet && cmd.buttons.reload && reload(weapon, weaponDef)) {
-        neu({ art: "nachladen", waffe: weaponDef.id });
+        neu({
+          art: "nachladen",
+          waffe: weaponDef.id,
+          dauerS: weapon.reloadRest,
+        });
       }
       advanceZielen(
         ziel,
@@ -1455,7 +1515,28 @@ export function createSim(
       };
       // HL-39: Jeder Schuss streut, beim Zielen ×0,4. Gewürfelt wird nur,
       // solange der Abzug gedrückt ist.
-      const blick = dirFromYawPitch(player.yaw, player.pitch);
+      if (mitSchwanken) {
+        advanceSchwanken(
+          schwanken,
+          {
+            zielt: ziel.zielt,
+            zielAnteil: ziel.anteil,
+            luftTaste: cmd.buttons.luftAnhalten === true,
+            genauTaste: cmd.buttons.genauHinschauen === true,
+            sprintet,
+            gewichtKg: weaponDef.gewichtKg,
+            waffenFaktor: weaponDef.id === pistoleP08.id ? 1 : LANGWAFFE_FAKTOR,
+            daempfung: schwankenDaempfung(ausdauerTakt.sprintS, SPRINT_DAUER_S),
+            ausdauer,
+          },
+          dt,
+          schwankenRng,
+        );
+      }
+      const blick = dirFromYawPitch(
+        player.yaw + schwanken.yaw,
+        player.pitch + schwanken.pitch,
+      );
       // HL-48: Veteranen merken, wer sie gezielt im Visier hat. Wer jetzt
       // ausweichen darf, ist für diesen Schuss kein Ziel; geht der Schuss
       // wirklich los, weicht er aus.
@@ -1609,25 +1690,38 @@ export function createSim(
         },
         dt,
       );
+      if (mitSchwanken) {
+        advanceSchwanken(
+          schwanken,
+          {
+            zielt: false,
+            zielAnteil: 0,
+            luftTaste: false,
+            genauTaste: false,
+            sprintet,
+            gewichtKg: 0,
+            daempfung: 1,
+            ausdauer,
+          },
+          dt,
+          schwankenRng,
+        );
+      }
     }
     // Flanke nie über den Tod hinweg aufstauen.
     firePrev = cmd.buttons.fire;
 
     // Nahkampf (HL-04; HL-12 Spaten oder Dolch; HL-43 sonst Fäuste): nur mit
-    // dem Nahkampf in der Hand (Links- oder Rechtsklick). Einzige Ausnahme ist
-    // P08 mit Dolch (HL-23): Rechtsklick sticht. Mit Schusswaffe in der Hand
-    // zielt der Rechtsklick (HL-39). Nicht, während die Waffe in der Hand
-    // nachlädt (Spieltest 10.12.). Ein Rechtsklick, der gezielt hat, schlägt
-    // nach einem Wechsel erst nach dem Loslassen.
-    const p08MitDolch =
-      hand === "nebenwaffe" &&
-      nebenDef?.id === pistoleP08.id &&
-      nahDef.id === grabendolch.id;
+    // dem Nahkampf in der Hand (Links- oder Rechtsklick). Mit Schusswaffe in
+    // der Hand zielt der Rechtsklick (HL-39); nur mit eingeschalteter Kombi
+    // P08 + Dolch (HL-23, `pistoleMitDolch`) sticht er. Nicht, während die
+    // Waffe in der Hand nachlädt (Spieltest 10.12.). Ein Rechtsklick, der
+    // gezielt hat, schlägt nach einem Wechsel erst nach dem Loslassen.
     const rechtsSchlag =
       cmd.buttons.nahkampf || (cmd.buttons.aim && !rechtsGesperrt);
     const schlagWunsch =
       (hand === "nahkampf" && (cmd.buttons.fire || rechtsSchlag)) ||
-      (p08MitDolch && rechtsSchlag);
+      (dolchLinks && rechtsSchlag);
     if (
       alive &&
       schlage(
@@ -1787,6 +1881,7 @@ export function createSim(
         }
         if (damageEnemy(e, draht.schadenProS * dt, tickCount, false)) {
           schreibeKillGut(einsatzState, "koerper");
+          beiKill(e);
           neu({
             art: "kill",
             gegnerId: e.id,
@@ -1813,6 +1908,7 @@ export function createSim(
       for (const t of granatenSchaden(enemies, einschlag.pos)) {
         if (damageEnemy(t.gegner, t.menge, tickCount)) {
           schreibeKillGut(einsatzState, "koerper");
+          beiKill(t.gegner);
           neu({
             art: "kill",
             gegnerId: t.gegner.id,
@@ -2121,6 +2217,12 @@ export function createSim(
         }),
         schleicht,
         zielen: ziel.anteil,
+        schwanken: Object.freeze({
+          yaw: schwanken.yaw,
+          pitch: schwanken.pitch,
+        }),
+        luftAnhalten: schwanken.luft,
+        genau: schwanken.genau,
         streuung: (() => {
           const w = aktiv();
           return mitStreuung && !combat.tot && w
@@ -2129,6 +2231,7 @@ export function createSim(
         })(),
         hand,
         haende,
+        dolchLinks: dolchIstLinks(),
       }),
       enemies: Object.freeze(
         enemies.map((e) =>

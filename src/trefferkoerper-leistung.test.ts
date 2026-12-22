@@ -13,6 +13,11 @@ import {
   type ZombieAnimation,
 } from "./sim/zombie-pose";
 
+/** Höchstens so viele Vergleichsrechnungen darf ein Schuss kosten. Gemessen am
+ * 22.12.2026: 1,5–1,6 in Ruhe, bis 3,0 auf einem stark überlasteten Rechner.
+ * Die Grenze schlägt an, wenn ein Schuss rund viermal so teuer wird. */
+const GRENZE = 6;
+
 const ANIMS: readonly ZombieAnimation[] = [
   "gehen",
   "rennen",
@@ -20,8 +25,28 @@ const ANIMS: readonly ZombieAnimation[] = [
   "klettern",
 ];
 
+/** Feste Rechenaufgabe als Maßstab für den Rechner (#182): kleine Objekte
+ * anlegen und Winkel rechnen, also dieselbe Art Arbeit wie die Trefferprüfung.
+ * Sie nutzt keinen Spielcode, damit sie sich nie mit ihm verändert. */
+function vergleichsrechnung(): number {
+  let summe = 0;
+  for (let i = 0; i < 2000; i++) {
+    const a = { x: Math.sin(i), y: Math.cos(i), z: i * 0.001 };
+    const b = { x: a.y - a.z, y: a.z - a.x, z: a.x - a.y };
+    summe += Math.hypot(b.x, b.y, b.z);
+  }
+  return summe;
+}
+
+/** Dauer von `runden` Aufrufen in ms je Aufruf. */
+function messe(arbeit: () => unknown, runden: number): number {
+  const start = performance.now();
+  for (let n = 0; n < runden; n++) arbeit();
+  return (performance.now() - start) / runden;
+}
+
 describe("Trefferkörper – Leistung (HL-33)", () => {
-  it("Leistung: 30 Gegner, ein Schuss < 0,5 ms", () => {
+  it("Leistung: 30 Gegner, ein Schuss bleibt unter der relativen Grenze", () => {
     const welt = createCollisionWorld({ boxes: [], spawnPoints: [] });
     const ziele: AimTarget[] = Array.from({ length: 30 }, (_, i) => {
       const art = ZOMBIE_ARTEN[i % 3] ?? "schlurfer";
@@ -53,16 +78,17 @@ describe("Trefferkörper – Leistung (HL-33)", () => {
         ziele,
       );
     expect(schuss().gegnerTreffer?.length).toBeGreaterThan(0);
-    for (let n = 0; n < 50; n++) schuss();
-    // Bester von fünf Durchgängen: misst die Rechnung, nicht Störungen auf
-    // dem Prüfrechner (Speicherbereinigung, Nachbarn).
+    expect(vergleichsrechnung()).toBeGreaterThan(0);
+    messe(schuss, 50);
+    messe(vergleichsrechnung, 50);
+    // Beides abwechselnd im selben Lauf messen und je den besten Durchgang
+    // nehmen: Ein langsamer Prüfrechner bremst dann beide Seiten gleich (#182).
     let jeSchuss = Infinity;
-    for (let lauf = 0; lauf < 5; lauf++) {
-      const runden = 100;
-      const start = performance.now();
-      for (let n = 0; n < runden; n++) schuss();
-      jeSchuss = Math.min(jeSchuss, (performance.now() - start) / runden);
+    let jeVergleich = Infinity;
+    for (let lauf = 0; lauf < 8; lauf++) {
+      jeSchuss = Math.min(jeSchuss, messe(schuss, 60));
+      jeVergleich = Math.min(jeVergleich, messe(vergleichsrechnung, 60));
     }
-    expect(jeSchuss).toBeLessThan(0.5);
+    expect(jeSchuss / jeVergleich).toBeLessThan(GRENZE);
   });
 });

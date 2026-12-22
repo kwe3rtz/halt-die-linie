@@ -111,3 +111,89 @@ it("HL-38: der Auswurfpunkt folgt dem sichtbaren Verschluss in Weltkoordinaten",
   m.dispose();
   engine.dispose();
 });
+
+it("HL-45: Abwurf sitzt am vollständig gelösten Magazin bzw. leeren Streifen", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const kamera = new TransformNode("kamera", scene);
+  const m = baueWaffen(scene, kamera, 1);
+  m.zeige(pistoleP08.id, 0, Infinity, 0.999);
+  const magazin = scene.getMeshByName("Magazin")!;
+  magazin.computeWorldMatrix(true);
+  const unten = m.magazinAuswurfPunkt(pistoleP08.id)!;
+  expect(magazin.position.y).toBeLessThan(-0.2);
+  expect(unten.subtract(magazin.getAbsolutePosition()).length()).toBeLessThan(
+    0.005,
+  );
+  expect(m.magazinAuswurfPunkt(langgewehrM98.id)).toBeNull();
+
+  m.zeige(langgewehrM98.id, 0, Infinity, 0.999);
+  const halter = scene.getMeshByName("Halter")!;
+  halter.computeWorldMatrix(true);
+  expect(halter.isEnabled()).toBe(true);
+  expect(
+    scene.meshes.filter((x) => x.name === "Patrone" && x.isEnabled()),
+  ).toHaveLength(0);
+  const oben = m.magazinAuswurfPunkt(langgewehrM98.id)!;
+  expect(oben.subtract(halter.getAbsolutePosition()).length()).toBeLessThan(
+    0.005,
+  );
+  expect(oben.y).toBeGreaterThan(m.gewehr.position.y);
+  m.zeige(langgewehrM98.id, 0, Infinity, 0);
+  expect(halter.isEnabled()).toBe(false);
+  m.dispose();
+  engine.dispose();
+});
+
+it("HL-61: alle vier Waffen bleiben im Dreiecksbudget und haben eigene facettierte Formen", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const kamera = new TransformNode("kamera", scene);
+  const m = baueWaffen(scene, kamera, 1);
+  for (const [modell, namensliste, aufrufe] of [
+    [m.gewehr, ["Schaftprofil", "Abzugsbügel"], 24],
+    [m.pistole, ["Rahmenprofil", "Abzugsbügel"], 16],
+    [m.dolch, ["Klinge", "Holzgriff"], 8],
+    [m.spaten, ["Blatt", "Stiel"], 7],
+  ] as const) {
+    const teile = modell.getChildMeshes();
+    const dreiecke = teile.reduce(
+      (n, mesh) => n + mesh.getTotalIndices() / 3,
+      0,
+    );
+    expect(dreiecke, modell.name).toBeLessThanOrEqual(3000);
+    expect(teile.length, modell.name).toBeLessThanOrEqual(aufrufe);
+    for (const name of namensliste) {
+      const teil = teile.find((mesh) => mesh.name === name);
+      expect(teil, name).toBeDefined();
+      expect(teil!.getTotalVertices(), name).toBeGreaterThan(24);
+    }
+    expect(teile.every((mesh) => mesh.getTotalIndices() > 0)).toBe(true);
+  }
+  m.dispose();
+  engine.dispose();
+});
+
+it("HL-61: Nachladeteile behalten ihre eigenen Drehpunkte und Bewegung", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const m = baueWaffen(scene, new TransformNode("kamera", scene), 1);
+  const kammer = scene.getTransformNodeByName("Kammer")!;
+  const streifen = scene.getTransformNodeByName("Ladestreifen")!;
+  const knie = scene.getTransformNodeByName("Kniegelenk")!;
+  const magazin = scene.getMeshByName("Magazin")!;
+  m.zeige(langgewehrM98.id, 0, Infinity, 0);
+  const z = kammer.position.z;
+  m.zeige(langgewehrM98.id, 0, 480, 0);
+  expect(kammer.position.z).toBeLessThan(z);
+  expect(kammer.rotation.z).toBeGreaterThan(0);
+  m.zeige(langgewehrM98.id, 0, Infinity, 0.5);
+  expect(streifen.isEnabled()).toBe(true);
+  m.zeige(pistoleP08.id, 0, Infinity, 0);
+  const y = magazin.position.y;
+  m.zeige(pistoleP08.id, 0, Infinity, 0.5);
+  expect(magazin.position.y).toBeLessThan(y);
+  expect(knie.rotation.x).toBeGreaterThan(0);
+  m.dispose();
+  engine.dispose();
+});
