@@ -174,6 +174,8 @@ export interface AbschnittDef {
   requisitenKandidaten: readonly Vec3[];
   /** Die Munitionskiste im Laufgang (= `meta.frontLinie.depot`). */
   munitionskiste: Vec3;
+  /** Das Feldtelefon an der Parados-Wand (#137): E fordert Artillerie an. */
+  feldtelefon: Vec3;
   /** Verbindungsgraben-Stück für den Übergang (HL-08), als Polyline. */
   uebergangStrecke: readonly Vec3[];
   /**

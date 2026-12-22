@@ -7,6 +7,7 @@
 // HL-16: „Umrüsten“ – gefundene Ausrüstung aus dem Brotbeutel anlegen (§9),
 // mit ihrer Wirkung im Verhältnis zu einer gekauften (§10).
 import { BROTBEUTEL_PLAETZE, FUND_NAMEN } from "../data/funde";
+import { FEEDBACK_KNOPF, type FeedbackZugang } from "./feedback";
 import { gegnerDefs } from "../data/gegner";
 import { REFERENZ_KOENNEN } from "../data/rechenmodell";
 import type { UpgradeId } from "../data/upgrades";
@@ -255,6 +256,7 @@ export function baueBildschirm<T extends object>(
     modifier?: string;
     zeilen: readonly { feld: Exclude<keyof T, "titel">; art?: ZeilenArt }[];
     knoepfe: readonly { text: string; onKlick(): void }[];
+    feedback?: FeedbackZugang;
     /** HL-16: eigener Teil vor den Knöpfen, bei jedem `zeigen` gefüllt. */
     zusatz?: (doc: Document) => {
       node: HTMLElement;
@@ -309,6 +311,19 @@ export function baueBildschirm<T extends object>(
     });
     leiste.append(knopf);
   });
+  if (aufbau.feedback) {
+    const feedbackKnopf = doc.createElement("button");
+    feedbackKnopf.type = "button";
+    feedbackKnopf.className = "hdl-bildschirm__knopf";
+    feedbackKnopf.textContent = FEEDBACK_KNOPF;
+    feedbackKnopf.addEventListener("click", () => {
+      if (!root.hidden) aufbau.feedback?.zeigen(feedbackKnopf);
+    });
+    const feedbackLeiste = doc.createElement("div");
+    feedbackLeiste.className = "hdl-bildschirm__knoepfe";
+    feedbackLeiste.append(feedbackKnopf);
+    panel.append(feedbackLeiste);
+  }
   panel.append(leiste);
   root.append(panel);
   parent.appendChild(root);
@@ -325,6 +340,7 @@ export function baueBildschirm<T extends object>(
       // löste sonst mit der Leertaste sofort den Hauptknopf aus.
     },
     verbergen: () => {
+      aufbau.feedback?.verbergen(root);
       // Fokus raus, sonst trifft die Leertaste den verborgenen Knopf.
       const aktiv = doc.activeElement;
       if (aktiv instanceof HTMLElement && root.contains(aktiv)) {
@@ -334,6 +350,7 @@ export function baueBildschirm<T extends object>(
     },
     offen: () => !root.hidden,
     dispose: () => {
+      aufbau.feedback?.verbergen(root);
       root.remove();
     },
   };
@@ -394,10 +411,12 @@ export function createStoppBildschirm(
     onHeimkehren(): void;
     /** HL-16: Fund `index` aus dem Brotbeutel anlegen. */
     onAnlegen?(index: number): void;
+    feedback?: FeedbackZugang;
   },
 ): Bildschirm<StoppTexte> {
   return baueBildschirm<StoppTexte>(parent, {
     name: "Stopp",
+    ...(aktionen.feedback ? { feedback: aktionen.feedback } : {}),
     zusatz: (doc) => umruestTeil(doc, aktionen.onAnlegen),
     zeilen: [
       { feld: "sold", art: "gross" },

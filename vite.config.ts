@@ -1,11 +1,27 @@
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 import { defineConfig } from "vite";
 
 // Basis-Pfad: lokal '/'. Für den GitHub-Pages-Preview-Deploy setzt die CI
 // VITE_BASE (z. B. '/halt-die-linie/'), weil Pages unter einem Repo-Subpfad liegt.
 const base = process.env.VITE_BASE ?? "/";
 
+// #141: Build-Kennung statt bloßer Paketversion 0.0.0. Kein Netzaufruf.
+function spielversion(): string {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA;
+  try {
+    return execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {
+      cwd: fileURLToPath(new URL(".", import.meta.url)),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return "lokaler Build";
+  }
+}
+
 export default defineConfig({
+  define: { __HDL_SPIELVERSION__: JSON.stringify(spielversion()) },
   base,
   server: {
     host: "0.0.0.0",

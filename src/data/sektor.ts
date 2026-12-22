@@ -672,6 +672,9 @@ const NISCHEN: NischeDef[] = NISCHEN_X.map((x, i) => ({
 /** Die Munitionskiste im Laufgang, zwischen zweiter Nische und Mitte. */
 const MUNITIONSKISTE: Vec3 = { x: -3, y: IN_GRABEN, z: LAUFGANG_Z };
 
+/** Das Feldtelefon (#137) an der Parados-Wand, ein Stück östlich der Kiste. */
+const FELDTELEFON: Vec3 = { x: 2, y: IN_GRABEN, z: LG_Z0 + 0.4 };
+
 /** Feind-Spawnpunkte (= `feindAnmarsch` = `abschnitt.spawnPunkte`). */
 const FEIND_SPAWNS: Vec3[] = SPAWNS.map((s) => ({
   x: s.x,
@@ -780,6 +783,7 @@ export const abschnitt: AbschnittDef = {
     { x: 20, y: AUF_FELD, z: 40 },
   ],
   munitionskiste: MUNITIONSKISTE,
+  feldtelefon: FELDTELEFON,
   // Laufgang → Parados-Mündung → abgeschlossenes Südende des Stummels.
   uebergangStrecke: [
     { x: STUMMEL_X, y: IN_GRABEN, z: LAUFGANG_Z },

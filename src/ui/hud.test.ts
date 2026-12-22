@@ -6,6 +6,9 @@ import {
   createHud,
   haendeZeile,
   leuchtText,
+  sperreText,
+  telefonText,
+  artillerieZeile,
   munitionText,
   type Hud,
   type HudData,
@@ -691,5 +694,66 @@ describe("munitionText (HL-28)", () => {
     expect(munitionText(5, 50, 9, "streifen")).toBe("5 · 50 · 9 Streifen");
     expect(munitionText(8, 16, 1, "magazin")).toBe("8 · 16 · 1 Magazin");
     expect(munitionText(1, 21, 20, "schuss")).toBe("1 · 21");
+  });
+});
+
+describe("sperreText (#138)", () => {
+  it("bereit, bauen, kein Platz, steht, verbraucht", () => {
+    expect(sperreText({ verfuegbar: true, steht: null, bau: null })).toBe(
+      "B · Sperre (halten)",
+    );
+    expect(
+      sperreText({
+        verfuegbar: true,
+        steht: null,
+        bau: { anteil: 0.456, ok: true },
+      }),
+    ).toBe("B · Sperre bauen … 46 %");
+    expect(
+      sperreText({
+        verfuegbar: true,
+        steht: null,
+        bau: { anteil: 0, ok: false },
+      }),
+    ).toBe("B · Hier passt keine Sperre");
+    expect(
+      sperreText({
+        verfuegbar: false,
+        steht: { hp: 120.4, maxHp: 200 },
+        bau: null,
+      }),
+    ).toBe("Sperre 121/200");
+    expect(
+      sperreText({ verfuegbar: false, steht: null, bau: null }),
+    ).toBeNull();
+  });
+});
+
+describe("Artilleriefeuer in der HUD (#137)", () => {
+  const a = {
+    inReichweite: true,
+    verfuegbar: true,
+    preis: 150,
+    laeuft: false,
+    bisEinschlag: 0,
+  };
+  it("Telefon-Hinweis: anrufen, zu wenig Sold, schon angefordert", () => {
+    expect(telefonText(a, 200)).toBe("E · Artillerie anfordern (150 Sold)");
+    expect(telefonText(a, 90)).toBe(
+      "Feldtelefon · Artillerie 150 Sold (du hast 90)",
+    );
+    expect(telefonText({ ...a, verfuegbar: false }, 500)).toBe(
+      "Feldtelefon · Artillerie schon angefordert",
+    );
+    expect(telefonText({ ...a, inReichweite: false }, 500)).toBeNull();
+  });
+  it("Zeile nur, solange die Granaten unterwegs sind", () => {
+    expect(artillerieZeile(a)).toBeNull();
+    expect(artillerieZeile({ ...a, laeuft: true, bisEinschlag: 3.2 })).toBe(
+      "Artillerie im Anflug … 4 s",
+    );
+    expect(artillerieZeile({ ...a, laeuft: true, bisEinschlag: 0.3 })).toBe(
+      "Artillerie schlägt ein",
+    );
   });
 });

@@ -37,6 +37,8 @@ const view = (over: Partial<EnemyView>): EnemyView => ({
   kriecht: false,
   ki: "schlurfen",
   verloren: [],
+  veteran: false,
+  duck: 0,
   ...over,
 });
 

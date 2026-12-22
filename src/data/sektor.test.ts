@@ -251,6 +251,20 @@ describe("Grabenabschnitt (HL-02)", () => {
     }
   });
 
+  it("feldtelefon (#137) hängt im laufgang und ist begehbar erreichbar", () => {
+    const t = abschnitt.feldtelefon;
+    expect(t.z).toBeGreaterThan(17.0);
+    expect(t.z).toBeLessThan(19.4);
+    expect(punktImKollider({ ...t, y: t.y + 0.05 })).toBe(false);
+    for (const s of meta.spielerSpawn) {
+      const r = laufe({ ...s, y: GRABEN_SOHLE + 0.3 }, t);
+      expect(
+        Math.hypot(r.pos.x - t.x, r.pos.z - t.z),
+        `von (${s.x}, ${s.z})`,
+      ).toBeLessThan(1.5);
+    }
+  });
+
   it("munitionskiste liegt im laufgang und ist begehbar erreichbar", () => {
     const k = abschnitt.munitionskiste;
     expect(k).toEqual(meta.frontLinie.depot);

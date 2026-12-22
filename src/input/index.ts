@@ -23,6 +23,7 @@ export type InputAction =
   | "jump"
   | "reload"
   | "leuchtrakete"
+  | "sperre"
   | "waffe1"
   | "waffe2"
   | "waffe3";
@@ -49,6 +50,8 @@ export const defaultBindings: KeyBindings = {
   reload: "KeyR",
   // Leuchtrakete (HL-14, design.md §20).
   leuchtrakete: "KeyG",
+  // Sperre im Graben (#138): gehalten bauen.
+  sperre: "KeyB",
   // Waffenwechsel (HL-12): Langwaffe, Nebenwaffe, Nahkampf.
   waffe1: "Digit1",
   waffe2: "Digit2",
@@ -291,6 +294,7 @@ export function createInput(target: HTMLElement): Input {
           leuchtrakete:
             pressedKeys.has(bindings.leuchtrakete) ||
             seitPollTasten.has(bindings.leuchtrakete),
+          sperre: pressedKeys.has(bindings.sperre),
         },
         wechsel: wechselWunsch(),
       };

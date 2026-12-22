@@ -201,6 +201,15 @@ describe("input layer", () => {
     release("KeyG");
   });
 
+  it("B gehalten setzt sperre (#138)", () => {
+    expect(input.poll().buttons.sperre).toBe(false);
+    press("KeyB");
+    expect(input.poll().buttons.sperre).toBe(true);
+    expect(input.poll().buttons.sperre).toBe(true);
+    release("KeyB");
+    expect(input.poll().buttons.sperre).toBe(false);
+  });
+
   it("verwerfeMerker lässt gehaltene Tasten gedrückt", () => {
     press("KeyW");
     input.verwerfeMerker();
