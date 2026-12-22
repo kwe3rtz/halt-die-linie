@@ -238,11 +238,12 @@ Drei Stränge (**Waffe**, **Stellung**, **Mann**). Version 1 hat 10 Upgrades mit
 | **Stacheldraht**        | Stellung              | 2      | Draht vor der Brüstung (4 m tief): Gegner −40 % / −55 % Tempo, 8 / 12 Schaden/s (Spieltest 15.12.) | 80 · 170       |
 | **Leuchtraketen**       | Stellung              | 1      | 2 Raketen pro Etappe (Taste G), erhellen das Vorfeld 20 s                                          | 80             |
 | **Stahlhelm**           | Mann                  | 1      | −25 % erlittener Schaden                                                                           | 100            |
-| **Ausdauer**            | Mann                  | 2      | +40 % Sprintdauer, Erholung −20 %                                                                  | 50 · 120       |
+| **Ausdauer**            | Mann                  | 2      | +40 % Sprintdauer, Erholung −20 %, Zielen ruhiger (HL-46)                                          | 50 · 120       |
 
 Summe aller Preise: **2.000 Sold**.
 
 - Upgrades gelten für den **Waffentyp**, also auch für eine gefundene P08. **[C]**
+- **Wirkung im Unterstand** **[M]** (HL-64, 22.12.2026): Unter jedem Upgrade steht in einer Zeile, was die nächste Stufe bringt, als „vorher → nachher“ („M98: 50 → 56 Schuss je Minute, nachladen 1,6 → 1,3 s“), auf der Höchststufe die aktuelle Wirkung. Die Zahlen rechnet `src/ui/upgradetext.ts` aus `kampfwerte`/`simOptionen`, nie von Hand. **[C]** Der Nahkampfdrill nennt die Waffe im Nahkampf-Platz, Ausdauer rechnet mit dem getragenen Gewicht (Start 5,5 s Sprint statt 6 s), M98 und P08 zählen auch abgelegt. Der Dolch vergleicht vor dem Kauf mit dem Spaten.
 - „Empfohlen“-Hinweise statt Sperren **[M]**: Der Stopp-Bildschirm zeigt vor dem Vorrücken einen Hinweis, wenn das Rechenmodell die nächste Etappe für die aktuelle Ausrüstung als zu schwer einschätzt, zum Beispiel „Etappe 5: empfohlen Stahlhelm oder Brüstung II“. **[C]**
 
 ## 12. Spielweisen
