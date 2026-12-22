@@ -1,0 +1,125 @@
+import { describe, expect, it, vi } from "vitest";
+import liste from "../../tools/geraeusche/liste.json";
+import {
+  dateiKlaenge,
+  DATEI_VARIANTEN,
+  dateiName,
+  erzeugeDateiPuffer,
+} from "./dateien";
+import type { SimEreignis } from "../sim";
+
+const V = { x: 0, y: 0, z: 0 };
+const schuss = (waffe: string): SimEreignis => ({
+  art: "schuss",
+  waffe,
+  pos: V,
+  richtung: V,
+  nach: V,
+});
+const buffer = {} as AudioBuffer;
+describe("HL-47: echte Dateien", () => {
+  it("verwendet exakt die Dateinamen und Variantenzahl des Geräusche-Auftrags", () => {
+    expect(DATEI_VARIANTEN).toEqual(
+      Object.fromEntries(liste.geraeusche.map((g) => [g.id, g.varianten])),
+    );
+    expect(dateiName("p08-schuss", 3, "/halt-die-linie/pr-1/")).toBe(
+      "/halt-die-linie/pr-1/assets/geraeusche/p08-schuss-3.mp3",
+    );
+  });
+  it("ordnet Waffen, Nachladen, Treffer, Tod und Signale eindeutig zu", () => {
+    expect(dateiKlaenge(schuss("langgewehr-m98")).map((k) => k.gruppe)).toEqual(
+      ["m98-schuss", "m98-repetieren"],
+    );
+    expect(dateiKlaenge(schuss("pistole-p08")).map((k) => k.gruppe)).toEqual([
+      "p08-schuss",
+    ]);
+    expect(dateiKlaenge(schuss("sturm-mp-18"))).toEqual([]);
+    expect(
+      dateiKlaenge({ art: "nachladen", waffe: "pistole-p08" })[0]?.gruppe,
+    ).toBe("p08-nachladen");
+    expect(
+      dateiKlaenge({ art: "nachladen", waffe: "langgewehr-m98" })[0]?.gruppe,
+    ).toBe("m98-ladestreifen");
+    expect(
+      dateiKlaenge({
+        art: "treffer",
+        gegnerId: 1,
+        kopf: true,
+        schaden: 10,
+        pos: V,
+      })[0]?.gruppe,
+    ).toBe("tote-kopftreffer");
+    expect(
+      dateiKlaenge({
+        art: "kill",
+        gegnerId: 1,
+        kopf: true,
+        nahkampf: false,
+        pos: V,
+      })[0]?.gruppe,
+    ).toBe("tote-sterben");
+    expect(dateiKlaenge({ art: "welleStart", etappe: 1, welle: 2 })).toEqual(
+      [],
+    );
+    expect(
+      dateiKlaenge({ art: "welleStart", etappe: 1, welle: 1 })[0]?.gruppe,
+    ).toBe("pfiff");
+    expect(dateiKlaenge({ art: "welleBricht", etappe: 1 })[0]?.gruppe).toBe(
+      "signalhorn",
+    );
+    expect(
+      dateiKlaenge({ art: "schlag", waffe: "grabendolch" })[0]?.gruppe,
+    ).toBe("dolch-stich");
+  });
+  it("lädt erst bei Bedarf, speichert Erfolg und 404 und wählt verfügbare Varianten", async () => {
+    const b1 = { duration: 1 } as AudioBuffer;
+    const b3 = { duration: 3 } as AudioBuffer;
+    const lade = vi.fn(async (url: string) => {
+      if (url.endsWith("-2.mp3")) throw Error("404");
+      return url.endsWith("-1.mp3") ? b1 : b3;
+    });
+    let zufall = 0;
+    const p = erzeugeDateiPuffer(lade, "/", () => zufall);
+    expect(lade).not.toHaveBeenCalled();
+    expect(p.hole("m98-schuss")).toBeNull();
+    await p.fertig();
+    expect(lade).toHaveBeenCalledTimes(3);
+    expect(p.hole("m98-schuss")).toBe(b1);
+    zufall = 0.99;
+    expect(p.hole("m98-schuss")).toBe(b3);
+    await p.fertig();
+    expect(lade).toHaveBeenCalledTimes(3);
+    p.dispose();
+  });
+  it("bei komplett fehlender oder kaputter Datei dauerhaft Platzhalter wählen", async () => {
+    const lade = vi.fn(async () => {
+      throw Error("kaputte MP3");
+    });
+    const p = erzeugeDateiPuffer(lade, "/");
+    expect(p.hole("pfiff")).toBeNull();
+    await p.fertig();
+    expect(p.hole("pfiff")).toBeNull();
+    expect(lade).toHaveBeenCalledTimes(1);
+    p.dispose();
+  });
+  it("lädt höchstens vier Dateien gleichzeitig und bricht die Warteschlange beim Dispose ab", async () => {
+    let aktiv = 0;
+    let spitze = 0;
+    const warten: (() => void)[] = [];
+    const p = erzeugeDateiPuffer(async () => {
+      aktiv++;
+      spitze = Math.max(aktiv, spitze);
+      await new Promise<void>((resolve) => warten.push(resolve));
+      aktiv--;
+      return buffer;
+    }, "/");
+    p.vorladen(["m98-schuss", "p08-schuss", "huelse"]);
+    expect(spitze).toBe(4);
+    p.dispose();
+    warten.forEach((fn) => fn());
+    await p.fertig();
+    expect(p.hole("pfiff")).toBeNull();
+    expect(aktiv).toBe(0);
+    expect(spitze).toBe(4);
+  });
+});
