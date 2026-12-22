@@ -2,7 +2,7 @@
 // Modell-Skript (`tools/zombie-modelle.ts`), die Sim (Trefferkörper) und den
 // Renderer (Gelenke je Bild). Rein und deterministisch, ohne Babylon.
 // Koordinaten wie im Modell: blickt entlang +z, links ist +x, y oben.
-import type { Gliedmasse } from "../data/kriecher";
+import { KRIECH_TEMPO, type Gliedmasse } from "../data/kriecher";
 import { KLETTERN_S } from "../data/wirtschaft";
 import type { Glied } from "../data/trefferkoerper-typen";
 
@@ -49,6 +49,32 @@ export const ZOMBIE_DAUER_S: Readonly<Record<ZombieAnimation, number>> = {
   kriechSchlag: 1.1,
 };
 
+/** HL-55a: Abweichende Längen je Art; Schlagen und Klettern gibt die Sim vor. */
+const DAUER_JE_ART: Readonly<
+  Record<ZombieArt, Partial<Record<ZombieAnimation, number>>>
+> = {
+  schlurfer: { gehen: 0.68 },
+  laeufer: {
+    rennen: 0.52,
+    kriechen: 1,
+    sterben: 0.9,
+    sterbenVorn: 0.8,
+    sterbenKopf: 0.7,
+  },
+  brocken: {
+    gehen: 0.88,
+    kriechen: 1.8,
+    sterben: 1.3,
+    sterbenVorn: 1.2,
+    sterbenKopf: 1.05,
+  },
+};
+
+/** Länge der Animation dieser Art in Sekunden. */
+export function zombieDauer(art: ZombieArt, anim: ZombieAnimation): number {
+  return DAUER_JE_ART[art][anim] ?? ZOMBIE_DAUER_S[anim];
+}
+
 /** Läuft in Schleife (sonst einmal und bleibt im letzten Bild stehen). */
 export const ZOMBIE_SCHLEIFE: Readonly<Record<ZombieAnimation, boolean>> = {
   gehen: true,
@@ -64,17 +90,24 @@ export const ZOMBIE_SCHLEIFE: Readonly<Record<ZombieAnimation, boolean>> = {
 };
 
 /**
- * Tempo, zu dem die Schrittlänge bei Abspieltempo 1 passt (m/s): Gehen für
- * den Schlurfer (2,6), Rennen für den Läufer (2,6 × 1,5).
+ * Marschtempo je Art (m/s): Dazu passt die Schrittlänge bei Abspieltempo 1
+ * (`BASIS_TEMPO` × `tempo` aus `data/gegner.ts`, HL-55a).
  */
-export const ZOMBIE_SOLL_TEMPO: Readonly<
-  Partial<Record<ZombieAnimation, number>>
-> = {
-  gehen: 2.6,
-  rennen: 3.9,
-  // HL-34: Ein kriechender Schlurfer (2,6 × 0,35).
-  kriechen: 0.91,
+const MARSCH_TEMPO: Readonly<Record<ZombieArt, number>> = {
+  schlurfer: 2.6,
+  laeufer: 3.9,
+  brocken: 1.69,
 };
+
+/** Tempo, auf das eine Lauf-Animation gebaut ist; `null`: läuft im eigenen Takt. */
+export function zombieSollTempo(
+  art: ZombieArt,
+  anim: ZombieAnimation,
+): number | null {
+  if (anim === "gehen" || anim === "rennen") return MARSCH_TEMPO[art];
+  // HL-34: Kriecher.
+  return anim === "kriechen" ? MARSCH_TEMPO[art] * KRIECH_TEMPO : null;
+}
 
 /** Abspieltempo der Lauf-Animation: echtes Tempo / Tempo, auf das sie gebaut ist. */
 export function tempoFaktor(istMProS: number, sollMProS: number): number {
@@ -245,16 +278,13 @@ export function kopfMitteGehen(
   art: ZombieArt,
   t: number,
 ): { y: number; z: number } {
-  const b = BAU[art];
-  const v = gelenkVersatz(b);
-  const senken = -0.03 * (1 - Math.cos(2 * t * Math.PI * 2)) * 0.5;
-  const ly = v.kopf[1] + 0.07; // Kopfmitte liegt 7 cm über dem Kopfgelenk
-  const lz = v.kopf[2] + 0.02;
-  const a = (b.haltung * Math.PI) / 180;
-  return {
-    y: b.hueftHoehe + senken + v.rumpf[1] + ly * Math.cos(a) - lz * Math.sin(a),
-    z: ly * Math.sin(a) + lz * Math.cos(a),
-  };
+  const kopf = gelenkLagen(
+    art,
+    gelenkStand(art, "gehen", t * zombieDauer(art, "gehen")),
+  ).kopf;
+  // Kopfmitte liegt 7 cm über und 2 cm vor dem Kopfgelenk.
+  const m = dreheVektor(kopf.dreh, [0, 0.07, 0.02]);
+  return { y: kopf.ort[1] + m[1], z: kopf.ort[2] + m[2] };
 }
 
 /** Unterschenkel samt Stiefel bis zum Boden. */
@@ -289,444 +319,704 @@ export function kurve(
   return (punkte[punkte.length - 1] as readonly [number, number])[1];
 }
 
+const GRAD = 180 / Math.PI;
+const klemme = (x: number, min: number, max: number): number =>
+  Math.min(max, Math.max(min, x));
+
+/** Fallen: beschleunigt von 0 (bei `von`) auf 1 (bei `bis`). */
+function fall(t: number, von: number, bis: number): number {
+  const a = klemme((t - von) / (bis - von), 0, 1);
+  return a * a;
+}
+
+/**
+ * HL-55a: Fuß im Schritt, Phase 0..1 ab dem Aufsetzen. Bis `stand` steht er
+ * und wandert gleichmäßig von `vorn` nach `-hinten` (so rutscht er nicht),
+ * danach schwingt er mit Hub `hub` wieder nach vorn.
+ */
+interface Gang {
+  stand: number;
+  vorn: number;
+  hinten: number;
+  hub: number;
+}
+
+function fussWeg(phase: number, g: Gang): { z: number; y: number } {
+  const ph = phase - Math.floor(phase);
+  if (ph < g.stand) {
+    return { z: g.vorn - ((g.vorn + g.hinten) * ph) / g.stand, y: 0 };
+  }
+  const u = (ph - g.stand) / (1 - g.stand);
+  const glatt = u * u * (3 - 2 * u);
+  return {
+    z: -g.hinten + (g.vorn + g.hinten) * glatt,
+    y: g.hub * sin(Math.PI * u),
+  };
+}
+
+/** Von der Ferse bis zur Stiefelspitze (m). */
+const FUSS = 0.14;
+
+/**
+ * HL-55a: Hüft- und Kniewinkel (Grad), damit der Fuß bei (`fussY`, `fussZ`)
+ * steht; `hueftY`/`hueftZ` = Versatz der Hüfte, `neigung` = ihre Drehung um x.
+ * Kippt der Unterschenkel nach vorn, rollt der Fuß über die Spitze ab, statt
+ * sie in den Boden zu drücken. Reicht das Bein nicht, streckt es sich.
+ */
+function beinZu(
+  b: Bau,
+  fussZ: number,
+  fussY: number,
+  hueftY: number,
+  hueftZ: number,
+  neigung: number,
+): { ober: number; unter: number } {
+  const l1 = b.oberschenkel;
+  const l2 = unterschenkelLaenge(b);
+  let kippt = 0; // Unterschenkel gegen die Senkrechte, rad
+  let ober = 0;
+  let unter = 0;
+  for (let i = 0; i < 6; i++) {
+    const dz = fussZ + FUSS * (1 - Math.cos(kippt)) - hueftZ;
+    const dy = l1 + l2 + hueftY - fussY - FUSS * sin(kippt);
+    const d = klemme(Math.hypot(dz, dy), 0.3, (l1 + l2) * 0.995);
+    const huefte = Math.acos((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d));
+    ober = -(Math.atan2(dz, dy) + huefte);
+    unter = Math.PI - Math.acos((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2));
+    kippt = (kippt + Math.max(0, ober + unter)) / 2;
+  }
+  return { ober: ober * GRAD - neigung, unter: unter * GRAD };
+}
+
+/**
+ * HL-55a: Hüfthöhe über dem Boden, bei der Knie, Sohle und Spitze beider
+ * Beine nicht einsinken. Winkel in Grad gegen die Senkrechte (nicht relativ).
+ */
+function hoeheUeberBoden(
+  b: Bau,
+  beine: readonly (readonly [ober: number, unter: number])[],
+): number {
+  let hoehe = 0.13 * b.dicke;
+  for (const [ober, unter] of beine) {
+    const o = ober / GRAD;
+    const u = unter / GRAD;
+    const knie = 0.04 + b.oberschenkel * Math.cos(o);
+    const sohle = knie + unterschenkelLaenge(b) * Math.cos(u);
+    hoehe = Math.max(
+      hoehe,
+      knie + 0.075 * b.dicke,
+      sohle,
+      sohle + FUSS * sin(u),
+    );
+  }
+  return hoehe;
+}
+
+/** Gang im Anmarsch je Art (HL-55a, alles Setzungen). */
+const GEHEN: Record<ZombieArt, { links: Gang; rechts: Gang; tief: number }> = {
+  // Kurzer Schritt links, das rechte Bein schleift nach.
+  schlurfer: {
+    links: { stand: 0.52, vorn: 0.36, hinten: 0.56, hub: 0.09 },
+    rechts: { stand: 0.5, vorn: 0.28, hinten: 0.6, hub: 0.015 },
+    tief: -0.015,
+  },
+  laeufer: {
+    links: { stand: 0.5, vorn: 0.4, hinten: 0.5, hub: 0.12 },
+    rechts: { stand: 0.5, vorn: 0.4, hinten: 0.5, hub: 0.12 },
+    tief: -0.03,
+  },
+  // Breit und schwer: hebt die Füße hoch und stampft.
+  brocken: {
+    links: { stand: 0.58, vorn: 0.38, hinten: 0.48, hub: 0.15 },
+    rechts: { stand: 0.58, vorn: 0.38, hinten: 0.48, hub: 0.15 },
+    tief: -0.025,
+  },
+};
+
+const RENNEN: Gang = { stand: 0.37, vorn: 0.28, hinten: 0.46, hub: 0.34 };
+
 export function pose(
   anim: ZombieAnimation,
   art: ZombieArt,
   b: Bau,
   t: number,
 ): Pose {
-  const p = t * TAU;
-  const h = b.haltung;
-  const greift = art === "schlurfer"; // ein Arm nach vorn gestreckt
-  const schwer = art === "brocken";
   switch (anim) {
-    case "gehen": {
-      const schritt = schwer ? 26 : 32;
-      return {
-        huefte: [0, -0.03 * (1 - Math.cos(2 * p)) * 0.5, 0],
-        rot: {
-          huefte: [0, 7 * sin(p), 4 * sin(p)],
-          rumpf: [h, -5 * sin(p), -3 * sin(p) + (greift ? 4 : 0)],
-          kopf: [-h * 0.6, 0, greift ? 14 : 4 * sin(p)],
-          oberschenkelL: [-schritt * sin(p) - 4, 0, 0],
-          unterschenkelL: [8 + 30 * Math.max(0, -Math.cos(p)), 0, 0],
-          oberschenkelR: [schritt * sin(p) - 4, 0, 0],
-          unterschenkelR: [8 + 30 * Math.max(0, Math.cos(p)), 0, 0],
-          oberarmL: greift
-            ? [-75 + 6 * sin(p), 0, 10]
-            : [18 * sin(p) - 8, 0, schwer ? 14 : 6],
-          unterarmL: [greift ? -12 : -22, 0, 0],
-          oberarmR: [-18 * sin(p) - 8, 0, schwer ? -14 : -6],
-          unterarmR: [-20, 0, 0],
-        },
-      };
-    }
+    case "gehen":
+      return gehPose(art, b, t);
     case "rennen":
-      return {
-        huefte: [0, -0.05 * (1 - Math.cos(2 * p)) * 0.5 - 0.03, 0],
-        rot: {
-          huefte: [6, 10 * sin(p), 0],
-          rumpf: [h + 16, -12 * sin(p), 0],
-          kopf: [-h - 12, 0, 0],
-          oberschenkelL: [-48 * sin(p) - 12, 0, 0],
-          unterschenkelL: [20 + 70 * Math.max(0, -Math.cos(p)), 0, 0],
-          oberschenkelR: [48 * sin(p) - 12, 0, 0],
-          unterschenkelR: [20 + 70 * Math.max(0, Math.cos(p)), 0, 0],
-          oberarmL: [50 * sin(p) - 10, 0, 10],
-          unterarmL: [-75, 0, 0],
-          oberarmR: [-50 * sin(p) - 10, 0, -10],
-          unterarmR: [-75, 0, 0],
-        },
-      };
-    case "schlagen": {
-      // Ausholen, zuschlagen, zurück — einmal je 1,1 s (Schlagtakt der Sim).
-      const arm = kurve(t, [
-        [0, -55],
-        [0.35, -150],
-        [0.55, -25],
-        [1, -55],
-      ]);
-      const ell = kurve(t, [
-        [0, -35],
-        [0.35, -70],
-        [0.55, -5],
-        [1, -35],
-      ]);
-      const vor = kurve(t, [
-        [0, h],
-        [0.35, h - 12],
-        [0.55, h + 22],
-        [1, h],
-      ]);
-      const versatz = schwer ? 0 : 0.12;
-      const arm2 = kurve((t + versatz) % 1, [
-        [0, -55],
-        [0.35, -150],
-        [0.55, -25],
-        [1, -55],
-      ]);
-      return {
-        rot: {
-          huefte: [0, 0, 0],
-          rumpf: [vor, 0, 0],
-          kopf: [-vor * 0.6, 0, 0],
-          oberschenkelL: [-14, 0, 4],
-          unterschenkelL: [16, 0, 0],
-          oberschenkelR: [8, 0, -4],
-          unterschenkelR: [10, 0, 0],
-          oberarmL: [arm, 0, 16],
-          unterarmL: [ell, 0, 0],
-          oberarmR: [arm2, 0, -16],
-          unterarmR: [ell, 0, 0],
-        },
-      };
-    }
-    case "klettern": {
-      // Einmal über die Brüstung, so lang wie die Bahn der Sim (HL-13):
-      // greifen und hochziehen (bis ~0,35), Knie auf die Krone und hinüber
-      // (bis ~0,7), hinab auf den Feuertritt und abfangen.
-      const arm = (v: number): number =>
-        kurve(v, [
-          [0, -60],
-          [0.12, -165],
-          [0.4, -55],
-          [0.6, -15],
-          [0.8, -70],
-          [1, -45],
-        ]);
-      const ell = (v: number): number =>
-        kurve(v, [
-          [0, -30],
-          [0.12, -10],
-          [0.4, -95],
-          [0.6, -20],
-          [1, -35],
-        ]);
-      const bein = (v: number): number =>
-        kurve(v, [
-          [0, -10],
-          [0.3, -25],
-          [0.5, -105],
-          [0.7, -55],
-          [0.88, -35],
-          [1, -12],
-        ]);
-      const knie = (v: number): number =>
-        kurve(v, [
-          [0, 15],
-          [0.3, 40],
-          [0.5, 115],
-          [0.7, 70],
-          [0.88, 75],
-          [1, 20],
-        ]);
-      const nach = Math.max(0, t - 0.08); // rechte Seite folgt etwas später
-      return {
-        huefte: [
-          0,
-          kurve(t, [
-            [0, -0.02],
-            [0.45, -0.14],
-            [0.88, -0.22],
-            [1, -0.04],
-          ]),
-          0,
-        ],
-        rot: {
-          huefte: [
-            kurve(t, [
-              [0, 5],
-              [0.5, 25],
-              [1, 5],
-            ]),
-            0,
-            kurve(t, [
-              [0, 0],
-              [0.5, 10],
-              [1, 0],
-            ]),
-          ],
-          rumpf: [
-            h +
-              kurve(t, [
-                [0, 5],
-                [0.4, 30],
-                [0.6, 42],
-                [0.88, 20],
-                [1, 0],
-              ]),
-            0,
-            0,
-          ],
-          kopf: [
-            kurve(t, [
-              [0, -35],
-              [0.5, -20],
-              [1, -h * 0.6],
-            ]),
-            0,
-            0,
-          ],
-          oberarmL: [arm(t), 0, 12],
-          unterarmL: [ell(t), 0, 0],
-          oberarmR: [arm(nach), 0, -12],
-          unterarmR: [ell(nach), 0, 0],
-          oberschenkelL: [bein(t), 0, 4],
-          unterschenkelL: [knie(t), 0, 0],
-          oberschenkelR: [bein(nach), 0, -4],
-          unterschenkelR: [knie(nach), 0, 0],
-        },
-      };
-    }
-    case "zucken": {
-      const ruck = kurve(t, [
-        [0, 0],
-        [0.25, 1],
-        [1, 0],
-      ]);
-      return {
-        huefte: [0, 0, -0.05 * ruck],
-        rot: {
-          huefte: [-8 * ruck, 0, 0],
-          rumpf: [h - 28 * ruck, 0, 6 * ruck],
-          kopf: [-h * 0.6 - 30 * ruck, 0, 10 * ruck],
-          oberschenkelL: [-6, 0, 0],
-          unterschenkelL: [10, 0, 0],
-          oberschenkelR: [4, 0, 0],
-          unterschenkelR: [10, 0, 0],
-          oberarmL: [-40 + 30 * ruck, 0, 14 + 20 * ruck],
-          unterarmL: [-25, 0, 0],
-          oberarmR: [-20 + 20 * ruck, 0, -14 - 20 * ruck],
-          unterarmR: [-25, 0, 0],
-        },
-      };
-    }
-    case "sterben": {
-      // Rücklings um: Hüfte kippt nach hinten und sinkt, Glieder fallen schlaff.
-      const kipp = kurve(t, [
-        [0, 0],
-        [0.2, -12],
-        [0.7, -82],
-        [1, -88],
-      ]);
-      const sinkt = kurve(t, [
-        [0, 0],
-        [0.2, -0.12],
-        [0.7, -0.78],
-        [1, -0.82],
-      ]);
-      const rueck = kurve(t, [
-        [0, 0],
-        [0.7, -0.45],
-        [1, -0.5],
-      ]);
-      const schlaff = kurve(t, [
-        [0, 0],
-        [0.6, 0.6],
-        [1, 1],
-      ]);
-      return {
-        huefte: [0, sinkt * (b.hueftHoehe / 0.95), rueck],
-        rot: {
-          huefte: [kipp, 0, 0],
-          rumpf: [h * (1 - schlaff) - 6 * schlaff, 0, 0],
-          kopf: [25 * schlaff, 18 * schlaff, 0],
-          oberschenkelL: [-25 * schlaff - 10, 0, 10 * schlaff],
-          unterschenkelL: [
-            kurve(t, [
-              [0, 0],
-              [0.3, 45],
-              [1, 15],
-            ]),
-            0,
-            0,
-          ],
-          oberschenkelR: [-5 * schlaff, 0, -14 * schlaff],
-          unterschenkelR: [
-            kurve(t, [
-              [0, 0],
-              [0.3, 30],
-              [1, 8],
-            ]),
-            0,
-            0,
-          ],
-          oberarmL: [-60 * schlaff, 0, 50 * schlaff],
-          unterarmL: [-30 * schlaff, 0, 0],
-          oberarmR: [-20 * schlaff, 0, -65 * schlaff],
-          unterarmR: [-10 * schlaff, 0, 0],
-        },
-      };
-    }
-    case "sterbenVorn": {
-      // Aufs Gesicht (HL-13): Knie geben nach, Oberkörper kippt nach vorn,
-      // die Arme fangen den Sturz halb ab.
-      const kipp = kurve(t, [
-        [0, 0],
-        [0.25, 10],
-        [0.75, 80],
-        [1, 86],
-      ]);
-      const sinkt = kurve(t, [
-        [0, 0],
-        [0.25, -0.15],
-        [0.75, -0.78],
-        [1, -0.84],
-      ]);
-      const vor = kurve(t, [
-        [0, 0],
-        [0.75, 0.42],
-        [1, 0.48],
-      ]);
-      const schlaff = kurve(t, [
-        [0, 0],
-        [0.7, 0.6],
-        [1, 1],
-      ]);
-      return {
-        huefte: [0, sinkt * (b.hueftHoehe / 0.95), vor],
-        rot: {
-          huefte: [kipp, 0, 6 * schlaff],
-          rumpf: [h * (1 - schlaff) + 8 * schlaff, 0, 0],
-          kopf: [-20 * schlaff, -25 * schlaff, 0],
-          oberschenkelL: [
-            kurve(t, [
-              [0, 0],
-              [0.3, -30],
-              [1, -4],
-            ]),
-            0,
-            6 * schlaff,
-          ],
-          unterschenkelL: [
-            kurve(t, [
-              [0, 0],
-              [0.3, 60],
-              [1, 8],
-            ]),
-            0,
-            0,
-          ],
-          oberschenkelR: [
-            kurve(t, [
-              [0, 0],
-              [0.35, -15],
-              [1, -10],
-            ]),
-            0,
-            -10 * schlaff,
-          ],
-          unterschenkelR: [
-            kurve(t, [
-              [0, 0],
-              [0.35, 45],
-              [1, 25],
-            ]),
-            0,
-            0,
-          ],
-          oberarmL: [-100 * schlaff, 0, 30 * schlaff],
-          unterarmL: [-40 * schlaff, 0, 0],
-          oberarmR: [-140 * schlaff, 0, -20 * schlaff],
-          unterarmR: [-20 * schlaff, 0, 0],
-        },
-      };
-    }
-    case "sterbenKopf": {
-      // Kopftreffer (HL-13): sackt auf der Stelle in sich zusammen — Knie
-      // knicken ein, der Oberkörper fällt schlaff nach vorn auf die Knie.
-      const sinkt = kurve(t, [
-        [0, 0],
-        [0.15, -0.05],
-        [0.55, -0.55],
-        [1, -0.82],
-      ]);
-      const knick = kurve(t, [
-        [0, 0],
-        [0.55, 115],
-        [1, 130],
-      ]);
-      const schlaff = kurve(t, [
-        [0, 0],
-        [0.4, 0.7],
-        [1, 1],
-      ]);
-      const kipp = kurve(t, [
-        [0, 0],
-        [0.55, 10],
-        [1, 55],
-      ]);
-      return {
-        huefte: [0, sinkt * (b.hueftHoehe / 0.95), 0.25 * schlaff],
-        rot: {
-          huefte: [kipp, 0, 12 * schlaff],
-          rumpf: [h + 30 * schlaff, 0, 8 * schlaff],
-          kopf: [
-            kurve(t, [
-              [0, 0],
-              [0.1, -35],
-              [0.5, 40],
-              [1, 45],
-            ]),
-            20 * schlaff,
-            0,
-          ],
-          oberschenkelL: [-knick * 0.75 - kipp * 0.5, 0, 8 * schlaff],
-          unterschenkelL: [knick, 0, 0],
-          oberschenkelR: [-knick * 0.65 - kipp * 0.5, 0, -12 * schlaff],
-          unterschenkelR: [knick * 0.95, 0, 0],
-          oberarmL: [-15 * schlaff, 0, 10 * schlaff],
-          unterarmL: [-15 * schlaff, 0, 0],
-          oberarmR: [-25 * schlaff, 0, -8 * schlaff],
-          unterarmR: [-10 * schlaff, 0, 0],
-        },
-      };
-    }
+      return rennPose(b, t);
+    case "schlagen":
+      return schlagPose(art, b, t);
+    case "klettern":
+      return kletterPose(art, b, t);
+    case "zucken":
+      return zuckPose(b, t);
+    case "sterben":
+      return sterbePose(b, t);
+    case "sterbenVorn":
+      return sterbeVornPose(b, t);
+    case "sterbenKopf":
+      return sterbeKopfPose(b, t);
     case "kriechen":
+      return kriechPose(art, b, t);
     case "kriechSchlag":
-      return kriechPose(anim === "kriechSchlag", b, t);
+      return kriechSchlagPose(b, t);
   }
 }
 
 /**
- * Kriecher (HL-34): bäuchlings, die Brust etwas angehoben, der Kopf schaut
- * nach vorn. Beim Kriechen greifen die Arme abwechselnd nach vorn und ziehen
- * den Körper nach, die Beine schleifen. Beim Schlagen holt der rechte Arm vom
- * Boden aus und hackt nach vorn. Alles bleibt unter `KRIECH_HOEHE_M`.
+ * Gehen (HL-55a). t = 0: linker Fuß setzt vorn auf, t = 0,5: der rechte.
+ * Schlurfer: hinkt, ein Arm greift nach vorn, der Kopf hängt schief.
+ * Brocken: wankt breitbeinig von einem Fuß auf den anderen, die Arme pendeln.
  */
-function kriechPose(schlag: boolean, b: Bau, t: number): Pose {
+function gehPose(art: ZombieArt, b: Bau, t: number): Pose {
   const p = t * TAU;
-  // Hüfte knapp über dem Boden, etwas zurück, damit der Körper über dem
-  // Fußpunkt liegt.
-  const huefte: V3 = [0, 0.15 - b.hueftHoehe, -0.12];
-  const greifL = -152 - 22 * sin(p);
-  const greifR = -152 + 22 * sin(p);
-  const hackR = kurve(t, [
-    [0, -152],
-    [0.35, -160],
-    [0.55, -138],
-    [1, -152],
-  ]);
-  const ellR = kurve(t, [
-    [0, -25],
-    [0.35, -50],
-    [0.55, -15],
-    [1, -25],
+  const s = sin(p); // > 0: Gewicht links
+  const c = Math.cos(p); // > 0: linker Fuß vorn
+  const g = GEHEN[art];
+  const greift = art === "schlurfer";
+  const schwer = art === "brocken";
+  const wanken = schwer ? 8 : greift ? 5 : 3;
+  const seit = (schwer ? 0.05 : 0.025) * s;
+  // Tief beim Aufsetzen, hoch über dem Standbein; der Schlurfer sackt rechts.
+  const hy = g.tief - 0.02 * Math.cos(2 * p) + (greift ? 0.012 * s : 0) - 0.005;
+  const fl = fussWeg(t, g.links);
+  const fr = fussWeg(t + 0.5, g.rechts);
+  const l = beinZu(b, fl.z, fl.y, hy, 0, 0);
+  const r = beinZu(b, fr.z, fr.y, hy, 0, 0);
+  const breit = schwer ? 5 : 1.5;
+  const zurueck = Math.atan2(seit, b.hueftHoehe) * GRAD;
+  const armL: Euler = greift
+    ? [-74 + 7 * Math.cos(2 * p), 6 * s, 8]
+    : [(schwer ? 20 : 16) * c - 6, 0, schwer ? 20 - 4 * s : 6];
+  return {
+    huefte: [seit, hy, 0],
+    rot: {
+      huefte: [0, -6 * c, 0],
+      rumpf: [
+        b.haltung - 1 + 2 * Math.cos(2 * p),
+        (schwer ? 11 : 8) * c,
+        -wanken * s + (greift ? 4 : 0),
+      ],
+      kopf: [
+        -b.haltung * 0.6 + 4 * Math.cos(2 * p + 0.8),
+        -3 * c,
+        greift ? 14 + 4 * sin(p + 0.7) : wanken * 0.6 * s,
+      ],
+      oberschenkelL: [l.ober, 0, breit - zurueck],
+      unterschenkelL: [l.unter, 0, 0],
+      oberschenkelR: [r.ober, 0, -breit - zurueck],
+      unterschenkelR: [r.unter, 0, 0],
+      oberarmL: armL,
+      unterarmL: [greift ? -14 - 6 * s : schwer ? -28 : -22, 0, 0],
+      // Beim Schlurfer hängt der rechte Arm schlaff und schwingt kaum.
+      oberarmR: [
+        greift ? -5 * c - 12 : -(schwer ? 20 : 16) * c - 6,
+        0,
+        schwer ? -20 - 4 * s : greift ? -3 + 3 * s : -6,
+      ],
+      unterarmR: [schwer ? -28 : greift ? -8 : -20, 0, 0],
+    },
+  };
+}
+
+/**
+ * Rennen (HL-55a): gehetzt und weit vorgebeugt, die Knie hoch, dazwischen
+ * kurz in der Luft. Links krallt er nach vorn, rechts schlenkert der Arm.
+ */
+function rennPose(b: Bau, t: number): Pose {
+  const p = t * TAU;
+  const s = sin(p);
+  const c = Math.cos(p);
+  // Tief in der Mitte des Standbeins, hoch im Flug.
+  const phase = 2 * TAU * (t - RENNEN.stand / 2);
+  const hy = -0.065 - 0.035 * Math.cos(phase);
+  const neigung = 8;
+  const fl = fussWeg(t, RENNEN);
+  const fr = fussWeg(t + 0.5, RENNEN);
+  const l = beinZu(b, fl.z, fl.y, hy, 0, neigung);
+  const r = beinZu(b, fr.z, fr.y, hy, 0, neigung);
+  return {
+    huefte: [0.015 * s, hy, 0],
+    rot: {
+      huefte: [neigung, -10 * c, 0],
+      rumpf: [b.haltung + 17 + 3 * Math.cos(phase), 18 * c, -4 * s],
+      kopf: [-b.haltung - 20 - 4 * Math.cos(phase), -8 * c, 5 * s],
+      oberschenkelL: [l.ober, 0, 1],
+      unterschenkelL: [l.unter, 0, 0],
+      oberschenkelR: [r.ober, 0, -1],
+      unterschenkelR: [r.unter, 0, 0],
+      oberarmL: [-68 + 26 * c, 0, 14],
+      unterarmL: [-48 + 22 * c, 0, 0],
+      oberarmR: [12 - 44 * c, 0, -22],
+      unterarmR: [-30 - 20 * c, 0, 0],
+    },
+  };
+}
+
+/**
+ * Schlagen, einmal je 1,1 s (Schlagtakt der Sim), Treffer bei etwa 0,5
+ * (HL-55a). Schlurfer: der rechte Arm hackt, der linke hält fest. Läufer:
+ * zwei schnelle Krallenhiebe. Brocken: beide Fäuste von oben.
+ */
+function schlagPose(art: ZombieArt, b: Bau, t: number): Pose {
+  const h = b.haltung;
+  const hieb = (
+    vorher: number,
+    hoch: number,
+    unten: number,
+    tHoch: number,
+    tUnten: number,
+  ): number =>
+    kurve(t, [
+      [0, vorher],
+      [tHoch, hoch],
+      [tUnten, unten],
+      [Math.min(0.98, tUnten + 0.12), unten],
+      [1, vorher],
+    ]);
+  // Die Arme schlagen außen an der Brust vorbei und die Hüfte bleibt oben:
+  // Wer sich beim Hieb hinter die Brüstung duckt, ist merklich schwerer zu
+  // treffen (Balance-Bot, HL-55a).
+  let hz: number;
+  let hy: number;
+  let rumpf: Euler;
+  let kopf: Euler;
+  let armL: Euler;
+  let armR: Euler;
+  let ellL: number;
+  let ellR: number;
+  let vorn = 0.2;
+  let hinten = -0.2;
+  let breit = 4;
+  if (art === "brocken") {
+    hz = hieb(0, -0.03, 0.06, 0.34, 0.5);
+    hy = hieb(-0.015, -0.01, -0.045, 0.34, 0.5);
+    rumpf = [hieb(h, h - 20, h + 26, 0.34, 0.5), 0, 0];
+    kopf = [hieb(-h * 0.6, 4, -h - 14, 0.34, 0.5), 0, 0];
+    const arm = hieb(-45, -168, -48, 0.34, 0.5);
+    armL = [arm, 0, 10];
+    armR = [arm, 0, -10];
+    ellL = ellR = hieb(-45, -62, -12, 0.34, 0.5);
+    breit = 8;
+  } else if (art === "laeufer") {
+    hz = hieb(0.01, -0.01, 0.07, 0.18, 0.5);
+    hy = hieb(-0.025, -0.02, -0.045, 0.18, 0.5);
+    const dreh = kurve(t, [
+      [0, 0],
+      [0.14, 14],
+      [0.32, -14],
+      [0.52, 14],
+      [0.7, 8],
+      [1, 0],
+    ]);
+    rumpf = [hieb(h + 8, h + 2, h + 24, 0.18, 0.5), dreh, 0];
+    kopf = [hieb(-h - 8, -h, -h - 22, 0.18, 0.5), -dreh * 0.7, 0];
+    armL = [
+      kurve(t, [
+        [0, -60],
+        [0.14, -140],
+        [0.32, -45],
+        [0.6, -70],
+        [1, -60],
+      ]),
+      0,
+      kurve(t, [
+        [0, 14],
+        [0.14, 34],
+        [0.32, 12],
+        [1, 14],
+      ]),
+    ];
+    armR = [
+      kurve(t, [
+        [0, -60],
+        [0.34, -145],
+        [0.52, -45],
+        [0.64, -45],
+        [1, -60],
+      ]),
+      0,
+      kurve(t, [
+        [0, -14],
+        [0.34, -34],
+        [0.52, -12],
+        [1, -14],
+      ]),
+    ];
+    ellL = kurve(t, [
+      [0, -60],
+      [0.14, -80],
+      [0.32, -12],
+      [1, -60],
+    ]);
+    ellR = kurve(t, [
+      [0, -60],
+      [0.34, -80],
+      [0.52, -12],
+      [1, -60],
+    ]);
+    vorn = 0.3;
+    hinten = -0.3;
+  } else {
+    hz = hieb(0, -0.025, 0.05, 0.36, 0.52);
+    hy = hieb(-0.015, -0.015, -0.033, 0.36, 0.52);
+    const dreh = hieb(0, 12, -10, 0.36, 0.52);
+    rumpf = [hieb(h, h - 8, h + 20, 0.36, 0.52), dreh, 3];
+    kopf = [hieb(-h * 0.6, 2, -h - 8, 0.36, 0.52), -dreh * 0.6, 12];
+    armL = [hieb(-72, -66, -82, 0.36, 0.52), 0, 16];
+    armR = [
+      hieb(-40, -158, -38, 0.36, 0.52),
+      0,
+      hieb(-16, -22, -14, 0.36, 0.52),
+    ];
+    ellL = hieb(-18, -40, -30, 0.36, 0.52);
+    ellR = hieb(-35, -70, -8, 0.36, 0.52);
+  }
+  const l = beinZu(b, vorn, 0, hy, hz, 0);
+  const r = beinZu(b, hinten, 0, hy, hz, 0);
+  return {
+    huefte: [0, hy, hz],
+    rot: {
+      rumpf,
+      kopf,
+      oberschenkelL: [l.ober, 0, breit],
+      unterschenkelL: [l.unter, 0, 0],
+      oberschenkelR: [r.ober, 0, -breit],
+      unterschenkelR: [r.unter, 0, 0],
+      oberarmL: armL,
+      unterarmL: [ellL, 0, 0],
+      oberarmR: armR,
+      unterarmR: [ellR, 0, 0],
+    },
+  };
+}
+
+/**
+ * Einmal über die Brüstung, so lang wie die Bahn der Sim (HL-13): greifen und
+ * hochziehen (bis ~0,35), Knie auf die Krone und hinüber (bis ~0,7), hinab
+ * auf den Feuertritt und abfangen. HL-55a je Art: Der Schlurfer zieht das
+ * rechte Bein nach und plumpst, der Läufer hockt flink darüber, der Brocken
+ * wälzt sich mit beiden Armen zugleich hinüber.
+ */
+const KLETTERN: Record<
+  ZombieArt,
+  {
+    armNach: number;
+    beinNach: number;
+    vor: number;
+    hocke: number;
+    roll: number;
+  }
+> = {
+  schlurfer: { armNach: 0.1, beinNach: 0.13, vor: 1, hocke: 0.95, roll: 12 },
+  laeufer: { armNach: 0.03, beinNach: 0.05, vor: 0.8, hocke: 1.12, roll: 4 },
+  brocken: { armNach: 0, beinNach: 0.1, vor: 1.2, hocke: 0.9, roll: 16 },
+};
+
+function kletterPose(art: ZombieArt, b: Bau, t: number): Pose {
+  const w = KLETTERN[art];
+  const arm = (v: number): number =>
+    kurve(v, [
+      [0, -60],
+      [0.12, -165],
+      [0.4, -55],
+      [0.6, -15],
+      [0.8, -70],
+      [1, -45],
+    ]);
+  const ell = (v: number): number =>
+    kurve(v, [
+      [0, -30],
+      [0.12, -10],
+      [0.4, -95],
+      [0.6, -20],
+      [1, -35],
+    ]);
+  const bein = (v: number): number =>
+    w.hocke *
+    kurve(v, [
+      [0, -10],
+      [0.3, -25],
+      [0.5, -105],
+      [0.7, -55],
+      [0.88, -35],
+      [1, -12],
+    ]);
+  const knie = (v: number): number =>
+    w.hocke *
+    kurve(v, [
+      [0, 15],
+      [0.3, 40],
+      [0.5, 115],
+      [0.7, 70],
+      [0.88, 75],
+      [1, 20],
+    ]);
+  // Die rechte Seite folgt später, ist am Ende aber auch unten.
+  const spaeter = (um: number): number => t - um * sin(Math.PI * t);
+  const armR = spaeter(w.armNach);
+  const beinR = spaeter(w.beinNach);
+  return {
+    huefte: [
+      0,
+      kurve(t, [
+        [0, -0.02],
+        [0.45, -0.14],
+        [0.88, -0.22],
+        [1, -0.04],
+      ]),
+      0,
+    ],
+    rot: {
+      huefte: [
+        kurve(t, [
+          [0, 5],
+          [0.5, 25],
+          [1, 5],
+        ]),
+        0,
+        kurve(t, [
+          [0, 0],
+          [0.5, w.roll],
+          [1, 0],
+        ]),
+      ],
+      rumpf: [
+        b.haltung +
+          w.vor *
+            kurve(t, [
+              [0, 5],
+              [0.4, 30],
+              [0.6, 42],
+              [0.88, 20],
+              [1, 0],
+            ]),
+        0,
+        0,
+      ],
+      kopf: [
+        kurve(t, [
+          [0, -35],
+          [0.5, -20],
+          [1, -b.haltung * 0.6],
+        ]),
+        0,
+        0,
+      ],
+      oberarmL: [arm(t), 0, 12],
+      unterarmL: [ell(t), 0, 0],
+      oberarmR: [arm(armR), 0, -12],
+      unterarmR: [ell(armR), 0, 0],
+      oberschenkelL: [bein(t), 0, 4],
+      unterschenkelL: [knie(t), 0, 0],
+      oberschenkelR: [bein(beinR), 0, -4],
+      unterschenkelR: [knie(beinR), 0, 0],
+    },
+  };
+}
+
+function zuckPose(b: Bau, t: number): Pose {
+  const h = b.haltung;
+  const ruck = kurve(t, [
+    [0, 0],
+    [0.25, 1],
+    [1, 0],
   ]);
   return {
-    huefte,
+    huefte: [0, 0, -0.05 * ruck],
     rot: {
-      huefte: [84, schlag ? 0 : 5 * sin(p), schlag ? 0 : 4 * sin(p)],
-      rumpf: [-6, schlag ? 0 : -7 * sin(p), schlag ? 4 : 0],
-      kopf: [-62, schlag ? 0 : 6 * sin(p), 0],
-      oberarmL: [schlag ? -152 : greifL, 0, 14],
-      unterarmL: [schlag ? -30 : -20 - 22 * Math.max(0, Math.cos(p)), 0, 0],
-      oberarmR: [schlag ? hackR : greifR, 0, -14],
-      unterarmR: [schlag ? ellR : -20 - 22 * Math.max(0, -Math.cos(p)), 0, 0],
-      oberschenkelL: [4 + (schlag ? 0 : 6 * sin(p)), 0, 7],
-      unterschenkelL: [10 + (schlag ? 0 : 12 * Math.max(0, sin(p))), 0, 0],
-      oberschenkelR: [4 - (schlag ? 0 : 6 * sin(p)), 0, -7],
-      unterschenkelR: [10 + (schlag ? 0 : 12 * Math.max(0, -sin(p))), 0, 0],
+      huefte: [-8 * ruck, 0, 0],
+      rumpf: [h - 28 * ruck, 0, 6 * ruck],
+      kopf: [-h * 0.6 - 30 * ruck, 0, 10 * ruck],
+      oberschenkelL: [-6, 0, 0],
+      unterschenkelL: [10, 0, 0],
+      oberschenkelR: [4, 0, 0],
+      unterschenkelR: [10, 0, 0],
+      oberarmL: [-40 + 30 * ruck, 0, 14 + 20 * ruck],
+      unterarmL: [-25, 0, 0],
+      oberarmR: [-20 + 20 * ruck, 0, -14 - 20 * ruck],
+      unterarmR: [-25, 0, 0],
+    },
+  };
+}
+
+/** Beine eines Stürzenden aus Winkeln gegen die Senkrechte (HL-55a). */
+function sturzBeine(
+  b: Bau,
+  kipp: number,
+  links: readonly [number, number],
+  rechts: readonly [number, number],
+  spreiz: number,
+): { hy: number; rot: Pick<Pose["rot"], Gelenk> } {
+  return {
+    hy: hoeheUeberBoden(b, [links, rechts]) - b.hueftHoehe,
+    rot: {
+      oberschenkelL: [links[0] - kipp, 0, spreiz],
+      unterschenkelL: [links[1] - links[0], 0, 0],
+      oberschenkelR: [rechts[0] - kipp, 0, -spreiz],
+      unterschenkelR: [rechts[1] - rechts[0], 0, 0],
+    },
+  };
+}
+
+/** Rücklings um: Die Knie geben nach, er setzt sich, schlägt hin, federt. */
+function sterbePose(b: Bau, t: number): Pose {
+  const ein = fall(t, 0, 0.3);
+  const um = fall(t, 0.12, 0.68);
+  const liegt = fall(t, 0.6, 0.85);
+  const feder = t > 0.68 ? sin(((t - 0.68) / 0.32) * Math.PI) * (1 - t) : 0;
+  const kipp = -8 * ein - 80 * um + 14 * feder;
+  const beine = sturzBeine(
+    b,
+    kipp,
+    [-24 * ein - 88 * um, 30 * ein - 78 * um],
+    [-10 * ein - 78 * um - 3 * liegt, 22 * ein - 110 * um],
+    2 + 9 * um,
+  );
+  return {
+    huefte: [0, beine.hy, -0.5 * um],
+    rot: {
+      ...beine.rot,
+      huefte: [kipp, 0, 0],
+      rumpf: [b.haltung * (1 - um) - 14 * ein * (1 - um), 0, 5 * um],
+      kopf: [26 * ein * (1 - um) - 20 * um + 18 * liegt, 24 * liegt, 0],
+      oberarmL: [-85 * ein * (1 - um) - 20 * um, 0, 12 * ein + 60 * um],
+      unterarmL: [-30 * ein, 0, 0],
+      oberarmR: [-60 * ein * (1 - um) - 8 * um, 0, -12 * ein - 48 * um],
+      unterarmR: [-25 * ein * (1 - um) - 8 * um, 0, 0],
+    },
+  };
+}
+
+/** Aufs Gesicht (HL-13): erst auf die Knie, dann schlägt der Körper vor. */
+function sterbeVornPose(b: Bau, t: number): Pose {
+  const knien = fall(t, 0, 0.42);
+  const um = fall(t, 0.3, 0.76);
+  const liegt = fall(t, 0.7, 0.92);
+  const feder = t > 0.76 ? sin(((t - 0.76) / 0.24) * Math.PI) * (1 - t) : 0;
+  const kipp = 6 * knien + 82 * um - 10 * feder;
+  const beine = sturzBeine(
+    b,
+    kipp,
+    [-22 * knien * (1 - um) + 86 * um, 82 * knien + 6 * um],
+    [-6 * knien * (1 - um) + 82 * um, 78 * knien + 16 * um],
+    2 + 6 * um,
+  );
+  return {
+    huefte: [0, beine.hy, 0.1 * knien + 0.38 * um],
+    rot: {
+      ...beine.rot,
+      huefte: [kipp, 0, 0],
+      rumpf: [b.haltung * (1 - um) + 8 * knien * (1 - um), 0, 4 * um],
+      kopf: [22 * knien * (1 - um) - 12 * liegt, -50 * um, 0],
+      oberarmL: [-20 * knien - 125 * um, 0, 8 + 22 * um],
+      unterarmL: [-15 * knien - 40 * um, 0, 0],
+      oberarmR: [10 * knien - 18 * um, 0, -8 - 14 * um],
+      unterarmR: [-10 * knien, 0, 0],
+    },
+  };
+}
+
+/** Kopftreffer (HL-13): Alles wird zugleich schlaff, er sackt auf der Stelle. */
+function sterbeKopfPose(b: Bau, t: number): Pose {
+  const sackt = fall(t, 0.06, 0.55);
+  const kippt = fall(t, 0.4, 0.86);
+  const kipp = 4 * sackt + 34 * kippt;
+  const beine = sturzBeine(
+    b,
+    kipp,
+    [-66 * sackt, 86 * sackt],
+    [-58 * sackt - 12 * kippt, 84 * sackt + 6 * kippt],
+    4 + 14 * sackt,
+  );
+  return {
+    huefte: [0, beine.hy, -0.12 * sackt + 0.06 * kippt],
+    rot: {
+      ...beine.rot,
+      huefte: [kipp, 0, 0],
+      rumpf: [b.haltung * (1 - sackt) + 22 * sackt + 38 * kippt, 12 * kippt, 0],
+      kopf: [
+        kurve(t, [
+          [0, 0],
+          [0.1, -34],
+          [0.45, 34],
+          [0.86, 6],
+          [1, 10],
+        ]),
+        22 * kippt,
+        10 * sackt,
+      ],
+      oberarmL: [-10 * sackt - 20 * kippt, 0, 6 + 22 * kippt],
+      unterarmL: [-12 * sackt, 0, 0],
+      oberarmR: [-6 * sackt - 14 * kippt, 0, -6 - 30 * kippt],
+      unterarmR: [-8 * sackt, 0, 0],
+    },
+  };
+}
+
+/**
+ * Kriecher (HL-34): bäuchlings, die Brust etwas angehoben, der Kopf schaut
+ * nach vorn. Die Arme greifen abwechselnd vor und ziehen den Körper nach, die
+ * Beine schleifen. HL-55a: Der Läufer windet sich hektisch, der Brocken wirft
+ * beide Arme zugleich vor. Alles bleibt unter `KRIECH_HOEHE_M`.
+ */
+function kriechPose(art: ZombieArt, b: Bau, t: number): Pose {
+  const p = t * TAU;
+  const s = sin(p);
+  const zugleich = art === "brocken";
+  const greifen = zugleich ? 11 : 20;
+  const vor = zugleich ? -153 : -154;
+  const winden = art === "laeufer" ? 1.8 : zugleich ? 0.4 : 1;
+  const sr = zugleich ? s : -s;
+  const cr = zugleich ? Math.cos(p) : -Math.cos(p);
+  const zug = zugleich ? 0.05 * Math.cos(p) : 0.02 * Math.cos(2 * p);
+  return {
+    huefte: [0, kriechHuefte(b), -0.12 + zug],
+    rot: {
+      huefte: [84, 5 * winden * s, 4 * winden * s],
+      rumpf: [-6 - (zugleich ? 2 * s : 0), -7 * winden * s, 0],
+      kopf: [-62, 6 * winden * s, 8 * s],
+      oberarmL: [vor - greifen * s, 0, 14],
+      unterarmL: [-20 - 22 * Math.max(0, Math.cos(p)), 0, 0],
+      oberarmR: [vor - greifen * sr, 0, -14],
+      unterarmR: [-20 - 22 * Math.max(0, cr), 0, 0],
+      oberschenkelL: [4 + 6 * s, 0, 7],
+      unterschenkelL: [10 + 12 * Math.max(0, s), 0, 0],
+      oberschenkelR: [4 - 6 * s, 0, -7],
+      unterschenkelR: [10 + 12 * Math.max(0, -s), 0, 0],
+    },
+  };
+}
+
+/** Hüfte knapp über dem Boden; der Versatz nach hinten hält ihn überm Fußpunkt. */
+const kriechHuefte = (b: Bau): number => 0.12 + 0.03 * b.dicke - b.hueftHoehe;
+
+/** Schlag vom Boden aus: stützt sich links auf, rechts hackt der Arm vor. */
+function kriechSchlagPose(b: Bau, t: number): Pose {
+  const hack = (ruhe: number, aus: number, vor: number): number =>
+    kurve(t, [
+      [0, ruhe],
+      [0.35, aus],
+      [0.52, vor],
+      [0.64, vor],
+      [1, ruhe],
+    ]);
+  return {
+    huefte: [0, kriechHuefte(b), hack(-0.12, -0.16, -0.06)],
+    rot: {
+      huefte: [84, 0, 0],
+      rumpf: [hack(-6, -8, -4), hack(0, 5, -5), 4],
+      kopf: [-62, 0, hack(0, -8, 6)],
+      oberarmL: [-152, 0, 14],
+      unterarmL: [-30, 0, 0],
+      oberarmR: [hack(-152, -160, -146), 0, hack(-14, -24, -4)],
+      unterarmR: [hack(-25, -48, -8), 0, 0],
+      oberschenkelL: [4, 0, 7],
+      unterschenkelL: [10, 0, 0],
+      oberschenkelR: [4, 0, -7],
+      unterschenkelR: [10, 0, 0],
     },
   };
 }
@@ -794,7 +1084,7 @@ export function gelenkStand(
   zeitS: number,
 ): GelenkStand {
   const b = BAU[art];
-  const anteil = zeitS / ZOMBIE_DAUER_S[anim];
+  const anteil = zeitS / zombieDauer(art, anim);
   const t = ZOMBIE_SCHLEIFE[anim]
     ? anteil - Math.floor(anteil)
     : Math.min(1, Math.max(0, anteil));

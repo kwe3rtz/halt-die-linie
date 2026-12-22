@@ -71,7 +71,9 @@ describe("Trefferkörper – Leistung (HL-33)", () => {
       fire(
         createWeaponState(pistoleP08),
         welt,
-        { x: 0, y: 1.6, z: 0 },
+        // Auf die Brust einer Reihe, nicht in die Lücke dazwischen: So hängt
+        // der Treffer nicht an einem ausgestreckten Arm (HL-55a).
+        { x: 0.5, y: 1.2, z: 0 },
         { x: 0, y: 0, z: 1 },
         pistoleP08,
         { gedrueckt: true, flanke: true },
