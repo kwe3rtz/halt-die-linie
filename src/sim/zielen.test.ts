@@ -4,6 +4,7 @@ import {
   createZielState,
   streueRichtung,
   streuWinkel,
+  istDolchLinks,
   zielenMoeglich,
   zielTempo,
   ZIELEN_EINBLENDEN_S,
@@ -120,20 +121,31 @@ describe("zielen (HL-39): umschalten", () => {
 });
 
 describe("zielen (HL-39): wann es geht", () => {
-  it("M98 und P08 in der Hand: ja; P08 mit Dolch: nein (Rechtsklick sticht)", () => {
-    expect(zielenMoeglich("langwaffe", langgewehrM98.id, grabenspaten.id)).toBe(
-      true,
-    );
-    expect(zielenMoeglich("nebenwaffe", pistoleP08.id, grabenspaten.id)).toBe(
-      true,
-    );
-    expect(zielenMoeglich("nebenwaffe", pistoleP08.id, grabendolch.id)).toBe(
+  it("jede Schusswaffe in der Hand: ja, auch mit Dolch im Gepäck", () => {
+    expect(zielenMoeglich("langwaffe", langgewehrM98.id, false)).toBe(true);
+    expect(zielenMoeglich("nebenwaffe", pistoleP08.id, false)).toBe(true);
+    expect(zielenMoeglich("nahkampf", undefined, false)).toBe(false);
+  });
+
+  it("Dolch links (HL-23): kein Zielen, der Rechtsklick sticht", () => {
+    expect(zielenMoeglich("nebenwaffe", pistoleP08.id, true)).toBe(false);
+  });
+});
+
+describe("istDolchLinks (HL-23 hinter dem Schalter, HL-60)", () => {
+  const p08 = pistoleP08.id;
+  it("Schalter aus: nie", () => {
+    expect(istDolchLinks(false, "nebenwaffe", p08, grabendolch.id)).toBe(false);
+  });
+  it("Schalter an: nur P08 in der Hand mit Dolch im Nahkampf-Platz", () => {
+    expect(istDolchLinks(true, "nebenwaffe", p08, grabendolch.id)).toBe(true);
+    expect(istDolchLinks(true, "nebenwaffe", p08, grabenspaten.id)).toBe(false);
+    expect(
+      istDolchLinks(true, "langwaffe", langgewehrM98.id, grabendolch.id),
+    ).toBe(false);
+    expect(istDolchLinks(true, "nahkampf", undefined, grabendolch.id)).toBe(
       false,
     );
-    expect(zielenMoeglich("langwaffe", langgewehrM98.id, grabendolch.id)).toBe(
-      true,
-    );
-    expect(zielenMoeglich("nahkampf", undefined, grabenspaten.id)).toBe(false);
   });
 });
 

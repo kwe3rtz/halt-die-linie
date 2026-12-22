@@ -410,11 +410,13 @@ describe("Regeln Nachladen, Sprint, Schlag (Spieltest 10.12.)", () => {
     expect(s.getState().player.weapon!.reloading).toBe(true);
   }
 
-  // P08 mit Dolch (HL-23): der Rechtsklick sticht, aber nicht beim Nachladen.
+  // P08 mit Dolch (HL-23, Schalter an): der Rechtsklick sticht, aber nicht
+  // beim Nachladen.
   const P08_DOLCH: SimOptions = {
     weapon: null,
     nebenwaffe: pistoleP08,
     nahkampf: grabendolch,
+    pistoleMitDolch: true,
   };
 
   it("kein dolchstich, während die P08 nachlädt", () => {
@@ -544,11 +546,16 @@ describe("Nahkampf nur über Platz 3, sonst Fäuste (HL-43)", () => {
     expect(arten(s.getState().ereignisse)).toEqual([]);
   });
 
-  it("P08 mit dolch: rechtsklick sticht weiter (HL-23)", () => {
+  it("P08 mit dolch, Schalter an: rechtsklick sticht (HL-23)", () => {
     const s = sim(
       [{ defId: "schlurfer", z: 1.2 }],
       ebene,
-      { weapon: null, nebenwaffe: pistoleP08, nahkampf: grabendolch },
+      {
+        weapon: null,
+        nebenwaffe: pistoleP08,
+        nahkampf: grabendolch,
+        pistoleMitDolch: true,
+      },
       null,
     );
     expect(s.getState().player.hand).toBe("nebenwaffe");

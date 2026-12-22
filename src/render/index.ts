@@ -1569,8 +1569,8 @@ export function createRenderer(
     const stich = dolchStich(now - stichSeit);
     const haltung = handhaltung(
       state.player.hand,
-      state.player.weapon?.defId,
       nahId,
+      state.player.dolchLinks,
       stich,
       zieh,
       schwung,
