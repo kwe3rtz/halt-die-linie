@@ -6,6 +6,12 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Bündel 7** · #212 · Auf `main` am 22.12.2026:
+  - **HL-46** · #187 · **Zielen als Handwerk.** Beim Zielen schwankt die Waffe
+    weich (das M98 ×1,5 stärker als die P08), Umschalt hält die Luft an (höchstens
+    4 s, kostet Ausdauer, danach kurzes Nachzittern), F schaut genauer hin
+    (Zusatz-Zoom, kostet Ausdauer).
+  - **Zentrale** · #205 · **„Nicht ok“ am Bündel mit eigenem Feld je Paket.**
 - **#137** · #189 · Auf `main` am 21.12.2026 · **Artilleriefeuer.** Am
   Feldtelefon im Laufgang fordert man mit E einmal pro Etappe für 150 Einsatz-Sold
   Artillerie an. Nach 4 s schlagen 6 Granaten im Vorfeld ein, wo die meisten

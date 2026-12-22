@@ -11,6 +11,7 @@ import {
   abschnitt,
   buendelPrs,
   rueckmeldung,
+  buendelNichtOk,
   bitteTesten,
   changelog,
   lebenszeichen,
@@ -565,5 +566,58 @@ describe("Rückmeldung aus der Zentrale", () => {
       JETZT,
     );
     expect(l.spalten.offen[0]?.wartetAufMax).toBe(false);
+  });
+});
+
+describe("Bündel: Nicht ok mit Feedback je PR", () => {
+  it("verteilt Feedback an die PRs, Codex mit @codex", () => {
+    const r = buendelNichtOk({
+      buendel: 201,
+      allgemein: "Warnton bei 1 Schuss",
+      prs: [
+        { nr: 185, codex: true, text: "Magazine springen zurück" },
+        { nr: 187, codex: false, text: "" },
+        { nr: 200, codex: true, text: " Schritte nerven " },
+      ],
+    });
+    expect(r.prs.map((p) => p.nr)).toEqual([185, 200]);
+    expect(
+      r.prs[0]?.body.startsWith(
+        "@codex Rückmeldung aus dem Test von Bündel #201:\n\nMagazine springen zurück",
+      ),
+    ).toBe(true);
+    expect(r.prs[0]?.labelHinzu).toEqual(["nacharbeiten"]);
+    expect(r.prs[0]?.labelWeg).toContain("geprueft");
+    expect(r.buendel.body).toContain(
+      "nicht ok – Rückmeldung direkt an #185, #200",
+    );
+    expect(r.buendel.body).toContain(
+      "Allgemein / neue Wünsche:\nWarnton bei 1 Schuss",
+    );
+  });
+
+  it("ohne Feedback je PR bleibt alles am Bündel", () => {
+    const r = buendelNichtOk({
+      buendel: 9,
+      allgemein: "alles zu leise",
+      prs: [{ nr: 1, codex: false, text: "" }],
+    });
+    expect(r.prs).toEqual([]);
+    expect(r.buendel.body.startsWith("nicht ok\n\nAllgemein")).toBe(true);
+  });
+});
+
+describe("Bündel-Erkennung", () => {
+  it("Zweig buendel-rueckmeldung ist kein Bündel, buendel-6 schon", () => {
+    expect(
+      aktuellesBuendel([
+        pr({ number: 201, head: { ref: "buendel-6" }, title: "Bündel 6: x" }),
+        pr({
+          number: 203,
+          head: { ref: "buendel-rueckmeldung" },
+          title: "WORKFLOW: Nicht ok",
+        }),
+      ])?.number,
+    ).toBe(201);
   });
 });

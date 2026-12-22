@@ -129,6 +129,11 @@ Maximilian testet nicht jeden PR einzeln, sondern Bündel.
    gelten damit auf GitHub als gemergt; ihre Issues schließen. „Nein zu #x“ →
    den Zweig von #x aus dem Bündel nehmen (neues Bündel ohne ihn), #x bekommt
    die Rückmeldung, der Rest geht rein.
+   **„Nicht ok“ ohne ausgewählte PRs** (Zentrale, Label `nacharbeiten` am
+   Bündel): Claude liest den Kommentar, verteilt jeden Punkt auf den passenden
+   PR (dort Kommentar + `nacharbeiten`, `geprueft` weg; bei Codex-PRs mit
+   `@codex`), macht aus Wünschen, die zu keinem PR passen, neue Issues und
+   schließt das Bündel. Neues Bündel, sobald die PRs wieder `geprueft` sind.
 4. Immer nur ein Bündel offen.
 
 ## Codex (ChatGPT)
