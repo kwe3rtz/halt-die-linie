@@ -3,6 +3,13 @@
 // unterscheiden sich nur in Lebenspunkten, Tempo und Schaden.
 import type { EnemyDef } from "./schema";
 
+/**
+ * So viel (m) darf der Spieler höher oder tiefer stehen, damit ein Schlag ihn
+ * trifft (#217) **[C]**: vom Laufgang bis auf den Feuertritt (1,9 m), nicht bis
+ * auf eine Krone (3 m).
+ */
+export const SCHLAG_HOEHE_M = 2.2;
+
 /** Schlurfer — der Standardgegner: zäh genug für zwei Treffer, mittleres Tempo. */
 export const schlurfer: EnemyDef = {
   id: "schlurfer",
