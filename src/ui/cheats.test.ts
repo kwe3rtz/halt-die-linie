@@ -73,7 +73,7 @@ describe("Cheat-Panel", () => {
   };
 
   it("ist geschlossen wirklich unsichtbar und fängt keine Klicks ab", () => {
-    const p = createCheatPanel(root, a, () => ort);
+    createCheatPanel(root, a, () => ort);
     const p = root.querySelector<HTMLElement>(".hdl-cheats")!;
     expect(getComputedStyle(p).display).toBe("none");
     cheatTaste();
