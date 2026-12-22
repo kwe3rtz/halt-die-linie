@@ -876,9 +876,16 @@ export function updateEnemies(
 
     // Direktes Anmarsch-/Nahkampf-Verhalten, wenn kein Graph, der Zielknoten
     // erreicht ist, oder der Spieler nah und auf Kniehöhe frei erreichbar ist.
+    // #217: Steht der Spieler selbst draußen, geht ein Jagender auch von
+    // weiter weg direkt auf ihn zu, statt an ihm vorbei zur Nische.
+    const jagtDraussen =
+      ki !== undefined &&
+      e.ki === "jagen" &&
+      !e.drinnen &&
+      playerPos.y > GRABEN_Y;
     const nah =
       jagt &&
-      dist <= NAHKAMPF_SICHT &&
+      (dist <= NAHKAMPF_SICHT || jagtDraussen) &&
       sichtlinie(
         world,
         { x: e.pos.x, y: e.pos.y + KNIE, z: e.pos.z },
