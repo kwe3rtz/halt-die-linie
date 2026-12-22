@@ -25,8 +25,8 @@ Arbeite in dieser Reihenfolge, höchstens 2 Sachen pro Lauf:
 1. Nacharbeit: Offene PRs von dir (Zweig codex/…) mit Label „nacharbeiten“ oder mit
    einem Kommentar eines Menschen nach deinem letzten Commit. Kommentare, die mit
    „Zweitmeinung“ beginnen, sind nur Hinweise: überspringen, auch wenn sie von kwe3rtz
-   kommen. Sonst den neuesten Kommentar genau umsetzen, im SELBEN PR pushen, im PR in 1–2 Sätzen sagen, was geändert ist,
-   dann das Label „nacharbeiten“ entfernen.
+   kommen. Sonst den neuesten Kommentar genau umsetzen, im SELBEN PR pushen, im PR in
+   1–2 Sätzen sagen, was geändert ist, dann das Label „nacharbeiten“ entfernen.
 2. Neue Aufträge: Offene Issues mit den Labels „bereit“ UND „codex“, zu denen es noch
    keinen offenen PR gibt (PR-Texte nach „Closes #<nr>“ durchsuchen). Issues mit
    „frage“ oder „in-arbeit“ überspringen. Niedrigste Nummer zuerst.
