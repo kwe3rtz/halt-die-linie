@@ -101,12 +101,11 @@ describe("HL-45: Abwurf am Ende des echten Nachladeblocks", () => {
         }
         expect(sprung).toBe(true);
         expect(magazine.flugAnzahl()).toBe(0);
+        // Abwurf bleibt im erreichbaren Nahbereich, aber am physikalischen
+        // Landepunkt statt an der alten Sim-Koordinate.
         expect(
-          Vector3.Distance(
-            mesh.position,
-            new Vector3(m.pos.x, m.pos.y, m.pos.z),
-          ),
-        ).toBeLessThan(0.05);
+          Math.hypot(mesh.position.x - m.pos.x, mesh.position.z - m.pos.z),
+        ).toBeLessThan(1.0);
         expect(mesh.isPickable).toBe(false);
         // Das aufhebbare Teil betrifft ausschließlich die Sim; das Mesh verschwindet mit ihm.
         tick({ ...befehl(), buttons: { ...befehl().buttons, interact: true } });
@@ -156,12 +155,47 @@ describe("HL-45: Abwurf am Ende des echten Nachladeblocks", () => {
     magazine.sync(alle.slice(1), 100, () => start, 0, nullV, kamera);
     expect(scene.meshes).toHaveLength(alle.length - 1);
     magazine.springen(alle.slice(1));
-    expect(magazine.flugAnzahl()).toBe(0);
+    expect(magazine.flugAnzahl()).toBe(MAX_FLIEGENDE_MAGAZINE - 1);
     expect(scene.meshes).toHaveLength(alle.length - 1);
     ende();
   });
 
-  it("prallt an der Wand ab und landet am Sim-Punkt auf derselben Seite", () => {
+  it.each([langgewehrM98, pistoleP08])(
+    "$id: speichert den wirklichen Landepunkt auch bei Bewegung, späterem Sync und Sprung",
+    (waffe) => {
+      const { magazine, scene, ende } = probe();
+      const m = {
+        id: 1,
+        waffe: waffe.id,
+        kugeln: 2,
+        pos: { x: 0, y: 0, z: 0.7 },
+      };
+      const sync = (t: number) =>
+        magazine.sync([m], t, () => start, 0, { x: 1.5, y: 0, z: 0.3 }, kamera);
+      sync(0);
+      for (let t = 10; t <= 2000; t += 10) sync(t);
+      const mesh = scene.meshes[0]!;
+      const landepunkt = mesh.position.clone();
+      expect(magazine.flugAnzahl()).toBe(0);
+      expect(
+        Math.hypot(landepunkt.x - m.pos.x, landepunkt.z - m.pos.z),
+      ).toBeGreaterThan(0.06);
+      expect(
+        Math.hypot(landepunkt.x - m.pos.x, landepunkt.z - m.pos.z),
+      ).toBeLessThan(1.0);
+      expect(landepunkt.y).toBeLessThan(0.06);
+      for (let t = 2010; t <= 5000; t += 10) sync(t);
+      expect(Vector3.Distance(mesh.position, landepunkt)).toBeLessThan(0.00001);
+      magazine.springen([m]);
+      expect(scene.meshes[0]).toBe(mesh);
+      expect(Vector3.Distance(mesh.position, landepunkt)).toBeLessThan(0.00001);
+      magazine.sync([], 6000, () => null, 0, nullV, kamera);
+      expect(scene.meshes).toHaveLength(0);
+      ende();
+    },
+  );
+
+  it("prallt an der Wand ab und bleibt auf derselben Seite liegen", () => {
     const wand: LevelBox = {
       center: { x: 0.37, y: 1, z: 0 },
       size: { x: 0.04, y: 3, z: 8 },
@@ -186,12 +220,12 @@ describe("HL-45: Abwurf am Ende des echten Nachladeblocks", () => {
       vorher = p.x;
     }
     expect(wandstoss).toBe(true);
+    expect(magazine.flugAnzahl()).toBe(0);
+    const landepunkt = scene.meshes[0]!.position.clone();
+    sync(6000);
     expect(
-      Vector3.Distance(
-        scene.meshes[0]!.position,
-        new Vector3(m.pos.x, m.pos.y, m.pos.z),
-      ),
-    ).toBeLessThan(0.05);
+      Vector3.Distance(scene.meshes[0]!.position, landepunkt),
+    ).toBeLessThan(0.00001);
     ende();
   });
 

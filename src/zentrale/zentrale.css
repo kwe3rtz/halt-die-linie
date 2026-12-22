@@ -766,3 +766,76 @@ dialog::backdrop {
 #d-neu {
   color: var(--text);
 }
+
+/* Zeitplan der automatischen Läufe */
+.plan {
+  background: var(--flaeche);
+  border: 1px solid var(--rand);
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+.plan__naechster {
+  color: var(--gelb);
+  font-size: 0.85rem;
+}
+
+.plan__liste,
+.plan__weg {
+  margin: 0;
+  padding: 0;
+}
+
+.plan__liste {
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.plan__lauf {
+  display: grid;
+  grid-template-columns: 5.5rem 11rem 1fr;
+  gap: 0.6rem;
+  align-items: baseline;
+  background: var(--flaeche2);
+  border: 1px solid var(--rand);
+  border-radius: 8px;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.85rem;
+}
+
+.plan__lauf--naechster {
+  border-color: var(--gelb);
+}
+
+.plan__zeit {
+  font-variant-numeric: tabular-nums;
+  color: var(--leise);
+}
+
+.plan__was {
+  color: var(--leise);
+  line-height: 1.4;
+}
+
+.plan__unterkopf {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.9rem;
+}
+
+.plan__weg {
+  padding-left: 1.3rem;
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+  color: var(--leise);
+}
+
+@media (max-width: 640px) {
+  .plan__lauf {
+    grid-template-columns: 4.5rem 1fr;
+  }
+  .plan__was {
+    grid-column: 1 / -1;
+  }
+}

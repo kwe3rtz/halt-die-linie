@@ -28,6 +28,7 @@ import { createHud, haendeZeile } from "./ui/hud";
 import { streuPixel } from "./ui/fadenkreuz";
 import { zielSichtfeld } from "./render/sichtfeld";
 import { createMenue } from "./ui/einstellungen";
+import { createFeedback, feedbackKontext } from "./ui/feedback";
 import { verbindePause, type PauseSteuerung } from "./ui/pause";
 import {
   GEFALLEN_VERZOEGERUNG_MS,
@@ -60,6 +61,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // HL-20 (nur zum Testen): gilt für jede Sim, auch für neu gebaute; muss vor
   // `starteSpielablauf` stehen, weil `neueSim` dort schon läuft.
   let unverwundbar = false;
+  let einsatzSaat = SEED;
   let trefferKoerper = false;
   let kiAnzeige = false;
   // Jeder Einsatz ist eine frische Sim (HL-08) mit eigenem Seed; der Ablauf
@@ -71,7 +73,8 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     // `o.weapon` `null`: nur der Spaten.
     neueSim: (nr, f) => {
       const o = simOptionen(kampfwerte(f, f.ausruestung));
-      const sim = createSim(SEED + nr, sektorGreybox, {
+      einsatzSaat = SEED + nr;
+      const sim = createSim(einsatzSaat, sektorGreybox, {
         waves: true,
         // HL-39: Schüsse streuen, Zielen nach der Einstellung.
         streuung: true,
@@ -116,7 +119,21 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   anwenden(einstellungen);
   let pause: PauseSteuerung | null = null;
   let cheats: CheatPanel | null = null;
+  // #141: gemeinsames Formular liest nur den aktuellen Zustand, nie den
+  // Spielstand. Die Ziel-URL ist erst nach Freigabe konfiguriert.
+  const feedback = createFeedback(document.body, {
+    ziel: import.meta.env.VITE_FEEDBACK_URL,
+    kontext: () =>
+      feedbackKontext(
+        ablauf.sim().getState(),
+        einsatzSaat,
+        __HDL_SPIELVERSION__,
+        window,
+      ),
+  });
+  const feedbackOption = feedback ? { feedback } : {};
   const menue = createMenue(document.body, einstellungen, {
+    ...feedbackOption,
     onAendern: (e) => {
       anwenden(e);
       ablauf.einstellungenAendern(e);
@@ -148,6 +165,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     pause?.abgleichen();
   };
   const stopp = createStoppBildschirm(document.body, {
+    ...feedbackOption,
     onVorruecken: () => {
       ablauf.sim().vorruecken();
       // Teleport ans Stummel-Südende im selben Tick: kein Mischen vom Stopp-Ort.
@@ -163,6 +181,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     },
   });
   const gefallen = createGefallenBildschirm(document.body, {
+    ...feedbackOption,
     onWeiter: zurueckInDenUnterstand,
   });
   const unterstand = createUnterstand(document.body, {
@@ -283,6 +302,17 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
           Math.PI,
         window.innerHeight,
       ),
+      sperre: {
+        verfuegbar: state.stellung.sperre.verfuegbar,
+        steht: state.stellung.sperre.steht,
+        bau: state.stellung.sperre.vorschau
+          ? {
+              anteil: state.stellung.sperre.vorschau.anteil,
+              ok: state.stellung.sperre.vorschau.ok,
+            }
+          : null,
+      },
+      artillerie: state.artillerie,
       leuchtraketen: {
         uebrig: state.stellung.raketen,
         jeEtappe: state.stellung.raketenJeEtappe,
@@ -334,6 +364,8 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       },
       etappeBeenden: () => ablauf.sim()._brichWelle(),
       lastprobe: () => ablauf.sim()._lastprobe(),
+      veteran: () => ablauf.sim()._veteran(),
+      einsatzSold: () => ablauf.sim()._gibEinsatzSold(150),
       trefferKoerper: (an) => {
         trefferKoerper = an;
         renderer.setTrefferKoerper(an);
@@ -439,6 +471,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     gefallen.dispose();
     unterstand.dispose();
     menue.dispose();
+    feedback?.dispose();
     loop.stop();
     input.dispose();
     renderer.dispose();

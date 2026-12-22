@@ -6,6 +6,27 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **#137** · #189 · Auf `main` am 21.12.2026 · **Artilleriefeuer.** Am
+  Feldtelefon im Laufgang fordert man mit E einmal pro Etappe für 150 Einsatz-Sold
+  Artillerie an. Nach 4 s schlagen 6 Granaten im Vorfeld ein, wo die meisten
+  Toten stehen (Radius 6 m: Schlurfer und Läufer tot, Brocken −60 %), nie näher
+  als 8 m an Brüstung oder Spieler.
+
+- **#138** · #188 · Auf `main` am 21.12.2026 · **Sperre im Graben.** Ab Etappe 2
+  kann man einmal pro Etappe mit gehaltenem B (3 s) eine Holzsperre quer in den
+  Graben bauen. Tote im Graben werden davor langsamer, bleiben hängen und
+  schlagen sie kaputt (200 Schaden). Grüne/rote Vorschau zeigt, ob sie passt.
+
+- **HL-48** · #183 · Auf `main` am 21.12.2026 · **Der Veteran.** Ab Etappe 3
+  ist selten ein Toter mit Kampferfahrung dabei. Wer ihn lange gezielt im
+  Visier hat, sieht ihn stehen bleiben und herschauen; beim Schuss duckt er
+  sich oder springt zur Seite (höchstens zweimal, aus der Hüfte nie). Cheat
+  „Veteran schicken“, lila Marke bei „Was die Toten denken“.
+- **Bündel 5** · #184 · Auf `main` am 21.12.2026:
+  - **Browser-Test** · #140/#176 · **Automatisch:** startet das Spiel,
+    schießt, lädt nach, misst FPS und Speicher (nur für uns, im Spiel unsichtbar).
+  - **Feedback-Knopf** · #141/#181 · **Fehler melden im Spiel** (Pause, Stopp,
+    „Gefallen“); erscheint erst, wenn eine Zieladresse eingerichtet ist.
 - **HL-49** · #179 · Auf `main` am 21.12.2026 · **Die Toten ziehen frei
   umher statt fester Nischen.** Keine Zuteilung mehr: Jeder sucht sich den
   Grabenteil aus seiner Lage. Nach einem Schuss kommen nur die Nahen (innere

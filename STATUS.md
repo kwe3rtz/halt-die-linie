@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 21. Dezember 2026 · Bündel 4 (#159) auf `main`.
+**Stand:** 22. Dezember 2026 · Bündel 5 (#184) auf `main`. Bündel 6 (#201) getestet, nicht angenommen, geschlossen; Nacharbeit läuft.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,17 +10,18 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Läuft:** Codex: HL-38 Hülsen (#132), HL-42 Umgebung mit Texturen aus #143 (#136), #140 Smoke-Test, #141 Feedback-Knopf (alle 18.12. 22:5x angestoßen). #139 Balance-Bot als PR #155 zum Prüfen (`geprueft`).
+- **Läuft:** Codex bessert HL-45 Magazin (#185, dazu Merge-Konflikt mit `main`) und HL-47 Geräusche (#200) nach. Geprüft und bereit fürs nächste Bündel: HL-46 Zielen (#187), Zentrale „Nicht ok“ je Paket (#205).
+- **Bündel 5 auf `main`** (21.12., #184): #176 Browser-Test, #181 Feedback-Knopf (Knopf unsichtbar, bis eine Zieladresse eingerichtet ist).
 - **Bündel 4 auf `main`** (21.12., #159): #154 KI-Prompts, #155 Balance-Bot, #156 HL-38 Hülsen, #157 HL-42 Grafik. Rückmeldung zum Grabenlayout in #158.
 - **Bündel 3 auf `main`** (20.12., #149): HL-39 Zielen (#145), HL-40 Zombie-KI (#148), HL-44 Treffer ehrlich (#152), HL-37 Farbwähler (#144).
 - **Neu zum Prüfen (17.12.):** PR #122 Startfehler/Handy-Hinweis (Rückmeldung eines Testers), fürs nächste Bündel. HL-30 Zentrale (#123) auf `main`: https://kwe3rtz.github.io/halt-die-linie/zentrale/
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
-- **Wartet auf Test durch Maximilian:** Bündel 5 (#184): #176 Browser-Test, #181 Feedback-Knopf · Vorschau `…/pr-184/`
-- **Wartet auf Test durch S4MW:** HL-48 Veteran (#174) → PR #183, Vorschau https://kwe3rtz.github.io/halt-die-linie/pr-183/
-- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck` auf GitHub löschen (Seite „Branches“).
-- **Ideen zum Besprechen:** #160 Funde/Währung (zuerst), #162 Animationen, #163 Skins, #164 Kimme und Korn, #168 Unterstand, #169 Perks/Waffen/Gegenstände, #158 Grabenlayout (vorher FPS-Lastprobe auf dem Mac). Je mit Vorschlag im Issue.
-- **Offene Fragen an Maximilian:** –
-- **Als Nächstes (alle `bereit` seit 21.12.):** Codex baut HL-45 (#171) und HL-47 (#173, Wiedergabe; Dateien kommen über „Geräusche erzeugen“), Claude für @kwe3rtz baut HL-46 (#172) im nächsten Bau-Lauf, Claude für @S4MW: HL-49 auf `main` (#179), HL-48 (#174) als PR #183 zum Testen; danach Sperren im Graben (#138). Codex an #140/#141 erinnert.
+- **Bündel 6 nicht angenommen** (22.12., #201 geschlossen): Maximilian hat getestet, die Rückmeldungen stehen in #185, #187 und #200. HL-46 (#187) ist schon nachgebessert. Aus dem Test kam HL-60 Waffenplätze (#202). Neues Bündel, sobald 3 PRs `geprueft` sind.
+- **Wartet auf Test durch S4MW:** –
+- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck`, `zentrale-zeitplan`, `hl-138-sperren`, `hl-137-artillerie` auf GitHub löschen (Seite „Branches“).
+- **Offene Fragen an Maximilian:** #209 (wer übernimmt `codex`-Issues nach ChatGPT Plus); ob #195 (Bewegungen der Toten) freigegeben wird.
+- **Zu tun für Maximilian:** Regel-PR #210 mergen, danach Prompt der Codex-Automation ersetzen; bis Ende Dezember FPS-Lastprobe auf dem Mac (Voraussetzung für #190 bis #192).
+- **Als Nächstes:** Claude für @kwe3rtz: #182 Zeitmess-Test, dann HL-60 (#202). Claude für @S4MW: HL-53 Funde (#193). Codex nach der Nacharbeit: HL-61 Waffenmodelle (#206, `bereit`). Vorab freigegeben, sobald #206 auf `main` ist: erst HL-57 (#197), dann HL-54 (#194); dann `bereit` setzen und Codex rufen. HL-62 Ideenimport (#208) ist freigegeben: `bereit` setzen und Codex rufen, sobald #205 auf `main` ist.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -29,8 +30,8 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | Wer | Bereich | Pakete |
 | --- | --- | --- |
 | Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, auf `main` #67) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) → HL-16 Gefundene Ausrüstung und Lager (#29, auf `main` #81) → HL-13 (#26, auf `main` #124) → HL-33 Trefferzonen (#100, auf `main` #125) → HL-34 Kriecher (#101) → HL-41 Tempo nach Waffe (#135, auf `main` #146) → HL-43 Fäuste (#142, auf `main` #150) → Sperren im Graben (#138) → Artilleriefeuer (#137) → HL-49 Tote ziehen frei umher (#175) → HL-48 Toter mit Kampferfahrung (#174) |
-| Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-07 (#20, zum Testen) → HL-23 (#51) → HL-24 (#52) → HL-29 (#65) → HL-30 (#66) → HL-17 (#30) → HL-45 Magazin fliegt raus (#171) → HL-46 Schwanken/Luft anhalten (#172) → HL-47 Geräusche (#173) |
-| Codex für @kwe3rtz | Bilder (`chatgpt`) und Pakete mit Label `codex` | – (Probelauf mit #72) |
+| Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-07 (#20, zum Testen) → HL-23 (#51) → HL-24 (#52) → HL-29 (#65) → HL-30 (#66) → HL-17 (#30) → HL-45 Magazin fliegt raus (#171) → HL-46 Schwanken/Luft anhalten (#172) → #182 Zeitmess-Test → HL-60 Waffenplätze (#202) |
+| Codex | Bilder, **Grafik und Animation für alle** (seit 21.12., [M]) und Pakete mit Label `codex` | HL-45 (#171), HL-47 (#173) → HL-61 (#206) → HL-57 (#197) → HL-54 (#194) → HL-62 (#208) → HL-55b (#207) |
 
 ## Version 1 – Pakete
 
@@ -53,7 +54,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-15 | Plündern und Brotbeutel | auf `main` (#68) |
 | HL-16 | Gefundene Ausrüstung und Lager | offen |
 | HL-17 | Atmosphäre | offen |
-| HL-18 | Konto | offen |
+| HL-18 | Konto | verschoben nach Version 2 (#31, 21.12.) |
 | HL-20 | Cheat-Menü zum Testen (Wunsch 14.12., fliegt in HL-19 raus) | auf `main` (#54) |
 | HL-21 | Hardcore-Nachladen (Wunsch 14.12.) | auf `main` (#57) |
 | HL-22 | Nahkampf zahlt besser (Wunsch 14.12.) | auf `main` (#59) |
@@ -66,17 +67,30 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-29 | Hauptmenü und Einstellungen (Wunsch 15.12.) | auf `main` (#91, Bündel 1) |
 | HL-30 | Projekt-Übersicht (Wunsch 15.12., Werkzeug) | auf `main` (#123) |
 | HL-19 | Abnahme Version 1 | offen |
+| HL-50 | Grabenlayout: Frontlinie und Wegenetz (#190, Idee #158, nach FPS-Lastprobe) | offen |
+| HL-51 | Grabenlayout: Verbau und Deckung (#191) | offen |
+| HL-52 | Grabenlayout: Boden und Feinschliff (#192, Codex) | offen |
+| HL-53 | Funde und Währung neu besprechen (#193, Idee #160) | offen |
+| HL-54 | Animationen Spieler (#194, Idee #162) | offen |
+| HL-55 | Animationen Tote (Idee #162) | geteilt: HL-55a (#195, Bewegungen), HL-55b (#207, Darstellung, Codex), offen |
+| HL-56 | Soldat und Skins (#196, Version 2, Idee #163) | offen |
+| HL-57 | Kimme und Korn je Modell (#197, Idee #164) | offen |
+| HL-58 | Unterstand gestalten und bauen (#198, Version 2, Idee #168) | offen |
+| HL-59 | Perks, Waffen, Gegenstände, Munition (#199, Version 2, Idee #169) | offen |
+| HL-60 | Drei feste Waffenplätze (#202) | offen, `bereit` |
+| HL-61 | Bessere Waffenmodelle (#206, Codex) | offen, `bereit` |
+| HL-62 | Zentrale: Ideentext übernehmen (#208, Codex) | offen, nach #205 |
 | #38 | Einstellungen-Menü (Wunsch 10.12.) | auf `main` (#40) |
 
 ## Letzte Läufe
 
 | Datum | Was |
 | --- | --- |
-| 2026-12-21 | Bau-Lauf (S4MW): HL-48 → PR #183 (Veteran ab Etappe 3, 2 % je Totem, Zeichen nach 1,5 s Zielen, weicht ab 2 s gezielt 1–2× aus, Cheat „Veteran schicken“; Balance-Bot unverändert; ein Review, nur Kleinigkeiten), `npm run check` grün (1220 Tests), `zum-testen` |
-| 2026-12-21 | Bau-Lauf (S4MW): HL-49 → PR #179 (keine Nischen-Zuteilung mehr, Ziel aus der eigenen Lage, Geräusch lockt nur Nahe, Schubs beim Spawnplatz; Balance-Bot Etappe 1 87 % wie vorher; ein Review, Kommentar berichtigt), `npm run check` grün (1205 Tests). Rückmeldung S4MW (Lastprobe: nach Schuss liefen alle zum Spieler) → nur die innere Hälfte der Hörweite kommt; „Passt“ → gemergt, #175 geschlossen |
-| 2026-12-21 | Verwalter (außerplanmäßig): Ideen #161/#165/#166/#167 → HL-45 bis HL-48 (#171–#174), Rest mit Vorschlag; #158 als Idee; Codex an #140/#141 erinnert |
-| 2026-12-21 | Chat Maximilian: #170 Werkzeug „Geräusche erzeugen“ (ElevenLabs, Firmen- dann Privatschlüssel) auf `main`; wartet auf Geheimnisse und den ersten Lauf |
-| 2026-12-21 | Chat Maximilian: Bündel 4 (#159) freigegeben und gemergt, #154–#157 geschlossen; 10 Ideen als #160–#169 angelegt, #161/#165/#166/#167 mit „ja“ |
+| 2026-12-22 | Chat Maximilian (KI-Zusammenarbeit): #204 geschlossen (doppelt mit #202), `in-arbeit` von #172 entfernt, #182 `bereit`, Konflikt an #185 gemeldet. Neu: HL-61 Waffenmodelle (#206), HL-55b (#207), HL-62 Ideenimport (#208), Ablauf-Frage #209. Regel-PR #210 offen (Ideen mit allen KIs, Gemini als Berater, Zweitmeinungen) |
+| 2026-12-22 | Bau-Lauf (Claude für @kwe3rtz): Codex-PR #200 (HL-47 Geräusche) geprüft → `geprueft` (`npm run check` grün, 1297 Tests); Bündel 6 geschnürt → PR #201 (#185 HL-45, #187 HL-46, #200 HL-47; zwei Konflikte gelöst: `src/render/index.ts`, `src/sim/index.ts`), `npm run check` grün (1333 Tests), `zum-testen`. Kein weiteres freies Paket für `kwe3rtz` (`bereit` nur noch `codex`) |
+| 2026-12-21 | Verwalter (Chat Maximilian: „ja galt den Vorschlägen“): Ideen #160, #162, #163, #164, #168, #169 angenommen → HL-53 bis HL-59 (#193–#199, ohne `bereit`), Ideen geschlossen |
+| 2026-12-21 | Verwalter (Lauf auf Wunsch): Idee #158 von Maximilian angenommen → HL-50/51/52 (#190–#192, Version 1.1, ohne `bereit`), #158 geschlossen. Ideen #160, #162–#164, #168, #169: „ja“ steht vor dem Vorschlag, daher weiter offen; nichts zurückgenommen oder liegengeblieben |
+| 2026-12-21 | Chat S4MW: #138 gemergt (#188). „Artilleriefeuer bauen“: #137 → PR #189 (Feldtelefon im Laufgang, E, 150 Einsatz-Sold, 1× je Etappe, 6 Granaten nach 4 s, Radius 6 m, ≥ 8 m von Brüstung und Spieler; Cheat „+150 Einsatz-Sold“; ein Review, Einschlag im Stopp behoben), `npm run check` grün (1284 Tests), `zum-testen` |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 

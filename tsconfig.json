@@ -21,6 +21,7 @@
   "include": [
     "src/**/*.ts",
     "tools/**/*.ts",
+    "tests/e2e/**/*.ts",
     "vite.config.ts",
     "vitest.config.ts",
     "eslint.config.js"

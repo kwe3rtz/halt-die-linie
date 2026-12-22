@@ -3,6 +3,13 @@
 // Schnell-Tickets. Auswertung in `logik.ts`.
 import "./zentrale.css";
 import {
+  LAEUFE,
+  PAKET_WEG,
+  berlinMinuten,
+  dauerText,
+  naechsterLauf,
+} from "./zeitplan";
+import {
   abschnitt,
   buendelPrs,
   rueckmeldung,
@@ -711,6 +718,31 @@ function aktionsFeld(k: Karte): HTMLElement[] {
   return [box];
 }
 
+// ---- Zeitplan der automatischen Läufe ----
+function zeigeZeitplan() {
+  const n = naechsterLauf(LAEUFE, berlinMinuten(new Date()));
+  const liste = $("plan-laeufe");
+  liste.replaceChildren(
+    ...LAEUFE.map((l, i) => {
+      const li = el(
+        "li",
+        i === n.index ? "plan__lauf plan__lauf--naechster" : "plan__lauf",
+      );
+      li.append(
+        el("span", "plan__zeit", `${l.ungefaehr ? "ca. " : ""}${l.zeit}`),
+        el("strong", "plan__wer", l.wer),
+        el("span", "plan__was", l.was),
+      );
+      return li;
+    }),
+  );
+  const l = LAEUFE[n.index];
+  $("plan-naechster").textContent = l
+    ? `Als Nächstes: ${l.wer} um ${l.zeit} (${dauerText(n.inMinuten)})`
+    : "";
+  $("plan-weg").replaceChildren(...PAKET_WEG.map((t) => el("li", "", t)));
+}
+
 // ---- Selbst aktualisieren ----
 /** Mit Token jede Minute; ohne Token alle 5 Minuten (GitHub erlaubt dann 60 Abrufe pro Stunde). */
 function takt(): number {
@@ -724,10 +756,17 @@ function zeigeAuto() {
 }
 function starteTakt() {
   naechsterAbruf = Date.now() + takt();
+  zeigeZeitplan();
+  let letzteMinute = -1;
   setInterval(() => {
     if (autoAn && !document.hidden && Date.now() >= naechsterAbruf) {
       naechsterAbruf = Date.now() + takt();
       void laden();
+    }
+    const minute = Math.floor(Date.now() / 60_000);
+    if (minute !== letzteMinute) {
+      letzteMinute = minute;
+      zeigeZeitplan();
     }
     zeigeAuto();
   }, 1000);

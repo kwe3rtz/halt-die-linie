@@ -5,6 +5,7 @@ import {
   createCollisionWorld,
   moveCapsule,
   sichtlinie,
+  type Aabb,
   type CollisionWorld,
   type LevelData,
 } from "./collision";
@@ -16,7 +17,7 @@ import {
 } from "../data/waffen";
 import { GEHEN_M_S, SPRINT_M_S, ZIEHEN_S, type Hand } from "../data/mann";
 import { startHand, waehleHand, type Wechsel } from "./hand";
-import type { KiKontext, KiZustand } from "./ki";
+import { naechsteNische, type KiKontext, type KiZustand } from "./ki";
 import {
   advanceZielen,
   createZielState,
@@ -62,6 +63,37 @@ import {
 import { wuerfleWesen, type Wesen } from "./wesen";
 import { wuerflePanzerung, type Panzerung } from "./panzerung";
 import { spawnGewicht, zielNische } from "./druck";
+import {
+  baueSperre,
+  createSperrenZustand,
+  sperreNeueEtappe,
+  sperrenPlatz,
+  sperreWeg,
+  type SperrenZustand,
+} from "./sperre";
+import { SPERRE_BAU_S } from "../data/sperre";
+import {
+  artillerieLaeuft,
+  artillerieNeueEtappe,
+  artillerieTick,
+  artillerieWeg,
+  createArtillerie,
+  fordereArtillerieAn,
+  granatenSchaden,
+  waehleEinschlag,
+  type ArtillerieZustand,
+} from "./artillerie";
+import { ARTILLERIE_PREIS, FELDTELEFON_REICHWEITE_M } from "../data/artillerie";
+import { VETERAN_CHEAT_VOR_M } from "../data/veteran";
+import {
+  beobachteVisier,
+  duckTiefe,
+  imVisier,
+  kannAusweichen,
+  ungreifbar,
+  weicheAus,
+  wuerfleVeteran,
+} from "./veteran";
 import { naechsterKnoten as naechsterNavKnoten } from "./navgraph";
 import { SCHLEICH_TEMPO } from "../data/wahrnehmung";
 import { LEUCHTRAKETE_DAUER_S, LEUCHTRAKETE_VORAUS_M } from "../data/upgrades";
@@ -366,6 +398,16 @@ export interface SimState {
     raketen: number;
     raketenJeEtappe: number;
     leuchtrakete: { pos: Vec3; rest: number; dauer: number } | null;
+    /**
+     * Selbst gebaute Sperre (#138): `steht` (oder `null`), ob in dieser
+     * Etappe noch eine frei ist, und beim Halten von B die Vorschau samt
+     * Baufortschritt 0..1.
+     */
+    sperre: {
+      steht: { box: Aabb; hp: number; maxHp: number } | null;
+      verfuegbar: boolean;
+      vorschau: { box: Aabb; ok: boolean; anteil: number } | null;
+    };
   };
   /**
    * Die Brüstung (HL-06): je Nische ein Segment in Daten-Reihenfolge (West →
@@ -378,6 +420,22 @@ export interface SimState {
     /** hp = 0: Die Toten kommen durch. */
     offen: boolean;
   }[];
+  /**
+   * Artilleriefeuer (#137): `telefon` = Lage des Feldtelefons (ohne Abschnitt
+   * `null`), `inReichweite`: E würde dort anrufen. `verfuegbar`: in dieser
+   * Etappe noch nicht angefordert. `laeuft`: Granaten unterwegs,
+   * `bisEinschlag` s bis zur nächsten. `einschlaege`: frische Einschläge
+   * fürs Bild, `alter` in s.
+   */
+  artillerie: {
+    telefon: Vec3 | null;
+    inReichweite: boolean;
+    verfuegbar: boolean;
+    preis: number;
+    laeuft: boolean;
+    bisEinschlag: number;
+    einschlaege: readonly { id: number; pos: Vec3; alter: number }[];
+  };
   /**
    * Einsatz über Etappen (HL-08): `etappe` → (die Welle bricht) `stopp` →
    * (vorrücken) `uebergang` → nächste `etappe`; der Tod führt in `gefallen`.
@@ -475,6 +533,10 @@ export interface EnemyView {
   ki: KiZustand;
   /** Abgeschossene Glieder (HL-34). */
   verloren: readonly Gliedmasse[];
+  /** Veteran (HL-48): weicht dem lange gezielten Schuss aus. */
+  veteran: boolean;
+  /** Wie tief (m) er gerade geduckt ist (HL-48, Renderer); sonst 0. */
+  duck: number;
 }
 
 /**
@@ -502,6 +564,8 @@ export interface InputCommand {
     reload: boolean;
     /** Leuchtrakete schießen (HL-14, Taste G). Fehlt = nein. */
     leuchtrakete?: boolean;
+    /** Sperre bauen (#138, Taste B gehalten). Fehlt = nein. */
+    sperre?: boolean;
     /**
      * Rechte Maustaste (HL-04): Schlag mit der Waffe im Nahkampf-Platz, aber
      * nur mit dem Nahkampf in der Hand oder P08 mit Dolch (HL-43); gehalten =
@@ -558,6 +622,13 @@ export interface Sim {
    * aber die 30er-Grenze — solange sie leben, spawnt die Welle nicht nach.
    */
   _lastprobe: () => void;
+  /**
+   * HL-48-Cheat: ein Veteran (Schlurfer, weicht zweimal aus) an einem
+   * zufälligen Spawnpunkt, sofort und in jeder Etappe.
+   */
+  _veteran: () => void;
+  /** #137-Cheat: `menge` Einsatz-Sold dazu (z. B. fürs Feldtelefon). */
+  _gibEinsatzSold: (menge: number) => void;
   /**
    * Heimkehren (HL-08): am Stopp mit dem vollen Einsatz-Sold, nach dem Tod mit
    * der Gutschrift nach der Verlustregel. In `etappe`/`uebergang` wirft es.
@@ -752,6 +823,12 @@ export function createSim(
     LEUCHTRAKETE_DAUER_S,
   );
   let leuchtPrev = false;
+  // #138: die selbst gebaute Sperre im Graben (ab Etappe 2, einmal je Etappe).
+  const sperren: SperrenZustand = createSperrenZustand(options.etappe ?? 1);
+  // #137: Artilleriefeuer am Feldtelefon, einmal je Etappe (ab der ersten).
+  const artillerie: ArtillerieZustand = createArtillerie();
+  artillerieNeueEtappe(artillerie);
+  let telefonInReichweite = false;
   // HL-39: Zielen. Die Streuung hat einen eigenen Zufallsstrom, damit kein
   // anderer Wurf verschoben wird.
   const ziel = createZielState();
@@ -875,6 +952,10 @@ export function createSim(
   const wesenRng = createRng((seed ^ 0x6f6f6f6f) >>> 0);
   // Eigener Strom für die Panzerung (HL-27b), damit Wesen unverändert bleiben.
   const panzerRng = createRng((seed ^ 0x5a5a5a5a) >>> 0);
+  // HL-48: Veteranen würfeln und ausweichen (eigener Strom).
+  const veteranRng = createRng((seed ^ 0x48484848) >>> 0);
+  // #137: eigener Strom für die Einschläge (Streuung, Ersatzziel).
+  const artillerieRng = createRng((seed ^ 0x41524954) >>> 0);
   // HL-25: Lärm des Spielers im laufenden Tick.
   let tickLaerm: Laerm[] = [];
   let schleicht = false;
@@ -937,6 +1018,7 @@ export function createSim(
           nischen,
           segmente,
           spielerAmSegment,
+          sperre: sperren,
         }
       : undefined;
   // Einsatz über Etappen (HL-08): etappe → stopp → uebergang → etappe …;
@@ -1042,6 +1124,7 @@ export function createSim(
     pos: Vec3,
     hpFaktor = 1,
     nische?: number,
+    veteranErzwingen = false,
   ): void => {
     const def = gegnerDefs.find((d) => d.id === defId);
     if (!def) {
@@ -1066,6 +1149,15 @@ export function createSim(
         wuerflePanzerung(panzerRng, einsatzState.etappe),
       ),
     );
+    // HL-48: selten ein Veteran (ab Etappe 3), aus eigenem Strom.
+    const neu = enemies.at(-1);
+    if (neu) {
+      neu.veteran = wuerfleVeteran(
+        veteranRng,
+        einsatzState.etappe,
+        veteranErzwingen,
+      );
+    }
     nextEnemyId += 1;
   };
 
@@ -1330,12 +1422,28 @@ export function createSim(
       // HL-39: Jeder Schuss streut, beim Zielen ×0,4. Gewürfelt wird nur,
       // solange der Abzug gedrückt ist.
       const blick = dirFromYawPitch(player.yaw, player.pitch);
+      // HL-48: Veteranen merken, wer sie gezielt im Visier hat. Wer jetzt
+      // ausweichen darf, ist für diesen Schuss kein Ziel; geht der Schuss
+      // wirklich los, weicht er aus.
+      const gezielt = ziel.zielt && ziel.anteil >= 1;
+      const ausweicher: EnemyEntity[] = [];
+      for (const e of enemies) {
+        if (e.veteran === null || e.zustand === "tot") continue;
+        const sieht = imVisier(eye, blick, e, world);
+        beobachteVisier(e, sieht, gezielt, player.pos, dt);
+        if (cmd.buttons.fire && sieht && kannAusweichen(e, gezielt)) {
+          ausweicher.push(e);
+        }
+      }
       const dir =
         mitStreuung && cmd.buttons.fire
           ? streueRichtung(blick, streuWinkel(weaponDef, ziel.anteil), streuRng)
           : blick;
       const ziele = enemies
-        .filter((e) => e.zustand !== "tot")
+        .filter(
+          (e) =>
+            e.zustand !== "tot" && !ungreifbar(e) && !ausweicher.includes(e),
+        )
         .map((e) => ({
           id: e.id,
           pos: e.pos,
@@ -1362,6 +1470,7 @@ export function createSim(
         neu({ art: "leer", waffe: weaponDef.id });
       }
       if (shot.schuss) {
+        for (const e of ausweicher) weicheAus(e, player.pos, veteranRng);
         const reichweite = weaponDef.handling.reichweiteMax;
         const nach: Vec3 = shot.treffer
           ? shot.treffer.punkt
@@ -1449,6 +1558,12 @@ export function createSim(
       }
     } else {
       // Ohne Schusswaffe in der Hand (oder im Tod) kein Zielen.
+      // HL-48: Die Zielzeit der Veteranen baut sich ab.
+      for (const e of enemies) {
+        if (e.veteran !== null && e.zustand !== "tot") {
+          beobachteVisier(e, false, false, player.pos, dt);
+        }
+      }
       advanceZielen(
         ziel,
         {
@@ -1578,6 +1693,28 @@ export function createSim(
     }
     leuchtPrev = leuchtWunsch;
 
+    // #138: Sperre bauen – B halten zeigt den Platz, 3 s stillstehen baut.
+    const sperreHalten = cmd.buttons.sperre === true;
+    const sperreDarf =
+      alive && player.onGround && einsatzState.phase === "etappe";
+    baueSperre(
+      sperren,
+      sperreHalten,
+      sperreDarf,
+      bewegtSich,
+      sperreHalten && sperreDarf && sperren.verfuegbar && !sperren.steht
+        ? sperrenPlatz(
+            player.pos,
+            player.yaw,
+            world,
+            enemies
+              .filter((e) => e.zustand !== "tot")
+              .map((e) => ({ pos: e.pos, radius: ENEMY_RADIUS })),
+          )
+        : null,
+      dt,
+    );
+
     // Stacheldraht (HL-14): bremst die Toten draußen im Draht.
     for (const e of enemies) {
       e.drahtFaktor =
@@ -1622,6 +1759,32 @@ export function createSim(
             kopf: false,
             nahkampf: false,
             pos: { ...e.pos },
+          });
+        }
+      }
+    }
+
+    // #137: Artilleriefeuer. Jede Granate sucht sich die dichteste Gruppe
+    // draußen; ein Kill zahlt wie ein Schuss (wie der Draht, Setzung).
+    for (const einschlag of artillerieTick(artillerie, dt, () =>
+      waehleEinschlag(
+        enemies,
+        nischen,
+        player.pos,
+        abschnittDef?.spawnPunkte ?? [],
+        artillerieRng,
+      ),
+    )) {
+      neu({ art: "einschlag", pos: { ...einschlag.pos } });
+      for (const t of granatenSchaden(enemies, einschlag.pos)) {
+        if (damageEnemy(t.gegner, t.menge, tickCount)) {
+          schreibeKillGut(einsatzState, "koerper");
+          neu({
+            art: "kill",
+            gegnerId: t.gegner.id,
+            kopf: false,
+            nahkampf: false,
+            pos: { ...t.gegner.pos },
           });
         }
       }
@@ -1765,6 +1928,15 @@ export function createSim(
       }
     }
 
+    // #137: Feldtelefon in Reichweite? Nur lebendig und mitten in der Etappe.
+    const telefon = abschnittDef?.feldtelefon ?? null;
+    telefonInReichweite =
+      telefon !== null &&
+      !combat.tot &&
+      einsatzState.phase === "etappe" &&
+      Math.hypot(player.pos.x - telefon.x, player.pos.z - telefon.z) <=
+        FELDTELEFON_REICHWEITE_M;
+
     // E am Munitionsdepot (Flanke, damit ein gehaltener Knopf nicht mehrfach
     // zündet).
     const interactFlanke = cmd.buttons.interact && !interactPrev;
@@ -1789,6 +1961,13 @@ export function createSim(
       }
       if (neben !== null && nebenDef !== null) {
         fuelleReserve(neben, nebenDef);
+      }
+    } else if (interactFlanke && telefonInReichweite) {
+      // #137: Artillerie anfordern, bezahlt aus dem Einsatz-Sold.
+      const rest = fordereArtillerieAn(artillerie, einsatzState.einsatzSold);
+      if (rest !== null) {
+        einsatzState.einsatzSold = rest;
+        neu({ art: "artillerieAngefordert" });
       }
     }
 
@@ -1815,6 +1994,13 @@ export function createSim(
       wellenGegner.clear();
       fuelleBruestung(segmente);
       fuelleRaketen(leucht);
+      sperreNeueEtappe(sperren, einsatzState.etappe);
+      artillerieNeueEtappe(artillerie);
+    }
+    // #138: Mit dem Ende der Etappe verschwindet die Sperre.
+    if (phaseVorher === "etappe" && phaseNachher !== "etappe") {
+      sperreWeg(sperren);
+      artillerieWeg(artillerie);
     }
     // HL-28: Die Magazine liegen bis zum Ende der Etappe.
     if (phaseVorher !== phaseNachher) {
@@ -1907,6 +2093,8 @@ export function createSim(
             kriecht: e.kriecht,
             ki: e.ki,
             verloren: Object.freeze(verloreneGlieder(e)),
+            veteran: e.veteran !== null,
+            duck: duckTiefe(e.veteran),
           }),
         ),
       ),
@@ -1924,6 +2112,23 @@ export function createSim(
         drahtZonen: zonen,
         raketen: leucht.uebrig,
         raketenJeEtappe: leucht.jeEtappe,
+        sperre: Object.freeze({
+          steht: sperren.steht
+            ? Object.freeze({
+                box: Object.freeze({ ...sperren.steht.box }),
+                hp: sperren.steht.hp,
+                maxHp: sperren.steht.maxHp,
+              })
+            : null,
+          verfuegbar: sperren.verfuegbar,
+          vorschau: sperren.vorschau
+            ? Object.freeze({
+                box: Object.freeze({ ...sperren.vorschau }),
+                ok: sperren.vorschauOk,
+                anteil: Math.min(1, sperren.bau / SPERRE_BAU_S),
+              })
+            : null,
+        }),
         leuchtrakete:
           leucht.pos === null
             ? null
@@ -1943,6 +2148,26 @@ export function createSim(
           }),
         ),
       ),
+      artillerie: Object.freeze({
+        telefon:
+          abschnittDef === undefined
+            ? null
+            : Object.freeze({ ...abschnittDef.feldtelefon }),
+        inReichweite: telefonInReichweite,
+        verfuegbar: artillerie.verfuegbar,
+        preis: ARTILLERIE_PREIS,
+        laeuft: artillerieLaeuft(artillerie),
+        bisEinschlag: artillerie.bisEinschlag,
+        einschlaege: Object.freeze(
+          artillerie.einschlaege.map((e) =>
+            Object.freeze({
+              id: e.id,
+              pos: Object.freeze({ ...e.pos }),
+              alter: e.alter,
+            }),
+          ),
+        ),
+      }),
       einsatz: Object.freeze({
         phase: einsatzState.phase,
         etappe: einsatzState.etappe,
@@ -2011,6 +2236,37 @@ export function createSim(
         if (p && art) spawnEnemyById(art, p);
         i += 1;
       }
+    },
+    _veteran: () => {
+      const sp = enemySpawnPunkte[0];
+      if (!sp) return;
+      // Test S4MW: Die Spawnplätze liegen außer Sicht, 40 m weit weg. Der
+      // Cheat stellt ihn deshalb sichtbar ins Niemandsland vor den Spieler:
+      // seitlich auf Höhe des Spielers, `VETERAN_CHEAT_VOR_M` vor der
+      // Brüstung (ohne Sektor: so weit vor dem Spieler).
+      const n = nischen[naechsteNische(nischen, player.pos)];
+      const linieZ = n
+        ? (n.angriffsLinie.a.z + n.angriffsLinie.b.z) / 2
+        : player.pos.z;
+      const xs = nischen.flatMap((m) => [
+        m.angriffsLinie.a.x,
+        m.angriffsLinie.b.x,
+      ]);
+      const x =
+        xs.length > 0
+          ? Math.min(Math.max(...xs), Math.max(Math.min(...xs), player.pos.x))
+          : player.pos.x;
+      const richtung = sp.z >= linieZ ? 1 : -1;
+      const p = { x, y: sp.y, z: linieZ + richtung * VETERAN_CHEAT_VOR_M };
+      spawnEnemyById(
+        "schlurfer",
+        p,
+        hpFaktor(einsatzState.etappe),
+        undefined,
+        true,
+      );
+      const v = enemies.at(-1)?.veteran;
+      if (v) v.rest = 2;
     },
     _brichWelle: () => {
       wave.warteschlange.length = 0;
@@ -2083,6 +2339,9 @@ export function createSim(
         fuelleReserve(neben, nebenDef);
         brichNachladenAb(neben);
       }
+    },
+    _gibEinsatzSold: (menge) => {
+      einsatzState.einsatzSold += Math.max(0, menge);
     },
     _setSpielerPos: (pos) => {
       player.pos = { x: pos.x, y: pos.y, z: pos.z };

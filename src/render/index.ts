@@ -27,7 +27,7 @@ import type {
   ZonenId,
 } from "../sim";
 import { PITCH_LIMIT, zoneAt } from "../sim";
-import { KI_FARBE } from "./ki-anzeige";
+import { KI_FARBE, VETERAN_FARBE } from "./ki-anzeige";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { NACHT, leuchtBahn, type Rgb } from "./nachtlicht";
@@ -35,6 +35,7 @@ import { atmosphaere } from "./atmosphaere";
 import { erzeugeSpielerKamera, richteKamera } from "./kamera";
 import { sichtfeldRad, zielSichtfeld } from "./sichtfeld";
 import { createVerlauf } from "./verlauf";
+import { erzeugeArtillerie } from "./artillerie";
 import {
   bildschirmRuck,
   dolchStich,
@@ -343,6 +344,9 @@ export function createRenderer(
     m.emissiveColor = Color3.FromHexString(hex);
     kiMats.set(zustand as KiZustand, m);
   }
+  const veteranMat = new StandardMaterial("kiMarke-veteran", scene);
+  veteranMat.disableLighting = true;
+  veteranMat.emissiveColor = Color3.FromHexString(VETERAN_FARBE);
   enemyBarBgMat.disableLighting = true;
   enemyBarBgMat.emissiveColor = new Color3(0.05, 0.05, 0.05);
 
@@ -465,7 +469,12 @@ export function createRenderer(
       const bild = e.bild;
       if (!tot && bild) {
         const versatz = bildVersatz(bild);
-        v.kipp.position.set(e.pos.x + versatz.x, e.pos.y, e.pos.z + versatz.z);
+        // HL-48: Ein Veteran duckt sich (einfache Ausweichbewegung).
+        v.kipp.position.set(
+          e.pos.x + versatz.x,
+          e.pos.y - e.duck,
+          e.pos.z + versatz.z,
+        );
         v.kipp.rotation.set(0, bild.dreh, bildRollen(bild));
         v.modell.stelle(bildStand(artVon(e.defId), bild));
         v.blick = bild.dreh;
@@ -511,7 +520,9 @@ export function createRenderer(
       }
       v.kiMarke.setEnabled(kiAnzeige && !tot);
       if (kiAnzeige && !tot) {
-        v.kiMarke.material = kiMats.get(e.ki) ?? null;
+        v.kiMarke.material = e.veteran
+          ? veteranMat
+          : (kiMats.get(e.ki) ?? null);
       }
 
       if (e.letzterTreffer !== v.lastHitTick) {
@@ -1349,10 +1360,73 @@ export function createRenderer(
   glut.renderingGroupId = GROUP_WORLD;
   glut.setEnabled(false);
 
+  // #138: Die Sperre im Graben – vorerst ein Holzgestell (Platzhalter) aus
+  // Einheitswürfeln, auf die Box der Sim skaliert; dazu die Vorschau beim
+  // Halten von B (grün = passt, rot = kein Platz).
+  const sperreMat = flachMat("sperre", 0.36, 0.26, 0.16);
+  const sperreKoerper = MeshBuilder.CreateBox("sperre", { size: 1 }, scene);
+  sperreKoerper.material = sperreMat;
+  sperreKoerper.isPickable = false;
+  sperreKoerper.setEnabled(false);
+  const vorschauMat = new StandardMaterial("sperre_vorschau", scene);
+  vorschauMat.disableLighting = true;
+  vorschauMat.alpha = 0.35;
+  const sperreVorschau = MeshBuilder.CreateBox(
+    "sperre_vorschau",
+    { size: 1 },
+    scene,
+  );
+  sperreVorschau.material = vorschauMat;
+  sperreVorschau.isPickable = false;
+  sperreVorschau.setEnabled(false);
+  const stelleBox = (
+    m: Mesh,
+    b: {
+      minX: number;
+      maxX: number;
+      minY: number;
+      maxY: number;
+      minZ: number;
+      maxZ: number;
+    },
+    hoehe = 1,
+  ): void => {
+    const h = (b.maxY - b.minY) * hoehe;
+    m.position.set(
+      (b.minX + b.maxX) / 2,
+      b.minY + h / 2,
+      (b.minZ + b.maxZ) / 2,
+    );
+    m.scaling.set(b.maxX - b.minX, h, b.maxZ - b.minZ);
+  };
+  const syncSperre = (s: Readonly<SimState>["stellung"]["sperre"]): void => {
+    sperreKoerper.setEnabled(s.steht !== null);
+    if (s.steht) {
+      // Je mehr Schaden, desto niedriger (bis auf ein Drittel).
+      const rest = s.steht.maxHp > 0 ? s.steht.hp / s.steht.maxHp : 0;
+      stelleBox(sperreKoerper, s.steht.box, 1 / 3 + (2 / 3) * rest);
+    }
+    sperreVorschau.setEnabled(s.vorschau !== null);
+    if (s.vorschau) {
+      stelleBox(
+        sperreVorschau,
+        s.vorschau.box,
+        0.15 + 0.85 * s.vorschau.anteil,
+      );
+      vorschauMat.emissiveColor = s.vorschau.ok
+        ? new Color3(0.3, 0.9, 0.35)
+        : new Color3(0.95, 0.25, 0.2);
+    }
+  };
+
+  // #137: Feldtelefon und Einschläge im Vorfeld.
+  const artillerieBild = erzeugeArtillerie(scene, GROUP_WORLD);
+
   const syncStellung = (
     stellung: Readonly<SimState>["stellung"],
     now: number,
   ): void => {
+    syncSperre(stellung.sperre);
     const draht = stellung.drahtZonen.length > 0;
     if (draht !== drahtSichtbar) {
       drahtSichtbar = draht;
@@ -1556,6 +1630,7 @@ export function createRenderer(
     trefferKoerper.aktualisieren(state.enemies);
     syncBruestung(state.bruestung);
     syncStellung(state.stellung, now);
+    artillerieBild.sync(state.artillerie);
     syncAbschnitt(state.abschnitt);
     syncFundstellen(state);
 
@@ -1599,6 +1674,7 @@ export function createRenderer(
       nachDemBild.remove();
       messung.dispose();
       schussEffekt.dispose();
+      artillerieBild.dispose();
       kopfSplitter.dispose();
       trefferKoerper.dispose();
       huelsen.dispose();

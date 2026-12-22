@@ -99,6 +99,8 @@ interface Koerper {
   radius: number;
   bodenRadius: number;
   bodenSeit: number;
+  /** Letzter tatsächlicher Bodenkontakt, für die optische Ruheposition. */
+  bodenKontakt?: Vec3;
   seit: number;
   ruht: boolean;
   yaw: number;
@@ -204,6 +206,9 @@ function physikSchritt(
     if (boden) {
       if (!Number.isFinite(h.bodenSeit)) h.bodenSeit = zeit;
       h.roll = Math.PI / 2;
+      // Nach dem ersten Kontakt ist die Hülle flach. Der nächste Kontakt
+      // liefert die tatsächliche Höhe eines liegenden Körpers.
+      h.bodenKontakt = { ...h.pos };
       if (Math.abs(vn) < 0.22 && Math.hypot(h.geschw.x, h.geschw.z) < 0.08) {
         h.ruht = true;
         h.geschw = { ...NULLVEKTOR };
@@ -301,17 +306,6 @@ export function erzeugeAbwurfPhysik(boxen: readonly LevelBox[]) {
       h,
       schritt(zeit: number) {
         physikSchritt(h, SCHRITT, zeit, welt);
-      },
-      /** Korrektur des Ausrollens zum autoritativen Liegepunkt, ohne Wanddurchtritt. */
-      freierWeg(ziel: Vec3) {
-        const r = { x: radius, y: bodenRadius, z: radius };
-        const frei = ausBoxen(ziel, r, welt);
-        if (
-          Math.hypot(frei.x - ziel.x, frei.y - ziel.y, frei.z - ziel.z) >
-          ABSTAND
-        )
-          return false;
-        return kontakt(h.pos, sub(ziel, h.pos), r, welt) === null;
       },
     };
   };

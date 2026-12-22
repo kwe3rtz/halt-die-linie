@@ -1,5 +1,5 @@
-// HL-45: Die Sim besitzt jedes Magazin und seinen Liegepunkt. Nur neu
-// angelegte Einträge bekommen einen kurzen, rein optischen Flug.
+// HL-45: Die Sim besitzt jedes Magazin und die Aufhebe-Position. Neu
+// angelegte Einträge fliegen optisch und behalten den tatsächlichen Landepunkt.
 import {
   Color3,
   MeshBuilder,
@@ -19,7 +19,6 @@ type Abwurf = ReturnType<ReturnType<typeof erzeugeAbwurfPhysik>["koerper"]>;
 /** Wie bei HL-38 höchstens 20 aktive Flugkörper. Liegeobjekte verwaltet die Sim. */
 export const MAX_FLIEGENDE_MAGAZINE = 20;
 const MAX_FLUG_MS = 2200;
-const AUSROLL_MS = 350;
 const EPS = 0.0002;
 
 type Form = { width: number; height: number; depth: number };
@@ -34,7 +33,6 @@ function form(waffe: string): Form {
 type Flug = {
   physik: Abwurf;
   zeit: number;
-  ausrollen: { start: Vec3; seit: number } | null;
 };
 type Bild = { mesh: Mesh; ziel: Vec3; ruheRoll: number; flug: Flug | null };
 
@@ -56,9 +54,9 @@ export function erzeugeMagazine(
   let letzteZeit: number | null = null;
   let restMs = 0;
 
-  function legeHin(bild: Bild) {
-    const { ziel, mesh } = bild;
-    mesh.position.set(ziel.x, ziel.y, ziel.z);
+  function legeHin(bild: Bild, pos = bild.ziel) {
+    const { mesh } = bild;
+    mesh.position.set(pos.x, pos.y, pos.z);
     mesh.rotation.z = bild.ruheRoll;
     bild.flug = null;
     fliegende.delete(bild);
@@ -107,7 +105,7 @@ export function erzeugeMagazine(
     const rechtsX = Math.cos(yaw);
     const rechtsZ = -Math.sin(yaw);
     // Links oder rechts auswerfen, abhängig vom leicht versetzten Sim-Punkt.
-    // So bleibt der seitliche Sprung sichtbar und der Ausrollweg kurz.
+    // So bleibt der seitliche Sprung sichtbar und in der Aufhebe-Nähe.
     const seite = zielWeg.x * rechtsX + zielWeg.z * rechtsZ < 0 ? -1 : 1;
     const quer = (m98 ? 0.35 : 0.12) * (0.8 + zufall() * 0.4) * seite;
     const geschw = {
@@ -131,7 +129,7 @@ export function erzeugeMagazine(
       kamera,
       m.pos.y,
     );
-    bild.flug = { physik: stoss, zeit: 0, ausrollen: null };
+    bild.flug = { physik: stoss, zeit: 0 };
     fliegende.add(bild);
     const { pos, roll } = stoss.h;
     bild.mesh.position.set(pos.x, pos.y, pos.z);
@@ -142,40 +140,34 @@ export function erzeugeMagazine(
     const flug = bild.flug!;
     flug.zeit += physik.schrittMs;
     const { h } = flug.physik;
-    const { ziel, mesh } = bild;
-    if (flug.ausrollen) {
-      // Nach dem Abprallen noch ein kurzes, abgebremstes Ausrutschen. Nicht
-      // vom Ziel weg physikalisch liegenbleiben, sonst stimmen Bild und E nicht.
-      const t = Math.min(1, (flug.zeit - flug.ausrollen.seit) / AUSROLL_MS);
-      const a = 1 - (1 - t) ** 2;
-      const weg = sub(ziel, flug.ausrollen.start);
-      const start = flug.ausrollen.start;
-      mesh.position.set(
-        start.x + weg.x * a,
-        start.y + weg.y * a,
-        start.z + weg.z * a,
-      );
-      if (t === 1) legeHin(bild);
-      return;
-    }
+    const { mesh } = bild;
     flug.physik.schritt(flug.zeit);
     mesh.position.set(h.pos.x, h.pos.y, h.pos.z);
     mesh.rotation.set(0, h.yaw, h.roll);
-    if (h.ruht || flug.zeit >= MAX_FLUG_MS) {
-      // Die Sim kann einen Liegepunkt hinter/in einer Wand liefern. Dann
-      // ist die alte statische Darstellung verbindlich; kein Durchgleiten.
-      if (!flug.physik.freierWeg(ziel)) {
-        legeHin(bild);
-      } else {
-        mesh.rotation.z = Math.PI / 2;
-        flug.ausrollen = { start: { ...h.pos }, seit: flug.zeit };
-      }
+    // Kein Ausrollen zum Sim-Punkt: das Mesh bleibt exakt an seinem letzten
+    // Kontakt stehen, auch wenn der Spieler weiterläuft oder sich umdreht.
+    if (h.ruht) legeHin(bild, h.pos);
+    else if (flug.zeit >= MAX_FLUG_MS) {
+      // Sicherheitsgrenze für ungewöhnliche Geometrie: bevorzugt den letzten
+      // tatsächlich erreichten Boden; nur ohne jeden Boden den Sim-Punkt.
+      legeHin(bild, h.bodenKontakt ?? bild.ziel);
     }
   }
 
   function entferne(bild: Bild) {
     fliegende.delete(bild);
     bild.mesh.dispose();
+  }
+
+  function gleicheBestandAb(magazine: readonly Magazin[]) {
+    // Aufgehobene Magazine auch mitten im Flug ausblenden.
+    const da = new Set(magazine.map((m) => m.id));
+    for (const [id, bild] of bilder) {
+      if (!da.has(id)) {
+        entferne(bild);
+        bilder.delete(id);
+      }
+    }
   }
 
   function sync(
@@ -186,14 +178,7 @@ export function erzeugeMagazine(
     spieler: Vec3,
     kamera: Vec3,
   ) {
-    // Aufgehobene Magazine auch mitten im Flug ausblenden.
-    const da = new Set(magazine.map((m) => m.id));
-    for (const [id, bild] of bilder) {
-      if (!da.has(id)) {
-        entferne(bild);
-        bilder.delete(id);
-      }
-    }
+    gleicheBestandAb(magazine);
     restMs += Math.min(3000, Math.max(0, now - (letzteZeit ?? now)));
     letzteZeit = now;
     while (restMs >= physik.schrittMs && fliegende.size) {
@@ -222,9 +207,12 @@ export function erzeugeMagazine(
     sync,
     flugAnzahl: () => fliegende.size,
     springen(magazine: readonly Magazin[]) {
-      leeren();
-      // Bereits liegende Teile beim Teleport/Restart nicht erneut abwerfen.
-      for (const m of magazine) neuesBild(m);
+      // Ein Sprung in der Kameraführung versetzt keine bereits vorhandenen
+      // Magazine. Neue/alte Sim-IDs abgleichen, laufende Flüge fortsetzen.
+      gleicheBestandAb(magazine);
+      letzteZeit = null;
+      restMs = 0;
+      for (const m of magazine) if (!bilder.has(m.id)) neuesBild(m);
     },
     dispose() {
       leeren();
