@@ -37,10 +37,15 @@ describe("HL-47: echte Dateien", () => {
     ]);
     expect(dateiKlaenge(schuss("sturm-mp-18"))).toEqual([]);
     expect(
-      dateiKlaenge({ art: "nachladen", waffe: "pistole-p08" })[0]?.gruppe,
+      dateiKlaenge({ art: "nachladen", waffe: "pistole-p08", dauerS: 1.6 })[0]
+        ?.gruppe,
     ).toBe("p08-nachladen");
     expect(
-      dateiKlaenge({ art: "nachladen", waffe: "langgewehr-m98" })[0]?.gruppe,
+      dateiKlaenge({
+        art: "nachladen",
+        waffe: "langgewehr-m98",
+        dauerS: 1.6,
+      })[0]?.gruppe,
     ).toBe("m98-ladestreifen");
     expect(
       dateiKlaenge({
@@ -120,10 +125,20 @@ describe("HL-47: echte Dateien", () => {
     const m98 = { defId: "langgewehr-m98", imLauf: 1 };
     expect(fastLeer([schuss(m98.defId)], m98)).toBe(true);
     expect(fastLeer([], m98)).toBe(false);
-    expect(fastLeer([{ art: "nachladen", waffe: m98.defId }], m98)).toBe(false);
+    expect(
+      fastLeer([{ art: "nachladen", waffe: m98.defId, dauerS: 1.6 }], m98),
+    ).toBe(false);
     expect(fastLeer([schuss("pistole-p08")], m98)).toBe(false);
     expect(fastLeer([schuss(m98.defId)], { ...m98, imLauf: 0 })).toBe(false);
     expect(fastLeer([schuss(m98.defId)], { ...m98, imLauf: 2 })).toBe(false);
+  });
+  it("spielt das Ladegeräusch mit Drill entsprechend schneller", () => {
+    for (const waffe of ["langgewehr-m98", "pistole-p08"]) {
+      const tempo = (dauerS: number) =>
+        dateiKlaenge({ art: "nachladen", waffe, dauerS })[0]?.tempo;
+      expect(tempo(1.6)).toBeCloseTo(1);
+      expect(tempo(0.96)).toBeCloseTo(1.6 / 0.96);
+    }
   });
   it("lädt erst bei Bedarf, speichert Erfolg und 404 und wählt verfügbare Varianten", async () => {
     const b1 = { duration: 1 } as AudioBuffer;

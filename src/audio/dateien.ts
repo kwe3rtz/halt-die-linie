@@ -4,6 +4,7 @@ import {
   grabendolch,
   grabenspaten,
   langgewehrM98,
+  NACHLADE_BLOCK_S,
   pistoleP08,
 } from "../data/waffen";
 import type { SimEreignis } from "../sim";
@@ -79,11 +80,26 @@ export function dateiKlaenge(
         ];
       if (e.waffe === pistoleP08.id) return [klang("p08-schuss", 0.79)];
       return [];
-    case "nachladen":
-      if (e.waffe === langgewehrM98.id)
-        return [klang("m98-ladestreifen", 0.55)];
-      if (e.waffe === pistoleP08.id) return [klang("p08-nachladen", 0.55)];
-      return [];
+    case "nachladen": {
+      // Mit Drill lädt der Mann schneller: das Geräusch hält Schritt, sonst
+      // klickte der Streifen erst nach dem fertigen Nachladen.
+      const def =
+        e.waffe === langgewehrM98.id
+          ? langgewehrM98
+          : e.waffe === pistoleP08.id
+            ? pistoleP08
+            : null;
+      if (!def) return [];
+      const normal = def.nachladeS ?? NACHLADE_BLOCK_S[def.nachladeArt];
+      return [
+        klang(
+          def === langgewehrM98 ? "m98-ladestreifen" : "p08-nachladen",
+          0.55,
+          0,
+          normal / e.dauerS,
+        ),
+      ];
+    }
     case "leer":
       return [klang("leer", 0.4)];
     case "treffer":

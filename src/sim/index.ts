@@ -1443,7 +1443,11 @@ export function createSim(
         brichNachladenAb(weapon);
       }
       if (!sprintet && cmd.buttons.reload && reload(weapon, weaponDef)) {
-        neu({ art: "nachladen", waffe: weaponDef.id });
+        neu({
+          art: "nachladen",
+          waffe: weaponDef.id,
+          dauerS: weapon.reloadRest,
+        });
       }
       advanceZielen(
         ziel,
