@@ -40,9 +40,8 @@ import {
 import { createGefallenBildschirm, gefallenTexte } from "./ui/gefallen";
 import { createUnterstand, unterstandTexte } from "./ui/unterstand";
 import { createAudio } from "./audio";
+import { startSaat } from "./saat";
 import { startwaffe } from "./startwaffe";
-
-const SEED = 1;
 
 /** `localStorage` kann schon beim Zugriff werfen (gesperrte Cookies). */
 function holeSpeicher(): Storage | null {
@@ -62,7 +61,8 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // HL-20 (nur zum Testen): gilt für jede Sim, auch für neu gebaute; muss vor
   // `starteSpielablauf` stehen, weil `neueSim` dort schon läuft.
   let unverwundbar = false;
-  let einsatzSaat = SEED;
+  const ersteSaat = startSaat(params);
+  let einsatzSaat = ersteSaat;
   let trefferKoerper = false;
   let kiAnzeige = false;
   // Jeder Einsatz ist eine frische Sim (HL-08) mit eigenem Seed; der Ablauf
@@ -75,7 +75,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     // `o.weapon` `null`: nur der Spaten.
     neueSim: (nr, f) => {
       const o = simOptionen(kampfwerte(f, f.ausruestung));
-      einsatzSaat = SEED + nr;
+      einsatzSaat = ersteSaat + nr;
       const sim = createSim(einsatzSaat, sektorGreybox, {
         waves: true,
         // HL-39: Schüsse streuen, Zielen nach der Einstellung.

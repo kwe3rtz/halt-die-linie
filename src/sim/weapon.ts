@@ -102,8 +102,14 @@ export function kugelnGesamt(state: WeaponState): number {
   return state.imLauf + state.reserve;
 }
 
-/** Reserve voll auffüllen (Depot): lauter volle Magazine (HL-28). */
+/**
+ * Reserve voll auffüllen (Depot): lauter volle Magazine (HL-28). Wer durch
+ * aufgehobene Magazine schon mehr hat, behält alles.
+ */
 export function fuelleReserve(state: WeaponState, def: WeaponDef): void {
+  if (state.reserve > def.reserve) {
+    return;
+  }
   state.reserve = def.reserve;
   state.teilMagazine = [];
 }

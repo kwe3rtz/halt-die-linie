@@ -91,6 +91,8 @@ const NISCHE_Z0 = 19.4; // Südkante der Feuernischen = Nordkante Laufgang
 const LG_Z0 = 17.0; // Südkante Laufgang = Parados-Innenfläche
 const PARADOS_DICKE = 1.4; // → Parados-Außenkante z 15,6
 const PARADOS_Z_AUSSEN = LG_Z0 - PARADOS_DICKE; // 15,6
+/** Höhe der unsichtbaren Sperre über der Parados-Krone (höher als ein Sprung). */
+const SPERRE_UEBER_PARADOS = 8;
 
 /** x-Mitten der vier Feuernischen (die Traversen liegen dazwischen). */
 const NISCHEN_X = [-21, -7, 7, 21];
@@ -403,6 +405,22 @@ const boxes: LevelBox[] = [
     sandsack: PARADOS_OBERKANTE,
     luecken: [{ mitte: STUMMEL_X, breite: 2 * STUMMEL_HALB }],
   }),
+
+  // Unsichtbare Sperre über der Parados-Krone, auch über der Stummel-Mündung
+  // (unten im Graben bleibt sie frei): Vom Feuertritt über eine Traverse kam
+  // man sonst springend auf das Feld dahinter, wo kein Toter hinkommt. Schüsse
+  // und Blicke gehen hindurch.
+  {
+    ...raw(
+      {
+        x: 0,
+        y: PARADOS_OBERKANTE + SPERRE_UEBER_PARADOS / 2,
+        z: (PARADOS_Z_AUSSEN + LG_Z0) / 2,
+      },
+      { x: 2 * GRENZE_X + 4, y: SPERRE_UEBER_PARADOS, z: PARADOS_DICKE },
+    ),
+    unsichtbar: true,
+  },
 
   // === Verbindungsgraben-Stummel (z 9,5…15,6) — der Weg zum Übergang (HL-08),
   //     am Südende abgeschlossen. ============================================
