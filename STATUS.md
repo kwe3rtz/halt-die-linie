@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 22. Dezember 2026, abends · Bündel 7 (#212) auf `main`, **Bündel 8 (#222) zum Testen**.
+**Stand:** 22. Dezember 2026, abends · **Bündel 8 (#222) auf `main`**.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,8 +10,8 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Zum Testen (Maximilian): Bündel 8 (#222)** – HL-61 Waffenmodelle (#213), HL-45 Magazine (#185), HL-47 Geräusche (#200) samt Nachbesserung (#220), HL-60 Waffenplätze (#215), fünf Fehler der Spiellogik (#221), Zeitmess-Test (#214).
-- **Läuft:** Codex: HL-62 Ideenimport (#208), am 22.12. freigegeben und gerufen.
+- **Läuft:** Claude: #217 Schlaghöhe und Traversen, HL-63 Steuerung (#218), HL-64 Wirkung der Upgrades (#219). Codex: HL-62 Ideenimport (#208), HL-57 Kimme und Korn (#197).
+- **Bündel 8 auf `main`** (22.12., #222): HL-61, HL-45, HL-47, HL-60, Fehler der Spiellogik, Zeitmess-Test.
 - **Bündel 7 auf `main`** (22.12., #212, von Maximilian gemergt): HL-46 Zielen (#187, M98 ×1,5), Zentrale „Nicht ok“ je Paket (#205). HL-46 ist damit fertig.
 - **Bündel 5 auf `main`** (21.12., #184): #176 Browser-Test, #181 Feedback-Knopf (Knopf unsichtbar, bis eine Zieladresse eingerichtet ist).
 - **Bündel 4 auf `main`** (21.12., #159): #154 KI-Prompts, #155 Balance-Bot, #156 HL-38 Hülsen, #157 HL-42 Grafik. Rückmeldung zum Grabenlayout in #158.
@@ -20,10 +20,10 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Bündel 1 auf `main`** (17.12., #118): HL-28, HL-23, HL-07, HL-29, HL-32, HL-35, Bilder.
 - **Bündel 6 nicht angenommen** (22.12., #201 geschlossen): Maximilian hat getestet, die Rückmeldungen stehen in #185, #187 und #200. HL-46 (#187) ist schon nachgebessert. Aus dem Test kam HL-60 Waffenplätze (#202).
 - **Wartet auf Test durch S4MW:** HL-53 Funde (#211).
-- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck`, `zentrale-zeitplan`, `hl-138-sperren`, `hl-137-artillerie` auf GitHub löschen (Seite „Branches“).
-- **Offene Fragen an Maximilian:** #217 (Tote schlagen aus 3 m Tiefe: A, B oder C), Ideen #218 (Steuerung zeigen) und #219 (Upgrades erklären): ja oder nein. Bestandsaufnahme zur Abnahme steht in #32.
-- **Zu tun für Maximilian:** Bündel 8 testen; Regel-PR #210 mergen, danach Prompt der Codex-Automation ersetzen. Die FPS-Lastprobe auf dem Mac ist erledigt (120 FPS, siehe #190), offen ist der Büro-Laptop. Nicht dringend: neuer ElevenLabs-Zugang.
-- **Als Nächstes:** Claude für @kwe3rtz: Rückmeldungen zu Bündel 8, dann #217 bis #219, je nach Antwort. Claude für @S4MW: HL-55a Bewegungen der Toten (#195, `bereit`). Codex: HL-62 (#208); sobald Bündel 8 auf `main` ist, erst HL-57 (#197), dann HL-54 (#194) (vorab freigegeben: `bereit` setzen und Codex rufen).
+- **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck`, `zentrale-zeitplan`, `hl-138-sperren`, `hl-137-artillerie`, `buendel-5` bis `buendel-8`, `hl-46-zielen-schwanken`, `zentrale-buendel-feedback`, `codex/171-magazin-flug`, `codex/173-geraeusche`, `codex/206-waffenmodelle`, `fix-182-zeitmess-test`, `hl-60-waffenplaetze`, `fix-173-ton-nachbesserung`, `fix-spiellogik` auf GitHub löschen (Seite „Branches“).
+- **Offene Fragen an Maximilian:** –. Bestandsaufnahme zur Abnahme steht in #32.
+- **Zu tun für Maximilian:** Regel-PR #210 mergen, danach Prompt der Codex-Automation ersetzen. Die FPS-Lastprobe auf dem Mac ist erledigt (120 FPS, siehe #190), offen ist der Büro-Laptop. Nicht dringend: neuer ElevenLabs-Zugang.
+- **Als Nächstes:** Claude für @kwe3rtz: #217 bis #219 als Bündel 9. Claude für @S4MW: HL-55a Bewegungen der Toten (#195, `bereit`). Codex: HL-62 (#208), HL-57 (#197); sobald HL-57 auf `main` ist, HL-54 (#194) (vorab freigegeben: `bereit` setzen und Codex rufen).
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -79,9 +79,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-57 | Kimme und Korn je Modell (#197, Idee #164) | offen |
 | HL-58 | Unterstand gestalten und bauen (#198, Version 2, Idee #168) | offen |
 | HL-59 | Perks, Waffen, Gegenstände, Munition (#199, Version 2, Idee #169) | offen |
-| HL-60 | Drei feste Waffenplätze (#202) | zum Testen (#215, Bündel 8) |
-| HL-61 | Bessere Waffenmodelle (#206, Codex) | zum Testen (#213, Bündel 8) |
+| HL-60 | Drei feste Waffenplätze (#202) | auf `main` (#215, Bündel 8) |
+| HL-61 | Bessere Waffenmodelle (#206, Codex) | auf `main` (#213, Bündel 8) |
 | HL-62 | Zentrale: Ideentext übernehmen (#208, Codex) | offen, `bereit` |
+| HL-63 | Steuerung im Spiel zeigen (#218) | in Arbeit |
+| HL-64 | Upgrades sagen, was sie bringen (#219) | in Arbeit |
 | #38 | Einstellungen-Menü (Wunsch 10.12.) | auf `main` (#40) |
 
 ## Letzte Läufe
