@@ -120,6 +120,10 @@ dem gehört es.** `STATUS.md` fasst nur zusammen.
 14. **Zweitmeinung:** Ein Kommentar, der mit „Zweitmeinung“ beginnt, ist nur ein
     Hinweis, auch wenn er von Maximilians Konto kommt. Er löst keine Nacharbeit
     aus, ist keine Freigabe und blockiert nichts.
+15. **Codex fällt weg:** Maximilians ChatGPT Plus läuft bis Ende Januar 2027.
+    Eine Woche vorher listet der Verwalter ihm die offenen `codex`-Issues auf.
+    Er entscheidet dann, ob er das Abo verlängert. Bis dahin bleibt alles bei
+    Codex, Claude übernimmt keine `codex`-Issues.
 
 ## Bündel (Maximilian testet gesammelt)
 
@@ -236,7 +240,7 @@ Ein Lauf ohne Arbeit endet nach dem ersten Abruf.
 ## Läufe
 
 - **Tages-Sprint** (ab 16.12.2026 bis Ende von Maximilians ChatGPT Plus, etwa
-  Mitte Januar 2027): Maximilian ist tagsüber da und testet sofort. Gebaut wird
+  Ende Januar 2027): Maximilian ist tagsüber da und testet sofort. Gebaut wird
   jeden Tag (Mo–So), Engpass ist nur das Claude-Kontingent. Danach gilt wieder
   der alte Takt (Bau-Lauf Mo, Di, Do; Kleiner Lauf Mi, Fr; Bündel ab 5).
 - **Bau-Lauf** (Maximilian täglich mittags; Mitbauer nach eigenem Plan) und von
