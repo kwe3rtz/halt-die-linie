@@ -355,11 +355,11 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const root = el("div", "hdl-hud");
   root.setAttribute("aria-hidden", "true");
 
-  // HP
+  // LP
   const hpPanel = el("div", "hdl-hud__panel hdl-hud__hp");
   const hpRow = el("div", "hdl-hud__row");
   const hpLabel = el("span");
-  hpLabel.textContent = "HP";
+  hpLabel.textContent = "LP";
   const hpText = el("span");
   hpRow.append(hpLabel, hpText);
   const hpBar = el("div", "hdl-hud__bar");
