@@ -13,6 +13,7 @@ import { zeichneFadenkreuz } from "./fadenkreuz";
 import type { Hand } from "../data/mann";
 import { BROTBEUTEL_PLAETZE, FUNDSTELLEN_NAMEN } from "../data/funde";
 import { waffenName } from "../data/waffen";
+import type { TastenText } from "../input/steuerung";
 import type { SimEreignis, SimState } from "../sim";
 import type { ReserveEinheit } from "../sim/weapon";
 
@@ -173,6 +174,8 @@ export interface HudData {
   pluendern?: SimState["player"]["pluendern"];
   /** Belegte Plätze im Brotbeutel (HL-15). Fehlt: keine Zeile. */
   brotbeutel?: number;
+  /** Hinweis beim ersten Einsatz (HL-63). Fehlt/null: keiner. */
+  hinweis?: readonly TastenText[] | null;
 }
 
 /** Wie lange „… eingesteckt“ nach einem Fund steht (HL-15). */
@@ -211,6 +214,19 @@ const CSS = `
 .hdl-hud__hp { left: 14px; bottom: 14px; width: 190px; }
 .hdl-hud__ammo { text-align: right; min-width: 96px; }
 .hdl-hud__wave { left: 50%; top: 12px; transform: translateX(-50%); text-align: center; min-width: 180px; }
+/* HL-63: hängt unter der Wellen-Tafel – weg vom Fadenkreuz und von den E-Hinweisen unten. */
+.hdl-hud__hinweis {
+  left: 50%;
+  top: calc(100% + 8px);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 16px;
+  width: max-content;
+  background: rgba(16, 18, 15, 0.78);
+  font-size: 14px;
+}
+.hdl-hud__hinweis[hidden] { display: none; }
+.hdl-hud__hinweis b { margin-right: 6px; color: #e6c66a; }
 .hdl-hud__row { display: flex; justify-content: space-between; gap: 12px; }
 .hdl-hud__ausdauer { height: 4px; margin-top: 4px; }
 .hdl-hud__ausdauer > span { background: #c9d6a8; }
@@ -420,7 +436,10 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const soldText = el("div");
   const brotbeutelText = el("div");
   brotbeutelText.hidden = true;
-  wavePanel.append(waveText, restText, soldText, brotbeutelText);
+  const hinweisPanel = el("div", "hdl-hud__panel hdl-hud__hinweis");
+  hinweisPanel.hidden = true;
+  let hinweisJetzt: HudData["hinweis"] = null;
+  wavePanel.append(waveText, restText, soldText, brotbeutelText, hinweisPanel);
 
   // Fund-Meldung (HL-15): „Taschenuhr eingesteckt“, kurz über dem Hinweis.
   const fundMeldung = el("div", "hdl-hud__panel hdl-hud__fund");
@@ -565,6 +584,21 @@ export function createHud(parent: HTMLElement = document.body): Hud {
     );
   };
 
+  const zeigeHinweis = (hinweis: NonNullable<HudData["hinweis"]> | null) => {
+    if (hinweis === hinweisJetzt) return;
+    hinweisJetzt = hinweis;
+    hinweisPanel.hidden = hinweis === null;
+    hinweisPanel.replaceChildren(
+      ...(hinweis ?? []).map((h) => {
+        const teil = el("span");
+        const taste = el("b");
+        taste.textContent = h.taste;
+        teil.append(taste, h.text);
+        return teil;
+      }),
+    );
+  };
+
   const zeigeFlicken = (
     flicken: HudData["flicken"],
     pluendern: HudData["pluendern"],
@@ -652,6 +686,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
 
       zeigeBruestung(data.bruestung ?? []);
       zeigeFlicken(data.flicken, data.pluendern);
+      zeigeHinweis(data.hinweis ?? null);
 
       const w = data.wave;
       // Lebende Nachzügler (HL-08) zählen nicht in `verbleibend`, halten die

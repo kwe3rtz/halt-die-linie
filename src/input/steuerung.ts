@@ -69,12 +69,12 @@ export const STEUERUNG: readonly SteuerungsGruppe[] = [
     titel: "Waffen",
     zeilen: [
       fest("Linksklick", "Schießen oder schlagen"),
-      fest("Rechtsklick", "Zielen, mit Nahkampfwaffe schlagen"),
+      fest("Rechtsklick", "Zielen oder schlagen"),
       zeile(["reload"], "Nachladen"),
-      zeile(["waffe1", "waffe2", "waffe3"], "Lang-, Neben-, Nahkampfwaffe"),
+      zeile(["waffe1", "waffe2", "waffe3"], "Lang-, Neben-, Nahwaffe"),
       fest("Mausrad", "Waffe wechseln"),
-      zeile(["luftAnhalten"], "Beim Zielen: Luft anhalten"),
-      zeile(["genauHinschauen"], "Beim Zielen: genauer hinschauen", " halten"),
+      zeile(["luftAnhalten"], "Zielen: Luft anhalten"),
+      zeile(["genauHinschauen"], "Zielen: genauer hinschauen", " halten"),
     ],
   },
   {
@@ -87,7 +87,7 @@ export const STEUERUNG: readonly SteuerungsGruppe[] = [
         `Sperre bauen (ab Etappe ${SPERRE_AB_ETAPPE})`,
         " halten",
       ),
-      zeile(["leuchtrakete"], "Leuchtrakete (nach dem Kauf)"),
+      zeile(["leuchtrakete"], "Leuchtrakete (Upgrade)"),
     ],
   },
   {
