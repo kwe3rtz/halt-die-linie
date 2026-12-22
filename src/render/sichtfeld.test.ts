@@ -28,3 +28,17 @@ describe("Sichtfeld beim Zielen (HL-39)", () => {
     expect(zielSichtfeld(80, undefined, 1)).toBeCloseTo(sichtfeldRad(80), 10);
   });
 });
+
+describe("Genauer hinschauen (HL-46)", () => {
+  it("zoomt zusätzlich um 30 %, nur mit Anteil, weich dazwischen", () => {
+    const gezielt = zielSichtfeld(66, langgewehrM98.id, 1);
+    expect(zielSichtfeld(66, langgewehrM98.id, 1, 0)).toBeCloseTo(gezielt, 10);
+    expect(zielSichtfeld(66, langgewehrM98.id, 1, 1)).toBeCloseTo(
+      gezielt * 0.7,
+      10,
+    );
+    const halb = zielSichtfeld(66, langgewehrM98.id, 1, 0.5);
+    expect(halb).toBeLessThan(gezielt);
+    expect(halb).toBeGreaterThan(gezielt * 0.7);
+  });
+});

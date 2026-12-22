@@ -1572,8 +1572,13 @@ export function createRenderer(
     const stoss = schussEffekt.stoss(now);
     richteKamera(
       camera,
-      pitchMitStoss(lerp(prev.pitch, curr.pitch, t), stoss.pitch, PITCH_LIMIT),
-      lerpAngle(prev.yaw, curr.yaw, t) + stoss.yaw,
+      pitchMitStoss(
+        lerp(prev.pitch, curr.pitch, t),
+        // HL-46: Das Schwanken ist der Zielpunkt der Sim; der Schuss geht dorthin.
+        stoss.pitch + state.player.schwanken.pitch,
+        PITCH_LIMIT,
+      ),
+      lerpAngle(prev.yaw, curr.yaw, t) + stoss.yaw + state.player.schwanken.yaw,
       bildschirmRuck(now - ruckSeit),
     );
 
@@ -1640,6 +1645,7 @@ export function createRenderer(
       sichtfeldGrad,
       waffe?.defId,
       state.player.zielen,
+      state.player.genau,
     );
     schussEffekt.aktualisieren(now);
     kopfSplitter.aktualisieren(now);
