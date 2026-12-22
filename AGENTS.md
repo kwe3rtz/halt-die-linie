@@ -18,14 +18,23 @@ deine Aufgabe braucht.
 
 ## Wer macht was
 
-| Wer                                            | Macht                                                                                                                  | Macht nicht                                         |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| **Maximilian** (`kwe3rtz`)                     | Ideen, entscheidet (`bereit`, [M]-Regeln), testet Bündel, sagt „passt“ oder „nein zu #x“, merged Regel-PRs selbst      | Kein Git außer Upload in `eingang/` und Merge-Klick |
-| **Mitbauer** (z. B. `S4MW`)                    | testen ihre eigenen Pakete einzeln, geben selbst frei, Ideen                                                           | Kein Git                                            |
-| **Claude** (Claude Code, Cloud)                | baut Pakete, prüft Codex-PRs, schnürt Bündel, merged nach Freigabe, pflegt Issues, Labels, `STATUS.md`, geplante Läufe | Issues mit Label `codex`; Bilder selbst erzeugen    |
-| **Codex** (ChatGPT Plus)                       | baut Issues mit Label `codex` (Code und Bilder), öffnet PRs                                                            | Mergen, Labels, Regeln, `STATUS.md`                 |
-| **ChatGPT-Chat, Gemini**                       | Vordenken: Ideen, Balancing, Texte, Stimmungsbilder (`docs/KI-HELFER.md`)                                              | Nichts im Repo                                      |
-| **Andere KIs** (Copilot, Cursor, Gemini CLI …) | nur auf ausdrücklichen Auftrag von Maximilian, dann wie Codex                                                          | Alles, was Codex nicht darf                         |
+| Wer                                | Macht                                                                                                                                                  | Macht nicht                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| **Maximilian** (`kwe3rtz`)         | Ideen, entscheidet (`bereit`, [M]-Regeln), testet Bündel, sagt „passt“ oder „nein zu #x“, merged Regel-PRs selbst                                      | Kein Git außer Upload in `eingang/` und Merge-Klick              |
+| **Mitbauer** (z. B. `S4MW`)        | testen ihre eigenen Pakete einzeln, geben selbst frei, Ideen                                                                                           | Kein Git                                                         |
+| **Claude** (Claude Code, Cloud)    | baut Pakete, prüft Codex-PRs (nur der Claude von Maximilian), schnürt Bündel, merged nach Freigabe, pflegt Issues, Labels, `STATUS.md`, geplante Läufe | Issues mit Label `codex`; Bilder selbst erzeugen                 |
+| **Codex** (ChatGPT Plus)           | baut Issues mit Label `codex` (Code und Bilder), öffnet PRs                                                                                            | Mergen, Labels, Regeln, `STATUS.md`                              |
+| **ChatGPT-Chat**                   | Vordenken: Ideen, Balancing, Texte (`docs/KI-HELFER.md`)                                                                                               | Nichts im Repo                                                   |
+| **Gemini**                         | externer Berater: Ideen, Recherche, Widersprüche im Design, Zweitmeinung zu PRs                                                                        | Nichts im Repo ändern, keine Labels, keine Freigaben, nie mergen |
+| **Andere KIs** (Copilot, Cursor …) | nur auf ausdrücklichen Auftrag von Maximilian, dann wie Codex                                                                                          | Alles, was Codex nicht darf                                      |
+
+**Ideen** bespricht Maximilian gleichberechtigt mit ChatGPT, Claude oder Gemini,
+immer im selben Ideenformat (`docs/KI-KONTEXT.md`). Eine Idee bekommt nie
+automatisch `bereit`, egal an wen sie geht.
+
+**Zweitmeinung:** Ein Kommentar, der mit „Zweitmeinung“ beginnt, ist nur ein
+Hinweis, auch wenn er von Maximilians Konto kommt. Er löst keine Nacharbeit aus,
+ist keine Freigabe und blockiert nichts.
 
 ## Wie eine Aufgabe läuft
 
@@ -38,7 +47,8 @@ deine Aufgabe braucht.
 3. **PR** gegen `main`, Vorlage `.github/pull_request_template.md`, erste
    Zeile `Closes #<nr>`. Die CI baut je PR eine Vorschau:
    `https://kwe3rtz.github.io/halt-die-linie/pr-<nr>/`.
-4. **Prüfen:** Claude prüft Codex-PRs (Diff gegen Issue, goldene Regel, CI).
+4. **Prüfen:** Der Claude von Maximilian prüft Codex-PRs (Diff gegen Issue,
+   goldene Regel, CI).
    Mängel → Kommentar mit `@codex`. Bestanden → Label `geprueft`.
 5. **Bündel:** Ab 3 geprüften PRs (oder wenn Maximilian es verlangt) fasst Claude sie im
    PR „Bündel <n>“ zusammen: Vorher, Neu, Bitte testen. Maximilian testet
@@ -103,10 +113,12 @@ Weiter mit `CLAUDE.md`. Abläufe deiner Läufe: `.claude/commands/` (`bauen`,
   `docs/KI-PROMPTS.md`) oder fordert Maximilian dich im Codex-Chat auf („nimm
   dir die nächste Aufgabe“), holst du selbst ab, **genau eine Sache**, in dieser Reihenfolge:
   1. **Offenes Feedback in deinen eigenen PRs** (Label `nacharbeiten`,
-     Kommentare oder Reviews nach deinem letzten Commit) einarbeiten, im selben
-     PR; danach das Label `nacharbeiten` entfernen. Bei der Automation
+     Kommentare oder Reviews nach deinem letzten Commit; **nicht** Kommentare,
+     die mit „Zweitmeinung“ beginnen) einarbeiten, im selben PR; danach das
+     Label `nacharbeiten` entfernen. Bei der Automation
      höchstens 2 Sachen pro Lauf.
-  2. Sonst das **offene Issue mit Label `codex` mit der niedrigsten Nummer**,
+  2. Sonst das **offene Issue mit den Labels `bereit` und `codex` mit der niedrigsten
+     Nummer**,
      zu dem es noch keinen offenen PR gibt (PR-Text mit `Closes #<nr>` prüfen).
      Issues mit Label `frage` oder `in-arbeit` überspringen.
   3. Nichts davon da: im Chat „Nichts für Codex offen“ sagen und aufhören.
@@ -116,7 +128,8 @@ Weiter mit `CLAUDE.md`. Abläufe deiner Läufe: `.claude/commands/` (`bauen`,
 - Ein Auftrag = ein Zweig = ein PR. Titel wie das Issue, im Text
   `Closes #<nr>`, deine Setzungen als „Setzungen von Codex“. Im PR „Bitte
   testen“: 2–4 Punkte in einfachen Worten.
-- Claude prüft deinen PR und schreibt dir bei Bedarf mit `@codex`. Dann
+- Der Claude von Maximilian prüft deinen PR und schreibt dir bei Bedarf mit
+  `@codex`. Dann
   denselben PR nachbessern, keinen neuen öffnen. Bündeln und Mergen macht
   Claude, du musst dafür nichts tun.
 
@@ -143,10 +156,18 @@ dort genannten Abschnitte aus `docs/design.md`. Keine Pläne, kein Umbau
 drumherum. Es gelten die „Regeln für alle, die Code schreiben“ oben.
 `npm run check` rot → nicht abgeben, im PR sagen, woran es hängt.
 
-**Nie:** mergen, Labels oder Zuweisungen ändern, Issues schließen;
+**Nie:** mergen, Labels oder Zuweisungen ändern (einzige Ausnahme: Du entfernst
+`nacharbeiten` an deinem eigenen PR, wenn die Nacharbeit fertig ist), Issues
+schließen;
 `STATUS.md`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, `WORKFLOW.md`,
 `.claude/`, `.github/`, `package.json`, `package-lock.json` ändern; Zweige oder
 PRs anderer anfassen.
+
+## Wenn du Gemini bist
+
+Du berätst nur (Tabelle oben) und änderst nichts im Repo. Ideen gibst du im
+Ideenformat aus `docs/KI-KONTEXT.md` aus, eine Zweitmeinung beginnt mit dem Wort
+„Zweitmeinung“ und enthält keine @-Erwähnungen. Maximilian trägt beides ein.
 
 ## Wenn du eine andere KI bist
 

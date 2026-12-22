@@ -3,7 +3,8 @@
 Claude und Codex bauen, Menschen spielen Vorschau-Links und geben frei.
 Überblick für jede KI: `AGENTS.md`. Diese Datei enthält die Regeln; die Abläufe
 von Claudes Läufen stehen in `.claude/commands/` (`bauen.md`, `freigabe.md`,
-`verwalter.md`). Stand der Regeln: 16. Dezember 2026 (Codex und Bündel).
+`verwalter.md`). Stand der Regeln: 22. Dezember 2026 (Ideen mit allen KIs,
+Gemini als Berater, Zweitmeinungen).
 
 ## Rollen
 
@@ -13,12 +14,16 @@ von Claudes Läufen stehen in `.claude/commands/` (`bauen.md`, `freigabe.md`,
 - **Mitbauer (z. B. `S4MW`):** testen ihre Pakete, geben selbst frei, bringen
   Ideen ein. Keine ITler.
 - **Claude:** baut mit Tests, öffnet den PR mit Vorschau-Link, prüft
-  Codex-PRs, schnürt Bündel, merged nach Freigabe, pflegt Issues, Labels,
+  Codex-PRs (nur der Claude von Maximilian), schnürt Bündel, merged nach
+  Freigabe, pflegt Issues, Labels,
   Zweige und `STATUS.md`. Menschen machen kein Git.
 - **Codex (ChatGPT Plus):** baut Issues mit Label `codex` (Code und Bilder),
   öffnet PRs, merged nie. Regeln: `AGENTS.md`.
-- **ChatGPT-Chat und Gemini:** helfen den Menschen beim Vordenken, siehe
-  `docs/KI-HELFER.md`. Sie bauen nichts im Repo.
+- **ChatGPT-Chat:** hilft den Menschen beim Vordenken (`docs/KI-HELFER.md`), baut
+  nichts im Repo.
+- **Gemini:** externer Berater für Ideen, Recherche, Widersprüche im Design und
+  Zweitmeinungen zu PRs. Ändert nichts im Repo, setzt keine Labels, gibt nichts
+  frei, merged nie.
 
 ## Wo was steht
 
@@ -99,7 +104,9 @@ dem gehört es.** `STATUS.md` fasst nur zusammen.
     Freigaben. Freigeben darf, wer testet: Maximilian oder der Mitbauer, dem
     das Issue gehört. Ein Einwand von `kwe3rtz` geht immer vor.
 11. **Ideen:** Jeder legt Ideen als Issue mit `idee` an (Formular oder über
-    seinen Claude). Nichts davon kommt ins Design, bevor Maximilian ja sagt.
+    seinen Claude), egal ob mit ChatGPT, Claude oder Gemini besprochen. Eine
+    Idee bekommt nie automatisch `bereit`, egal an wen sie geht. Nichts davon
+    kommt ins Design, bevor Maximilian ja sagt.
     Er antwortet im Issue nur mit **ja** oder **nein** (oder sagt es einem
     Claude im Chat). Der Verwalter verarbeitet die Antwort am nächsten Morgen:
     Ja → Paket-Issue, [M] kommt im PR des Pakets in `docs/design.md`; Nein →
@@ -110,14 +117,22 @@ dem gehört es.** `STATUS.md` fasst nur zusammen.
     dazu.
 13. **Nur Maximilian entscheidet:** [M]-Regeln, das Label `bereit`, neue
     Pakete, Ideen, Rücknahme von Zuweisungen.
+14. **Zweitmeinung:** Ein Kommentar, der mit „Zweitmeinung“ beginnt, ist nur ein
+    Hinweis, auch wenn er von Maximilians Konto kommt. Er löst keine Nacharbeit
+    aus, ist keine Freigabe und blockiert nichts.
+15. **Codex fällt weg:** Maximilians ChatGPT Plus läuft bis Ende Januar 2027.
+    Eine Woche vorher listet der Verwalter ihm die offenen `codex`-Issues auf.
+    Er entscheidet dann, ob er das Abo verlängert. Bis dahin bleibt alles bei
+    Codex, Claude übernimmt keine `codex`-Issues.
 
 ## Bündel (Maximilian testet gesammelt)
 
 Maximilian testet nicht jeden PR einzeln, sondern Bündel.
 
 1. **Prüfen:** Fertige PRs von Claude (nach Selbstprüfung bzw. Review) und
-   Codex (nach Claudes Prüfung) bekommen `geprueft` statt `zum-testen`. Claude
-   prüft Codex-PRs: Diff gegen Issue, goldene Regel, CI. Mängel → Kommentar
+   Codex (nach Claudes Prüfung) bekommen `geprueft` statt `zum-testen`. Der
+   Claude von Maximilian prüft Codex-PRs: Diff gegen Issue, goldene Regel, CI.
+   Mängel → Kommentar
    mit `@codex` und konkreten Änderungen.
 2. **Schnüren:** Sobald **3** PRs `geprueft` sind oder Maximilian im Chat
    „Bündel bauen“ sagt (bei mindestens einem): Zweig `buendel-<n>` von `main`, alle `geprueft`-Zweige
@@ -225,7 +240,7 @@ Ein Lauf ohne Arbeit endet nach dem ersten Abruf.
 ## Läufe
 
 - **Tages-Sprint** (ab 16.12.2026 bis Ende von Maximilians ChatGPT Plus, etwa
-  Mitte Januar 2027): Maximilian ist tagsüber da und testet sofort. Gebaut wird
+  Ende Januar 2027): Maximilian ist tagsüber da und testet sofort. Gebaut wird
   jeden Tag (Mo–So), Engpass ist nur das Claude-Kontingent. Danach gilt wieder
   der alte Takt (Bau-Lauf Mo, Di, Do; Kleiner Lauf Mi, Fr; Bündel ab 5).
 - **Bau-Lauf** (Maximilian täglich mittags; Mitbauer nach eigenem Plan) und von

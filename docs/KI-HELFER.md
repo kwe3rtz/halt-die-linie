@@ -1,9 +1,14 @@
-# ChatGPT und Gemini als Helfer
+# ChatGPT, Claude und Gemini als Helfer
 
-Im Repo bauen Claude und Codex (siehe `AGENTS.md`). Der ChatGPT-Chat und
-Gemini helfen beim **Vordenken**, damit Claude weniger nachdenken muss und unser
-Claude-Kontingent länger reicht. Das Ergebnis landet immer als Issue auf
-GitHub oder als kurzer Auftrag an Claude.
+Im Repo bauen Claude und Codex (siehe `AGENTS.md`). **Ideen besprichst du mit
+der KI, die dir gerade passt:** ChatGPT, Claude oder Gemini sind dabei
+gleichberechtigt und nutzen dasselbe Ideenformat (`docs/KI-KONTEXT.md`). ChatGPT
+und Gemini schonen dabei unser Claude-Kontingent. Das Ergebnis landet immer als
+Issue auf GitHub.
+
+**Gemini ist externer Berater:** Ideen, Recherche, Widersprüche im Design,
+Zweitmeinung zu PRs. Er ändert nichts im Repo, setzt keine Labels, gibt nichts
+frei und merged nie.
 
 ## Einmal einrichten
 
@@ -12,35 +17,38 @@ GitHub oder als kurzer Auftrag an Claude.
    einfügen und speichern. Ab dann kennt jeder neue Chat das Spiel.
 3. **Gemini:** Neuen Chat „HL Kontext“ anlegen, den Text als erste Nachricht
    schicken. Für Spielfragen immer in diesem Chat weiterschreiben.
-4. Ändert sich `docs/KI-KONTEXT.md` (steht dann im CHANGELOG), Schritt 2 und 3
+4. **Claude-Chat ohne Repo:** den Text als erste Nachricht schicken. Eine Sitzung
+   mit dem Repo kennt ihn schon.
+5. Ändert sich `docs/KI-KONTEXT.md` (steht dann im CHANGELOG), Schritt 2 bis 4
    wiederholen.
 
 ## Wer macht was
 
-| Aufgabe                                                                | Wer     |
-| ---------------------------------------------------------------------- | ------- |
-| Idee ausdenken, Zahlen und Balancing durchrechnen, Akzeptanzkriterien  | ChatGPT |
-| Stimmungsbilder und Referenzen (keine fertigen Spiel-Grafiken)         | ChatGPT |
-| Langen Text prüfen: Widersprüche im Design, Fehlerbeschreibung ordnen  | Gemini  |
-| Kleine Frage zu einer einzelnen Datei oder einem Babylon-Grundprinzip  | Gemini  |
-| Alles, was mehrere Dateien betrifft, Code, Tests, GitHub               | Claude  |
-| Pakete und Bilder mit Label `codex` (läuft über GitHub, nicht im Chat) | Codex   |
+| Aufgabe                                                                | Wer                         |
+| ---------------------------------------------------------------------- | --------------------------- |
+| Idee ausdenken, Zahlen und Balancing durchrechnen, Akzeptanzkriterien  | ChatGPT, Claude oder Gemini |
+| Recherche, Widersprüche im Design, Zweitmeinung zu PRs                 | Gemini                      |
+| Fehlerbeschreibung ordnen, kleine Frage zu einer Datei oder zu Babylon | Gemini oder ChatGPT         |
+| Stimmung und Referenzen beschreiben                                    | ChatGPT                     |
+| Alles, was mehrere Dateien betrifft, Code, Tests, GitHub               | Claude                      |
+| Pakete und Bilder mit Label `codex` (läuft über GitHub, nicht im Chat) | Codex                       |
 
 Faustregel: Kopieren lohnt sich nur bei kleinen, abgeschlossenen Fragen.
 Betrifft etwas mehrere Dateien oder das Zusammenspiel im Spiel, direkt Claude.
 
 ## Anwendungsfälle mit Vorlagen
 
-### 1. Neue Idee zu einem fertigen Issue machen (ChatGPT)
+### 1. Neue Idee zu einem fertigen Issue machen (ChatGPT, Claude oder Gemini)
 
 > Ich habe eine Idee für Halt die Linie: <Idee in eigenen Worten>. Stell mir
 > höchstens 5 Rückfragen zu Spielgefühl und Zahlen. Danach gib mir das
-> ausgefüllte Formular „Idee“.
+> ausgefüllte Ideenformat.
 
 Ergebnis auf GitHub unter Issues → New issue → **Idee** einfügen. Maximilian
-entscheidet; bei Ja setzt Claude `bereit` und baut es ohne eigenes Brainstorming.
+entscheidet. Bei Ja wird daraus ein Paket. Gebaut wird es erst, wenn er
+ausdrücklich `bereit` dazusagt; eine Idee bekommt das nie automatisch.
 
-### 2. Balancing durchrechnen (ChatGPT)
+### 2. Balancing durchrechnen (ChatGPT, Claude oder Gemini)
 
 > Die Toten kommen in 4 Wellen je Etappe. Wie viel Sold sollte ein
 > Kopfschuss bringen, wenn ein Upgrade 120 Sold kostet und man es nach etwa
@@ -53,8 +61,8 @@ Kommentar ins bestehende Issue.
 ### 3. Spieltest-Eindrücke in Fehler und Wünsche sortieren (Gemini)
 
 > Hier meine Notizen vom Spieltest: <Stichpunkte, so wie sie sind>. Trenne in
-> Fehler und Wünsche. Fehler als Formular „Fehler“, Wünsche als Formular
-> „Idee“. Fasse Doppeltes zusammen.
+> Fehler und Wünsche. Fehler als Formular „Fehler“, Wünsche im
+> Ideenformat. Fasse Doppeltes zusammen.
 
 Jedes Formular als eigenes Issue anlegen. Kleine Rückmeldungen zu einem
 offenen PR stattdessen direkt im PR oder an Claude im Chat.
@@ -99,36 +107,24 @@ oder Texturen aus ChatGPT nicht ins Spiel übernehmen.
 Das Prinzip als Hinweis ins Issue. Den Code schreibt Claude passend zu unserem
 Stand.
 
-## Aufgaben von Claude an ChatGPT (nur mit ChatGPT Plus)
+### 9. Zweitmeinung zu einem PR (Gemini)
 
-Claude legt Aufgaben für ChatGPT selbst an: ein Issue mit Label `chatgpt` und
-einen kleinen PR „ChatGPT: …“, der den Auftrag in `docs/chatgpt/AUFGABEN.md`
-einträgt. Dieser PR weckt ChatGPT automatisch.
+> Lies `AGENTS.md` und diesen PR: <Link oder Text>. Passt er zum Issue und zum
+> Design? Nenne höchstens 5 echte Probleme, je mit einem Satz Vorschlag. Beginne
+> mit „Zweitmeinung“ und verwende keine @-Erwähnungen.
 
-**Einmal einrichten (ChatGPT, Bereich „Work“ bzw. „Scheduled“):** Neue Aufgabe
-anlegen, Auslöser „GitHub: Pull Request geöffnet“ im Repo
-`kwe3rtz/halt-die-linie`, Bedingung „Titel beginnt mit ChatGPT:“, Name
-„HL – Aufträge“, Benachrichtigung an. Anweisung:
+Klappt der Import eines Zweigs in Gemini nicht, PR-Beschreibung und Diff als Text
+einfügen (Diff: an die Adresse des PRs `.diff` anhängen, alles kopieren).
 
-```text
-Ein neuer Auftrag für „Halt die Linie“ ist da. Lies im Repo kwe3rtz/halt-die-linie zuerst
-docs/KI-KONTEXT.md, dann im geöffneten Pull Request den neuen Eintrag in
-docs/chatgpt/AUFGABEN.md. Führe ihn genau aus (Bilder erzeugen bzw. Text schreiben).
-Schicke mir die Ergebnisse mit einem Satz: „Bitte in den Ordner eingang/ hochladen
-(Dateiname beginnt mit <Issue-Nummer>-) und in #<Issue> ‚fertig‘ schreiben.“ Erfinde nichts dazu, kein „im Stil von …“.
-```
+Die Antwort als Kommentar in den PR kopieren. Das Wort „Zweitmeinung“ muss ganz
+vorne stehen: Dann ist sie nur ein Hinweis, löst keine Nacharbeit aus und
+blockiert nichts. Willst du etwas davon geändert haben, schreib es in einem
+eigenen Kommentar.
 
-**Danach musst du nur noch:** die Bilder ansehen und herunterladen, auf GitHub
-in den Ordner `eingang/` wechseln, **Add file → Upload files**, Bilder
-hineinziehen (Dateiname mit Issue-Nummer vorne, z. B. `72-holz.png`),
-**Commit changes**, dann im Issue „fertig“ schreiben. Nicht als
-Kommentar-Anhang: den kann Claude nicht herunterladen. Gefällt dir ein Bild nicht, sag es ChatGPT im selben
-Chat, bevor du hochlädst. Claude holt die Bilder beim nächsten Lauf ab, baut
-sie ein und schließt das Issue.
+## Bilder
 
-**Falls die Aufgabe nichts liefert** (z. B. keine Bilder): im ChatGPT-Projekt
-„nächste Aufgabe“ schreiben, dann nimmt ChatGPT den obersten offenen Eintrag.
-Ohne Plus geht dasselbe mit Gemini: Auftrag aus `AUFGABEN.md` kopieren.
+Bilder laufen über Codex: Claude legt ein Issue mit `chatgpt` und `codex` an,
+Codex liefert per PR. Du musst nichts kopieren oder hochladen.
 
 ## Was nicht über ChatGPT oder Gemini läuft
 

@@ -30,7 +30,8 @@ Kommentare eines PRs nur bei Bedarf holen, gefiltert:
 
 1. **Freigaben mergen** → Ablauf `freigabe.md`. Zählt nicht als die eine Sache.
 2. **Rückmeldung** in einem eigenen PR einarbeiten (Label `nacharbeiten` oder
-   neuer Kommentar eines Menschen nach dem letzten Commit; danach Label
+   neuer Kommentar eines Menschen nach dem letzten Commit, außer er beginnt mit
+   „Zweitmeinung“: der ist nur ein Hinweis; danach Label
    `nacharbeiten` entfernen und im PR kurz sagen, was geändert ist). Bündel-PR
    mit `nacharbeiten` und „nein zu #x“ → `WORKFLOW.md` „Bündel“ Punkt 3.
    Nur `kwe3rtz`: danach
