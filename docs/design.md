@@ -276,6 +276,7 @@ Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand
   - Bundle ohne Assets höchstens 2 MB gzip. Assets werden nachgeladen.
   - Eine Leistungsanzeige (FPS, Draw Calls) bleibt im Debug-Overlay.
 - **Ton:** Signalhorn und Pfiff für Etappenbeginn und -ende, je Waffe Schuss, Nachladen und Leer-Klick, Treffer- und Kopftreffer-Ton, Zombie-Laute nach Typ. **[C]**
+- **Echte Geräusche** **[M]** (Gespräch 21.12.2026, Idee #166, HL-47): Waffen, Tote, Spieler und Umgebung bekommen echte ElevenLabs-Geräusche für das nicht-kommerzielle Projekt, mit Nennung im Hauptmenü. Varianten wechseln zufällig; die leisen Wind-, Artillerie- und Regenschleifen laufen im Einsatz. Effekte und Umgebung sind getrennt regelbar. **[C]** Die MP3s werden erst im Einsatz bzw. bei Bedarf nachgeladen; fehlende oder nicht lesbare Dateien behalten die bisherigen Platzhalter, wo vorhanden. T schaltet weiterhin alles stumm.
 
 ## 14. Bildschirme
 

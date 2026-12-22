@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 // Direktionales Audio (AP4-05, minimal) — reiner Client, **außerhalb der Sim**.
 // Darf `window` / `AudioContext` benutzen, importiert aus `src/sim` nur Typen und
 // liest den State. Reagiert auf strategische Sim-Ereignisse:
@@ -9,11 +10,14 @@
 //   - Leuchtrakete     → Abschuss und Zischen (HL-14, `leuchtrakete`)
 //   - Feldtelefon      → Kurbelklingeln (#137, `artillerieAngefordert`)
 //   - Granate          → Pfeifen und dumpfer Einschlag (#137, `einschlag`)
-// Platzhalter-Töne (Oszillatoren), stummschaltbar (Taste `T`), Default leise.
+// HL-47: echte, nachgeladene Geräusche, mit Oszillatoren als Rückfall.
+// Stummschaltbar (Taste `T`), getrennte Effekt- und Umgebungslautstärke.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
 import { grabendolch, pistoleP08 } from "../data/waffen";
 import type { SimState, SimEreignis } from "../sim";
+import { dateiKlaenge, erzeugeDateiPuffer, type DateiGruppe } from "./dateien";
+import { erzeugeSzenenklang } from "./szenenklang";
 
 /** Relativer Peilwinkel Spieler→Ziel, [-π, π]. 0 = geradeaus, + = rechts. */
 export function relPeilung(
@@ -169,13 +173,17 @@ export function naechsteLaute(
 export interface Audio {
   umgebung(state: Readonly<SimState> | null): void;
   /** Pro Frame: Sim-Ereignisse (Schuss, Treffer, Nachladen …) hörbar machen. */
-  ereignisse(liste: readonly SimEreignis[]): void;
+  ereignisse(
+    liste: readonly SimEreignis[],
+    spieler?: { pos: Ort; yaw: number },
+  ): void;
   setStumm(stumm: boolean): void;
   /**
-   * Gesamtlautstärke 0..1 (#38): Bus-Gain = `BUS_GAIN · wert`. Wird gemerkt
+   * Effektlautstärke 0..1 (#38): Bus-Gain = `BUS_GAIN · wert`. Wird gemerkt
    * und gilt auch für einen Bus, der erst beim ersten Ton entsteht.
    */
   setLautstaerke(wert: number): void;
+  setUmgebungsLautstaerke(wert: number): void;
   dispose(): void;
 }
 
@@ -192,6 +200,8 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
   let ctx: AudioContext | null = null;
   let stumm = false;
   let lautstaerke = 1;
+  let umgebungsLautstaerke = 1;
+  let beendet = false;
 
   // Kleiner Stumm-Indikator (nur sichtbar wenn stumm).
   const badge = doc.createElement("div");
@@ -206,7 +216,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
   const ctor = (win as unknown as { AudioContext?: AudioCtor }).AudioContext;
 
   const sicherCtx = (): AudioContext | null => {
-    if (stumm || !ctor) {
+    if (beendet || stumm || !ctor) {
       return null;
     }
     if (!ctx) {
@@ -218,7 +228,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
       }
     }
     if (ctx.state === "suspended") {
-      void ctx.resume();
+      void ctx.resume()?.catch(() => undefined);
     }
     return ctx;
   };
@@ -248,21 +258,99 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     osc.stop(now + dauer + 0.05);
   };
 
-  // Gemeinsamer Lautstärke-Bus je Kontext: Gain → Kompressor → Ausgang.
-  // Fängt Spitzen ab, wenn Schuss und Kopftreffer im selben Tick klingen.
+  // Zwei getrennte Gain-Busse, aber weiterhin nur ein gemeinsamer
+  // Kompressor am Ausgang. T setzt beide Busse sofort auf Null.
   let bus: GainNode | null = null;
+  let umgebungsBus: GainNode | null = null;
+  let kompressor: DynamicsCompressorNode | null = null;
   let busCtx: AudioContext | null = null;
-  const holeBus = (ac: AudioContext): AudioNode => {
-    if (!bus || busCtx !== ac) {
-      const gain = ac.createGain();
-      gain.gain.value = BUS_GAIN * lautstaerke;
-      const kompressor = ac.createDynamicsCompressor();
-      gain.connect(kompressor).connect(ac.destination);
-      bus = gain;
+  const busPegel = (wert: number) => (stumm ? 0 : BUS_GAIN * wert);
+  const holeBus = (ac: AudioContext, umgebung = false): AudioNode => {
+    if (!kompressor || busCtx !== ac) {
+      kompressor = ac.createDynamicsCompressor();
+      kompressor.connect(ac.destination);
       busCtx = ac;
+      bus = umgebungsBus = null;
     }
-    return bus;
+    let aus = umgebung ? umgebungsBus : bus;
+    if (!aus) {
+      aus = ac.createGain();
+      aus.gain.value = busPegel(umgebung ? umgebungsLautstaerke : lautstaerke);
+      aus.connect(kompressor);
+      if (umgebung) umgebungsBus = aus;
+      else bus = aus;
+    }
+    return aus;
   };
+  const busAbgleichen = () => {
+    if (bus) bus.gain.value = busPegel(lautstaerke);
+    if (umgebungsBus) umgebungsBus.gain.value = busPegel(umgebungsLautstaerke);
+  };
+  const begrenze = (wert: number) =>
+    Number.isFinite(wert) ? Math.max(0, Math.min(1, wert)) : 1;
+
+  // Die MP3s liegen im public-Ordner. Erst nach dem ersten Hörereignis bzw.
+  // dem Betreten des Grabens asynchron laden, nicht beim App-Start.
+  let dateiPuffer: ReturnType<typeof erzeugeDateiPuffer> | null = null;
+  const holeDateien = (ac: AudioContext) => {
+    if (!win.fetch || typeof ac.decodeAudioData !== "function") return null;
+    dateiPuffer ??= erzeugeDateiPuffer(
+      async (url, signal) => {
+        const antwort = await win.fetch(url, { signal });
+        if (!antwort.ok) throw new Error("Geräusch fehlt");
+        return ac.decodeAudioData(await antwort.arrayBuffer());
+      },
+      import.meta.env.BASE_URL,
+    );
+    return dateiPuffer;
+  };
+  const aktiveDateien = new Set<AudioBufferSourceNode>();
+  const MAX_DATEIEN_GLEICHZEITIG = 28;
+  function starteDatei(
+    ac: AudioContext,
+    puffer: AudioBuffer,
+    ausgang: AudioNode,
+    pegel: number,
+    pan: number,
+    versatz = 0,
+    loop = false,
+    tempo = 1,
+  ) {
+    const quelle = ac.createBufferSource();
+    quelle.buffer = puffer;
+    quelle.loop = loop;
+    quelle.playbackRate.value = tempo;
+    const gain = ac.createGain();
+    gain.gain.value = pegel;
+    const ort = ac.createStereoPanner();
+    ort.pan.value = pan;
+    quelle.connect(gain).connect(ort).connect(ausgang);
+    aktiveDateien.add(quelle);
+    quelle.onended = () => {
+      aktiveDateien.delete(quelle);
+      quelle.disconnect();
+      gain.disconnect();
+      ort.disconnect();
+    };
+    quelle.start(ac.currentTime + versatz);
+    return quelle;
+  }
+  function spieleDatei(
+    ac: AudioContext,
+    gruppe: DateiGruppe,
+    pegel: number,
+    pan: number,
+    ausgang: AudioNode,
+    versatz = 0,
+    tempo = 1,
+  ): boolean {
+    const p = holeDateien(ac)?.hole(gruppe);
+    if (!p) return false;
+    // Bei Last lieber einen einzelnen Klang weglassen, als Quellen stapeln.
+    if (aktiveDateien.size < MAX_DATEIEN_GLEICHZEITIG)
+      starteDatei(ac, p, ausgang, pegel, pan, versatz, false, tempo);
+    return true;
+  }
 
   // Rauschpuffer einmal je Kontext (0,25 s Weißrauschen).
   let rauschPuffer: AudioBuffer | null = null;
@@ -481,34 +569,102 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     ton(262, 0.45, pan, "sawtooth");
   };
 
-  // Kurze Böen überlappen sich. Beim Pausieren trennt sich nur die Kulisse
-  // vom Bus, damit Pfiffe und andere einmalige Signale ausklingen können.
+  // Hintergrundschleifen teilen sich den eigenen Umgebungsbus; die Stimmen
+  // und Schritte sind Effekte. Bei Pause/Nicht-Einsatz die Kulisse stoppen.
   let kulisse: GainNode | null = null;
+  let stimmenKulisse: GainNode | null = null;
   let windAb = 0,
     donnerAb = 0,
     stimmenAb = 0;
-  const ruhe = () => {
+  let vorgeladen = false;
+  const loops = new Map<DateiGruppe, AudioBufferSourceNode>();
+  const szenenklang = erzeugeSzenenklang();
+  const loopGruppen = [
+    ["umgebung-wind", 0.14],
+    ["umgebung-artillerie", 0.1],
+    ["umgebung-regen", 0.08],
+  ] as const;
+  const stoppeUmgebung = () => {
+    for (const q of loops.values()) {
+      q.stop();
+      aktiveDateien.delete(q);
+    }
+    loops.clear();
     kulisse?.disconnect();
     kulisse = null;
   };
+  const ruhe = () => {
+    stoppeUmgebung();
+    stimmenKulisse?.disconnect();
+    stimmenKulisse = null;
+    szenenklang.zuruecksetzen();
+  };
   const umgebung = (state: Readonly<SimState> | null) => {
-    if (!state || stumm || lautstaerke === 0) {
+    if (!state || stumm || (lautstaerke === 0 && umgebungsLautstaerke === 0)) {
       ruhe();
       return;
     }
     const ac = sicherCtx();
     if (!ac || ac.state !== "running") return;
     const jetzt = ac.currentTime;
-    if (!kulisse) {
-      kulisse = ac.createGain();
-      kulisse.connect(holeBus(ac));
-      windAb = stimmenAb = jetzt;
-      donnerAb = jetzt + 4;
+    const dateien = holeDateien(ac);
+    // Erst im Einsatz, begrenzte parallele Hintergrund-Abrufe.
+    if (!vorgeladen && dateien) {
+      vorgeladen = true;
+      dateien.vorladen([
+        ...(state.player.weapon?.defId === pistoleP08.id
+          ? (["p08-schuss", "m98-schuss"] as const)
+          : (["m98-schuss", "p08-schuss"] as const)),
+        "m98-repetieren",
+        "m98-ladestreifen",
+        "p08-nachladen",
+        ...loopGruppen.map(([gruppe]) => gruppe),
+        "leer",
+        "tote-stoehnen",
+        "spieler-schritte",
+        "tote-schritte",
+        "tote-treffer",
+        "tote-kopftreffer",
+        "tote-sterben",
+        "pfiff",
+        "signalhorn",
+        "spaten-schwung",
+        "spaten-treffer",
+        "dolch-stich",
+        "tote-schrei",
+        "tote-angriff",
+        "tote-klettern",
+        "spieler-getroffen",
+        "spieler-atmen",
+        "leuchtrakete",
+        "sandsack",
+      ]);
     }
-    if (jetzt < Math.min(windAb, donnerAb, stimmenAb)) return;
-    const ausgang = kulisse;
+    if (umgebungsLautstaerke > 0) {
+      if (!kulisse) {
+        kulisse = ac.createGain();
+        kulisse.connect(holeBus(ac, true));
+        windAb = jetzt;
+        donnerAb = jetzt + 4;
+      }
+      for (const [gruppe, pegel] of loopGruppen) {
+        if (loops.has(gruppe)) continue;
+        const p = dateien?.hole(gruppe);
+        if (p)
+          loops.set(gruppe, starteDatei(ac, p, kulisse, pegel, 0, 0, true));
+      }
+    } else stoppeUmgebung();
+    if (lautstaerke > 0 && !stimmenKulisse) {
+      stimmenKulisse = ac.createGain();
+      stimmenKulisse.connect(holeBus(ac));
+      stimmenAb = jetzt;
+    } else if (lautstaerke === 0 && stimmenKulisse) {
+      stimmenKulisse.disconnect();
+      stimmenKulisse = null;
+    }
     function laut(
       kontext: AudioContext,
+      ausgang: AudioNode,
       art: "wind" | "donner" | "atem" | "stimme" | "bruellen",
       pan: number,
       pegel: number,
@@ -537,6 +693,12 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         ton.frequency.setValueAtTime(hz / 2, start);
         ton.frequency.exponentialRampToValueAtTime(hz * 0.31, start + dauer);
         ton.connect(filter);
+        ton.onended = () => {
+          ton.disconnect();
+          filter.disconnect();
+          gain.disconnect();
+          ort.disconnect();
+        };
         ton.start(start);
         ton.stop(start + dauer);
       } else {
@@ -544,13 +706,21 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         quelle.buffer = holeRauschen(kontext);
         quelle.loop = true;
         quelle.connect(filter);
+        quelle.onended = () => {
+          quelle.disconnect();
+          filter.disconnect();
+          gain.disconnect();
+          ort.disconnect();
+        };
         quelle.start(start);
         quelle.stop(start + dauer);
       }
     }
-    if (jetzt >= windAb) {
+    // Fehlende echte Hintergrunddateien: die bisherigen leisen Platzhalter.
+    if (kulisse && !loops.has("umgebung-wind") && jetzt >= windAb) {
       laut(
         ac,
+        kulisse,
         "wind",
         Math.random() - 0.5,
         0.085,
@@ -559,23 +729,38 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
       );
       windAb = jetzt + 1.6;
     }
-    if (jetzt >= donnerAb) {
-      laut(ac, "donner", Math.random() * 2 - 1, 0.85, 2.4, 140);
+    if (kulisse && !loops.has("umgebung-artillerie") && jetzt >= donnerAb) {
+      laut(ac, kulisse, "donner", Math.random() * 2 - 1, 0.85, 2.4, 140);
       donnerAb = jetzt + 8 + Math.random() * 12;
     }
+    const neue = szenenklang.abgleichen(state);
+    if (!stimmenKulisse) return;
+    for (const k of neue) {
+      const pan = k.pos
+        ? panFuerPeilung(relPeilung(state.player.pos, state.player.yaw, k.pos))
+        : 0;
+      spieleDatei(ac, k.gruppe, k.pegel, pan, stimmenKulisse);
+    }
     if (jetzt >= stimmenAb) {
-      const stimmen = naechsteLaute(state.player, state.enemies);
+      const stimmen = naechsteLaute(state.player, state.enemies).filter(
+        (e) => e.distanz <= 24,
+      );
+      const ausgang = stimmenKulisse;
       stimmen.forEach(({ distanz, pan, defId }, i) => {
         const g = 0.22 / (1 + distanz / 9);
         const start = i * 0.11;
+        const tempo =
+          defId === "brocken" ? 0.82 : defId === "laeufer" ? 1.12 : 1;
+        if (spieleDatei(ac, "tote-stoehnen", g, pan, ausgang, start, tempo))
+          return;
+        // Für fehlende MP3 dieselben richtungsabhängigen Platzhalter wie bisher.
         if (defId === "laeufer") {
           for (const t of [0, 0.28])
-            laut(ac, "atem", pan, g * 2, 0.24, 1450, start + t);
+            laut(ac, ausgang, "atem", pan, g * 2, 0.24, 1450, start + t);
         } else if (defId === "brocken")
-          laut(ac, "bruellen", pan, g * 1.6, 1.3, 172, start);
-        else laut(ac, "stimme", pan, g, 0.95, 285, start);
+          laut(ac, ausgang, "bruellen", pan, g * 1.6, 1.3, 172, start);
+        else laut(ac, ausgang, "stimme", pan, g, 0.95, 285, start);
       });
-      // Die längste Stimme endet nach 1,63 s, vor der nächsten Gruppe.
       stimmenAb = jetzt + (stimmen.length ? 2 + Math.random() * 1.3 : 0.25);
     }
   };
@@ -583,6 +768,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     if (e.code === "KeyT") {
       stumm = !stumm;
       badge.hidden = !stumm;
+      busAbgleichen();
       if (stumm) ruhe();
     }
   };
@@ -590,38 +776,68 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
 
   return {
     umgebung,
-    ereignisse: (liste) => {
+    ereignisse: (liste, spieler) => {
+      if (lautstaerke === 0) return;
       let n = 0;
       for (const e of liste) {
         const k = klangFuer(e);
-        if (!k) {
-          continue;
-        }
-        if (n >= MAX_KLAENGE_PRO_FRAME) {
-          break;
-        }
+        const dateien = dateiKlaenge(e);
+        if (!k && !dateien.length) continue;
+        if (n >= MAX_KLAENGE_PRO_FRAME) break;
         const ac = sicherCtx();
-        if (!ac) {
-          return;
-        }
-        spieleKlang(ac, k.klang, k.waffe);
-        n += 1;
+        if (!ac) return;
+        const pan =
+          spieler && "pos" in e && e.art !== "schuss"
+            ? panFuerPeilung(relPeilung(spieler.pos, spieler.yaw, e.pos))
+            : 0;
+        const haupt = dateien[0];
+        const echt =
+          haupt &&
+          spieleDatei(
+            ac,
+            haupt.gruppe,
+            haupt.pegel,
+            pan,
+            holeBus(ac),
+            haupt.versatz,
+          );
+        if (!echt && k) spieleKlang(ac, k.klang, k.waffe);
+        for (const zusatz of dateien.slice(1))
+          spieleDatei(
+            ac,
+            zusatz.gruppe,
+            zusatz.pegel,
+            pan,
+            holeBus(ac),
+            zusatz.versatz,
+          );
+        n++;
       }
     },
     setStumm: (next) => {
       stumm = next;
       badge.hidden = !next;
+      busAbgleichen();
       if (next) ruhe();
     },
     setLautstaerke: (wert) => {
-      lautstaerke = Number.isFinite(wert) ? Math.max(0, Math.min(1, wert)) : 1;
-      if (bus) {
-        bus.gain.value = BUS_GAIN * lautstaerke;
-      }
+      lautstaerke = begrenze(wert);
+      busAbgleichen();
+    },
+    setUmgebungsLautstaerke: (wert) => {
+      umgebungsLautstaerke = begrenze(wert);
+      busAbgleichen();
+      if (umgebungsLautstaerke === 0) stoppeUmgebung();
     },
     dispose: () => {
+      beendet = true;
       win.removeEventListener("keydown", onKeyDown);
       ruhe();
+      dateiPuffer?.dispose();
+      for (const q of aktiveDateien) {
+        q.stop();
+      }
+      aktiveDateien.clear();
       badge.remove();
       void ctx?.close();
       ctx = null;
