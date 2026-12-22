@@ -13,6 +13,16 @@ import {
 import { pistoleP08, langgewehrM98 } from "../data/waffen";
 import { viewmodelMass } from "./effekte";
 import { weich } from "./sichtfeld";
+import {
+  gewehrForm,
+  pistoleForm,
+  dolchForm,
+  spatenForm,
+  kammerForm,
+  knieForm,
+  magazinForm,
+  waffenOberflaeche,
+} from "./waffenformen";
 
 /**
  * Oberkante des Korns im Modell (HL-39): Beim Zielen liegt sie genau auf der
@@ -54,12 +64,14 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     m.emissiveColor = m.diffuseColor.scale(0.13);
     return m;
   }
-  const holz = material("Nussbaum", "#895034", 0.08);
+  const holz = material("Nussbaum", "#805033", 0.08);
   const griff = material("Griffschalen", "#533425", 0.05);
-  const stahl = material("Brünierung", "#414950", 0.32);
-  const kante = material("Blankstahl", "#919899", 0.48);
+  const stahl = material("Brünierung", "#454544", 0.24);
+  const kante = material("Blankstahl", "#888680", 0.35);
   const dunkel = material("Eisen", "#242628", 0.12);
   const messing = material("Messing", "#B28946", 0.38);
+  holz.diffuseTexture = waffenOberflaeche(scene, "holz");
+  stahl.diffuseTexture = waffenOberflaeche(scene, "stahl");
   // HL-43: Fäuste – Haut und feldgrauer Ärmel, einfache Formen.
   const haut = material("Haut", "#C89A7A", 0.04);
   const tuch = material("Feldgrau", "#5E6250", 0.02);
@@ -106,10 +118,6 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
       ort,
     );
   }
-  function lauf(p: Node, ort: Punkt, d: number, l: number) {
-    const m = rund("Lauf", p, stahl, ort, d, l);
-    m.rotation.x = Math.PI / 2;
-  }
   const gewehr = knoten("M98"),
     pistole = knoten("P08"),
     dolch = knoten("Dolch"),
@@ -124,48 +132,12 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     [0, 0, 0],
     [mass.breite, mass.hoehe, mass.tiefe],
   );
-  // Gewehr: der Hinterschaft läuft unter die Kamera aus.
-  block(
-    "Hinterschaft",
-    gewehr,
-    holz,
-    [0, -0.077, -0.46],
-    [0.082, 0.114, 0.35],
-  ).rotation.x = -0.19;
-  block("Schaft", gewehr, holz, [0, -0.032, -0.165], [0.072, 0.072, 0.32]);
-  block("Vorderschaft", gewehr, holz, [0, -0.022, 0.149], [0.054, 0.05, 0.33]);
-  lauf(gewehr, [0, 0.009, 0.207], 0.033, 0.47);
-  for (const z of [0.075, 0.27]) {
-    block("Laufring", gewehr, stahl, [0, -0.01, z], [0.06, 0.076, 0.018]);
-  }
-  block(
-    "Korn",
-    gewehr,
-    dunkel,
-    [0, KORN_GEWEHR.y, 0.416],
-    [0.008, KORN_GEWEHR.h, 0.014],
-  );
-  block("Visierbasis", gewehr, stahl, [0, 0.027, 0.014], [0.043, 0.021, 0.09]);
-  for (const x of [-0.015, 0.015])
-    block("Kimme", gewehr, kante, [x, 0.045, -0.022], [0.012, 0.016, 0.012]);
+  const szene = { scene, gruppe };
+  const farben = { holz, griff, stahl, kante, dunkel, messing };
+  gewehrForm(szene, gewehr, farben, KORN_GEWEHR);
   const kammer = knoten("Kammer", gewehr);
   kammer.position.set(0, 0.01, -0.16);
-  rund("Verschluss", kammer, kante, [0, 0, 0], 0.044, 0.21).rotation.x =
-    Math.PI / 2;
-  rund(
-    "Kammerstängel",
-    kammer,
-    stahl,
-    [0.051, 0, -0.069],
-    0.014,
-    0.077,
-  ).rotation.z = Math.PI / 2;
-  teil(
-    MeshBuilder.CreateSphere("Knauf", { diameter: 0.038, segments: 6 }, scene),
-    kammer,
-    stahl,
-    [0.092, 0, -0.069],
-  );
+  kammerForm(szene, kammer, farben);
   const streifen = knoten("Ladestreifen", gewehr);
   block("Halter", streifen, stahl, [0, 0, -0.101], [0.038, 0.102, 0.008]);
   const patronen = knoten("Streifenpatronen", streifen);
@@ -178,72 +150,19 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
       0.016,
       0.055,
     ).rotation.x = Math.PI / 2;
-  // P08 mit schrägen Griffschalen, schmalem Lauf und Kniegelenk.
-  block("Rahmen", pistole, stahl, [0, 0, -0.027], [0.058, 0.064, 0.175]);
-  lauf(pistole, [0, 0.012, 0.098], 0.034, 0.14);
-  block(
-    "Korn",
-    pistole,
-    dunkel,
-    [0, KORN_PISTOLE.y, 0.152],
-    [0.007, KORN_PISTOLE.h, 0.012],
-  );
   const heft = knoten("Griff", pistole);
   heft.position.set(0, -0.02, -0.078);
   heft.rotation.x = 0.39;
-  block("Griffstück", heft, griff, [0, -0.075, 0], [0.062, 0.153, 0.068]);
-  for (const x of [-0.032, 0.032])
-    block("Griffschale", heft, holz, [x, -0.074, 0], [0.007, 0.126, 0.055]);
-  const magazin = block(
-    "Magazin",
-    heft,
-    dunkel,
-    [0, -0.1, 0],
-    [0.055, 0.128, 0.059],
-  );
-  block("Magazinboden", magazin, stahl, [0, -0.064, 0], [0.073, 0.017, 0.078]);
-  block(
-    "Abzugsbügel",
-    pistole,
-    stahl,
-    [0, -0.067, -0.007],
-    [0.019, 0.009, 0.079],
-  );
-  block("Bügelsteg", pistole, stahl, [0, -0.047, 0.03], [0.019, 0.045, 0.009]);
+  pistoleForm(szene, pistole, heft, farben, KORN_PISTOLE);
+  const magazin = magazinForm(szene, heft, farben);
   const knie = knoten("Kniegelenk", pistole);
   knie.position.set(0, 0.032, 0.018);
-  block("Gelenk", knie, stahl, [0, 0, -0.061], [0.041, 0.024, 0.122]);
-  rund("Gelenkbolzen", knie, dunkel, [0, 0, -0.081], 0.039, 0.079).rotation.z =
-    Math.PI / 2;
+  knieForm(szene, knie, farben);
   // Kimme mit Kerbe (HL-39): zwei Backen, Oberkante auf der Sichtlinie.
   for (const x of [-0.01, 0.01])
     block("Kimme", knie, kante, [x, 0.02, -0.113], [0.009, 0.012, 0.01]);
-  // Der Dolch bekommt eine facettierte Spitze und zwei helle Schneiden.
-  rund("Knauf", dolch, stahl, [0, 0.235, 0], 0.051, 0.022);
-  rund("Holzgriff", dolch, holz, [0, 0.31, 0], 0.043, 0.135, 0.038);
-  for (const y of [0.26, 0.35])
-    rund("Griffring", dolch, griff, [0, y, 0], 0.045, 0.012);
-  block("Parierstange", dolch, stahl, [0, 0.38, 0], [0.121, 0.018, 0.032]);
-  const klinge = rund("Klinge", dolch, kante, [0, 0.49, 0], 0.054, 0.21, 0.03);
-  klinge.scaling.z = 0.24;
-  rund("Spitze", dolch, kante, [0, 0.62, 0], 0.03, 0.05, 0).scaling.z = 0.24;
-  block("Mittelgrat", dolch, stahl, [0, 0.487, 0], [0.009, 0.193, 0.014]);
-  rund("Stiel", spaten, holz, [0, 0.185, 0], 0.049, 0.37, 0.036);
-  rund("Zwinge", spaten, stahl, [0, 0.355, 0], 0.057, 0.115, 0.041);
-  block("Blatt", spaten, stahl, [0, 0.484, 0], [0.185, 0.184, 0.016]);
-  rund(
-    "Schneide",
-    spaten,
-    kante,
-    [0, 0.602, 0],
-    0.185,
-    0.052,
-    0.118,
-  ).scaling.z = 0.086;
-  block("Rippe", spaten, dunkel, [0, 0.453, -0.011], [0.026, 0.146, 0.019]);
-  for (const x of [-0.067, 0.067])
-    rund("Niet", spaten, kante, [x, 0.427, -0.01], 0.014, 0.01).rotation.x =
-      Math.PI / 2;
+  dolchForm(szene, dolch, farben);
+  spatenForm(szene, spaten, farben);
   // Faust (HL-43): Ärmel von unten, darauf die geballte Hand mit Knöcheln.
   rund("Ärmel", faust, tuch, [0, 0.08, 0], 0.11, 0.2, 0.095);
   rund("Handgelenk", faust, haut, [0, 0.2, 0], 0.07, 0.05, 0.068);
@@ -354,7 +273,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
         haut,
         tuch,
       ])
-        mat.dispose();
+        mat.dispose(false, true);
     },
   };
 }

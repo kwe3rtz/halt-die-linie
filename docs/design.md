@@ -261,7 +261,7 @@ Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand
 ## 13. Darstellung, Ton und Leistung
 
 - **Reihenfolge der Lebendigkeit** **[M]**: (1) Waffengefühl mit Gegnerreaktion, (2) animierte Mid-Poly-Zombies statt Kapseln, (3) Atmosphäre (Licht, Nebel, Leuchtrakete, Geräuschkulisse).
-- **Waffenmodelle** **[M]** (Gespräch 14.12.2026): M98, P08, Dolch und Spaten baut Claude im Code aus vielen Grundformen (Schaft, Lauf, Kammer, Visier …) statt der Würfel. Echte Modelle können später getauscht werden.
+- **Waffenmodelle** **[M]** (Gespräch 14.12.2026): M98, P08, Dolch und Spaten baut Codex nach den Bauvorlagen #72 als durchgehende, facettierte Code-Modelle (Entscheidung 22.12.2026, HL-61). Die Bewegung, Auswurfpunkte und Sichtlinie bleiben erhalten; höchstens etwa 3.000 Dreiecke pro Waffe **[C]**, ohne zusätzliche Downloads. Hände/Ärmel und weitere Visierprüfung folgen getrennt (HL-54, HL-57).
 - **Zombie-Modelle:** höchstens etwa 4.000 Dreiecke pro Modell, eine Textur, Animationen für Gehen, Rennen, Schlagen, Klettern, Treffer-Zucken und Sterben. **[C]**
 - **Asset-Quellen** **[C]** (auf Grundlage von Teil 1):
   - Nur kostenlose Quellen, kein Geld für Assets.
