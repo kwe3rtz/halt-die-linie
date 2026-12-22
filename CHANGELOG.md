@@ -6,6 +6,11 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-53** · #211 · Auf `main` am 22.12.2026 · **Der Fundort verrät den
+  Inhalt.** Gefallene haben eher Wertsachen, Kisten eher Munition, Tornister
+  eher Ausrüstung. Gefundene Munition geht sofort in die Reserve, selten liegt
+  eine Goldene Taschenuhr (dreifacher Wert) da. Die Munitionskiste füllt nur
+  noch einmal pro Welle auf.
 - **Bündel 8** · #222 · Auf `main` am 22.12.2026:
   - **HL-61** · #213 · **Neue Waffenmodelle.** M98, P08, Dolch und Spaten nach
     den Bauvorlagen.
