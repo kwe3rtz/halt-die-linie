@@ -3,6 +3,7 @@
 import { normalisiereEinstellungen } from "../sim";
 import { farbStil, farbwaehler } from "./farbwaehler";
 import { zeichneFadenkreuz } from "./fadenkreuz";
+import { STEUERUNG } from "../input/steuerung";
 import { FEEDBACK_KNOPF, type FeedbackZugang } from "./feedback";
 import {
   FORMEN,
@@ -83,6 +84,13 @@ ${farbStil}
 .hdl-menue__knopf:hover { filter: brightness(1.15); }
 .hdl-menue__knopf:focus-visible { outline: 2px solid #e6ece0; outline-offset: 2px; }
 .hdl-menue__hinweis { margin-top: 8px; color: #e6c66a; font-size: 12px; text-align: center; }
+.hdl-menue__knopf--neben { color:inherit; background:#ffffff14; }
+.hdl-steuerung { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); gap:0 14px; }
+.hdl-steuerung__knoepfe { display:flex; gap:14px; }
+.hdl-steuerung fieldset { padding:6px 12px 8px; }
+.hdl-steuerung dl { display:grid; grid-template-columns:minmax(96px,auto) 1fr; gap:2px 10px; margin:0; }
+.hdl-steuerung dt { font-weight:600; color:#e6c66a; white-space:nowrap; }
+.hdl-steuerung dd { margin:0; }
 .hdl-menue__tasten { margin-top: 10px; font-size: 11px; opacity: 0.65; text-align: center; }
 `;
 
@@ -136,6 +144,8 @@ export function createMenue(
     onAendern(e: Einstellungen): void;
     onWeiter(): void;
     feedback?: FeedbackZugang;
+    /** HL-63: „Hinweise erneut zeigen“ in der Übersicht. Fehlt: kein Knopf. */
+    onHinweiseErneut?(): void;
   },
   ton?: { start: number; onAendern(wert: number): void },
 ): Menue {
@@ -342,7 +352,13 @@ export function createMenue(
     rechts,
   );
   const optionen = el("div");
-  optionen.append(seite, weiter);
+  const zurSteuerung = taste("Steuerung", () => {
+    const name = titel.textContent ?? "";
+    zeigeSteuerung(() => anzeigen(name, optionen), zurSteuerung);
+  });
+  zurSteuerung.classList.add("hdl-menue__knopf--neben");
+  zurSteuerung.style.marginBottom = "12px";
+  optionen.append(zurSteuerung, seite, weiter);
   const feedbackKnopf = aufrufe.feedback
     ? taste(FEEDBACK_KNOPF, () => {
         if (feedbackKnopf && !feedbackKnopf.hidden)
@@ -363,6 +379,47 @@ export function createMenue(
     meldung,
     taste("Zurück", () => startseite()),
   );
+  // HL-63: Übersicht aller Tasten, aus Hauptmenü und Pause erreichbar.
+  const steuerung = el("div");
+  const tafel = el("div", "hdl-steuerung");
+  for (const g of STEUERUNG) {
+    const gruppe = el("fieldset");
+    const legende = el("legend");
+    legende.textContent = g.titel;
+    const liste = el("dl");
+    for (const z of g.zeilen) {
+      const dt = el("dt");
+      dt.textContent = z.taste;
+      const dd = el("dd");
+      dd.textContent = z.text;
+      liste.append(dt, dd);
+    }
+    gruppe.append(legende, liste);
+    tafel.append(gruppe);
+  }
+  const steuerungKnoepfe = el("div", "hdl-steuerung__knoepfe");
+  steuerung.append(tafel, steuerungKnoepfe);
+  const hinweisStatus = el("div", "hdl-menue__hinweis");
+  hinweisStatus.setAttribute("role", "status");
+  if (aufrufe.onHinweiseErneut) {
+    const erneut = taste("Hinweise erneut zeigen", () => {
+      aufrufe.onHinweiseErneut?.();
+      hinweisStatus.textContent = "Die Hinweise erscheinen wieder im Einsatz.";
+    });
+    erneut.classList.add("hdl-menue__knopf--neben");
+    steuerungKnoepfe.append(erneut);
+  }
+  let zurueckVonSteuerung = () => {};
+  steuerungKnoepfe.append(taste("Zurück", () => zurueckVonSteuerung()));
+  steuerung.append(hinweisStatus);
+  function zeigeSteuerung(zurueck: () => void, knopf: HTMLElement) {
+    zurueckVonSteuerung = () => {
+      zurueck();
+      knopf.focus();
+    };
+    hinweisStatus.textContent = "";
+    anzeigen("Steuerung", steuerung);
+  }
   let spielen: () => void;
   let imHauptmenue = false;
   let gespielt = false;
@@ -374,8 +431,12 @@ export function createMenue(
     }
     titel.textContent = name;
     panel.setAttribute("aria-label", name);
-    panel.classList.toggle("hdl-menue__panel--breit", inhalt === optionen);
-    for (const teil of [start, neu, optionen]) teil.hidden = teil !== inhalt;
+    panel.classList.toggle(
+      "hdl-menue__panel--breit",
+      inhalt === optionen || inhalt === steuerung,
+    );
+    for (const teil of [start, neu, optionen, steuerung])
+      teil.hidden = teil !== inhalt;
     root.hidden = false;
     panel.scrollTop = 0;
     titel.focus();
@@ -383,6 +444,21 @@ export function createMenue(
   function startseite() {
     anzeigen("Halt die Linie", start);
   }
+  const startSteuerung = taste("Steuerung", () =>
+    zeigeSteuerung(startseite, startSteuerung),
+  );
+  // Esc wirkt wie „Zurück“, wo es einen Rückweg gibt. In der Pause selbst nicht:
+  // Ohne Klick gäbe der Browser die Maus nicht wieder her.
+  const beiEsc = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || e.repeat || e.defaultPrevented || root.hidden)
+      return;
+    if (!steuerung.hidden) zurueckVonSteuerung();
+    else if (!neu.hidden) startseite();
+    else if (!optionen.hidden && weiter.textContent === "Zurück")
+      weiter.click();
+  };
+  const win = doc.defaultView ?? window;
+  win.addEventListener("keydown", beiEsc);
   start.append(
     taste("Spielen", () => {
       verbergen();
@@ -392,6 +468,7 @@ export function createMenue(
       weiter.textContent = "Zurück";
       anzeigen("Einstellungen", optionen);
     }),
+    startSteuerung,
     taste("Was ist neu", () => anzeigen("Was ist neu", neu)),
   );
   const tonQuelle = el("div", "hdl-menue__tasten");
@@ -400,7 +477,7 @@ export function createMenue(
   titel.tabIndex = -1;
   const hinweisZeile = el("div", "hdl-menue__hinweis");
   hinweisZeile.hidden = true;
-  panel.append(start, neu, optionen, hinweisZeile);
+  panel.append(start, neu, optionen, steuerung, hinweisZeile);
   root.append(panel);
   parent.appendChild(root);
   aktualisieren();
@@ -433,6 +510,7 @@ export function createMenue(
     hinweis,
     dispose: () => {
       aufrufe.feedback?.verbergen(root);
+      win.removeEventListener("keydown", beiEsc);
       root.remove();
     },
   };

@@ -4,6 +4,7 @@ import {
   STANDARD_EINSTELLUNGEN,
   type Einstellungen,
 } from "../data/einstellungen";
+import { STEUERUNG } from "../input/steuerung";
 import { createMenue, type Menue } from "./einstellungen";
 
 describe("einstellungen — Menü", () => {
@@ -325,4 +326,93 @@ it("HL-47: unabhängige Effekt- und Umgebungslautstärke sowie ElevenLabs-Nennun
   expect(umgebung).toHaveBeenLastCalledWith(1);
   expect(effekt).toHaveBeenLastCalledWith(STANDARD_EINSTELLUNGEN);
   m.dispose();
+});
+
+describe("Übersicht „Steuerung“ (HL-63)", () => {
+  const onWeiter = vi.fn();
+  const onHinweiseErneut = vi.fn();
+  let m: Menue;
+  beforeEach(() => {
+    onWeiter.mockClear();
+    onHinweiseErneut.mockClear();
+    m = createMenue(document.body, STANDARD_EINSTELLUNGEN, {
+      onWeiter,
+      onAendern: vi.fn(),
+      onHinweiseErneut,
+    });
+  });
+  afterEach(() => m.dispose());
+  const knopf = (name: string) => {
+    const treffer = Array.from(
+      document.querySelectorAll<HTMLButtonElement>(".hdl-menue button"),
+    ).filter((b) => !b.closest("[hidden]") && b.textContent === name);
+    expect(treffer, name).toHaveLength(1);
+    return treffer[0]!;
+  };
+  const titel = () => document.querySelector(".hdl-menue__titel")!.textContent;
+  const esc = () =>
+    (document.activeElement ?? document.body).dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+
+  it("Hauptmenü: zeigt alle Zeilen; „Zurück“ und Esc führen zurück auf den Knopf", () => {
+    m.hauptmenue(vi.fn());
+    for (const zurueck of [() => knopf("Zurück").click(), esc]) {
+      knopf("Steuerung").click();
+      expect(titel()).toBe("Steuerung");
+      const zeilen = document.querySelectorAll(".hdl-steuerung dt");
+      expect(zeilen).toHaveLength(STEUERUNG.flatMap((g) => g.zeilen).length);
+      zurueck();
+      expect(titel()).toBe("Halt die Linie");
+      expect(document.activeElement).toBe(knopf("Steuerung"));
+    }
+    expect(onWeiter).not.toHaveBeenCalled();
+  });
+
+  it("Pause: zurück in die Pause mit „Weiter“; Esc in der Pause tut nichts", () => {
+    m.zeigen();
+    m.verbergen();
+    m.zeigen();
+    knopf("Steuerung").click();
+    esc();
+    expect(titel()).toBe("Pause · Einstellungen");
+    knopf("Weiter");
+    esc();
+    expect(m.sichtbar()).toBe(true);
+    expect(onWeiter).not.toHaveBeenCalled();
+  });
+
+  it("Esc wirkt wie „Zurück“ in Einstellungen und „Was ist neu“", () => {
+    m.hauptmenue(vi.fn());
+    for (const seite of ["Einstellungen", "Was ist neu"]) {
+      knopf(seite).click();
+      esc();
+      expect(titel()).toBe("Halt die Linie");
+    }
+    m.zeigen("Zurück"); // aus dem Unterstand
+    knopf("Steuerung").click();
+    esc();
+    expect(titel()).toBe("Einstellungen");
+    esc();
+    expect(onWeiter).toHaveBeenCalledOnce();
+  });
+
+  it("„Hinweise erneut zeigen“ meldet sich und bestätigt", () => {
+    m.zeigen();
+    knopf("Steuerung").click();
+    knopf("Hinweise erneut zeigen").click();
+    expect(onHinweiseErneut).toHaveBeenCalledOnce();
+    const status = document.querySelector('.hdl-menue [role="status"]')!;
+    expect(status.textContent).toContain("wieder im Einsatz");
+    esc();
+    knopf("Steuerung").click();
+    expect(status.textContent).toBe("");
+  });
+
+  it("nach dispose reagiert Esc nicht mehr", () => {
+    m.zeigen("Zurück");
+    m.dispose();
+    esc();
+    expect(onWeiter).not.toHaveBeenCalled();
+  });
 });

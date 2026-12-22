@@ -20,6 +20,7 @@ import {
   langgewehrM98,
   pistoleP08,
 } from "../data/waffen";
+import { TON_TASTE } from "../input";
 import type { SimState, SimEreignis } from "../sim";
 import {
   dateiKlaenge,
@@ -864,7 +865,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     }
   };
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (e.code === "KeyT" && !e.repeat) {
+    if (e.code === TON_TASTE && !e.repeat) {
       stumm = !stumm;
       badge.hidden = !stumm;
       busAbgleichen();

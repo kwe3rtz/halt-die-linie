@@ -313,6 +313,8 @@ Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand
 
 **Hauptmenü und Einstellungen** **[M]** (Wunsch 15.12.2026): Ein richtiges Hauptmenü vor dem Unterstand (Spielen, Einstellungen, Was ist neu). Eine Einstellungsseite, in der man alles Mögliche einstellt, mindestens: Fadenkreuz (Form, Größe, Farbe, Dicke, Abstand, Punkt in der Mitte), Farben der Oberfläche, Größe der Oberfläche (Skalierung), dazu die bestehenden Werte (Empfindlichkeit, Y-Achse, Lautstärke, Sichtfeld). Einstellungen gelten sofort und bleiben gespeichert. **[M]** Für Fadenkreuz, Akzent und HUD gibt es einen eingebauten Farbwähler mit Farbfeld, Farbtonregler und Hex-Eingabe (HL-37). Die Vorschau folgt jeder gültigen Änderung direkt. **[C]** Aufteilung und Aussehen legt das Paket fest.
 
+**Steuerung** **[M]** (HL-63, 22.12.2026): Eine Übersicht aller Tasten (Bewegen, Waffen, Graben, Sonstiges), erreichbar aus Hauptmenü und Pause. Beim ersten Einsatz erscheinen kurze Hinweise unter der Wellen-Tafel, einer nach dem anderen und passend zur Lage: laufen, zielen und schießen, nachladen, Nahkampf, Brüstung flicken. **[C]** Jeder steht höchstens 8 s und verschwindet, sobald es getan ist; was gezeigt oder getan wurde, kommt auf diesem Gerät nicht wieder. Was nie gepasst hat, kann in einem späteren Einsatz noch kommen. Alte Spielstände bekommen keine Hinweise; „Hinweise erneut zeigen“ setzt sie zurück. Esc wirkt in den Menüs wie „Zurück“.
+
 **Im Einsatz (HUD):** LP, Ausdauer, Munition (Magazin/Reserve), Etappe und Welle („Etappe 3 · Welle 2/4“), Sold des Einsatzes, Zustand der 4 Brüstungs-Segmente als kleine Balken, Brotbeutel-Belegung. **[C]**
 
 **Stopp-Bildschirm** nach „Die Welle bricht“ **[M]** (Inhalt **[C]**):
