@@ -234,9 +234,9 @@ export function createFeedback(
     schliessenDialog();
   });
   // Beim Tippen dürfen T, Ü, F3 usw. keine Spiel-Kürzel auslösen.
-  for (const art of ["keydown", "keyup"] as const) {
-    dialog.addEventListener(art, (e) => e.stopPropagation());
-  }
+  // Das Loslassen geht durch: sonst klemmte eine beim Öffnen gehaltene
+  // Lauftaste nach dem Schließen.
+  dialog.addEventListener("keydown", (e) => e.stopPropagation());
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!kontext || senden.disabled) return;
