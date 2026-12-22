@@ -193,6 +193,7 @@ import type { FundstellenArt } from "../data/funde";
 import {
   brockenFund,
   legeFundstellen,
+  munitionsFund,
   pluenderSchritt,
   type Fund,
   type PluenderStatus,
@@ -322,6 +323,12 @@ export interface SimState {
      * ohne Sektor-Meta.
      */
     depotInReichweite: string | null;
+    /**
+     * HL-53: Stand der Munitionskiste, unabhängig von der Reichweite. `leer`:
+     * in dieser Welle schon benutzt. `reserveVoll`: Es gibt gerade nichts
+     * aufzufüllen, E verbraucht die Füllung dann nicht.
+     */
+    munitionskiste: "bereit" | "leer" | "reserveVoll";
     /**
      * HL-28: Das nächste aufhebbare Magazin in Reichweite (nur mit Kugeln und
      * nur für eine getragene Waffe) — `E` hebt es auf. Sonst `null`.
@@ -899,6 +906,8 @@ export function createSim(
   // Ereignisse des zuletzt gelaufenen Ticks (HL-03), eingefroren.
   let ereignisse: readonly SimEreignis[] = Object.freeze([]);
   let depotInReichweite: string | null = null;
+  // HL-53: Die Kiste füllt einmal je Welle auf; jede neue Welle macht sie voll.
+  let kisteVoll = true;
   let magazinInReichweite: {
     id: number;
     waffe: string;
@@ -944,6 +953,15 @@ export function createSim(
     nebenDef === null
       ? null
       : createWeaponState(nebenDef, options.nebenNachladeFaktor ?? 1);
+  /** Die getragenen Schusswaffen samt Def. */
+  const schusswaffen = (): { state: WeaponState; def: WeaponDef }[] => [
+    ...(lang !== null && langDef !== null
+      ? [{ state: lang, def: langDef }]
+      : []),
+    ...(neben !== null && nebenDef !== null
+      ? [{ state: neben, def: nebenDef }]
+      : []),
+  ];
   // Die belegten Hände (HL-12), Reihenfolge Lang → Neben → Nahkampf; der
   // Nahkampf ist immer belegt.
   const baueHaende = (): readonly { hand: Hand; defId: string }[] =>
@@ -1084,6 +1102,7 @@ export function createSim(
       einsatzState.etappe,
       abschnittWurf.nummer,
       fundeRng,
+      schusswaffen().length > 0,
     );
   }
   let pluendern: PluenderStatus | null = null;
@@ -1092,7 +1111,11 @@ export function createSim(
     if (e.def.id !== "brocken") {
       return;
     }
-    const fund = brockenFund(fundeRng, einsatzState.etappe);
+    const fund = brockenFund(
+      fundeRng,
+      einsatzState.etappe,
+      schusswaffen().length > 0,
+    );
     if (fund !== null) {
       einsatzState.fundstellen.push({
         id: `b${e.id}`,
@@ -1256,6 +1279,7 @@ export function createSim(
         einsatzState.etappe + 1,
         abschnittWurf.nummer,
         fundeRng,
+        schusswaffen().length > 0,
       );
     }
     const ende = abschnittDef?.uebergangStrecke.at(-1);
@@ -1267,6 +1291,16 @@ export function createSim(
       player.pitch = 0;
     }
     vorgemerkt.push({ art: "uebergangStart", etappe: einsatzState.etappe + 1 });
+  };
+
+  /** Stand der Munitionskiste (HL-53). */
+  const kistenStand = (): SimState["player"]["munitionskiste"] => {
+    if (!kisteVoll) {
+      return "leer";
+    }
+    return schusswaffen().some((w) => w.state.reserve < w.def.reserve)
+      ? "bereit"
+      : "reserveVoll";
   };
 
   const step = (cmd: InputCommand, dt: number): void => {
@@ -1958,10 +1992,22 @@ export function createSim(
           }
         : null;
     if (beute.gefunden !== null) {
+      const { fund } = beute.gefunden;
+      let name = fund.name;
+      if (fund.art === "munition") {
+        // HL-53: sofort in die Reserve, auch über das Maximum hinaus.
+        name = schusswaffen()
+          .map(({ state, def }) => {
+            const schuss = munitionsFund(def);
+            state.reserve += schuss;
+            return `${schuss} Schuss ${def.name}`;
+          })
+          .join(" und ");
+      }
       neu({
         art: "fund",
-        fundArt: beute.gefunden.fund.art,
-        name: beute.gefunden.fund.name,
+        fundArt: fund.art,
+        name,
         pos: beute.gefunden.pos,
       });
     }
@@ -1993,7 +2039,12 @@ export function createSim(
               wellenGegner.add(id);
             }
           },
-          melde: neu,
+          melde: (e) => {
+            if (e.art === "welleStart") {
+              kisteVoll = true;
+            }
+            neu(e);
+          },
         },
         dt,
       );
@@ -2001,7 +2052,7 @@ export function createSim(
 
     // Munitionsdepot in Reichweite (AP5-02)? Nur lebendig — nach den Gegner-
     // Treffern dieses Ticks geprüft, damit HUD-Hinweis und Tod nie zusammen
-    // stehen. Die Kiste ist die einzige Munitionsquelle.
+    // stehen.
     // Ohne jede Schusswaffe gibt es nichts aufzufüllen (HL-11, HL-12).
     depotInReichweite =
       combat.tot || (lang === null && neben === null)
@@ -2046,17 +2097,24 @@ export function createSim(
         magazineAmBoden = magazineAmBoden.filter((m) => m.id !== ziel.id);
         magazinInReichweite = null;
       }
-    } else if (interactFlanke && depotInReichweite !== null) {
+    } else if (
+      interactFlanke &&
+      depotInReichweite !== null &&
+      // HL-53: Plündern geht vor, sonst wäre die Füllung der Welle nebenbei weg.
+      (pluendern === null || pluendern.voll)
+    ) {
       // Munition auffüllen (AP5-02): volle Reserve jeder getragenen
-      // Schusswaffe (HL-12), keine Kosten — die Nachschub-Ökonomie
-      // (KONZEPT.md §9.6) kommt als eigenes Paket. Ein laufendes Nachladen
-      // läuft weiter und liest die Reserve beim nächsten Block; das Magazin
-      // bleibt, wie es ist.
-      if (lang !== null && langDef !== null) {
-        fuelleReserve(lang, langDef);
-      }
-      if (neben !== null && nebenDef !== null) {
-        fuelleReserve(neben, nebenDef);
+      // Schusswaffe (HL-12), keine Kosten, einmal je Welle (HL-53). Ist
+      // nichts aufzufüllen, bleibt die Kiste voll; gefundene Munition über dem
+      // Maximum bleibt erhalten. Ein laufendes Nachladen läuft weiter und
+      // liest die Reserve beim nächsten Block; das Magazin bleibt.
+      if (kistenStand() === "bereit") {
+        for (const w of schusswaffen()) {
+          if (w.state.reserve < w.def.reserve) {
+            fuelleReserve(w.state, w.def);
+          }
+        }
+        kisteVoll = false;
       }
     } else if (interactFlanke && telefonInReichweite) {
       // #137: Artillerie anfordern, bezahlt aus dem Einsatz-Sold.
@@ -2125,6 +2183,7 @@ export function createSim(
         tot: combat.tot,
         respawnRest: combat.respawnRest,
         depotInReichweite,
+        munitionskiste: kistenStand(),
         magazinInReichweite:
           magazinInReichweite === null
             ? null

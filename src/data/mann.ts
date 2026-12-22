@@ -1,7 +1,7 @@
 // Der Mann (HL-11, design.md §7): Gehen, Sprint, Ausdauer, Gewicht und
 // Tempo-Faktor, dazu der Stahlhelm und die vier Ausrüstungsplätze (§9).
 // Logik und UI lesen nur; alle Zahlen stehen hier.
-import type { FundArt } from "./funde";
+import type { AusruestungsArt } from "./funde";
 import type { NahkampfDef, WeaponDef } from "./schema";
 import type { UpgradeId } from "./upgrades";
 import {
@@ -118,7 +118,7 @@ export const FREI_DURCH: Readonly<Record<string, UpgradeId | null>> = {
 
 /** Gefundene Ausrüstung (HL-16, §10): in welchen Platz sie gehört und als was. */
 export const FUND_AUSRUESTUNG: Readonly<
-  Record<Exclude<FundArt, "wertsache">, { platz: Platz; id: string }>
+  Record<AusruestungsArt, { platz: Platz; id: string }>
 > = {
   pistole: { platz: "nebenwaffe", id: pistoleP08.id },
   grabendolch: { platz: "nahkampf", id: grabendolch.id },

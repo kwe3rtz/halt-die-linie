@@ -120,6 +120,21 @@ export function munitionText(
   return `${imLauf} · ${gesamt} · ${packungen} ${name}`;
 }
 
+/** Hinweis an der Munitionskiste (HL-53). */
+export function kistenText(
+  stand: SimState["player"]["munitionskiste"],
+  depot: string,
+): string {
+  switch (stand) {
+    case "leer":
+      return "Leer bis zur nächsten Welle";
+    case "reserveVoll":
+      return "Munition ist schon voll";
+    case "bereit":
+      return `E · Munition auffüllen (Depot ${depot})`;
+  }
+}
+
 export interface HudData {
   hp: number;
   maxHp: number;
@@ -163,6 +178,8 @@ export interface HudData {
   ereignisse: readonly SimEreignis[];
   /** Munitionsdepot in Reichweite (AP5-02): Linien-Id oder null. Optional. */
   depotInReichweite?: string | null;
+  /** Stand der Munitionskiste (HL-53); ohne Angabe bereit. */
+  munitionskiste?: SimState["player"]["munitionskiste"];
   /** Aufhebbares Magazin in Reichweite (HL-28). Fehlt/null: kein Hinweis. */
   magazinInReichweite?: SimState["player"]["magazinInReichweite"];
   /** Brüstungs-Segmente West → Ost (HL-06). Fehlt/leer: kein Panel. */
@@ -645,7 +662,10 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       if (magazin !== null) {
         depotHinweis.textContent = `E · Magazin aufheben (${magazin.kugeln} Schuss)`;
       } else if (depot !== null) {
-        depotHinweis.textContent = `E · Munition auffüllen (Depot ${depot})`;
+        depotHinweis.textContent = kistenText(
+          data.munitionskiste ?? "bereit",
+          depot,
+        );
       } else if (telefon !== null) {
         depotHinweis.textContent = telefon;
       }

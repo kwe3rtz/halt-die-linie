@@ -217,24 +217,39 @@ describe("Spielablauf (HL-09)", () => {
 
   it("HL-15: alle drei Fundstellen plündern, heimkehren → Wertsachen werden Sold", async () => {
     const { speicher } = zaehlSpeicher();
-    const a = await starteSpielablauf({ speicher, neueSim });
+    const a = await starteSpielablauf({
+      speicher,
+      // Ein Seed mit Wertsachen und Munition.
+      neueSim: (nr, f) => neueSim(nr + 5, f),
+    });
     a.inDenGraben();
     const sim = a.sim();
     const E: InputCommand = {
       ...RUHE,
       buttons: { ...RUHE.buttons, interact: true },
     };
+    const gefunden: string[] = [];
     for (const stelle of sim.getState().fundstellen) {
       sim._setSpielerPos(stelle.pos);
       for (let i = 0; i < 30; i++) sim.tick(RUHE, DT);
-      for (let i = 0; i < 70; i++) sim.tick(E, DT);
+      for (let i = 0; i < 70; i++) {
+        sim.tick(E, DT);
+        for (const e of sim.getState().ereignisse) {
+          if (e.art === "fund") gefunden.push(e.fundArt);
+        }
+      }
     }
+    expect(gefunden).toHaveLength(3);
     const beutel = sim.getState().einsatz.brotbeutel;
-    expect(beutel).toHaveLength(3);
+    // HL-53: Munition geht gleich in die Reserve, der Rest in den Brotbeutel.
+    expect(beutel.map((f) => f.art)).toEqual(
+      gefunden.filter((art) => art !== "munition"),
+    );
+    expect(gefunden).toContain("wertsache");
     const wert = beutel.reduce((s, f) => s + (f.wertSold ?? 0), 0);
     zumStopp(a);
     a.beobachte();
-    expect(a.fortschritt().laufenderEinsatz?.brotbeutel).toHaveLength(3);
+    expect(a.fortschritt().laufenderEinsatz?.brotbeutel).toEqual(beutel);
     const einsatzSold = sim.getState().einsatz.einsatzSold;
     a.zurueckInDenUnterstand();
     expect(a.fortschritt().sold).toBe(einsatzSold + wert);
