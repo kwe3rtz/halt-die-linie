@@ -7,8 +7,8 @@
 import type { Rng } from "./rng";
 import type { AusdauerState } from "./ausdauer";
 
-/** Größter Atmungsausschlag bei voller Ausdauer, rad [C]: ≈ 0,22° (15 cm auf 40 m). */
-export const SCHWANKEN_RAD = 0.0038;
+/** Größter Atmungsausschlag bei voller Ausdauer, rad [C]: ≈ 0,25° (18 cm auf 40 m). */
+export const SCHWANKEN_RAD = 0.0044;
 /** Atmung: Frequenzen von Yaw und Pitch, Hz [C] (verschieden → leichte Acht). */
 export const ATMUNG_YAW_HZ = 0.27;
 export const ATMUNG_PITCH_HZ = 0.41;
