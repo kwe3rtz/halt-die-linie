@@ -826,6 +826,14 @@ describe("Magazine fallen lassen (HL-28)", () => {
     expect(state.teilMagazine).toEqual([]);
     expect(reservePackungen(state, pistoleP08)).toBe(6);
   });
+
+  it("Depot nimmt nichts weg: mehr als die volle Reserve bleibt", () => {
+    const state = createWeaponState(pistoleP08);
+    hebeMagazinAuf(state, pistoleP08, 3);
+    fuelleReserve(state, pistoleP08);
+    expect(state.reserve).toBe(51);
+    expect(state.teilMagazine).toEqual([3]);
+  });
 });
 
 describe("Entfernung im Spiel (HL-32)", () => {

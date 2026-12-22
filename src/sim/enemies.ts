@@ -24,7 +24,7 @@ import {
 import type { Vec3 } from "./math";
 import { moveCapsule, sichtlinie, type CollisionWorld } from "./collision";
 import { kuerzesterPfad, naechsterKnoten } from "./navgraph";
-import type { NavGraph, NischeDef } from "./sektor";
+import type { NavGraph, NavKnoten, NischeDef } from "./sektor";
 import {
   abstandZurLinie,
   naechstePunktAufLinie,
@@ -554,7 +554,7 @@ function loeseFest(
 }
 
 /** Konsumiert erreichte Wegpunkte und liefert den nächsten anzulaufenden. */
-function wegpunkt(e: EnemyEntity, graph: NavGraph): Vec3 | undefined {
+function wegpunkt(e: EnemyEntity, graph: NavGraph): NavKnoten | undefined {
   while (e.pfadIndex < e.pfad.length) {
     const id = e.pfad[e.pfadIndex];
     const knoten = graph.knoten.find((k) => k.id === id);
@@ -606,13 +606,13 @@ function wegpunkt(e: EnemyEntity, graph: NavGraph): Vec3 | undefined {
         e.pfadIndex += 1;
         continue;
       }
-      return knoten.pos;
+      return knoten;
     }
     if (dist < WEGPUNKT_RADIUS) {
       e.pfadIndex += 1;
       continue;
     }
-    return knoten.pos;
+    return knoten;
   }
   return undefined;
 }
@@ -999,14 +999,19 @@ export function updateEnemies(
       if (marschModus) {
         const wp = wegpunkt(e, nav.graph);
         if (wp) {
-          const rx = wp.x - e.pos.x;
-          const rz = wp.z - e.pos.z;
+          const rx = wp.pos.x - e.pos.x;
+          const rz = wp.pos.z - e.pos.z;
           const rl = Math.hypot(rx, rz);
           // Deterministischer seitlicher Versatz je Gegner (seine `spur`):
           // fächert die Kette während des Transits auf (gegen Stau), läuft zum
           // Wegpunkt hin aber wieder zusammen — sonst zielt der Versatz neben
-          // die Engstelle (Laufgang an der Traverse).
-          const roh = e.spur * SPREIZUNG_MAX * Math.min(1, rl / 8);
+          // die Engstelle (Laufgang an der Traverse). Auf eine Engstelle selbst
+          // läuft jeder genau zu: Mit Versatz drückte es die äußersten Spuren
+          // auf Dauer gegen die Traversen-Ecke.
+          const roh =
+            wp.engstelle === true
+              ? 0
+              : e.spur * SPREIZUNG_MAX * Math.min(1, rl / 8);
           const seit =
             e.pos.y < GRABEN_Y
               ? Math.max(
@@ -1014,8 +1019,8 @@ export function updateEnemies(
                   Math.min(SPREIZUNG_GRABEN_MAX, roh),
                 )
               : roh;
-          zielX = rl > 1e-3 ? wp.x + (-rz / rl) * seit : wp.x;
-          zielZ = rl > 1e-3 ? wp.z + (rx / rl) * seit : wp.z;
+          zielX = rl > 1e-3 ? wp.pos.x + (-rz / rl) * seit : wp.pos.x;
+          zielZ = rl > 1e-3 ? wp.pos.z + (rx / rl) * seit : wp.pos.z;
         }
       }
       const zdx = zielX - e.pos.x;

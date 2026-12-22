@@ -9,12 +9,7 @@ import {
   type CollisionWorld,
   type LevelData,
 } from "./collision";
-import {
-  grabendolch,
-  grabenspaten,
-  pistoleP08,
-  standardWaffe,
-} from "../data/waffen";
+import { grabenspaten, pistoleP08, standardWaffe } from "../data/waffen";
 import {
   GEHEN_M_S,
   SPRINT_DAUER_S,
@@ -29,6 +24,7 @@ import {
   createZielState,
   streueRichtung,
   streuWinkel,
+  istDolchLinks,
   zielenMoeglich,
   zielTempo,
   type ZielModus,
@@ -389,6 +385,11 @@ export interface SimState {
      * Nahkampf. Der Nahkampf ist immer belegt.
      */
     haende: readonly { hand: Hand; defId: string }[];
+    /**
+     * HL-23: P08 rechts, Dolch links, der Rechtsklick sticht. Nur mit
+     * `SimOptions.pistoleMitDolch`, sonst immer `false` (HL-60).
+     */
+    dolchLinks: boolean;
   };
   /** Gegner, eingefroren nach außen (wie `player`). */
   enemies: readonly EnemyView[];
@@ -575,7 +576,7 @@ export interface InputCommand {
     fire: boolean;
     /**
      * Rechte Maustaste (HL-39): mit Schusswaffe in der Hand Zielen, mit dem
-     * Nahkampf in der Hand (oder P08 mit Dolch) ein Schlag.
+     * Nahkampf in der Hand (oder dem Dolch links, `dolchLinks`) ein Schlag.
      */
     aim: boolean;
     sprint: boolean;
@@ -601,8 +602,8 @@ export interface InputCommand {
     sperre?: boolean;
     /**
      * Rechte Maustaste (HL-04): Schlag mit der Waffe im Nahkampf-Platz, aber
-     * nur mit dem Nahkampf in der Hand oder P08 mit Dolch (HL-43); gehalten =
-     * Schlag, sobald sie bereit ist.
+     * nur mit dem Nahkampf in der Hand (HL-43) oder dem Dolch links
+     * (`dolchLinks`); gehalten = Schlag, sobald sie bereit ist.
      */
     nahkampf: boolean;
   };
@@ -833,6 +834,12 @@ export interface SimOptions {
    * hinschauen wirken. Standard aus (Tests opten ein); das Spiel schaltet es an.
    */
   schwanken?: boolean;
+  /**
+   * HL-23: Taste 2 nimmt mit P08 und Dolch beides, der Rechtsklick sticht.
+   * Standard aus (HL-60: streng drei Plätze, der Rechtsklick zielt); gedacht
+   * für einen späteren kaufbaren Perk (#199).
+   */
+  pistoleMitDolch?: boolean;
 }
 
 export function createSim(
@@ -877,6 +884,8 @@ export function createSim(
   const schwanken = createSchwankenState();
   const schwankenRng = createRng((seed ^ 0x46464646) >>> 0);
   const mitSchwanken = options.schwanken === true;
+  // HL-23 hinter dem Schalter (HL-60).
+  const pistoleMitDolch = options.pistoleMitDolch === true;
   // Restzeit des Ziehens nach einem Wechsel: so lange kein Zielen.
   let ziehRest = 0;
   // Ein gehaltener Rechtsklick, der gezielt hat, schlägt nach einem Wechsel
@@ -963,6 +972,8 @@ export function createSim(
     }
     return null;
   };
+  const dolchIstLinks = (): boolean =>
+    istDolchLinks(pistoleMitDolch, hand, aktiv()?.def.id, nahDef.id);
   const nahkampf: NahkampfState = createNahkampfState();
   const combat: PlayerCombat = createPlayerCombat();
   // Ausdauer gehört zur Sim und beginnt jeden Einsatz voll (HL-11).
@@ -1424,9 +1435,11 @@ export function createSim(
     }
 
     const inHand = aktiv();
-    // HL-39: Rechtsklick zielt mit einer Schusswaffe in der Hand (außer P08
-    // mit Dolch); sonst schlägt er (siehe Nahkampf unten).
-    const kannZielen = alive && zielenMoeglich(hand, inHand?.def.id, nahDef.id);
+    // HL-39: Rechtsklick zielt mit einer Schusswaffe in der Hand; mit dem
+    // Nahkampf in der Hand oder dem Dolch links schlägt er (siehe unten).
+    const dolchLinks = dolchIstLinks();
+    const kannZielen =
+      alive && zielenMoeglich(hand, inHand?.def.id, dolchLinks);
     if (!cmd.buttons.aim) {
       rechtsGesperrt = false;
     } else if (kannZielen) {
@@ -1443,7 +1456,11 @@ export function createSim(
         brichNachladenAb(weapon);
       }
       if (!sprintet && cmd.buttons.reload && reload(weapon, weaponDef)) {
-        neu({ art: "nachladen", waffe: weaponDef.id });
+        neu({
+          art: "nachladen",
+          waffe: weaponDef.id,
+          dauerS: weapon.reloadRest,
+        });
       }
       advanceZielen(
         ziel,
@@ -1661,20 +1678,16 @@ export function createSim(
     firePrev = cmd.buttons.fire;
 
     // Nahkampf (HL-04; HL-12 Spaten oder Dolch; HL-43 sonst Fäuste): nur mit
-    // dem Nahkampf in der Hand (Links- oder Rechtsklick). Einzige Ausnahme ist
-    // P08 mit Dolch (HL-23): Rechtsklick sticht. Mit Schusswaffe in der Hand
-    // zielt der Rechtsklick (HL-39). Nicht, während die Waffe in der Hand
-    // nachlädt (Spieltest 10.12.). Ein Rechtsklick, der gezielt hat, schlägt
-    // nach einem Wechsel erst nach dem Loslassen.
-    const p08MitDolch =
-      hand === "nebenwaffe" &&
-      nebenDef?.id === pistoleP08.id &&
-      nahDef.id === grabendolch.id;
+    // dem Nahkampf in der Hand (Links- oder Rechtsklick). Mit Schusswaffe in
+    // der Hand zielt der Rechtsklick (HL-39); nur mit eingeschalteter Kombi
+    // P08 + Dolch (HL-23, `pistoleMitDolch`) sticht er. Nicht, während die
+    // Waffe in der Hand nachlädt (Spieltest 10.12.). Ein Rechtsklick, der
+    // gezielt hat, schlägt nach einem Wechsel erst nach dem Loslassen.
     const rechtsSchlag =
       cmd.buttons.nahkampf || (cmd.buttons.aim && !rechtsGesperrt);
     const schlagWunsch =
       (hand === "nahkampf" && (cmd.buttons.fire || rechtsSchlag)) ||
-      (p08MitDolch && rechtsSchlag);
+      (dolchLinks && rechtsSchlag);
     if (
       alive &&
       schlage(
@@ -1834,6 +1847,7 @@ export function createSim(
         }
         if (damageEnemy(e, draht.schadenProS * dt, tickCount, false)) {
           schreibeKillGut(einsatzState, "koerper");
+          beiKill(e);
           neu({
             art: "kill",
             gegnerId: e.id,
@@ -1860,6 +1874,7 @@ export function createSim(
       for (const t of granatenSchaden(enemies, einschlag.pos)) {
         if (damageEnemy(t.gegner, t.menge, tickCount)) {
           schreibeKillGut(einsatzState, "koerper");
+          beiKill(t.gegner);
           neu({
             art: "kill",
             gegnerId: t.gegner.id,
@@ -2157,6 +2172,7 @@ export function createSim(
         })(),
         hand,
         haende,
+        dolchLinks: dolchIstLinks(),
       }),
       enemies: Object.freeze(
         enemies.map((e) =>

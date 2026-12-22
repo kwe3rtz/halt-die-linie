@@ -130,6 +130,36 @@ describe("Jagen und streifen im Graben (HL-25)", () => {
     expect(e.pos.x).toBeLessThan(-12);
   });
 
+  it("wer ganz außen läuft (Spur ±1), bleibt an keiner Traverse hängen", () => {
+    // Von jeder Seite an der mittleren Traverse vorbei.
+    for (const [spur, startX, ziel, zielX] of [
+      [1, -7, "front-front", 7],
+      [-1, 7, "front-w", -7],
+    ] as const) {
+      const nav = navKontext();
+      const e = toterImGraben();
+      e.pos = { x: startX, y: -2.5, z: 20.6 };
+      e.spur = spur;
+      let list = [e];
+      let da = false;
+      for (let i = 0; i < 60 * 25 && !da; i += 1) {
+        list = updateEnemies(
+          list,
+          welt,
+          { x: 0, y: -2.6, z: -100 },
+          true,
+          () => {},
+          DT,
+          nav,
+          undefined,
+          kontext([], ziel),
+        );
+        da = Math.abs(e.pos.x - zielX) < 3;
+      }
+      expect(da, `spur ${spur}: x ${e.pos.x}, z ${e.pos.z}`).toBe(true);
+    }
+  });
+
   it("ein Schuss lockt ihn an: er jagt um die Traversen herum zum Spieler", () => {
     const nav = navKontext();
     let list = [toterImGraben()];

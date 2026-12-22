@@ -41,6 +41,7 @@ const sampleData: DebugData = {
       { hand: "langwaffe", defId: "langgewehr-m98" },
       { hand: "nahkampf", defId: "grabenspaten" },
     ],
+    dolchLinks: false,
   },
   command: {
     move: { x: 0, y: 1 },

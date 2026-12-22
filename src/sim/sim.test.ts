@@ -1177,11 +1177,12 @@ describe("Waffenwechsel (HL-12)", () => {
     return ticks;
   }
 
-  it("HL-23: sofortiger Stich im Sprint beim Wechsel auf 2, danach Schuss ohne Handwechsel", () => {
+  it("HL-23 (Schalter an): sofortiger Stich im Sprint beim Wechsel auf 2, danach Schuss ohne Handwechsel", () => {
     const sim = gelandet(
       createSim(1, testWorld, {
         nebenwaffe: pistoleP08,
         nahkampf: grabendolch,
+        pistoleMitDolch: true,
       }),
     );
     const cmd = mitWechsel(

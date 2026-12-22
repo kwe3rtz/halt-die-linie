@@ -270,11 +270,20 @@ describe("Sim-Ereignisse", () => {
     s.tick(command(), DT);
     s.tick(command({ reload: true }), DT);
     expect(s.getState().ereignisse).toEqual([
-      { art: "nachladen", waffe: "langgewehr-m98" },
+      { art: "nachladen", waffe: "langgewehr-m98", dauerS: 1.6 },
     ]);
     // R weiter gehalten: läuft schon, kein zweites Ereignis.
     s.tick(command({ reload: true }), DT);
     expect(s.getState().ereignisse).toEqual([]);
+  });
+
+  it("nachladen meldet die echte dauer samt ladedrill", () => {
+    const s = createSim(1, undefined, { nachladeFaktor: 0.6 });
+    s.tick(command({ fire: true }), DT);
+    s.tick(command(), DT);
+    s.tick(command({ reload: true }), DT);
+    const e = s.getState().ereignisse.find((x) => x.art === "nachladen");
+    expect(e?.art === "nachladen" && e.dauerS).toBeCloseTo(0.96);
   });
 
   it("leiche ist kein ziel", () => {

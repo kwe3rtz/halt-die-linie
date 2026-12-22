@@ -16,6 +16,7 @@ Der Browser läuft ohne Fenster, mit SwiftShader (Software-3D) bei 960 × 540 Pi
 
 ## Was geprüft wird
 
+- Aufruf mit `?seed=1`, damit Startplatz und Wellen in jedem Lauf gleich sind.
 - Hauptmenü → Spielen → Unterstand → In den Graben. Die Pistole wird vorher
   einmal gekauft; die Test-Cheats liefern Sold und Unverwundbarkeit.
 - Fünf Schüsse mit dem M98 und fünf mit der P08, jeweils mit nachgewiesener

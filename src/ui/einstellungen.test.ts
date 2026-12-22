@@ -285,3 +285,44 @@ it("klemmt Ziehen am Rand und behält den Farbton bei Schwarz für die Tastatur"
   expect(hex.value).toBe("#00001a");
   m.dispose();
 });
+
+it("HL-47: unabhängige Effekt- und Umgebungslautstärke sowie ElevenLabs-Nennung", () => {
+  const effekt = vi.fn<(e: Einstellungen) => void>();
+  const umgebung = vi.fn<(wert: number) => void>();
+  const m = createMenue(
+    document.body,
+    STANDARD_EINSTELLUNGEN,
+    { onAendern: effekt, onWeiter: () => {} },
+    { start: 0.6, onAendern: umgebung },
+  );
+  m.hauptmenue(() => {});
+  expect(document.querySelector(".hdl-menue")?.textContent).toContain(
+    "ElevenLabs",
+  );
+  m.zeigen();
+  const a = document.querySelector<HTMLInputElement>(
+    'input[name="lautstaerke"]',
+  )!;
+  const b = document.querySelector<HTMLInputElement>(
+    'input[name="umgebungsLautstaerke"]',
+  )!;
+  expect(b.value).toBe("0.6");
+  b.value = "0.3";
+  b.dispatchEvent(new Event("input", { bubbles: true }));
+  expect(umgebung).toHaveBeenLastCalledWith(0.3);
+  expect(effekt).not.toHaveBeenCalled();
+  expect(a.value).toBe("1");
+  a.value = "0.5";
+  a.dispatchEvent(new Event("input", { bubbles: true }));
+  expect(effekt).toHaveBeenLastCalledWith({
+    ...STANDARD_EINSTELLUNGEN,
+    lautstaerke: 0.5,
+  });
+  expect(b.value).toBe("0.3");
+  document
+    .querySelector<HTMLButtonElement>('[aria-label="Ton zurücksetzen"]')!
+    .click();
+  expect(umgebung).toHaveBeenLastCalledWith(1);
+  expect(effekt).toHaveBeenLastCalledWith(STANDARD_EINSTELLUNGEN);
+  m.dispose();
+});

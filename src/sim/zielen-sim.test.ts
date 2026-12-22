@@ -71,11 +71,12 @@ describe("Zielen in der Sim (HL-39)", () => {
     expect(s.getState().player.zielen).toBe(0);
   });
 
-  it("P08 mit Dolch: rechtsklick sticht, kein Zielen", () => {
+  it("P08 mit Dolch, Schalter an (HL-23): rechtsklick sticht, kein Zielen", () => {
     const s = sim({
       weapon: null,
       nebenwaffe: pistoleP08,
       nahkampf: grabendolch,
+      pistoleMitDolch: true,
     });
     expect(s.getState().player.hand).toBe("nebenwaffe");
     s.tick(cmd({ aim: true }), DT);

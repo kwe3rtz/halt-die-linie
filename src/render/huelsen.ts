@@ -97,7 +97,10 @@ interface Koerper {
   pos: Vec3;
   geschw: Vec3;
   radius: number;
+  bodenRadius: number;
   bodenSeit: number;
+  /** Letzter tatsächlicher Bodenkontakt, für die optische Ruheposition. */
+  bodenKontakt?: Vec3;
   seit: number;
   ruht: boolean;
   yaw: number;
@@ -112,7 +115,7 @@ interface Koerper {
 function huelle(h: Koerper): Vec3 {
   return {
     x: h.radius,
-    y: Number.isFinite(h.bodenSeit) ? RADIUS : h.radius,
+    y: Number.isFinite(h.bodenSeit) ? h.bodenRadius : h.radius,
     z: h.radius,
   };
 }
@@ -140,7 +143,7 @@ function aktualisiereUmkreis(h: Koerper, boxen: readonly Aabb[]) {
 /** Falls eine Ecke schon den Auswurf überlappt, auf die nächste freie Seite
  * setzen. Der zusätzliche Kamerastrahl verhindert den Start hinter einer Wand. */
 function ausBoxen(ort: Vec3, radius: Vec3, boxen: readonly Aabb[]): Vec3 {
-  let p = { ...ort };
+  let p = { x: ort.x, y: ort.y, z: ort.z };
   for (let runde = 0; runde < 6; runde++) {
     let verschiebung = Infinity;
     let richtung = NULLVEKTOR;
@@ -203,6 +206,9 @@ function physikSchritt(
     if (boden) {
       if (!Number.isFinite(h.bodenSeit)) h.bodenSeit = zeit;
       h.roll = Math.PI / 2;
+      // Nach dem ersten Kontakt ist die Hülle flach. Der nächste Kontakt
+      // liefert die tatsächliche Höhe eines liegenden Körpers.
+      h.bodenKontakt = { ...h.pos };
       if (Math.abs(vn) < 0.22 && Math.hypot(h.geschw.x, h.geschw.z) < 0.08) {
         h.ruht = true;
         h.geschw = { ...NULLVEKTOR };
@@ -242,6 +248,68 @@ function trenne(a: Koerper, b: Koerper) {
     b.geschw = add(b.geschw, impuls);
     a.ruht = b.ruht = false;
   }
+}
+
+/**
+ * HL-45: dieselben kleinen Kollisionsschritte wie bei den Hülsen.
+ * Der liegende Abwurf hat eine eigene Dicke; Flug und Abprallen bleiben gleich.
+ */
+export function erzeugeAbwurfPhysik(boxen: readonly LevelBox[]) {
+  const boxKollider = boxen.filter((b) => !b.unsichtbar).map(aabbFromBox);
+  const koerper = (
+    ort: Vec3,
+    geschw: Vec3,
+    radius: number,
+    bodenRadius: number,
+    yaw: number,
+    zufall: () => number,
+    kamera: Vec3,
+    fussY: number,
+  ) => {
+    const welt = boxKollider.length
+      ? boxKollider
+      : [
+          {
+            minX: -Infinity,
+            maxX: Infinity,
+            minZ: -Infinity,
+            maxZ: Infinity,
+            minY: fussY - 1,
+            maxY: fussY,
+          },
+        ];
+    const r = { x: radius, y: radius, z: radius };
+    const nah = naheBoxen(ort, welt);
+    const weg = sub(ort, kamera);
+    const k = kontakt(kamera, weg, r, nah);
+    const pos = ausBoxen(
+      k ? add(add(kamera, scale(weg, k.t)), scale(k.normale, ABSTAND)) : ort,
+      r,
+      nah,
+    );
+    const h: Koerper = {
+      pos,
+      geschw: { ...geschw },
+      radius,
+      bodenRadius,
+      seit: 0,
+      bodenSeit: Infinity,
+      ruht: false,
+      yaw,
+      roll: 0,
+      drehung: (zufall() - 0.5) * 12,
+      trudeln: 5 + zufall() * 7,
+      nah,
+      nahOrt: { ...pos },
+    };
+    return {
+      h,
+      schritt(zeit: number) {
+        physikSchritt(h, SCHRITT, zeit, welt);
+      },
+    };
+  };
+  return { koerper, schrittMs: SCHRITT * 1000, schwerkraft: SCHWERKRAFT };
 }
 
 export function erzeugeHuelsen(
@@ -360,6 +428,7 @@ export function erzeugeHuelsen(
           pos,
           geschw,
           radius,
+          bodenRadius: RADIUS,
           seit: now,
           bodenSeit: Infinity,
           ruht: false,
