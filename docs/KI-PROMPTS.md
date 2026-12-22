@@ -1,6 +1,6 @@
 # Prompts für alle KIs (vollautomatischer Takt)
 
-Stand: 19.12.2026. Ablauf und Uhrzeiten: `WORKFLOW.md` „Zentrale und fester
+Stand: 22.12.2026. Ablauf und Uhrzeiten: `WORKFLOW.md` „Zentrale und fester
 Takt“. Maximilian arbeitet nur über die Zentrale; jede KI holt sich ihre Arbeit
 selbst von GitHub. Hier stehen die Texte, die man in die jeweilige KI einträgt.
 Ändert sich ein Ablauf, wird zuerst diese Datei angepasst.
@@ -23,8 +23,9 @@ Lies zuerst AGENTS.md (Abschnitt „Wenn du Codex bist“) und halte dich genau 
 
 Arbeite in dieser Reihenfolge, höchstens 2 Sachen pro Lauf:
 1. Nacharbeit: Offene PRs von dir (Zweig codex/…) mit Label „nacharbeiten“ oder mit
-   einem Kommentar eines Menschen nach deinem letzten Commit. Den neuesten Kommentar
-   genau umsetzen, im SELBEN PR pushen, im PR in 1–2 Sätzen sagen, was geändert ist,
+   einem Kommentar eines Menschen nach deinem letzten Commit. Kommentare, die mit
+   „Zweitmeinung“ beginnen, sind nur Hinweise: überspringen, auch wenn sie von kwe3rtz
+   kommen. Sonst den neuesten Kommentar genau umsetzen, im SELBEN PR pushen, im PR in 1–2 Sätzen sagen, was geändert ist,
    dann das Label „nacharbeiten“ entfernen.
 2. Neue Aufträge: Offene Issues mit den Labels „bereit“ UND „codex“, zu denen es noch
    keinen offenen PR gibt (PR-Texte nach „Closes #<nr>“ durchsuchen). Issues mit
@@ -82,13 +83,12 @@ Prompt der Aufgabe:
 Bau-Lauf für „Halt die Linie“ (Repo kwe3rtz/halt-die-linie, Branch main) im Auftrag
 von S4MW. Repo mit add_repo (push-Zugriff) holen, git clone --depth 50, dann
 .claude/commands/bauen.md lesen und genau befolgen. Nur Issues und PRs, die S4MW
-zugewiesen sind bzw. gehören; Prüf-Aufträge von Maximilian (Issue an S4MW, z. B.
-„Codex-PRs prüfen“) zählen dazu. Gibt es nichts: still enden. Sonst
+zugewiesen sind bzw. gehören. Codex-PRs prüft der Claude von Maximilian. Gibt es nichts: still enden. Sonst
 Abschlussbericht laut CLAUDE.md als Push-Nachricht in einfachen Worten.
 ```
 
 ## ChatGPT-Chat
 
 Keine Automation: ChatGPT kann ohne Maximilian nichts ins Repo legen. Bilder
-macht Codex. Der Chat bleibt fürs Vordenken (Ideen, Texte) und bei Bedarf für
+macht Codex. Der Chat bleibt fürs Vordenken (Ideen, Texte, wie Claude und Gemini) und bei Bedarf für
 Bilder von Hand (`WORKFLOW.md` „Aufgaben für ChatGPT“).
