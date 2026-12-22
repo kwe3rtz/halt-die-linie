@@ -12,14 +12,21 @@ export interface Szenenklang {
 const dist = (a: Punkt, b: Punkt) => Math.hypot(a.x - b.x, a.z - b.z);
 const NAH_M = 18;
 
-export function erzeugeSzenenklang() {
+export function erzeugeSzenenklang(zufall = Math.random) {
   let vorher: Readonly<SimState> | null = null;
   let spielerWeg = 0;
+  const schrittweite = () => 0.9 + zufall() * 0.3;
+  let spielerSchritt = schrittweite();
+  let letzterSchritt = -Infinity;
+  const gegnerSchritt = new Map<number, number>();
   const gegnerWeg = new Map<number, number>();
   function zuruecksetzen() {
     vorher = null;
     spielerWeg = 0;
     gegnerWeg.clear();
+    gegnerSchritt.clear();
+    spielerSchritt = schrittweite();
+    letzterSchritt = -Infinity;
   }
 
   return {
@@ -30,6 +37,9 @@ export function erzeugeSzenenklang() {
       if (!alt || state.tick < alt.tick || state.tick - alt.tick > 30) {
         spielerWeg = 0;
         gegnerWeg.clear();
+        gegnerSchritt.clear();
+        spielerSchritt = schrittweite();
+        letzterSchritt = -Infinity;
         return [];
       }
       if (state.tick === alt.tick) return [];
@@ -38,12 +48,20 @@ export function erzeugeSzenenklang() {
       const p = alt.player;
       const weg = dist(s.pos, p.pos);
       if (s.onGround && weg < 2) {
-        spielerWeg += weg;
-        if (spielerWeg >= 0.65) {
-          spielerWeg %= 0.65;
+        spielerWeg = Math.min(spielerWeg + weg, spielerSchritt * 1.2);
+        // Schritte bei schnellen Bewegungen nicht übereinander stapeln
+        // (18 Sim-Ticks = 0,3 s bei 60 Hz).
+        if (
+          weg > 0 &&
+          spielerWeg >= spielerSchritt &&
+          state.tick - letzterSchritt >= 18
+        ) {
+          letzterSchritt = state.tick;
+          spielerWeg %= spielerSchritt;
+          spielerSchritt = schrittweite();
           aus.push({
             gruppe: "spieler-schritte",
-            pegel: s.schleicht ? 0.13 : 0.36,
+            pegel: (s.schleicht ? 0.035 : 0.135) * (0.85 + zufall() * 0.3),
           });
         }
       } else spielerWeg = 0;
@@ -57,7 +75,11 @@ export function erzeugeSzenenklang() {
         .sort((a, b) => dist(s.pos, a.pos) - dist(s.pos, b.pos))
         .slice(0, 4);
       const ids = new Set(nahe.map((e) => e.id));
-      for (const id of gegnerWeg.keys()) if (!ids.has(id)) gegnerWeg.delete(id);
+      for (const id of gegnerWeg.keys())
+        if (!ids.has(id)) {
+          gegnerWeg.delete(id);
+          gegnerSchritt.delete(id);
+        }
       for (const e of nahe) {
         const a = altGegner.get(e.id);
         if (!a || a.zustand === "tot") continue;
@@ -71,12 +93,22 @@ export function erzeugeSzenenklang() {
         const w = dist(e.pos, a.pos);
         if (w >= 2 || e.zustand === "klettern" || e.kriecht) {
           gegnerWeg.delete(e.id);
+          gegnerSchritt.delete(e.id);
           continue;
         }
         const summe = (gegnerWeg.get(e.id) ?? 0) + w;
-        gegnerWeg.set(e.id, summe % 0.7);
-        if (summe >= 0.7)
-          aus.push({ gruppe: "tote-schritte", pegel: pegel * 0.7, pos: e.pos });
+        const schwelle = gegnerSchritt.get(e.id) ?? 1.1 + zufall() * 0.5;
+        gegnerWeg.set(e.id, summe % schwelle);
+        gegnerSchritt.set(
+          e.id,
+          summe >= schwelle ? 1.1 + zufall() * 0.5 : schwelle,
+        );
+        if (summe >= schwelle)
+          aus.push({
+            gruppe: "tote-schritte",
+            pegel: pegel * (0.22 + zufall() * 0.06),
+            pos: e.pos,
+          });
       }
       return aus.slice(0, 8);
     },

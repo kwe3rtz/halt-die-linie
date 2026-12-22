@@ -56,20 +56,28 @@ export interface DateiKlang {
   pegel: number;
   /** Verzögerung auf der Audio-Uhr, z. B. Repetieren nach einem Schuss. */
   versatz?: number;
+  tempo?: number;
 }
 const klang = (
   gruppe: DateiGruppe,
   pegel: number,
   versatz = 0,
-): DateiKlang => ({ gruppe, pegel, versatz });
+  tempo = 1,
+): DateiKlang => ({ gruppe, pegel, versatz, tempo });
 
 /** Erster Eintrag ersetzt den Platzhalter, weitere sind optionale Zusätze. */
-export function dateiKlaenge(e: SimEreignis): readonly DateiKlang[] {
+export function dateiKlaenge(
+  e: SimEreignis,
+  nahkampf?: string,
+): readonly DateiKlang[] {
   switch (e.art) {
     case "schuss":
       if (e.waffe === langgewehrM98.id)
-        return [klang("m98-schuss", 0.8), klang("m98-repetieren", 0.5, 0.14)];
-      if (e.waffe === pistoleP08.id) return [klang("p08-schuss", 0.65)];
+        return [
+          klang("m98-schuss", 0.94),
+          klang("m98-repetieren", 0.36, 0.29, 1.4),
+        ];
+      if (e.waffe === pistoleP08.id) return [klang("p08-schuss", 0.79)];
       return [];
     case "nachladen":
       if (e.waffe === langgewehrM98.id)
@@ -79,6 +87,8 @@ export function dateiKlaenge(e: SimEreignis): readonly DateiKlang[] {
     case "leer":
       return [klang("leer", 0.4)];
     case "treffer":
+      if (nahkampf === grabendolch.id) return [klang("dolch-stich", 0.52)];
+      if (nahkampf === grabenspaten.id) return [klang("spaten-treffer", 0.55)];
       return [klang(e.kopf ? "tote-kopftreffer" : "tote-treffer", 0.52)];
     case "kill":
       return [klang("tote-sterben", 0.45)];
@@ -91,8 +101,9 @@ export function dateiKlaenge(e: SimEreignis): readonly DateiKlang[] {
     case "segmentGeflickt":
       return [klang("sandsack", 0.5)];
     case "schlag":
-      if (e.waffe === grabendolch.id) return [klang("dolch-stich", 0.45)];
-      if (e.waffe === grabenspaten.id) return [klang("spaten-schwung", 0.45)];
+      if (e.waffe === grabendolch.id)
+        return [klang("spaten-schwung", 0.28, 0, 1.55)];
+      if (e.waffe === grabenspaten.id) return [klang("spaten-schwung", 0.43)];
       return [];
     case "wucht":
       return [klang("spaten-treffer", 0.55)];
@@ -103,7 +114,47 @@ export function dateiKlaenge(e: SimEreignis): readonly DateiKlang[] {
   }
 }
 
-type Lader = (url: string, signal: AbortSignal) => Promise<AudioBuffer>;
+/** Die Sim liefert den Treffer unmittelbar nach dem Nahkampfschwung.
+ * Mehrere Ticks pro Frame sind möglich; kein Treffer wird auf spätere
+ * Schüsse oder einen ins Leere gegangenen Schlag übertragen.
+ */
+export function klangKontext(
+  liste: readonly SimEreignis[],
+  i: number,
+): {
+  nahkampf: string | undefined;
+  wuchtBereitsVertont: boolean;
+} {
+  const e = liste[i],
+    davor = liste[i - 1],
+    schwung = liste[i - 2];
+  return {
+    nahkampf:
+      e?.art === "treffer" && davor?.art === "schlag" ? davor.waffe : undefined,
+    wuchtBereitsVertont:
+      e?.art === "wucht" &&
+      davor?.art === "treffer" &&
+      davor.gegnerId === e.gegnerId &&
+      schwung?.art === "schlag" &&
+      schwung.waffe === grabenspaten.id,
+  };
+}
+
+export function fastLeer(
+  liste: readonly SimEreignis[],
+  waffe: { defId: string; imLauf: number } | null | undefined,
+): boolean {
+  return (
+    waffe?.imLauf === 1 &&
+    liste.some((e) => e.art === "schuss" && e.waffe === waffe.defId)
+  );
+}
+
+type Lader = (
+  url: string,
+  signal: AbortSignal,
+  gruppe: DateiGruppe,
+) => Promise<AudioBuffer>;
 const MAX_LADEN = 4;
 
 /**
@@ -118,7 +169,7 @@ export function erzeugeDateiPuffer(
 ) {
   const geladen = new Map<string, AudioBuffer | null>();
   const angefragt = new Set<DateiGruppe>();
-  const wartend: string[] = [];
+  const wartend: { url: string; gruppe: DateiGruppe }[] = [];
   const abbruch = new AbortController();
   const warten: (() => void)[] = [];
   let aktiv = 0;
@@ -126,11 +177,11 @@ export function erzeugeDateiPuffer(
 
   function pump() {
     while (!beendet && aktiv < MAX_LADEN && wartend.length) {
-      const url = wartend.shift()!;
+      const { url, gruppe } = wartend.shift()!;
       aktiv++;
       void (async () => {
         try {
-          const puffer = await lade(url, abbruch.signal);
+          const puffer = await lade(url, abbruch.signal, gruppe);
           if (!beendet) geladen.set(url, puffer);
         } catch {
           if (!beendet) geladen.set(url, null);
@@ -149,7 +200,7 @@ export function erzeugeDateiPuffer(
       if (angefragt.has(gruppe)) continue;
       angefragt.add(gruppe);
       for (let n = 1; n <= DATEI_VARIANTEN[gruppe]; n++)
-        wartend.push(dateiName(gruppe, n, basis));
+        wartend.push({ url: dateiName(gruppe, n, basis), gruppe });
     }
     pump();
   }

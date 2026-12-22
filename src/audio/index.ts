@@ -14,9 +14,16 @@
 // Stummschaltbar (Taste `T`), getrennte Effekt- und Umgebungslautstärke.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
-import { grabendolch, pistoleP08 } from "../data/waffen";
+import { grabendolch, grabenspaten, pistoleP08 } from "../data/waffen";
 import type { SimState, SimEreignis } from "../sim";
-import { dateiKlaenge, erzeugeDateiPuffer, type DateiGruppe } from "./dateien";
+import {
+  dateiKlaenge,
+  erzeugeDateiPuffer,
+  fastLeer,
+  klangKontext,
+  type DateiGruppe,
+} from "./dateien";
+import { dateiMischung, mischePcm } from "./mischung";
 import { erzeugeSzenenklang } from "./szenenklang";
 
 /** Relativer Peilwinkel Spieler→Ziel, [-π, π]. 0 = geradeaus, + = rechts. */
@@ -175,7 +182,11 @@ export interface Audio {
   /** Pro Frame: Sim-Ereignisse (Schuss, Treffer, Nachladen …) hörbar machen. */
   ereignisse(
     liste: readonly SimEreignis[],
-    spieler?: { pos: Ort; yaw: number },
+    spieler?: {
+      pos: Ort;
+      yaw: number;
+      weapon?: { defId: string; imLauf: number } | null;
+    },
   ): void;
   setStumm(stumm: boolean): void;
   /**
@@ -295,10 +306,19 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
   const holeDateien = (ac: AudioContext) => {
     if (!win.fetch || typeof ac.decodeAudioData !== "function") return null;
     dateiPuffer ??= erzeugeDateiPuffer(
-      async (url, signal) => {
+      async (url, signal, gruppe) => {
         const antwort = await win.fetch(url, { signal });
         if (!antwort.ok) throw new Error("Geräusch fehlt");
-        return ac.decodeAudioData(await antwort.arrayBuffer());
+        const puffer = await ac.decodeAudioData(await antwort.arrayBuffer());
+        if (dateiMischung(gruppe)) {
+          const kanaele = Array.from(
+            { length: puffer.numberOfChannels },
+            (_, i) => puffer.getChannelData(i),
+          );
+          if (!mischePcm(kanaele, puffer.sampleRate, gruppe))
+            throw new Error("Geräusch zu leise");
+        }
+        return puffer;
       },
       import.meta.env.BASE_URL,
     );
@@ -315,6 +335,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     versatz = 0,
     loop = false,
     tempo = 1,
+    maxDauer?: number,
   ) {
     const quelle = ac.createBufferSource();
     quelle.buffer = puffer;
@@ -332,7 +353,13 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
       gain.disconnect();
       ort.disconnect();
     };
-    quelle.start(ac.currentTime + versatz);
+    if (!loop && maxDauer !== undefined)
+      quelle.start(
+        ac.currentTime + versatz,
+        0,
+        Math.min(puffer.duration, maxDauer),
+      );
+    else quelle.start(ac.currentTime + versatz);
     return quelle;
   }
   function spieleDatei(
@@ -348,7 +375,17 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     if (!p) return false;
     // Bei Last lieber einen einzelnen Klang weglassen, als Quellen stapeln.
     if (aktiveDateien.size < MAX_DATEIEN_GLEICHZEITIG)
-      starteDatei(ac, p, ausgang, pegel, pan, versatz, false, tempo);
+      starteDatei(
+        ac,
+        p,
+        ausgang,
+        pegel,
+        pan,
+        versatz,
+        false,
+        tempo,
+        dateiMischung(gruppe)?.dauer,
+      );
     return true;
   }
 
@@ -739,7 +776,11 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
       const pan = k.pos
         ? panFuerPeilung(relPeilung(state.player.pos, state.player.yaw, k.pos))
         : 0;
-      spieleDatei(ac, k.gruppe, k.pegel, pan, stimmenKulisse);
+      const tempo =
+        k.gruppe === "spieler-schritte" || k.gruppe === "tote-schritte"
+          ? 0.94 + Math.random() * 0.13
+          : 1;
+      spieleDatei(ac, k.gruppe, k.pegel, pan, stimmenKulisse, 0, tempo);
     }
     if (jetzt >= stimmenAb) {
       const stimmen = naechsteLaute(state.player, state.enemies).filter(
@@ -779,9 +820,12 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     ereignisse: (liste, spieler) => {
       if (lautstaerke === 0) return;
       let n = 0;
-      for (const e of liste) {
+      for (let i = 0; i < liste.length; i++) {
+        const e = liste[i]!;
+        const kontext = klangKontext(liste, i);
+        if (kontext.wuchtBereitsVertont) continue;
         const k = klangFuer(e);
-        const dateien = dateiKlaenge(e);
+        const dateien = dateiKlaenge(e, kontext.nahkampf);
         if (!k && !dateien.length) continue;
         if (n >= MAX_KLAENGE_PRO_FRAME) break;
         const ac = sicherCtx();
@@ -800,8 +844,14 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
             pan,
             holeBus(ac),
             haupt.versatz,
+            haupt.tempo,
           );
-        if (!echt && k) spieleKlang(ac, k.klang, k.waffe);
+        if (!echt && k)
+          spieleKlang(
+            ac,
+            kontext.nahkampf === grabenspaten.id ? "wucht" : k.klang,
+            k.waffe,
+          );
         for (const zusatz of dateien.slice(1))
           spieleDatei(
             ac,
@@ -810,8 +860,18 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
             pan,
             holeBus(ac),
             zusatz.versatz,
+            zusatz.tempo,
           );
         n++;
+      }
+      // Zwei kurze, helle Metall-Klicks nach dem vorletzten Schuss. Keine
+      // Meldung durch Waffenwechsel, Nachladen, Stillstand oder Leer-Klick.
+      if (fastLeer(liste, spieler?.weapon)) {
+        const ac = sicherCtx();
+        if (ac) {
+          rauschen(ac, "highpass", 5800, 0.037, 0.21, 0.18);
+          rauschen(ac, "highpass", 6900, 0.024, 0.16, 0.245);
+        }
       }
     },
     setStumm: (next) => {

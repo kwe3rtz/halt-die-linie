@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import liste from "../../tools/geraeusche/liste.json";
 import {
   dateiKlaenge,
+  klangKontext,
+  fastLeer,
   DATEI_VARIANTEN,
   dateiName,
   erzeugeDateiPuffer,
@@ -69,7 +71,59 @@ describe("HL-47: echte Dateien", () => {
     );
     expect(
       dateiKlaenge({ art: "schlag", waffe: "grabendolch" })[0]?.gruppe,
+    ).toBe("spaten-schwung");
+  });
+  it("trennt den Luftzug vom wirklichen Nahkampftreffer, auch beim tödlichen Treffer", () => {
+    const dolch: SimEreignis = { art: "schlag", waffe: "grabendolch" };
+    const spaten: SimEreignis = { art: "schlag", waffe: "grabenspaten" };
+    const treffer: SimEreignis = {
+      art: "treffer",
+      gegnerId: 7,
+      kopf: false,
+      schaden: 10,
+      pos: V,
+    };
+    const wucht: SimEreignis = {
+      art: "wucht",
+      gegnerId: 7,
+      pos: V,
+      richtung: V,
+    };
+    expect(dateiKlaenge(dolch).map((k) => k.gruppe)).toEqual([
+      "spaten-schwung",
+    ]);
+    expect(dateiKlaenge(spaten).map((k) => k.gruppe)).toEqual([
+      "spaten-schwung",
+    ]);
+    const liste = [
+      dolch,
+      treffer,
+      spaten,
+      treffer,
+      wucht,
+      dolch,
+      schuss("pistole-p08"),
+      treffer,
+    ];
+    expect(klangKontext(liste, 1).nahkampf).toBe("grabendolch");
+    expect(
+      dateiKlaenge(treffer, klangKontext(liste, 1).nahkampf)[0]?.gruppe,
     ).toBe("dolch-stich");
+    expect(
+      dateiKlaenge(treffer, klangKontext(liste, 3).nahkampf)[0]?.gruppe,
+    ).toBe("spaten-treffer");
+    expect(klangKontext(liste, 4).wuchtBereitsVertont).toBe(true);
+    expect(klangKontext(liste, 7).nahkampf).toBeUndefined();
+    expect(dateiKlaenge(treffer)[0]?.gruppe).toBe("tote-treffer");
+  });
+  it("warnt nur beim echten Schuss, nach dem noch genau eine Patrone bleibt", () => {
+    const m98 = { defId: "langgewehr-m98", imLauf: 1 };
+    expect(fastLeer([schuss(m98.defId)], m98)).toBe(true);
+    expect(fastLeer([], m98)).toBe(false);
+    expect(fastLeer([{ art: "nachladen", waffe: m98.defId }], m98)).toBe(false);
+    expect(fastLeer([schuss("pistole-p08")], m98)).toBe(false);
+    expect(fastLeer([schuss(m98.defId)], { ...m98, imLauf: 0 })).toBe(false);
+    expect(fastLeer([schuss(m98.defId)], { ...m98, imLauf: 2 })).toBe(false);
   });
   it("lädt erst bei Bedarf, speichert Erfolg und 404 und wählt verfügbare Varianten", async () => {
     const b1 = { duration: 1 } as AudioBuffer;

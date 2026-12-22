@@ -476,7 +476,13 @@ it("HL-17: höchstens vier lebende Stimmen, nächste zuerst und mit Richtung", (
 
 describe("HL-47: echte Wiedergabe im Audio-System", () => {
   let audio: Audio;
-  const echt = { duration: 1.5 };
+  const echt = {
+    duration: 1.5,
+    sampleRate: 100,
+    numberOfChannels: 1,
+    getChannelData: () =>
+      Float32Array.from({ length: 150 }, (_, i) => (i === 1 ? 0.1 : 0.001)),
+  };
   let dekodiert = 0;
   let fehlt = false;
   const audioContext = window.AudioContext;
@@ -523,10 +529,32 @@ describe("HL-47: echte Wiedergabe im Audio-System", () => {
     audio.ereignisse([schuss("langgewehr-m98")]);
     expect(quellen.map((q) => q.buffer)).toEqual([echt, echt]);
     expect(startZeiten[0]).toBeCloseTo(1);
-    expect(startZeiten[1]).toBeCloseTo(1.14);
+    expect(startZeiten[1]).toBeCloseTo(1.29);
     expect(lade).toHaveBeenCalledTimes(5);
     quellen[0]?.onended?.();
     expect(quellen[0]?.disconnected).toBe(true);
+  });
+  it("der Fast-leer-Hinweis ertönt einmal nach dem passenden Schuss und nicht beim nächsten Frame", async () => {
+    const player = {
+      pos: { x: 0, z: 0 },
+      yaw: 0,
+      weapon: { defId: "pistole-p08", imLauf: 1 },
+    };
+    audio.ereignisse([schuss("pistole-p08")]);
+    await vi.waitFor(() => expect(dekodiert).toBe(3));
+    quellen = [];
+    startZeiten = [];
+    audio.ereignisse([schuss("pistole-p08")], player);
+    expect(quellen.map((q) => q.buffer === echt)).toEqual([true, false, false]);
+    expect(startZeiten[1]).toBeCloseTo(1.18);
+    expect(startZeiten[2]).toBeCloseTo(1.245);
+    audio.ereignisse([], player);
+    expect(quellen).toHaveLength(3);
+    audio.ereignisse([schuss("pistole-p08")], {
+      ...player,
+      weapon: { ...player.weapon, imLauf: 0 },
+    });
+    expect(quellen).toHaveLength(4);
   });
   it("fehlende Samples fallen zurück, ohne jedes Mal erneut anzufragen", async () => {
     fehlt = true;
