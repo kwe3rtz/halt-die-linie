@@ -124,7 +124,9 @@ describe("Bewegungen der Toten (HL-55a)", () => {
 
     it(`${art}: beim Kriechen bleibt der Körper unter der Trefferhöhe`, () => {
       for (let i = 0; i < 40; i++) {
-        expect(hoch(art, "kriechen", i / 40).oben).toBeLessThan(KRIECH_HOEHE_M);
+        for (const anim of ["kriechen", "kriechSchlag"] as const) {
+          expect(hoch(art, anim, i / 40).oben).toBeLessThan(KRIECH_HOEHE_M);
+        }
       }
     });
 

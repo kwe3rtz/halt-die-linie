@@ -1012,7 +1012,7 @@ function kriechSchlagPose(b: Bau, t: number): Pose {
       oberarmL: [-152, 0, 14],
       unterarmL: [-30, 0, 0],
       oberarmR: [hack(-152, -160, -146), 0, hack(-14, -24, -4)],
-      unterarmR: [hack(-25, -58, -8), 0, 0],
+      unterarmR: [hack(-25, -48, -8), 0, 0],
       oberschenkelL: [4, 0, 7],
       unterschenkelL: [10, 0, 0],
       oberschenkelR: [4, 0, -7],
