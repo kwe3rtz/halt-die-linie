@@ -299,6 +299,7 @@ function bereinigeAusruestung(
   };
 }
 
+/** Was im Brotbeutel liegen darf; Munition geht gleich in die Reserve (HL-53). */
 const FUND_ARTEN: readonly Fund["art"][] = [
   "wertsache",
   "pistole",

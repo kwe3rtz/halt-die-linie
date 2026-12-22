@@ -2,10 +2,18 @@
 import { describe, expect, it } from "vitest";
 import {
   BROTBEUTEL_PLAETZE,
+  FUNDSTELLEN_ARTEN,
   PLUENDERN_REICHWEITE_M,
   PLUENDERN_S,
+  SELTENER_FUND,
 } from "../data/funde";
 import { abschnitt, sektorGreybox } from "../data/sektor";
+import {
+  langgewehrM98,
+  pistoleP08,
+  sturmMp18,
+  tankgewehrM1918,
+} from "../data/waffen";
 import { createEinsatzState, heimkehren } from "./einsatz";
 import {
   neuerFortschritt,
@@ -16,6 +24,7 @@ import {
   brockenFund,
   fundText,
   legeFundstellen,
+  munitionsFund,
   pluendere,
   pluenderSchritt,
   wertsachenSold,
@@ -74,27 +83,82 @@ function cmd(interact: boolean): InputCommand {
 }
 
 describe("wuerfleFund (§10)", () => {
-  it("über 10.000 Ziehungen: Anteile 60/15/10/15 ±2 %", () => {
+  it("HL-53: Anteile je Fundstelle wie in der Tabelle (±1,5 %)", () => {
+    const soll = {
+      leiche: [0.9, 0, 0.1],
+      kiste: [0.35, 0.6, 0.05],
+      tornister: [0.5, 0, 0.5],
+    } as const;
+    const rng = createRng(42);
+    const n = 20_000;
+    const ausruestung: Record<string, number> = {};
+    for (const stelle of FUNDSTELLEN_ARTEN) {
+      const z = { wertsache: 0, munition: 0, ausruestung: 0 };
+      for (let i = 0; i < n; i += 1) {
+        const f = wuerfleFund(rng, 1, stelle, true);
+        if (f.art === "wertsache" || f.art === "munition") {
+          z[f.art] += 1;
+        } else {
+          z.ausruestung += 1;
+          ausruestung[f.art] = (ausruestung[f.art] ?? 0) + 1;
+        }
+      }
+      const [w, m, a] = soll[stelle];
+      expect(Math.abs(z.wertsache / n - w), stelle).toBeLessThan(0.015);
+      expect(Math.abs(z.munition / n - m), stelle).toBeLessThan(0.015);
+      expect(Math.abs(z.ausruestung / n - a), stelle).toBeLessThan(0.015);
+      if (m === 0) expect(z.munition).toBe(0);
+    }
+    // P08 : Grabendolch : Stahlhelm = 15 : 10 : 15.
+    const summe = Object.values(ausruestung).reduce((x, y) => x + y, 0);
+    expect(ausruestung.pistole! / summe).toBeCloseTo(0.375, 1);
+    expect(ausruestung.grabendolch! / summe).toBeCloseTo(0.25, 1);
+    expect(ausruestung.stahlhelm! / summe).toBeCloseTo(0.375, 1);
+  });
+
+  it("HL-53: ohne Schusswaffe liegt statt Munition eine Wertsache", () => {
     const rng = createRng(42);
     const n = 10_000;
-    const zaehler: Record<string, number> = {};
+    let wertsachen = 0;
     for (let i = 0; i < n; i += 1) {
-      const f = wuerfleFund(rng, 1);
-      zaehler[f.art] = (zaehler[f.art] ?? 0) + 1;
+      const f = wuerfleFund(rng, 1, "kiste", false);
+      expect(f.art).not.toBe("munition");
+      if (f.art === "wertsache") wertsachen += 1;
     }
-    expect((zaehler.wertsache ?? 0) / n).toBeCloseTo(0.6, 1);
-    expect(Math.abs((zaehler.wertsache ?? 0) / n - 0.6)).toBeLessThan(0.02);
-    expect(Math.abs((zaehler.pistole ?? 0) / n - 0.15)).toBeLessThan(0.02);
-    expect(Math.abs((zaehler.grabendolch ?? 0) / n - 0.1)).toBeLessThan(0.02);
-    expect(Math.abs((zaehler.stahlhelm ?? 0) / n - 0.15)).toBeLessThan(0.02);
+    expect(Math.abs(wertsachen / n - 0.95)).toBeLessThan(0.015);
+  });
+
+  it("HL-53: 5 % der Wertsachen sind die Goldene Taschenuhr, dreifacher Wert", () => {
+    const rng = createRng(5);
+    let wertsachen = 0;
+    let selten = 0;
+    for (let i = 0; i < 20_000; i += 1) {
+      const f = wuerfleFund(rng, 8, "leiche", true);
+      if (f.art !== "wertsache") continue;
+      wertsachen += 1;
+      if (f.name === SELTENER_FUND.name) {
+        selten += 1;
+        expect(f.wertSold! % 3).toBe(0);
+        expect(f.wertSold).toBeGreaterThanOrEqual(3 * 23);
+        expect(f.wertSold).toBeLessThanOrEqual(3 * 32);
+      }
+    }
+    expect(Math.abs(selten / wertsachen - 0.05)).toBeLessThan(0.01);
+  });
+
+  it("HL-53: Munitionsfund je Waffe: M98 10, P08 8, sonst ein Fünftel", () => {
+    expect(munitionsFund(langgewehrM98)).toBe(10);
+    expect(munitionsFund(pistoleP08)).toBe(8);
+    expect(munitionsFund(sturmMp18)).toBe(20); // 24 → ein Magazin
+    expect(munitionsFund(tankgewehrM1918)).toBe(4);
   });
 
   it("wertsache Etappe 1: 2 bis 4 Sold (5–10 % von 40, gerundet)", () => {
     const rng = createRng(7);
     const werte = new Set<number>();
     for (let i = 0; i < 2000; i += 1) {
-      const f = wuerfleFund(rng, 1);
-      if (f.art === "wertsache") {
+      const f = wuerfleFund(rng, 1, "leiche", true);
+      if (f.art === "wertsache" && f.name !== SELTENER_FUND.name) {
         expect(f.zustand).toBeNull();
         expect(f.wertSold).toBeGreaterThanOrEqual(2);
         expect(f.wertSold).toBeLessThanOrEqual(4);
@@ -109,8 +173,8 @@ describe("wuerfleFund (§10)", () => {
     let summe = 0;
     let anzahl = 0;
     for (let i = 0; i < 2000; i += 1) {
-      const f = wuerfleFund(rng, 8);
-      if (f.art === "wertsache") {
+      const f = wuerfleFund(rng, 8, "leiche", true);
+      if (f.art === "wertsache" && f.name !== SELTENER_FUND.name) {
         expect(f.wertSold).toBeGreaterThanOrEqual(23);
         expect(f.wertSold).toBeLessThanOrEqual(32);
         summe += f.wertSold!;
@@ -124,7 +188,7 @@ describe("wuerfleFund (§10)", () => {
   it("Ausrüstung hat Zustand 30–70 % und keinen Wert", () => {
     const rng = createRng(9);
     for (let i = 0; i < 2000; i += 1) {
-      const f = wuerfleFund(rng, 3);
+      const f = wuerfleFund(rng, 3, "tornister", true);
       if (f.art !== "wertsache") {
         expect(f.wertSold).toBeNull();
         expect(f.zustand).toBeGreaterThanOrEqual(0.3);
@@ -145,7 +209,7 @@ describe("brockenFund (§10)", () => {
     let treffer = 0;
     const n = 20_000;
     for (let i = 0; i < n; i += 1) {
-      if (brockenFund(rng, 4) !== null) treffer += 1;
+      if (brockenFund(rng, 4, true) !== null) treffer += 1;
     }
     expect(Math.abs(treffer / n - 0.05)).toBeLessThan(0.01);
   });
@@ -177,8 +241,8 @@ describe("Fundstellen je Etappe", () => {
 
   it("legeFundstellen: gleicher Seed → gleiche Stellen, Ids je Abschnitt", () => {
     const plaetze = abschnitt.fundKandidaten.slice(0, 3);
-    const x = legeFundstellen(plaetze, 2, 4, createRng(11));
-    const y = legeFundstellen(plaetze, 2, 4, createRng(11));
+    const x = legeFundstellen(plaetze, 2, 4, createRng(11), true);
+    const y = legeFundstellen(plaetze, 2, 4, createRng(11), true);
     expect(x).toEqual(y);
     expect(x.map((s) => s.id)).toEqual(["f4-0", "f4-1", "f4-2"]);
   });
@@ -222,6 +286,22 @@ describe("pluendere", () => {
     const schritt = pluenderSchritt(e, { x: 0, y: 0, z: 0 }, true, DT);
     expect(schritt.status?.voll).toBe(true);
     expect(schritt.gefunden).toBeNull();
+  });
+
+  it("HL-53: Munition geht auch bei vollem Brotbeutel und belegt keinen Platz", () => {
+    const e = stand(Array.from({ length: BROTBEUTEL_PLAETZE }, () => p08));
+    e.fundstellen[0]!.fund = {
+      art: "munition",
+      name: "Munition",
+      zustand: null,
+      wertSold: null,
+    };
+    const pos = { x: 0, y: 0, z: 0 };
+    expect(pluenderSchritt(e, pos, false, DT).status?.voll).toBe(false);
+    const r = pluenderSchritt(e, pos, true, PLUENDERN_S);
+    expect(r.gefunden?.fund.art).toBe("munition");
+    expect(e.brotbeutel).toHaveLength(BROTBEUTEL_PLAETZE);
+    expect(e.fundstellen[0]!.fund).toBeNull();
   });
 
   it("loslassen oder weggehen setzt den Fortschritt zurück", () => {
@@ -319,5 +399,79 @@ describe("Plündern in der Sim", () => {
     expect(s.einsatz.brotbeutel).toHaveLength(1);
     expect(s.fundstellen.find((f) => f.id === stelle.id)?.gefuellt).toBe(false);
     expect(s.player.pluendern).toBeNull();
+  });
+});
+
+describe("Munition in der Sim (HL-53)", () => {
+  const optionen = { waves: true, abschnitt, nebenwaffe: pistoleP08 };
+  const kiste = sektorGreybox.meta.frontLinie.depot;
+
+  /** Erste Sim, deren erster Fund Munition ist (deterministisch gesucht). */
+  function pluendereMunition(): { sim: Sim; name: string } {
+    for (let seed = 1; seed < 200; seed += 1) {
+      const sim = createSim(seed, sektorGreybox, optionen);
+      if (sim.getState().fundstellen[0]?.art !== "kiste") continue;
+      sim._setSpielerPos(sim.getState().fundstellen[0]!.pos);
+      for (let i = 0; i < 90; i += 1) {
+        sim.tick(cmd(true), DT);
+        for (const e of sim.getState().ereignisse) {
+          if (e.art === "fund" && e.fundArt === "munition") {
+            return { sim, name: e.name };
+          }
+        }
+      }
+    }
+    throw new Error("kein Munitionsfund");
+  }
+
+  /** Tickt am Platz der Kiste ohne E; der Spieler bleibt am Leben. */
+  function anDieKiste(sim: Sim): void {
+    sim._setUnverwundbar(true);
+    sim._setSpielerPos(kiste);
+    sim.tick(cmd(false), DT);
+    expect(sim.getState().player.depotInReichweite).toBe("front");
+  }
+
+  it("landet sofort in der Reserve, über das Maximum hinaus, nicht im Brotbeutel", () => {
+    const { sim, name } = pluendereMunition();
+    const s = sim.getState();
+    expect(s.player.weapon?.reserve).toBe(langgewehrM98.reserve + 10);
+    expect(s.einsatz.brotbeutel).toHaveLength(0);
+    expect(name).toBe("10 Schuss Langgewehr M98 und 8 Schuss Pistole P08");
+    // Die Kiste nimmt den Überschuss nicht weg und bleibt dabei voll.
+    anDieKiste(sim);
+    expect(sim.getState().player.munitionskiste).toBe("reserveVoll");
+    sim.tick(cmd(true), DT);
+    expect(sim.getState().player.weapon?.reserve).toBe(55);
+    expect(sim.getState().player.munitionskiste).toBe("reserveVoll");
+  });
+
+  it("die Munitionskiste füllt einmal je Welle, die nächste Welle macht sie voll", () => {
+    const sim = createSim(1, sektorGreybox, optionen);
+    anDieKiste(sim);
+    const druecke = (): number | undefined => {
+      sim._setReserve(0);
+      sim.tick(cmd(false), DT);
+      sim.tick(cmd(true), DT);
+      return sim.getState().player.weapon?.reserve;
+    };
+    const bisWelle = (nr: number): void => {
+      for (let i = 0; i < 60 * 60; i += 1) {
+        sim.tick(cmd(false), DT);
+        if (sim.getState().wave.welle === nr) return;
+      }
+      throw new Error(`Welle ${nr} kam nicht`);
+    };
+    bisWelle(1);
+    sim._setSpielerPos(kiste);
+    expect(druecke()).toBe(langgewehrM98.reserve);
+    expect(sim.getState().player.munitionskiste).toBe("leer");
+    expect(druecke()).toBe(0);
+    bisWelle(2);
+    expect(sim.getState().player.munitionskiste).toBe("bereit");
+    sim._setSpielerPos(kiste);
+    sim.tick(cmd(false), DT);
+    expect(druecke()).toBe(langgewehrM98.reserve);
+    expect(druecke()).toBe(0);
   });
 });

@@ -2,7 +2,10 @@
 // Regeln stehen in `src/sim/funde.ts`.
 
 /** Was in einer Fundstelle liegen kann (§10). */
-export type FundArt = "wertsache" | "pistole" | "grabendolch" | "stahlhelm";
+export type FundArt = "wertsache" | "munition" | AusruestungsArt;
+
+/** Gefundene Ausrüstung (§9): kommt in den Brotbeutel und ins Lager. */
+export type AusruestungsArt = "pistole" | "grabendolch" | "stahlhelm";
 
 /** Wie eine Fundstelle aussieht (§5). */
 export type FundstellenArt = "leiche" | "kiste" | "tornister";
@@ -20,13 +23,49 @@ export const FUNDSTELLEN_NAMEN: Readonly<Record<FundstellenArt, string>> = {
   tornister: "Tornister",
 };
 
-/** Anteile der Fundsorten in Prozent: 60/15/10/15 (§10, [M]). */
-export const FUND_ANTEILE: readonly { art: FundArt; anteil: number }[] = [
-  { art: "wertsache", anteil: 60 },
-  { art: "pistole", anteil: 15 },
-  { art: "grabendolch", anteil: 10 },
-  { art: "stahlhelm", anteil: 15 },
+/**
+ * HL-53: Der Ort verrät den Inhalt (§10, [M]). Anteile in Prozent je
+ * Fundstelle; was Ausrüstung ist, entscheidet `AUSRUESTUNG_GEWICHTE`.
+ */
+export const FUND_ANTEILE: Readonly<
+  Record<
+    FundstellenArt,
+    { wertsache: number; munition: number; ausruestung: number }
+  >
+> = {
+  leiche: { wertsache: 90, munition: 0, ausruestung: 10 },
+  kiste: { wertsache: 35, munition: 60, ausruestung: 5 },
+  tornister: { wertsache: 50, munition: 0, ausruestung: 50 },
+};
+
+/** Ausrüstung untereinander: P08 15 : Grabendolch 10 : Stahlhelm 15 (§10). */
+export const AUSRUESTUNG_GEWICHTE: readonly {
+  art: AusruestungsArt;
+  gewicht: number;
+}[] = [
+  { art: "pistole", gewicht: 15 },
+  { art: "grabendolch", gewicht: 10 },
+  { art: "stahlhelm", gewicht: 15 },
 ];
+
+/**
+ * HL-53: Packungen (Ladestreifen, Magazine) je Munitionsfund und Waffe.
+ * Andere Schusswaffen: `FUND_MUNITION_ANTEIL` ihrer Reserve.
+ */
+export const FUND_MUNITION_PACKUNGEN: Readonly<Record<string, number>> = {
+  "langgewehr-m98": 2,
+  "pistole-p08": 1,
+};
+
+/** HL-53: Munitionsfund für alle übrigen Schusswaffen, Anteil der Reserve. */
+export const FUND_MUNITION_ANTEIL = 0.2;
+
+/** HL-53: Der seltene Fund unter den Wertsachen, dreifacher Wert (§10). */
+export const SELTENER_FUND = {
+  name: "Goldene Taschenuhr",
+  chance: 0.05,
+  faktor: 3,
+} as const;
 
 /** Zustand gefundener Ausrüstung: 30–70 % (§10). */
 export const FUND_ZUSTAND = { min: 0.3, max: 0.7 } as const;
@@ -50,9 +89,7 @@ export const WERTSACHEN_NAMEN: readonly string[] = [
 ];
 
 /** Anzeigenamen der Ausrüstungs-Funde. */
-export const FUND_NAMEN: Readonly<
-  Record<Exclude<FundArt, "wertsache">, string>
-> = {
+export const FUND_NAMEN: Readonly<Record<AusruestungsArt, string>> = {
   pistole: "P08",
   grabendolch: "Grabendolch",
   stahlhelm: "Stahlhelm (verbeult)",

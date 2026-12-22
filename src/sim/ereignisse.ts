@@ -71,7 +71,10 @@ export type SimEreignis =
   | { art: "artillerieAngefordert" }
   /** #137: Eine Granate schlägt im Vorfeld ein. */
   | { art: "einschlag"; pos: Vec3 }
-  /** Ein Fund ist im Brotbeutel (HL-15); `pos` = die Fundstelle. */
+  /**
+   * Ein Fund ist im Brotbeutel (HL-15) bzw. Munition in der Reserve (HL-53,
+   * `name` nennt dann Schuss und Waffe); `pos` = die Fundstelle.
+   */
   | { art: "fund"; fundArt: FundArt; name: string; pos: Vec3 };
 
 /** true, wenn der Trefferpunkt y in der Kopfzone liegt (fussY + hoehe − KOPF_ZONE_M ≤ y). */

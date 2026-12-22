@@ -317,6 +317,17 @@ describe("hud", () => {
     expect(line()?.hidden).toBe(true);
   });
 
+  it("Munitionskiste (HL-53): leer bis zur nächsten Welle, Munition schon voll", () => {
+    const text = () => q(".hdl-hud__depot")?.textContent;
+    const an = { ...base, depotInReichweite: "front" };
+    hud.update({ ...an, munitionskiste: "bereit" });
+    expect(text()).toContain("E · Munition auffüllen");
+    hud.update({ ...an, munitionskiste: "leer" });
+    expect(text()).toBe("Leer bis zur nächsten Welle");
+    hud.update({ ...an, munitionskiste: "reserveVoll" });
+    expect(text()).toBe("Munition ist schon voll");
+  });
+
   it("Tod-Overlay ohne Respawn-Countdown (HL-05), aus, solange lebendig", () => {
     hud.update({ ...base, tot: true });
     const death = q(".hdl-hud__death");

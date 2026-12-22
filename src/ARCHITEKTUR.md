@@ -252,8 +252,9 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   Front nutzbar (einzige Munitionsquelle, Rückeroberung geparkt; die Brüstung
   kommt in HL-06). Im Tod kein Auffüllen (der Respawn
   füllt ohnehin). Renderer: Kiste je Depot, ohne Kollision. Testeingang
-  `_setReserve`. Keine Kosten/Budgets — die Nachschub-Ökonomie (§9.6) bleibt
-  ein eigenes Paket.
+  `_setReserve`. **Seit HL-53:** einmal je Welle (`player.munitionskiste`:
+  `bereit`/`leer`/`reserveVoll`), `welleStart` macht die Kiste wieder voll;
+  dazu Munition aus Fundstellen (`munitionsFund()` in `src/sim/funde.ts`).
 - **AP5-03 Kartengrenze öffnen.** Die vier `kartengrenze`-Kollider bleiben
   (Bewegungssperre, 6 m hoch gegen Sprung + Stufe), sind aber
   `LevelBox.unsichtbar`: der Renderer baut kein Mesh, `raycast`/`sichtlinie`

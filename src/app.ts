@@ -323,6 +323,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       einsatz: state.einsatz,
       ereignisse,
       depotInReichweite: state.player.depotInReichweite,
+      munitionskiste: state.player.munitionskiste,
       magazinInReichweite: state.player.magazinInReichweite,
       bruestung: state.bruestung,
       flicken: state.player.flicken,

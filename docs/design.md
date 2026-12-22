@@ -104,8 +104,8 @@ Version 1 ist ein **Einzelspieler-Spiel, das man von vorn bis hinten spielen kan
   - Zu Beginn jeder Etappe sind alle Segmente wieder voll. **[C]**
 - **Sperre im Graben** **[M]** (Idee Maximilian 18.12.2026, #138, „ja, für später“, am 20.12. freigegeben): Einmal pro Etappe ab Etappe 2 stellt der Spieler eine Sperre (Spanischer Reiter bzw. Sandsack-Sperre) quer in den Graben. **B halten** zeigt den Platz vor ihm (grün = passt, rot = kein Platz). Wer 3 s stillsteht, hat sie gebaut. Sie hält 200 Schaden. Die Toten im Graben laufen davor halb so schnell, bleiben an ihr hängen und schlagen sie kaputt (20 Punkte pro Sekunde je Totem, wie an der Brüstung). Wo es geht, gehen sie außen herum, etwa durch eine Nische. Am Ende der Etappe verschwindet sie. Abgrenzung zum Stacheldraht: Der liegt vor der Brüstung und bleibt, die Sperre steht _im_ Graben und ist taktisch. **[C]** Setzungen: Sie reicht von Wand zu Wand (1 bis 3 m breit), ist 0,6 m tief und 1,2 m hoch und steht 1,4 m vor dem Spieler, quer zur Blickrichtung. Der Spieler steigt hinüber, Schüsse gehen hindurch. Wo ein Toter steht oder der Boden nicht eben ist (Stufen, Treppe), lässt sie sich nicht bauen. Ein Toter, der sie nur streift, gleitet vorbei; wer hineingestoßen wird oder hineinklettert, kommt auf der Feindseite heraus. Zahlen in `src/data/sperre.ts`.
 - **Artilleriefeuer** **[M]** (Idee Maximilian 18.12.2026, #137, „ja, für später“, am 20.12. freigegeben): Im Laufgang hängt ein **Feldtelefon** an der Parados-Wand. **E** dort fordert Artillerie an, einmal pro Etappe, für **150 Sold** aus dem Einsatz-Sold. Nach **4 s** schlagen **6 Granaten** im Vorfeld ein, Radius 6 m: Schlurfer und Läufer sind tot, Brocken verlieren 60 % ihrer vollen Lebenspunkte. Keine Granate fällt näher als **8 m** an der Brüstung oder am Spieler, damit man sich nicht selbst trifft. **[C]** Setzungen: Die Granaten kommen im Abstand von 0,4 s, jede auf die dichteste Gruppe draußen (1,5 m Streuung), ohne Ziel irgendwo am Anmarsch. Tote im Graben und Nachzügler trifft sie nicht. Ein Artillerie-Kill zahlt Kill-Sold wie ein Schuss (wie der Draht). Endet die Etappe vorher, fallen die übrigen Granaten aus. Zu wenig Sold: Das Telefon sagt, wie viel fehlt. Zahlen in `src/data/artillerie.ts`.
-- **Munitionskiste** im Laufgang füllt die Reserve auf. Das ist das bestehende Depot aus AP5-02. **[C]**
-- **3 Fundstellen pro Etappe** (Leiche, Kiste, Tornister), zufällig verteilt aus festen Kandidaten-Plätzen. Plündern: E 1 s halten, höchstens 1,5 m entfernt. Steht man zugleich an einer Fundstelle und an der Brüstung, geht Plündern vor. Loslassen oder Weggehen setzt die Sekunde zurück. **[C]**
+- **Munitionskiste** im Laufgang füllt die Reserve auf, seit HL-53 nur noch **einmal pro Welle** **[M]** (Gespräch 22.12.2026). Mit Beginn jeder Welle ist sie wieder voll; Auffüllungen sammeln sich nicht an. Danach steht dort „Leer bis zur nächsten Welle“. **[C]** Eine Füllung gilt für alle getragenen Schusswaffen. Ist die Reserve schon voll, verbraucht E sie nicht. Munition über dem Maximum bleibt erhalten.
+- **3 Fundstellen pro Etappe** (Leiche, Kiste, Tornister), zufällig verteilt aus festen Kandidaten-Plätzen. Plündern: E 1 s halten, höchstens 1,5 m entfernt. Steht man zugleich an einer Fundstelle und an der Brüstung, geht Plündern vor. Loslassen oder Weggehen setzt die Sekunde zurück. **[C]** Der Ort verrät den Inhalt (HL-53, Abschnitt 10). **[M]**
 - **Vorrücken (Übergang):** Ein Pfiff, dann 20 bis 30 s Weg durch ein kurzes Stück Verbindungsgraben mit 3 bis 5 Nachzüglern (Schlurfer). Danach steht der Spieler im „nächsten“ Abschnitt: dieselbe Geometrie, aber neu gewürfelte Requisiten, Fundstellen und Lichtstimmung. **[C]** Für Version 1 reicht das. Echte neue Abschnitte kommen in Version 2.
 - Aus dem alten Sektor fallen weg: Home-Line, Hinterland und Verbindungsgräben als begehbare Zonen, Lagekarte, Kompass. **[M]**
 
@@ -206,16 +206,29 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 
 **Nur wenige Fundsorten in Version 1** **[M]**:
 
-| Fund                                              | Anteil | Zustand | Nutzen                                                                                                       |
-| ------------------------------------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------ |
-| **Wertsachen** (Taschenuhr, Feldpostbrief, Orden) | 60 %   | –       | Werden zu Sold, wenn du heimkehrst: 5–10 % des Etappen-Grundsolds der Fund-Etappe, später mehr (siehe unten) |
-| **Pistole P08**                                   | 15 %   | 30–70 % | Früher Vorgeschmack auf den Grabenkämpfer                                                                    |
-| **Grabendolch**                                   | 10 %   | 30–70 % | dto.                                                                                                         |
-| **Stahlhelm (verbeult)**                          | 15 %   | 30–70 % | Schutz vor dem Kauf                                                                                          |
+| Fund                                              | Anteil im Schnitt | Zustand | Nutzen                                                                                                       |
+| ------------------------------------------------- | ----------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
+| **Wertsachen** (Taschenuhr, Feldpostbrief, Orden) | 58 %              | –       | Werden zu Sold, wenn du heimkehrst: 5–10 % des Etappen-Grundsolds der Fund-Etappe, später mehr (siehe unten) |
+| **Munition**                                      | 20 %              | –       | Geht sofort in die Reserve                                                                                   |
+| **Pistole P08**                                   | 8 %               | 30–70 % | Früher Vorgeschmack auf den Grabenkämpfer                                                                    |
+| **Grabendolch**                                   | 5 %               | 30–70 % | dto.                                                                                                         |
+| **Stahlhelm (verbeult)**                          | 8 %               | 30–70 % | Schutz vor dem Kauf                                                                                          |
 
+**Der Ort verrät den Inhalt** **[M]** (HL-53, Gespräch 22.12.2026), Anteile **[C]**; jede Art von Fundstelle ist gleich häufig:
+
+| Fundstelle | Wertsache | Munition | Ausrüstung |
+| ---------- | --------- | -------- | ---------- |
+| Gefallener | 90 %      | –        | 10 %       |
+| Kiste      | 35 %      | 60 %     | 5 %        |
+| Tornister  | 50 %      | –        | 50 %       |
+
+- **Eine Währung** **[M]** (HL-53): Es bleibt bei Sold. Eine zweite Währung („Material“) kommt frühestens später.
+- **Ausrüstung** **[C]:** P08, Grabendolch und Stahlhelm liegen im Verhältnis 15 : 10 : 15.
+- **Munition** **[M]** (HL-53) / **[C]** (Mengen): 2 Ladestreifen (10 Schuss) fürs M98, dazu 1 Magazin (8 Schuss), wenn eine P08 getragen wird; andere Schusswaffen etwa ein Fünftel ihrer Reserve in ganzen Magazinen. Sie geht auch über das Maximum hinaus in die Reserve, braucht keinen Platz im Brotbeutel und lässt sich auch bei vollem Brotbeutel nehmen. Wer keine Schusswaffe trägt, findet dort eine Wertsache.
+- **Seltener Fund** **[M]** (HL-53) / **[C]** (Werte): 5 % aller Wertsachen sind eine „Goldene Taschenuhr“ mit dreifachem Wert, etwa eine in 11 Etappen. Keine Farbstufen.
 - **Verkaufsübersicht [M]** (HL-36): Nach der Heimkehr zeigt der Unterstand unter der Summe jede verkaufte Wertsache mit Name und Sold in einer eigenen Zeile. Ohne Wertsachen und beim Tod entfällt die Liste.
 - **Wertsachen später mehr wert** **[M]** (Idee #75, 15.12.2026) / **[C]** (Steigerung, HL-31): Etappe 1 zahlt 5–10 % des Grundsolds, jede weitere Etappe +1 Prozentpunkt, höchstens +10 (Etappe 5: 9–14 %, ab Etappe 11: 15–20 %). Eine Wertsache aus Etappe 8 bringt so im Schnitt 28 statt 14 Sold.
-- **Quellen:** Es gibt 3 Fundstellen pro Etappe. Ein Brocken lässt mit 5 % Chance zusätzlich etwas fallen. **[C]**
+- **Quellen:** Es gibt 3 Fundstellen pro Etappe. Ein Brocken lässt mit 5 % Chance zusätzlich etwas fallen, verteilt wie bei einem Gefallenen. **[C]**
 - **Zustand wirkt auf Werte:** Schaden bzw. Schutz × `(0,5 + 0,5 × Zustand)`. Ein Fund ist also immer schwächer als Gekauftes. **[M]**/**[C]**
 - **Instand setzen** im Unterstand auf höchstens 90 % kostet `0,4 × Kaufpreis × fehlender Zustand`. **[M]** (Idee) / **[C]** (Formel)
 - **Verkaufen** bringt `0,25 × Kaufpreis × Zustand`. Damit lohnt es sich, Funde heimzubringen, auch wenn du das Teil schon gekauft hast. **[C]**
@@ -328,8 +341,8 @@ Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand
 ```
 Etappen-Grundsold  S(n) = 40 × 1,25^(n−1)
 Kill-Sold          1 je Kill, 2 bei Kopftreffer-Kill, 3 bei Nahkampf-Kill  [M] (Gespräch 14.12.2026)
-Wertsachen         3 Fundstellen × 60 % Wertsachen × Ø (7,5 % + 1 % je Etappe ab 2, höchstens +10 %) von S(n)
-                   ≈ +13 % von S(n) in Etappe 1, +31 % ab Etappe 11  (HL-31)
+Wertsachen         3 Fundstellen × 58 % Wertsachen × 1,1 (seltener Fund) × Ø (7,5 % + 1 % je Etappe ab 2, höchstens +10 %) von S(n)
+                   ≈ +14 % von S(n) in Etappe 1, +34 % ab Etappe 11  (HL-31, HL-53)
 Etappen-Sold       S(n) + Kill-Sold + Wertsachen     (gerundet; Tabelle 16.3)
 Tod                −50 % des im Einsatz verdienten Solds, Funde weg
 ```
@@ -369,15 +382,15 @@ Annahmen für einen Durchschnittsspieler (Können 1,0): Trefferquote M98 70 % mi
 | 1      | 24     | 1,0       | 79   | 1,67       | 2:27        | 7,43 (Schütze)       | 2:15       |
 | 2      | 30     | 1,2       | 100  | 1,56       | 2:32        | 5,94 (Schütze)       | 2:30       |
 | 3      | 36     | 1,4       | 124  | 1,25       | 2:51        | 3,63 (Grabenkämpfer) | 2:45       |
-| 4      | 42     | 1,6       | 152  | 0,84       | –           | 2,88 (Grabenkämpfer) | 3:00       |
-| 5      | 48     | 1,8       | 185  | 0,61       | –           | 2,47 (Schütze)       | 3:15       |
-| 6      | 54     | 2,0       | 225  | 0,53       | –           | 2,11 (Schütze)       | 3:30       |
-| 7      | 60     | 2,2       | 274  | 0,46       | –           | 1,56 (Schütze)       | 3:45       |
-| 8      | 66     | 2,4       | 333  | 0,40       | –           | 1,41 (Schütze)       | 4:00       |
-| 9      | 72     | 2,6       | 406  | 0,33       | –           | 1,06 (Schütze)       | 4:32       |
-| 10     | 78     | 2,8       | 496  | 0,26       | –           | 0,96 (Schütze)       | –          |
-| 11     | 84     | 3,0       | 607  | 0,24       | –           | 0,89 (Schütze)       | –          |
-| 12     | 90     | 3,2       | 738  | 0,23       | –           | 0,79 (Schütze)       | –          |
+| 4      | 42     | 1,6       | 153  | 0,84       | –           | 2,88 (Grabenkämpfer) | 3:00       |
+| 5      | 48     | 1,8       | 186  | 0,61       | –           | 2,47 (Schütze)       | 3:15       |
+| 6      | 54     | 2,0       | 227  | 0,53       | –           | 2,11 (Schütze)       | 3:30       |
+| 7      | 60     | 2,2       | 276  | 0,46       | –           | 1,56 (Schütze)       | 3:45       |
+| 8      | 66     | 2,4       | 336  | 0,40       | –           | 1,41 (Schütze)       | 4:00       |
+| 9      | 72     | 2,6       | 410  | 0,33       | –           | 1,06 (Schütze)       | 4:32       |
+| 10     | 78     | 2,8       | 502  | 0,26       | –           | 0,96 (Schütze)       | –          |
+| 11     | 84     | 3,0       | 616  | 0,24       | –           | 0,89 (Schütze)       | –          |
+| 12     | 90     | 3,2       | 749  | 0,23       | –           | 0,79 (Schütze)       | –          |
 
 - **Start** (M98 und Spaten) hält Etappe 1 bis 3. Der Repetierer bleibt zäh, so wie gewollt. **[M]**
 - **Vollausbau** hält etwa Etappe 8 bis 9, das ist der erwartbare Rekord in Version 1.

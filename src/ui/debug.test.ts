@@ -16,6 +16,7 @@ const sampleData: DebugData = {
     tot: false,
     respawnRest: 0,
     depotInReichweite: null,
+    munitionskiste: "bereit",
     magazinInReichweite: null,
     flicken: null,
     pluendern: null,
