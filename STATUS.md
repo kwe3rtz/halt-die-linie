@@ -19,9 +19,9 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Bündel 6 nicht angenommen** (22.12., #201 geschlossen): Maximilian hat getestet, die Rückmeldungen stehen in #185, #187 und #200. HL-46 (#187) ist schon nachgebessert. Aus dem Test kam HL-60 Waffenplätze (#202). Neues Bündel, sobald 3 PRs `geprueft` sind.
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck`, `zentrale-zeitplan`, `hl-138-sperren`, `hl-137-artillerie` auf GitHub löschen (Seite „Branches“).
-- **Offene Fragen an Maximilian:** #209 (wer übernimmt `codex`-Issues nach ChatGPT Plus); Quelle der Animationen für #194 und #195.
+- **Offene Fragen an Maximilian:** #209 (wer übernimmt `codex`-Issues nach ChatGPT Plus); ob #195 (Bewegungen der Toten) freigegeben wird.
 - **Zu tun für Maximilian:** Regel-PR #210 mergen, danach Prompt der Codex-Automation ersetzen; bis Ende Dezember FPS-Lastprobe auf dem Mac (Voraussetzung für #190 bis #192).
-- **Als Nächstes:** Claude für @kwe3rtz: #182 Zeitmess-Test, dann HL-60 (#202). Claude für @S4MW: HL-53 Funde (#193). Codex nach der Nacharbeit: HL-61 Waffenmodelle (#206, wartet auf `bereit`), dann HL-57 (#197) und HL-54 (#194). HL-62 Ideenimport (#208) ist freigegeben: `bereit` setzen und Codex rufen, sobald #205 auf `main` ist.
+- **Als Nächstes:** Claude für @kwe3rtz: #182 Zeitmess-Test, dann HL-60 (#202). Claude für @S4MW: HL-53 Funde (#193). Codex nach der Nacharbeit: HL-61 Waffenmodelle (#206, `bereit`). Vorab freigegeben, sobald #206 auf `main` ist: erst HL-57 (#197), dann HL-54 (#194); dann `bereit` setzen und Codex rufen. HL-62 Ideenimport (#208) ist freigegeben: `bereit` setzen und Codex rufen, sobald #205 auf `main` ist.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -78,7 +78,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-58 | Unterstand gestalten und bauen (#198, Version 2, Idee #168) | offen |
 | HL-59 | Perks, Waffen, Gegenstände, Munition (#199, Version 2, Idee #169) | offen |
 | HL-60 | Drei feste Waffenplätze (#202) | offen, `bereit` |
-| HL-61 | Bessere Waffenmodelle (#206, Codex) | offen |
+| HL-61 | Bessere Waffenmodelle (#206, Codex) | offen, `bereit` |
 | HL-62 | Zentrale: Ideentext übernehmen (#208, Codex) | offen, nach #205 |
 | #38 | Einstellungen-Menü (Wunsch 10.12.) | auf `main` (#40) |
 
