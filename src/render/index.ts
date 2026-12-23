@@ -653,7 +653,13 @@ export function createRenderer(
     const i = meta.zonen.findIndex(
       (z) => box.center.z >= z.bounds.minZ && box.center.z < z.bounds.maxZ,
     );
-    return i < 0 ? meta.zonen.length : i;
+    if (i < 0) return meta.zonen.length;
+    // HL-68: Der hintere Graben für sich; wer nach vorn schaut, zeichnet ihn
+    // nicht mit.
+    return meta.zonen[i]!.id === "frontlinie" &&
+      box.center.z < (meta.hinterGrabenBisZ ?? -Infinity)
+      ? meta.zonen.length + 1
+      : i;
   };
   const statisch = new Map<string, { mat: StandardMaterial; meshes: Mesh[] }>();
   const statischDazu = (mesh: Mesh, mat: StandardMaterial, box: LevelBox) => {
@@ -810,6 +816,9 @@ export function createRenderer(
     }
     merged.material = mat;
     merged.renderingGroupId = GROUP_WORLD;
+    // Genau prüfen, ob es im Bild ist: Um diese breiten, flachen Bänder reicht
+    // die sonst benutzte Kugel weit herum, auch hinter die Kamera.
+    merged.cullingStrategy = Mesh.CULLINGSTRATEGY_STANDARD;
     meshes.push(merged);
   }
 

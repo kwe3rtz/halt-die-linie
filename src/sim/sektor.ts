@@ -148,6 +148,8 @@ export interface SektorMeta {
    * statischen Strahler + ein emissives Mesh — keine dynamischen Lichter.
    */
   lichter: Vec3[];
+  /** Südlich davon liegt der hintere Graben (HL-68). Nur Darstellung. */
+  hinterGrabenBisZ?: number;
   /** Wegweiser im Graben (HL-68). Fehlt: keine. */
   schilder?: readonly SchildDef[];
   /** Leit-„Spines" (AP4-05) — seit AP5-05 nicht mehr gezeichnet, hier `[]`. */

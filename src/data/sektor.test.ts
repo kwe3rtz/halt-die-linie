@@ -276,9 +276,10 @@ describe("Zweiter Graben (HL-68)", () => {
     for (const r of [...HINTERER_GRABEN.slice(0, 4), ...VERBINDUNGEN]) {
       const laengs = r.maxX - r.minX > r.maxZ - r.minZ;
       const fuss = {
-        x: (r.minX + r.maxX) / 2,
+        // Neben den Einmündungen in der Mitte.
+        x: laengs ? r.minX + 0.35 * (r.maxX - r.minX) : (r.minX + r.maxX) / 2,
         y: GRABEN_SOHLE + 0.04,
-        z: (r.minZ + r.maxZ) / 2,
+        z: laengs ? (r.minZ + r.maxZ) / 2 : r.minZ + 0.8,
       };
       const p = sperrenPlatz(fuss, laengs ? Math.PI / 2 : 0, world);
       expect(p.ok, `${fuss.x}/${fuss.z}`).toBe(true);

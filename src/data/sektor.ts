@@ -687,6 +687,7 @@ const meta: SektorMeta = {
     { x: -9, y: 8.4, z: 39 }, // Landmark-Turm (Leuchtkugel oben auf der Ruine)
     { x: 0, y: ALT_RINNE_SOHLE + 0.3, z: 44 }, // Alt-Frontlinie im Niemandsland
   ],
+  hinterGrabenBisZ: 13.5,
   schilder: SCHILDER,
   // Leit-„Spines" (AP4-05) — seit AP5-05 nicht mehr gezeichnet (KONZEPT.md §10).
   spineRouten: [],
