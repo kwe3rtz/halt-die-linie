@@ -23,7 +23,8 @@ import {
 } from "../data/sperre";
 import type { Vec3 } from "./math";
 import { moveCapsule, sichtlinie, type CollisionWorld } from "./collision";
-import { kuerzesterPfad, naechsterKnoten } from "./navgraph";
+import { kuerzesterPfad, kuerzesterWeg, naechsterKnoten } from "./navgraph";
+import { teileEin, wegAussenherum } from "./abschneiden";
 import type { NavGraph, NavKnoten, NischeDef } from "./sektor";
 import {
   abstieg,
@@ -44,6 +45,7 @@ import type { EnemyDef } from "../data/schema";
 import { LEICHE_LIEGEZEIT_S } from "../data/treffer";
 import { WUCHT_DAUER_S } from "../data/waffen";
 import {
+  ABSCHNEIDEN_SPUR_S,
   GEDAECHTNIS_S,
   NACHDRUECKEN,
   STREIF_SPUR_S,
@@ -136,6 +138,8 @@ export interface EnemyEntity {
    * zum alten Wegpunkt hinter sich zurückzulaufen.
    */
   abseits: boolean;
+  /** Kommt dem Spieler über den anderen Rundweg entgegen (HL-68). */
+  aussenherum: boolean;
   /** Sekunden ohne nennenswerten Fortschritt im Anmarsch (Watchdog, AP4-06). */
   stillstand: number;
   /** Bisherige Watchdog-Eingriffe: 1 = Pfad neu, 2 = Relokation, 3 = Despawn. */
@@ -370,6 +374,7 @@ export function spawnEnemy(
     pfad: [],
     pfadIndex: 0,
     abseits: false,
+    aussenherum: false,
     stillstand: 0,
     festVersuche: 0,
     tempoFaktor,
@@ -638,6 +643,32 @@ function startKnoten(
     );
   }
   return erster;
+}
+
+/**
+ * Mit welchem Wegpunkt er beginnt (HL-68): Liegt der erste Knoten schon hinter
+ * ihm und sieht er den zweiten frei, geht er gleich zu diesem. Sonst liefe er
+ * bei jedem neuen Weg erst ein Stück zurück und käme einem Spieler, der sich
+ * dauernd bewegt, nie näher.
+ */
+function ersterWegpunkt(
+  world: CollisionWorld,
+  graph: NavGraph,
+  pos: Vec3,
+  pfad: readonly string[],
+): number {
+  const a = graph.knoten.find((k) => k.id === pfad[0])?.pos;
+  const b = graph.knoten.find((k) => k.id === pfad[1])?.pos;
+  if (!a || !b) return 0;
+  const rest = Math.hypot(b.x - pos.x, b.z - pos.z);
+  return rest < Math.hypot(b.x - a.x, b.z - a.z) &&
+    sichtlinie(
+      world,
+      { x: pos.x, y: pos.y + KNIE, z: pos.z },
+      { x: b.x, y: b.y + KNIE, z: b.z },
+    )
+    ? 1
+    : 0;
 }
 
 /** So weit (m) sucht ein Toter seitlich nach dem Ende einer Kante. */
@@ -941,6 +972,60 @@ export function updateEnemies(
     }
   }
 
+  // HL-68: Einige der Jagenden schneiden dem Spieler den Weg ab.
+  const jaeger =
+    nav && wahrnehmung && spielerLebt
+      ? enemies.filter(
+          (e) =>
+            e.drinnen &&
+            !e.nachzuegler &&
+            e.zustand !== "tot" &&
+            e.zustand !== "klettern" &&
+            e.traverse < 0 &&
+            e.aufstieg === null &&
+            e.gedaechtnis > 0 &&
+            e.faehrte !== null,
+        )
+      : [];
+  const aussen = teileEin(jaeger, playerPos);
+  /** Der vorderste Verfolger, der nicht außen herum geht, und sein Knoten. */
+  let verfolger: { pos: Vec3; knoten: string } | null = null;
+  if (nav && aussen.size > 0) {
+    let nah = Infinity;
+    for (const j of jaeger) {
+      const d = Math.hypot(j.pos.x - playerPos.x, j.pos.z - playerPos.z);
+      if (!aussen.has(j.id) && d < nah) {
+        nah = d;
+        verfolger = { pos: { ...j.pos }, knoten: "" };
+      }
+    }
+    if (verfolger) {
+      verfolger.knoten = knotenBei(nav.graph, verfolger.pos, true);
+    }
+  }
+  for (const e of enemies) {
+    const neu = aussen.has(e.id);
+    if (neu && !e.aussenherum) {
+      e.gedaechtnis = Math.max(e.gedaechtnis, ABSCHNEIDEN_SPUR_S);
+      e.ziel = ""; // neuer Weg noch in diesem Tick
+    }
+    e.aussenherum = neu;
+  }
+  /** Neuer Weg zu `ziel`: draußen nach Kanten, im Graben nach Metern. */
+  const plane = (e: EnemyEntity, graph: NavGraph, ziel: string): void => {
+    const start = startKnoten(world, graph, e.pos, e.drinnen);
+    e.pfadIndex = 0;
+    if (!e.drinnen) {
+      e.pfad = kuerzesterPfad(graph, start, ziel);
+      return;
+    }
+    e.pfad =
+      (e.aussenherum && verfolger !== null
+        ? wegAussenherum(graph, start, ziel, verfolger.pos, verfolger.knoten)
+        : null) ?? kuerzesterWeg(graph, start, ziel).pfad;
+    e.pfadIndex = ersterWegpunkt(world, graph, e.pos, e.pfad);
+  };
+
   for (const e of enemies) {
     if (e.zustand === "tot") {
       e.totRest -= dt;
@@ -1046,7 +1131,10 @@ export function updateEnemies(
         nimmtWahr(e.pos, e.blick, playerPos, world, sinne, e.wesen)
       ) {
         e.faehrte = { x: playerPos.x, y: playerPos.y, z: playerPos.z };
-        e.gedaechtnis = GEDAECHTNIS_S * e.wesen.aggression;
+        e.gedaechtnis = Math.max(
+          GEDAECHTNIS_S * e.wesen.aggression,
+          e.aussenherum ? ABSCHNEIDEN_SPUR_S : 0,
+        );
       } else {
         e.gedaechtnis = Math.max(0, e.gedaechtnis - dt);
         // An der Fährte angekommen und nichts mehr zu bemerken: verloren.
@@ -1153,12 +1241,7 @@ export function updateEnemies(
             : nav.zielFuer(e);
       if (ziel !== e.ziel) {
         e.ziel = ziel;
-        e.pfad = kuerzesterPfad(
-          nav.graph,
-          startKnoten(world, nav.graph, e.pos, e.drinnen),
-          ziel,
-        );
-        e.pfadIndex = 0;
+        plane(e, nav.graph, ziel);
       }
     }
 
@@ -1194,12 +1277,7 @@ export function updateEnemies(
     } else if (e.abseits && nav && e.traverse < 0) {
       e.abseits = false;
       if (e.ziel !== "") {
-        e.pfad = kuerzesterPfad(
-          nav.graph,
-          startKnoten(world, nav.graph, e.pos, e.drinnen),
-          e.ziel,
-        );
-        e.pfadIndex = 0;
+        plane(e, nav.graph, e.ziel);
       }
     }
     let amZiel = !nav || e.traverse >= 0 || e.pfadIndex >= e.pfad.length;
@@ -1275,7 +1353,9 @@ export function updateEnemies(
       const hier = knotenBei(nav.graph, e.pos, e.drinnen);
       const dort = knotenBei(nav.graph, jagdPunkt, e.drinnen);
       if (hier !== dort && e.pfad[e.pfad.length - 1] !== dort) {
-        const pfad = kuerzesterPfad(nav.graph, hier, dort);
+        const pfad = e.drinnen
+          ? kuerzesterWeg(nav.graph, hier, dort).pfad
+          : kuerzesterPfad(nav.graph, hier, dort);
         if (pfad.length > 1) {
           e.pfad = pfad;
           e.pfadIndex = 0;

@@ -388,7 +388,7 @@ const boxes: LevelBox[] = [
 // Nav-Graph (AP4-02) — handgepflegt entlang der begehbaren Route. Das Nav-Netz
 // deckt die Anmarschwege und den Feuergraben ab (die Feind-KI läuft darin).
 // Jede Kante schuldet dem Begehbarkeits-Test (`navgraph-begehbarkeit.test.ts`).
-// Der Grabenstummel steht **nicht** im Graphen — nie Feind-Route (vor ihm `h-4`).
+// Auch im Grabenstummel steht einer (`h-s`): Dort suchen die Toten mit.
 // ---------------------------------------------------------------------------
 
 function nk(

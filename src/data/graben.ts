@@ -445,7 +445,7 @@ export function grabenNetz(y: number): {
  * West nach Ost, an jeder Ecke und Einmündung einer, dazwischen `…m`, damit der
  * nächste Knoten nie hinter einer Mauer liegt. Je Verbindung ihre Mitte (`va`,
  * `vb`, `vc`) und, wo sie in eine Nische mündet, ein Knoten in der Mündung
- * (`-n`) und einer in der Nische (`-0`).
+ * (`-n`) und einer in der Nische (`-0`). `h-s` liegt im Stummel.
  */
 function hinteresNetz(
   neu: (id: string, x: number, z: number, engstelle?: boolean) => void,
@@ -478,6 +478,9 @@ function hinteresNetz(
     neu(id, x, z, true);
     if (i > 0) kante(kette[i - 1]![0], id);
   });
+  // Im Stummel: Dort sucht sonst keiner, und der Spieler säße sicher.
+  neu("h-s", mx(STUMMEL), STUMMEL.minZ + 1.2);
+  kante("h-4", "h-s");
   neu("vb", mx(vb), mz(vb), true);
   kante("h-6", "vb");
   kante("vb", "rl-b");

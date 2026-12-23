@@ -499,6 +499,19 @@ export function neuerLaeufer(): Bot {
           cmd.buttons.reload = true;
         }
       }
+      // Wer ihm den Weg versperrt und schon zuschlägt, bekommt den Spaten; ist
+      // einer dicht dran, rennt er, solange die Ausdauer reicht.
+      const dran = nah !== null ? abstand(s, nah) : Infinity;
+      const spaten = nah !== null && dran < 2.1 && voraus(nah);
+      cmd.wechsel = spaten ? "nahkampf" : "langwaffe";
+      if (spaten) {
+        cmd.buttons.fire = false;
+        cmd.buttons.nahkampf = true;
+      } else if (dran < 4) {
+        cmd.buttons.sprint = true;
+        cmd.buttons.fire = false;
+        ziele(cmd, s, { x: w.x, y: p.pos.y + AUGE, z: w.z });
+      }
       feuerPrev = cmd.buttons.fire;
       return cmd;
     },

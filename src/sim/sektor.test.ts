@@ -575,7 +575,7 @@ describe("Nacht-Sektor — Kartengrenze & Umland (AP5-03)", () => {
     }
     for (const k of meta.navGraph.knoten) {
       expect(Math.abs(k.pos.x)).toBeLessThan(31.7);
-      expect(k.pos.z).toBeGreaterThan(7);
+      expect(k.pos.z).toBeGreaterThan(2);
       expect(k.pos.z).toBeLessThan(72);
     }
   });

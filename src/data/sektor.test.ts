@@ -41,6 +41,8 @@ import {
 import { NACHT } from "../render/nachtlicht";
 import { grabenspaten } from "./waffen";
 import { abstandZurLinie } from "../sim/bruestung";
+import { imVorfeld } from "../sim/artillerie";
+import { sperrenPlatz } from "../sim/sperre";
 import { DEPOT_REICHWEITE } from "../sim/sektor";
 
 const DT = 1 / 60;
@@ -253,7 +255,7 @@ describe("Zweiter Graben (HL-68)", () => {
     // Sonst liefe ein Toter zu einem Knoten hinter der Mauer.
     const verdeckt: string[] = [];
     let geprueft = 0;
-    for (const r of [...HINTERER_GRABEN, ...VERBINDUNGEN]) {
+    for (const r of [...HINTERER_GRABEN, ...VERBINDUNGEN, STUMMEL]) {
       for (let x = r.minX + 0.4; x < r.maxX - 0.3; x += 0.5) {
         for (let z = r.minZ + 0.4; z < r.maxZ - 0.3; z += 0.5) {
           const p = { x, y: GRABEN_SOHLE + 0.3, z };
@@ -268,6 +270,34 @@ describe("Zweiter Graben (HL-68)", () => {
     }
     expect(geprueft).toBeGreaterThan(300);
     expect(verdeckt).toEqual([]);
+  });
+
+  it("in jedem hinteren Gang lässt sich eine Sperre bauen, die ihn schließt", () => {
+    for (const r of [...HINTERER_GRABEN.slice(0, 4), ...VERBINDUNGEN]) {
+      const laengs = r.maxX - r.minX > r.maxZ - r.minZ;
+      const fuss = {
+        x: (r.minX + r.maxX) / 2,
+        y: GRABEN_SOHLE + 0.04,
+        z: (r.minZ + r.maxZ) / 2,
+      };
+      const p = sperrenPlatz(fuss, laengs ? Math.PI / 2 : 0, world);
+      expect(p.ok, `${fuss.x}/${fuss.z}`).toBe(true);
+      const breite = laengs ? p.box.maxZ - p.box.minZ : p.box.maxX - p.box.minX;
+      expect(breite).toBeCloseTo(2.2, 1);
+    }
+  });
+
+  it("Artillerie schlägt nie in den hinteren Graben", () => {
+    const weit = { x: 0, y: 0, z: 200 };
+    for (const r of [...HINTERER_GRABEN, ...VERBINDUNGEN, STUMMEL]) {
+      for (const x of [r.minX, r.maxX]) {
+        for (const z of [r.minZ, r.maxZ]) {
+          expect(imVorfeld({ x, y: 0, z }, abschnitt.nischen, weit)).toBe(
+            false,
+          );
+        }
+      }
+    }
   });
 
   it("Kiste und Telefon liegen hinten, die Startplätze vorn an der Brüstung", () => {
@@ -542,9 +572,14 @@ describe("Grabenabschnitt (HL-02)", () => {
     expect(REQUISIT_ARTEN.length).toBe(4);
   });
 
-  it("kein Nav-Knoten hinter dem hinteren Graben, auch nicht im Stummel", () => {
+  it("jeder Nav-Knoten im Graben liegt auf offener Sohle, einer auch im Stummel", () => {
     for (const k of meta.navGraph.knoten) {
-      expect(k.pos.z, k.id).toBeGreaterThan(STUMMEL.maxZ);
+      if (k.zone === "frontlinie") {
+        expect(
+          OFFEN.some((r) => imRechteck(r, k.pos.x, k.pos.z)),
+          k.id,
+        ).toBe(true);
+      }
       expect(k.id, k.id).not.toMatch(/^(home|vg|parados|hb|hrl)-/);
     }
   });
