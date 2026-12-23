@@ -47,8 +47,8 @@ import {
   HINTEN_Z,
   NISCHEN_FORM,
   STUMMEL,
-  TRAVERSEN,
-  TRAVERSE_OBERKANTE,
+  traversenWege,
+  VORDERKANTE,
 } from "./graben";
 import {
   bodenPlatten,
@@ -377,9 +377,7 @@ const boxes: LevelBox[] = [
   // === Feuergraben (HL-50): Erde, Feuertritt, Laufrost, Verbau aus den
   //     Flächen in `graben.ts`. ==============================================
   ...baueGraben(GRABEN_RAND, FELD_UNTEN),
-  // Auf den Traversen steht keiner (#217). Ins Vorfeld geht es aus jeder Nische
-  // über das eigene Segment.
-  ...TRAVERSEN.map((r) => nichtBetretbar(r, TRAVERSE_OBERKANTE)),
+  // Auf die Traversen kommt man hinauf (HL-50): Die Toten klettern nach.
   // Hinter den Parados kommt keiner: Sonst spränge man vom Feuertritt über eine
   // Traverse dorthin, wo kein Toter hinkommt (#217).
   ...hinterland(GRABEN_RAND).map((r) => nichtBetretbar(r, OBERFLAECHE)),
@@ -402,6 +400,11 @@ function nk(
   return { id, pos: { x, y, z }, zone };
 }
 
+/** Engstelle (AP4-06): exakt durchlaufen, keine Ecke schneiden. */
+function eng(k: NavKnoten): NavKnoten {
+  return { ...k, engstelle: true };
+}
+
 /** Knoten und Kanten im Graben, abgeleitet aus seiner Form (HL-50). */
 const IM_GRABEN = grabenNetz(IN_GRABEN);
 
@@ -419,8 +422,9 @@ const navKnoten: NavKnoten[] = [
     nk(`spawn-${f.id}`, f.x, SPAWN_Z, "feindseite"),
     nk(`aus-${f.id}1`, f.aus, SPAWN_Z, "feindseite"),
     nk(`aus-${f.id}2`, f.aus, AUSTRITT_Z, "niemandsland"),
-    nk(`rand-${f.id}1`, f.rand, 54.5, "niemandsland"),
-    nk(`rand-${f.id}2`, f.rand, 48, "niemandsland"),
+    // Schmal zwischen Ruine und Kartengrenze: genau durchlaufen.
+    eng(nk(`rand-${f.id}1`, f.rand, 54.5, "niemandsland")),
+    eng(nk(`rand-${f.id}2`, f.rand, 48, "niemandsland")),
   ]),
 
   // --- Niemandsland: drei Bahnen (x −16 / 0 / +16) und die Alt-Frontlinie
@@ -645,6 +649,8 @@ const meta: SektorMeta = {
   },
   // HL-06: dieselbe Liste wie `abschnitt.nischen`.
   nischen: NISCHEN,
+  traversen: traversenWege(SOHLE),
+  vorderkante: VORDERKANTE,
   feindAnmarsch: FEIND_SPAWNS,
   landmark: { x: -9, y: 0, z: 39 },
   // Statische Orientierungs-Lichter für die Nacht (Petroleum-Laternen auf der

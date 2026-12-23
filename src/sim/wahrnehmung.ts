@@ -40,6 +40,8 @@ export interface WahrnehmungsKontext {
     pos: Vec3;
     ziel: string;
     streifZeit: number;
+    faehrte: Vec3 | null;
+    gedaechtnis: number;
   }) => string;
 }
 

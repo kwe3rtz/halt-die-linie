@@ -6,7 +6,12 @@
 //
 // Achsen wie in `sektor.ts`: x West → Ost, z hinten → Feind.
 import type { LevelBox } from "../sim/collision";
-import type { NavKante, NavKnoten } from "../sim/sektor";
+import type {
+  NavKante,
+  NavKnoten,
+  TraverseDef,
+  Vorderkante,
+} from "../sim/sektor";
 import {
   feuertrittTief,
   laufrost,
@@ -407,3 +412,62 @@ export function grabenNetz(y: number): {
   });
   return { knoten, kanten };
 }
+
+// ---------------------------------------------------------------------------
+// Traversen als Kletterwege (HL-50)
+// ---------------------------------------------------------------------------
+
+/** So weit vor der Wand stehen sie unten, so weit hinter der Kante oben. */
+const VOR_DER_WAND = 0.45;
+const HINTER_DER_KANTE = 0.7;
+
+/**
+ * Die drei Traversen mit ihren Kletterstellen: je eine an den Flanken (aus den
+ * beiden Nischen) und zwei hinten (aus dem Durchgang).
+ */
+export function traversenWege(yUnten: number): TraverseDef[] {
+  return TRAVERSEN.map((t, i) => {
+    const b = `rl-${"abc"[i]}`;
+    const mitte = (t.minX + t.maxX) / 2;
+    const oben = TRAVERSE_OBERKANTE;
+    const flanke = (x: number, nach: number, knoten: string) => ({
+      knoten,
+      unten: { x: x - nach * VOR_DER_WAND, y: yUnten, z: HINTEN_Z },
+      oben: { x: x + nach * HINTER_DER_KANTE, y: oben, z: HINTEN_Z },
+    });
+    const hinten = (x: number, knoten: string) => ({
+      knoten,
+      unten: { x, y: yUnten, z: t.minZ - VOR_DER_WAND },
+      oben: { x, y: oben, z: t.minZ + HINTER_DER_KANTE },
+    });
+    const vorn = t.maxZ + BRUSTWEHR_DICKE;
+    return {
+      flaeche: { ...t, maxZ: vorn },
+      oben,
+      stellen: [
+        flanke(t.minX, 1, `${b}-w0`),
+        flanke(t.maxX, -1, `${b}-o0`),
+        hinten(mitte - 1, b),
+        hinten(mitte + 1, b),
+      ],
+      // Vor beiden Nischen, nicht in der Kerbe zwischen ihnen.
+      feld: {
+        x: mitte,
+        y: OBERFLAECHE,
+        z:
+          Math.max(
+            NISCHEN_FORM[i]!.stuecke.at(-1)!.maxZ,
+            NISCHEN_FORM[i + 1]!.stuecke[0]!.maxZ,
+          ) +
+          BRUSTWEHR_DICKE +
+          0.8,
+      },
+    };
+  });
+}
+
+/** Wo die Brustwehr aufhört und das Vorfeld beginnt, je Nischen-Stück/Traverse. */
+export const VORDERKANTE: readonly Vorderkante[] = [
+  ...NISCHEN_STUECKE,
+  ...TRAVERSEN,
+].map((r) => ({ minX: r.minX, maxX: r.maxX, z: r.maxZ + BRUSTWEHR_DICKE }));

@@ -521,22 +521,39 @@ describe("Keine Plätze, die kein Toter erreicht", () => {
     }
   });
 
-  it("auf den Traversen kann man nicht stehen (#217)", () => {
-    for (const t of TRAVERSEN) {
-      const x = (t.minX + t.maxX) / 2;
-      for (const von of [t.minX - 1.5, t.maxX + 1.5]) {
-        // Vom Feuertritt und von der Brustwehr-Krone daneben.
-        for (const [y, z] of [
-          [FEUERTRITT_OBERKANTE, t.maxZ - 0.5],
-          [BRUSTWEHR_OBERKANTE, t.maxZ + 0.6],
-        ] as const) {
-          for (const s of springe({ x: von, y, z }, { x, z: t.maxZ - 2 }, 2)) {
-            expect(imRechteck(t, s.x, s.z), `Traverse ${x}, z ${s.z}`).toBe(
-              false,
-            );
-          }
-        }
+  it("auf jede Traverse kommt man vom Feuertritt hinauf, und die Toten haben Stellen zum Nachklettern (HL-50)", () => {
+    const g = meta.navGraph;
+    expect(meta.traversen?.length).toBe(3);
+    for (const [i, t] of meta.traversen!.entries()) {
+      const f = TRAVERSEN[i]!;
+      const x = (f.minX + f.maxX) / 2;
+      const spur = springe(
+        {
+          x: f.minX - 1,
+          y: FEUERTRITT_OBERKANTE,
+          z: NISCHEN_FORM[i]!.stuecke.at(-1)!.maxZ - 0.4,
+        },
+        { x, z: f.maxZ - 2 },
+        3,
+      );
+      const oben = spur.at(-1)!;
+      expect(imRechteck(f, oben.x, oben.z), `Traverse ${i}`).toBe(true);
+      expect(oben.y).toBeCloseTo(t.oben, 6);
+      expect(t.stellen.length).toBe(4);
+      for (const s of t.stellen) {
+        // Unten frei und vom Knoten aus zu Fuß erreichbar, oben fester Stand.
+        const k = g.knoten.find((n) => n.id === s.knoten)!;
+        const l = laufe({ ...k.pos, y: GRABEN_SOHLE + 0.3 }, s.unten, 6);
+        expect(
+          Math.hypot(l.pos.x - s.unten.x, l.pos.z - s.unten.z),
+          `${s.knoten} Traverse ${i}`,
+        ).toBeLessThan(0.45);
+        const stand = falle(s.oben.x, s.oben.y + 0.1, s.oben.z, 1);
+        expect(stand.y).toBeCloseTo(t.oben, 6);
+        expect(imRechteck(f, stand.x, stand.z)).toBe(true);
       }
+      // Vorn ins Feld: Dort ist Platz.
+      expect(steckt({ ...t.feld, y: 0.02 })).toBe(false);
     }
   });
 

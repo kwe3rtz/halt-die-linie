@@ -104,7 +104,12 @@ import {
   wuerfleVeteran,
 } from "./veteran";
 import { naechsterKnoten as naechsterNavKnoten } from "./navgraph";
-import { SCHLEICH_TEMPO, STREIF_GEDULD_S } from "../data/wahrnehmung";
+import {
+  SCHLEICH_TEMPO,
+  STREIF_GEDULD_S,
+  STREIF_SPUR_S,
+} from "../data/wahrnehmung";
+import { ortVon, type TraversenKontext } from "./traverse";
 import { LEUCHTRAKETE_DAUER_S, LEUCHTRAKETE_VORAUS_M } from "../data/upgrades";
 import {
   KEIN_DRAHT,
@@ -1126,6 +1131,14 @@ export function createSim(
       });
     }
   };
+  // HL-50: Wege auf die Traversen und ins Vorfeld.
+  const traversenWege: TraversenKontext | undefined =
+    sektorMeta?.traversen && sektorMeta.vorderkante
+      ? {
+          traversen: sektorMeta.traversen,
+          vorderkante: sektorMeta.vorderkante,
+        }
+      : undefined;
   const navKontext: NavKontext | undefined =
     navGraph && frontMeta
       ? {
@@ -1134,7 +1147,7 @@ export function createSim(
           // Klettern, Task 3): der Knoten in der Nische.
           zielFuer: (e) => {
             // Nachzügler (HL-08): zur Stummel-Mündung, von dort zum Spieler.
-            if (e.nachzuegler) {
+            if (e.nachzuegler && e.drinnen) {
               return abschnittDef?.uebergangKnoten ?? "";
             }
             const n = nischen[e.nische];
@@ -1145,6 +1158,7 @@ export function createSim(
           },
           // Verdeckter Reloc-Knoten für den Watchdog.
           reinfKnoten: frontMeta.reinfKnoten,
+          traversen: traversenWege,
           // Kein `onDespawn` (HL-05, Setzung): ein vom Watchdog entfernter
           // Gegner zählt als erledigt (kein Sold, kein Nachspawn) —
           // sonst hinge die Etappe an einem kaputten Spawnpunkt fest.
@@ -1171,6 +1185,16 @@ export function createSim(
             // HL-50: Nach langem Streifen sucht er beim Spieler weiter.
             if (e.streifZeit >= STREIF_GEDULD_S) {
               e.streifZeit = 0;
+              // Oben auf einer Traverse oder draußen: Er wittert ihn dort und
+              // klettert nach.
+              if (
+                traversenWege &&
+                ortVon(player.pos, traversenWege) !== "graben"
+              ) {
+                e.faehrte = { ...player.pos };
+                e.gedaechtnis = STREIF_SPUR_S;
+                return hier;
+              }
               const dort = naechsterNavKnoten(navGraph, player.pos, imGraben);
               if (dort !== hier) return dort;
             }
@@ -1185,7 +1209,14 @@ export function createSim(
   // HL-40: Zombie-KI draußen – nur mit Sinnen und Nischen (Sektor).
   const kiKontext: KiKontext | undefined =
     wahrnehmung && nischen.length > 0
-      ? { wahrnehmung, nischen, zufall: () => kiRng.next() }
+      ? {
+          wahrnehmung,
+          nischen,
+          zufall: () => kiRng.next(),
+          ...(traversenWege
+            ? { imFeld: (p: Vec3) => ortVon(p, traversenWege) === "feld" }
+            : {}),
+        }
       : undefined;
 
   const setKanteOffen = (von: string, nach: string, offen: boolean): void => {
@@ -1957,7 +1988,7 @@ export function createSim(
       pos: e.pos,
       zustand: e.zustand,
       nische:
-        e.zustand === "an_bruestung" || e.zustand === "klettern"
+        e.zustand === "an_bruestung" || (e.zustand === "klettern" && !e.drinnen)
           ? e.nische
           : -1,
     }));

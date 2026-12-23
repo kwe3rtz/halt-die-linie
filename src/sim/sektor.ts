@@ -86,6 +86,33 @@ export interface SpineRoute {
   punkte: Vec3[];
 }
 
+/** Eine Stelle, an der Tote aus dem Graben auf eine Traverse klettern (HL-50). */
+export interface KletterStelle {
+  /** Nav-Knoten im Graben, von dem aus er sie anläuft. */
+  knoten: string;
+  /** Am Fuß der Wand, auf der Sohle. */
+  unten: Vec3;
+  /** Oben auf der Traverse, ein Stück hinter der Kante. */
+  oben: Vec3;
+}
+
+/** Eine begehbare Traverse samt der Brustwehr-Krone vor ihr (HL-50). */
+export interface TraverseDef {
+  flaeche: { minX: number; maxX: number; minZ: number; maxZ: number };
+  /** Oberkante. */
+  oben: number;
+  stellen: readonly KletterStelle[];
+  /** Auf dem Feld vor ihr: Dort geht es von oben ins Vorfeld. */
+  feld: Vec3;
+}
+
+/** Feldseitige Außenkante der Brustwehr zwischen `minX` und `maxX` (HL-50). */
+export interface Vorderkante {
+  minX: number;
+  maxX: number;
+  z: number;
+}
+
 /** Semantische Metadaten neben der reinen Geometrie eines `LevelData`. */
 export interface SektorMeta {
   zonen: ZonenEintrag[];
@@ -96,6 +123,10 @@ export interface SektorMeta {
   frontLinie: FrontLinie;
   /** Die Feuernischen mit ihrem Brüstungs-Segment (= `abschnitt.nischen`). */
   nischen: readonly NischeDef[];
+  /** Begehbare Traversen (HL-50). Fehlt: Niemand klettert hinauf. */
+  traversen?: readonly TraverseDef[];
+  /** Ab hier beginnt das Vorfeld, West → Ost (HL-50). */
+  vorderkante?: readonly Vorderkante[];
   /** Feind-Spawn-/Anmarsch-Punkte auf der Feindseite (verdeckt, KONZEPT.md §3). */
   feindAnmarsch: Vec3[];
   /** Großes Orientierungs-Landmark im Niemandsland (Beobachtungsturm-Ruine). */
