@@ -267,9 +267,10 @@ it.each([langgewehrM98, pistoleP08])(
           const rechts = Math.max(...oberkante.map((v) => v.x));
           expect((links + rechts) / 2).toBeCloseTo(480, 4);
           if (fov === 66 && genau === 0) {
-            expect(rechts - links).toBeGreaterThanOrEqual(
-              def.id === langgewehrM98.id ? 4 : 3.5,
-            );
+            // Schmal genug, um das Ziel dahinter zu sehen (Rückmeldung zu
+            // Bündel 10), breit genug, um es zu finden.
+            expect(rechts - links).toBeGreaterThan(2);
+            expect(rechts - links).toBeLessThan(3);
           }
           // Selbst mit breiterem Korn muss die Lücke in der Kimme auf beiden
           // Seiten sichtbar bleiben. Die Backen ragen nur knapp über die Mitte.
