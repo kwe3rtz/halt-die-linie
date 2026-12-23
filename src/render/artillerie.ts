@@ -1,6 +1,6 @@
-// #137: Artilleriefeuer im Bild – das Feldtelefon an der Parados-Wand und die
-// Einschläge im Vorfeld (Blitz, Licht, Erdfontäne). Rein optisch: liest nur
-// `state.artillerie`, keine Spiellogik.
+// #137: Artilleriefeuer im Bild – die Einschläge im Vorfeld (Blitz, Licht,
+// Erdfontäne). Rein optisch: liest nur `state.artillerie`, keine Spiellogik.
+// Das Feldtelefon steht in `gegenstaende.ts` (HL-66).
 import {
   Color3,
   MeshBuilder,
@@ -49,39 +49,6 @@ export function erzeugeArtillerie(
   scene: Scene,
   gruppe: number,
 ): ArtillerieBild {
-  // Feldtelefon: ein olivgrüner Holzkasten an der Wand, mit heller Kurbel,
-  // damit man es im Grabenschatten findet. Erst beim ersten State gebaut.
-  let telefon: Mesh | null = null;
-  const telefonMat = new StandardMaterial("feldtelefon", scene);
-  telefonMat.diffuseColor = new Color3(0.27, 0.3, 0.17);
-  telefonMat.emissiveColor = new Color3(0.07, 0.08, 0.04);
-  telefonMat.specularColor = new Color3(0, 0, 0);
-  const kurbelMat = new StandardMaterial("feldtelefon_kurbel", scene);
-  kurbelMat.disableLighting = true;
-  kurbelMat.emissiveColor = new Color3(0.9, 0.72, 0.25);
-  const baueTelefon = (p: { x: number; y: number; z: number }): Mesh => {
-    const kasten = MeshBuilder.CreateBox(
-      "feldtelefon",
-      { width: 0.32, height: 0.4, depth: 0.18 },
-      scene,
-    );
-    kasten.position.set(p.x, p.y + 1.1, p.z);
-    kasten.material = telefonMat;
-    kasten.isPickable = false;
-    kasten.renderingGroupId = gruppe;
-    const kurbel = MeshBuilder.CreateBox(
-      "feldtelefon_kurbel",
-      { width: 0.04, height: 0.16, depth: 0.04 },
-      scene,
-    );
-    kurbel.parent = kasten;
-    kurbel.position.set(0.18, 0, 0.05);
-    kurbel.material = kurbelMat;
-    kurbel.isPickable = false;
-    kurbel.renderingGroupId = gruppe;
-    return kasten;
-  };
-
   // Ein Licht für den hellsten (jüngsten) Einschlag reicht.
   const licht = new PointLight("einschlag_licht", Vector3.Zero(), scene);
   licht.diffuse = new Color3(1, 0.62, 0.3);
@@ -125,9 +92,6 @@ export function erzeugeArtillerie(
 
   return {
     sync(a) {
-      if (telefon === null && a.telefon !== null) {
-        telefon = baueTelefon(a.telefon);
-      }
       const da = new Set<number>();
       let hellster = 0;
       for (const e of a.einschlaege) {
@@ -163,9 +127,6 @@ export function erzeugeArtillerie(
       for (const m of meshes.values()) entferne(m);
       meshes.clear();
       licht.dispose();
-      telefon?.dispose();
-      telefonMat.dispose();
-      kurbelMat.dispose();
     },
   };
 }

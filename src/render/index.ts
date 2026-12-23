@@ -36,6 +36,7 @@ import { erzeugeSpielerKamera, richteKamera } from "./kamera";
 import { sichtfeldRad, zielSichtfeld } from "./sichtfeld";
 import { createVerlauf } from "./verlauf";
 import { erzeugeArtillerie } from "./artillerie";
+import { erzeugeGegenstaende } from "./gegenstaende";
 import {
   bildschirmRuck,
   dolchStich,
@@ -66,7 +67,6 @@ import { faeuste, grabendolch, grabenspaten } from "../data/waffen";
 import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
 import { PARAPET_OBERKANTE } from "../data/module";
 import {
-  baueSackReihe,
   baueSackStapel,
   baueErdwand,
   baueLaufrost,
@@ -814,69 +814,6 @@ export function createRenderer(
     meshes.push(merged);
   }
 
-  // Landmark-Akzent: leuchtender Pfosten über dem Panzerwrack-Hulk, damit der
-  // Fixpunkt fürs Auge aus jeder Zone lesbar bleibt (KONZEPT.md §3).
-  let landmarkMesh: Mesh | null = null;
-  let landmarkMat: StandardMaterial | null = null;
-  if (meta) {
-    landmarkMat = new StandardMaterial("landmark", scene);
-    landmarkMat.emissiveColor = new Color3(0.9, 0.55, 0.2);
-    landmarkMat.disableLighting = true;
-    landmarkMesh = MeshBuilder.CreateBox(
-      "landmark",
-      { width: 1.2, height: 3, depth: 1.2 },
-      scene,
-    );
-    landmarkMesh.position.set(
-      meta.landmark.x,
-      meta.landmark.y + 5.5,
-      meta.landmark.z,
-    );
-    landmarkMesh.material = landmarkMat;
-    landmarkMesh.isPickable = false;
-    landmarkMesh.renderingGroupId = GROUP_WORLD;
-  }
-
-  // Munitionskiste (AP5-02, HL-02): eine Kiste am Linien-Depot im Laufgang.
-  // Reine Markierung ohne Kollision; ob der
-  // Spieler nah genug steht, entscheidet die Sim (`DEPOT_REICHWEITE`).
-  const depotMeshes: Mesh[] = [];
-  let depotMat: StandardMaterial | null = null;
-  let depotDeckelMat: StandardMaterial | null = null;
-  if (meta) {
-    depotMat = new StandardMaterial("depot", scene);
-    depotMat.diffuseColor = new Color3(0.42, 0.34, 0.18);
-    depotMat.emissiveColor = new Color3(0.12, 0.09, 0.03);
-    depotMat.specularColor = new Color3(0, 0, 0);
-    texturiere(depotMat, "bretter", [1.12, 1.04, 0.91]);
-    // Deckelstreifen emissiv, damit die Kiste im Grabenschatten lesbar bleibt.
-    depotDeckelMat = new StandardMaterial("depotDeckel", scene);
-    depotDeckelMat.disableLighting = true;
-    depotDeckelMat.emissiveColor = new Color3(0.9, 0.72, 0.25);
-    for (const ab of [meta.frontLinie]) {
-      // Depot-Marker liegt 0,2 m über der Sohle — Kiste (0,5 hoch) steht auf.
-      const kiste = MeshBuilder.CreateBox(
-        `depot_${ab.id}`,
-        { width: 0.7, height: 0.5, depth: 0.5 },
-        scene,
-      );
-      kiste.position.set(ab.depot.x, ab.depot.y + 0.05, ab.depot.z);
-      kiste.material = depotMat;
-      kiste.isPickable = false;
-      kiste.renderingGroupId = GROUP_WORLD;
-      const streifen = MeshBuilder.CreateBox(
-        `depotS_${ab.id}`,
-        { width: 0.72, height: 0.06, depth: 0.14 },
-        scene,
-      );
-      streifen.position.set(ab.depot.x, ab.depot.y + 0.33, ab.depot.z);
-      streifen.material = depotDeckelMat;
-      streifen.isPickable = false;
-      streifen.renderingGroupId = GROUP_WORLD;
-      depotMeshes.push(kiste, streifen);
-    }
-  }
-
   // Brüstung (HL-06): je Nische eine Reihe Sandsack-Blöcke auf der Krone, wo
   // die statische Krone ausgespart ist (`kroneAus`). Maße wie die statische
   // Krone (`sandsackKrone`): Oberkante `PARAPET_OBERKANTE`, 0,35 hoch, 0,45
@@ -994,75 +931,26 @@ export function createRenderer(
     });
   };
 
-  // Neu gewürfelter Abschnitt (HL-08): Requisiten als einfache Greybox-Meshes
-  // ohne Kollider, dazu die Lichtstimmung. Neu gebaut nur, wenn die Sim eine
+  // Gegenstände ohne Kollider (HL-66): Laternen, Telefon, Kisten, Funde …
+  const gegenstaende = erzeugeGegenstaende(
+    scene,
+    level.boxes,
+    GROUP_WORLD,
+    sackMat,
+  );
+
+  // Neu gewürfelter Abschnitt (HL-08): Requisiten und Lichtstimmung. Neu gebaut nur, wenn die Sim eine
   // neue Wurf-Referenz liefert (beim Vorrücken).
-  const holzMat = oberflaecheMat.get("holz") ?? parapetMat;
-  const fassMat = oberflaecheMat.get("wellblech") ?? grenzeMat;
-  const drahtMat = flachMat("drahtrolle", 0.2, 0.2, 0.21);
-  texturiere(drahtMat, "metall", [0.83, 0.76, 0.69]);
-  let requisitMeshes: Mesh[] = [];
   let letzterWurf: Readonly<SimState>["abschnitt"] | undefined = undefined;
   const syncAbschnitt = (wurf: Readonly<SimState>["abschnitt"]): void => {
     if (wurf === letzterWurf) {
       return;
     }
     letzterWurf = wurf;
-    for (const m of requisitMeshes) {
-      m.dispose();
-    }
-    requisitMeshes = [];
+    gegenstaende.syncRequisiten(wurf?.requisiten ?? []);
     if (wurf === null) {
       return;
     }
-    wurf.requisiten.forEach((r, i) => {
-      // Die Platz-Marker liegen 0,2 m über dem Boden (wie die Munitionskiste).
-      const boden = r.pos.y - 0.2;
-      let mesh: Mesh;
-      let hoehe: number;
-      switch (r.art) {
-        case "kiste":
-          hoehe = 0.8;
-          mesh = MeshBuilder.CreateBox(`requisit_${i}`, { size: 0.8 }, scene);
-          mesh.material = holzMat;
-          break;
-        case "fass":
-          hoehe = 0.9;
-          mesh = MeshBuilder.CreateCylinder(
-            `requisit_${i}`,
-            { diameter: 0.6, height: 0.9, tessellation: 12 },
-            scene,
-          );
-          mesh.material = fassMat;
-          break;
-        case "sandsaecke":
-          hoehe = 0.4;
-          mesh = baueSackReihe(
-            `requisit_${i}`,
-            { x: 1.2, y: 0.4, z: 0.6 },
-            scene,
-          );
-          mesh.material = sackMat;
-          break;
-        case "drahtrolle":
-          hoehe = 0.9;
-          mesh = MeshBuilder.CreateTorus(
-            `requisit_${i}`,
-            { diameter: 0.9, thickness: 0.06, tessellation: 16 },
-            scene,
-          );
-          // Aufrecht stehende Rolle.
-          mesh.rotation.x = Math.PI / 2;
-          mesh.material = drahtMat;
-          break;
-      }
-      mesh.position.set(r.pos.x, boden + hoehe / 2, r.pos.z);
-      // Feste, nur optische Drehung je Platz — kein Zufall im Renderer.
-      mesh.rotation.y = i * 1.3;
-      mesh.isPickable = false;
-      mesh.renderingGroupId = GROUP_WORLD;
-      requisitMeshes.push(mesh);
-    });
     const licht = atmosphaere(wurf.licht);
     sky.intensity = licht.himmel;
     sun.intensity = licht.mond;
@@ -1071,140 +959,15 @@ export function createRenderer(
     scene.clearColor = new Color4(...licht.farbe, 1);
   };
 
-  // Fundstellen (HL-15): Leiche, Kiste, Tornister als Greybox-Meshes ohne
-  // Kollider. Gefüllte glimmen leicht, die in Reichweite deutlich; geplünderte
-  // bleiben dunkel liegen. Je Fundstelle ein eigenes Material (Glimmen).
-  const fundVisuals = new Map<string, { mesh: Mesh; mat: StandardMaterial }>();
-  const fundGlimmen = new Color3(0.16, 0.13, 0.05);
-  const fundNah = new Color3(0.5, 0.42, 0.16);
-  const fundLeer = new Color3(0, 0, 0);
-  let fundNr = 0;
-  const baueFundstelle = (
-    f: Readonly<SimState>["fundstellen"][number],
-  ): { mesh: Mesh; mat: StandardMaterial } => {
-    const boden = f.pos.y - 0.2;
-    let mesh: Mesh;
-    let hoehe: number;
-    let farbe: [number, number, number];
-    switch (f.art) {
-      case "leiche":
-        hoehe = 0.3;
-        mesh = MeshBuilder.CreateBox(
-          `fund_${f.id}`,
-          { width: 0.5, height: 0.3, depth: 1.7 },
-          scene,
-        );
-        farbe = [0.3, 0.32, 0.26];
-        break;
-      case "kiste":
-        hoehe = 0.5;
-        mesh = MeshBuilder.CreateBox(
-          `fund_${f.id}`,
-          { width: 0.8, height: 0.5, depth: 0.5 },
-          scene,
-        );
-        farbe = [0.42, 0.3, 0.18];
-        break;
-      case "tornister":
-        hoehe = 0.4;
-        mesh = MeshBuilder.CreateBox(
-          `fund_${f.id}`,
-          { width: 0.45, height: 0.4, depth: 0.25 },
-          scene,
-        );
-        farbe = [0.36, 0.3, 0.2];
-        break;
-    }
-    fundNr += 1;
-    const mat = flachMat(`fund_${fundNr}`, farbe[0], farbe[1], farbe[2]);
-    mesh.material = mat;
-    mesh.position.set(f.pos.x, boden + hoehe / 2, f.pos.z);
-    // Feste, nur optische Drehung aus der Position — kein Zufall im Renderer.
-    mesh.rotation.y = (f.pos.x * 0.7 + f.pos.z * 0.3) % Math.PI;
-    mesh.isPickable = false;
-    mesh.renderingGroupId = GROUP_WORLD;
-    return { mesh, mat };
-  };
-  const syncFundstellen = (state: Readonly<SimState>): void => {
-    const da = new Set<string>();
-    const nah = state.player.pluendern?.stelle ?? null;
-    for (const f of state.fundstellen) {
-      // Schlüssel mit Art und Ort: Jede neue Sim fängt wieder bei `f1-0` an.
-      const schluessel = `${f.id}|${f.art}|${f.pos.x}|${f.pos.y}|${f.pos.z}`;
-      da.add(schluessel);
-      let v = fundVisuals.get(schluessel);
-      if (!v) {
-        v = baueFundstelle(f);
-        fundVisuals.set(schluessel, v);
-      }
-      v.mat.emissiveColor = !f.gefuellt
-        ? fundLeer
-        : f.id === nah
-          ? fundNah
-          : fundGlimmen;
-    }
-    for (const [id, v] of fundVisuals) {
-      if (!da.has(id)) {
-        v.mesh.dispose();
-        v.mat.dispose();
-        fundVisuals.delete(id);
-      }
-    }
-  };
-
   // --- Lesbarkeit: Linien-Schilder, Zonen-Tore, Instand-Marker, Nacht-Lichter -
   const leitMeshes: Mesh[] = [];
   const leitMats: StandardMaterial[] = [];
   const leitTexturen: DynamicTexture[] = [];
   const nachtLichter: PointLight[] = [];
 
-  const emissivMat = (
-    name: string,
-    farbe: readonly [number, number, number],
-  ): StandardMaterial => {
-    const m = new StandardMaterial(name, scene);
-    m.disableLighting = true;
-    m.emissiveColor = new Color3(farbe[0], farbe[1], farbe[2]);
-    leitMats.push(m);
-    return m;
-  };
-
-  // Statische Petroleum-/Sturmlaterne + kleiner Punktstrahler an einem
-  // Orientierungspunkt — keine dynamischen Lichter, keine Animation. AP6-01d
-  // (Spieltest-Korrektur 2): statt eines 0,5-m-Würfels („Feuertonne") eine
-  // **4-Box-Greybox-Laterne** — Fuß-Tank, emissiver Glaszylinder, Deckel,
-  // Bügel; ~0,25 × 0,5 m, ohne Kollider. Ein echtes Laternen-Modell ist
-  // Backlog. Genutzt für `meta.lichter` (Sektor).
-  let glasMat: StandardMaterial | null = null;
-  let blechMat: StandardMaterial | null = null;
+  // Kleiner Punktstrahler je Sturmlaterne (`meta.lichter`), ohne Animation. Die
+  // Laterne selbst steht in `gegenstaende.ts`.
   const baueNachtLicht = (pos: Vec3, i: number): void => {
-    glasMat ??= emissivMat("laterne_glas", [1, 0.72, 0.34]);
-    blechMat ??= emissivMat("laterne_blech", [0.16, 0.14, 0.12]);
-    const teil = (
-      name: string,
-      dx: number,
-      dy: number,
-      dz: number,
-      w: number,
-      h: number,
-      d: number,
-      mat: StandardMaterial,
-    ): void => {
-      const m = MeshBuilder.CreateBox(
-        `${name}_${i}`,
-        { width: w, height: h, depth: d },
-        scene,
-      );
-      m.position.set(pos.x + dx, pos.y + dy, pos.z + dz);
-      m.material = mat;
-      m.isPickable = false;
-      m.renderingGroupId = GROUP_WORLD;
-      leitMeshes.push(m);
-    };
-    teil("lat_tank", 0, 0.06, 0, 0.24, 0.12, 0.24, blechMat);
-    teil("lat_glas", 0, 0.28, 0, 0.19, 0.32, 0.19, glasMat);
-    teil("lat_deckel", 0, 0.47, 0, 0.26, 0.06, 0.26, blechMat);
-    teil("lat_buegel", 0, 0.56, 0, 0.05, 0.14, 0.05, blechMat);
     const licht = new PointLight(
       `laterne_l_${i}`,
       new Vector3(pos.x, pos.y + 0.45, pos.z),
@@ -1261,8 +1024,9 @@ export function createRenderer(
     // HL-02: die Zonen-Tore (Pylone am Rückzugs-Übergang ins Hinterland)
     // entfallen — der Grabenabschnitt hat kein Hinterland mehr.
 
-    // Nacht-Lichter (AP6-01): statische Feuertonnen / Leuchtfeuer.
+    // Nacht-Lichter (AP6-01): Sturmlaternen mit statischem Licht.
     meta.lichter.forEach(baueNachtLicht);
+    gegenstaende.baueLaternen(meta.lichter);
   }
 
   // --- Stellung (HL-14): Drahtverhau vor den Nischen, Leuchtrakete --------
@@ -1398,73 +1162,14 @@ export function createRenderer(
   glut.renderingGroupId = GROUP_WORLD;
   glut.setEnabled(false);
 
-  // #138: Die Sperre im Graben – vorerst ein Holzgestell (Platzhalter) aus
-  // Einheitswürfeln, auf die Box der Sim skaliert; dazu die Vorschau beim
-  // Halten von B (grün = passt, rot = kein Platz).
-  const sperreMat = flachMat("sperre", 0.36, 0.26, 0.16);
-  const sperreKoerper = MeshBuilder.CreateBox("sperre", { size: 1 }, scene);
-  sperreKoerper.material = sperreMat;
-  sperreKoerper.isPickable = false;
-  sperreKoerper.setEnabled(false);
-  const vorschauMat = new StandardMaterial("sperre_vorschau", scene);
-  vorschauMat.disableLighting = true;
-  vorschauMat.alpha = 0.35;
-  const sperreVorschau = MeshBuilder.CreateBox(
-    "sperre_vorschau",
-    { size: 1 },
-    scene,
-  );
-  sperreVorschau.material = vorschauMat;
-  sperreVorschau.isPickable = false;
-  sperreVorschau.setEnabled(false);
-  const stelleBox = (
-    m: Mesh,
-    b: {
-      minX: number;
-      maxX: number;
-      minY: number;
-      maxY: number;
-      minZ: number;
-      maxZ: number;
-    },
-    hoehe = 1,
-  ): void => {
-    const h = (b.maxY - b.minY) * hoehe;
-    m.position.set(
-      (b.minX + b.maxX) / 2,
-      b.minY + h / 2,
-      (b.minZ + b.maxZ) / 2,
-    );
-    m.scaling.set(b.maxX - b.minX, h, b.maxZ - b.minZ);
-  };
-  const syncSperre = (s: Readonly<SimState>["stellung"]["sperre"]): void => {
-    sperreKoerper.setEnabled(s.steht !== null);
-    if (s.steht) {
-      // Je mehr Schaden, desto niedriger (bis auf ein Drittel).
-      const rest = s.steht.maxHp > 0 ? s.steht.hp / s.steht.maxHp : 0;
-      stelleBox(sperreKoerper, s.steht.box, 1 / 3 + (2 / 3) * rest);
-    }
-    sperreVorschau.setEnabled(s.vorschau !== null);
-    if (s.vorschau) {
-      stelleBox(
-        sperreVorschau,
-        s.vorschau.box,
-        0.15 + 0.85 * s.vorschau.anteil,
-      );
-      vorschauMat.emissiveColor = s.vorschau.ok
-        ? new Color3(0.3, 0.9, 0.35)
-        : new Color3(0.95, 0.25, 0.2);
-    }
-  };
-
-  // #137: Feldtelefon und Einschläge im Vorfeld.
+  // #137: Einschläge im Vorfeld.
   const artillerieBild = erzeugeArtillerie(scene, GROUP_WORLD);
 
   const syncStellung = (
     stellung: Readonly<SimState>["stellung"],
     now: number,
   ): void => {
-    syncSperre(stellung.sperre);
+    gegenstaende.syncSperre(stellung.sperre);
     const draht = stellung.drahtZonen.length > 0;
     if (draht !== drahtSichtbar) {
       drahtSichtbar = draht;
@@ -1675,8 +1380,16 @@ export function createRenderer(
     syncBruestung(state.bruestung);
     syncStellung(state.stellung, now);
     artillerieBild.sync(state.artillerie);
+    gegenstaende.syncTelefon(state.artillerie.telefon);
+    gegenstaende.syncKiste(
+      meta?.frontLinie.depot ?? null,
+      state.player.munitionskiste,
+    );
     syncAbschnitt(state.abschnitt);
-    syncFundstellen(state);
+    gegenstaende.syncFundstellen(
+      state.fundstellen,
+      state.player.pluendern?.stelle ?? null,
+    );
 
     // Schadens-Flash / Tod-Abdunkeln.
     const hp = state.player.hp;
@@ -1732,13 +1445,6 @@ export function createRenderer(
       enemyVisuals.clear();
       zombies.dispose(); // erst die Kopien, dann die Vorlagen
       enemyBarBgMat.dispose();
-      landmarkMesh?.dispose();
-      landmarkMat?.dispose();
-      for (const m of depotMeshes) {
-        m.dispose();
-      }
-      depotMat?.dispose(false, true);
-      depotDeckelMat?.dispose();
       // Sandsack-Material gehört der Palette (`oberflaecheMat`, unten).
       for (const v of segmentVisuals) {
         for (const m of v.bloecke) {
@@ -1748,11 +1454,7 @@ export function createRenderer(
       }
       segmentVisuals.length = 0;
       kegelMat?.dispose(false, true);
-      for (const m of requisitMeshes) {
-        m.dispose();
-      }
-      requisitMeshes = [];
-      drahtMat.dispose();
+      gegenstaende.dispose();
       for (const m of drahtMeshes) {
         m.dispose();
       }
@@ -1762,11 +1464,6 @@ export function createRenderer(
       leuchtLicht.dispose();
       glut.dispose();
       glutMat.dispose();
-      for (const v of fundVisuals.values()) {
-        v.mesh.dispose();
-        v.mat.dispose();
-      }
-      fundVisuals.clear();
       for (const m of leitMeshes) {
         m.dispose();
       }
