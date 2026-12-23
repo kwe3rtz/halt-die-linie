@@ -17,8 +17,9 @@
 //    Durchgang; der Laufweg knickt sechsmal. Form und alles Abgeleitete stehen
 //    in `graben.ts`. Sohle −2,7 · Feuertritt −0,80 · Brustwehr 0,58 + Sandsack-
 //    Krone 0,70; vor jeder Nische ein Brüstungs-Segment (HL-06).
-//  - **Parados** ringsum, nur eine Mündung: ein kurzer, versetzter Stummel (der
-//    Weg zum Übergang, HL-08). Südgrenze z 8.
+//  - **Hinterer Graben (z 7,2…12,4)** — HL-68, Variante C: drei Verbindungen
+//    nach vorn, zwei Rundwege; hier liegen Kiste und Telefon. Nach Süden geht
+//    der Stummel ab (Weg zum Übergang, HL-08). Südgrenze z 0.
 //  - **Ein durchgehender Sohle-Auffangboden** unter dem ganzen Abschnitt:
 //    keine Lücke, durch die eine Kapsel aus der Welt fällt (Jank-Pass).
 //

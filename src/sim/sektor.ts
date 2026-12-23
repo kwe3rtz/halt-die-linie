@@ -229,7 +229,7 @@ export interface AbschnittDef {
    * Nischen-Enden, ≥ 8 m vom Stummel-Südende.
    */
   nachzueglerPunkte: readonly Vec3[];
-  /** Nav-Knoten an der Stummel-Mündung — erstes Ziel der Nachzügler ("rl-b"). */
+  /** Nav-Knoten an der Stummel-Mündung — erstes Ziel der Nachzügler ("h-4"). */
   uebergangKnoten: string;
 }
 

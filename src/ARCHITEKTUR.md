@@ -139,7 +139,11 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
 - `src/data/graben.ts` — die Form des gebrochenen Grabens (HL-50): offene
   Flächen, Nischen-Stücke, Brüstungen. Erde, Feuertritt, Laufrost, Verbau, die
   Sperre hinter dem Parados, die Nav-Knoten im Graben und die Kletterstellen der
-  Traversen sind daraus abgeleitet. Eine Fläche ergänzen genügt.
+  Traversen sind daraus abgeleitet. Seit HL-68 mit dem hinteren Graben und den
+  drei Verbindungen (`h-…`, `va`/`vb`/`vc`).
+- `src/sim/abschneiden.ts` — wer von den Jagenden außen herum geht und auf
+  welchem Weg (HL-68); rein, `enemies.ts` fragt es beim Planen ab.
+- `src/render/schilder.ts` — Wegweiser im Graben (`meta.schilder`, HL-68).
 - `src/sim/traverse.ts` — wo jemand steht (Graben, Vorfeld, Traverse) und welche
   Kletterstelle ein Toter nimmt (HL-50); das Klettern selbst macht `enemies.ts`.
 - `src/sim/sektor.ts` — Typen (`ZonenId`, `SektorMeta`, `NischeDef`,
@@ -149,7 +153,8 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   Kein Babylon, keine Logik — `SektorMeta.spineRouten` (AP4-05) ist ein reines
   Datenfeld, Werte in `src/data/sektor.ts`, nur der Renderer liest es.
 - `src/sim/navgraph.ts` (AP4-02) — `kuerzesterPfad` (BFS über offene Kanten,
-  deterministisch), `naechsterKnoten`, `imSichtkegel`. Der `SektorMeta.navGraph`
+  deterministisch), `kuerzesterWeg` (nach Metern, im Graben, HL-68),
+  `naechsterKnoten`, `imSichtkegel`. Der `SektorMeta.navGraph`
   ist handgepflegt in `src/data/sektor.ts`. `updateEnemies` bekommt einen
   optionalen `nav`-Kontext: damit folgen Gegner Wegpunkten (Anmarsch →
   Niemandsland → Front, nach Durchbruch → `frontLinie.grabenZiel` im Laufgang,
