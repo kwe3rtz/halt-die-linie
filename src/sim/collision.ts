@@ -183,6 +183,88 @@ function tiefe(aMin: number, aMax: number, bMin: number, bMax: number): number {
   return Math.min(aMax - bMin, bMax - aMin);
 }
 
+/** Kantenlänge einer Rasterzelle (m) für die Vorauswahl der Boxen. */
+const ZELLE = 4;
+
+/**
+ * Raster über die Boxen (Index-Listen je Zelle, aufsteigend). Nur ein Filter:
+ * Es ändert kein Ergebnis, spart aber fast alle Vergleiche. Einmal je Welt.
+ */
+interface Raster {
+  x0: number;
+  z0: number;
+  nx: number;
+  nz: number;
+  zellen: number[][];
+}
+const raster = new WeakMap<CollisionWorld, Raster>();
+
+function rasterVon(world: CollisionWorld): Raster {
+  const da = raster.get(world);
+  if (da) return da;
+  let x0 = 0;
+  let z0 = 0;
+  let x1 = 0;
+  let z1 = 0;
+  for (const b of world.boxes) {
+    x0 = Math.min(x0, b.minX);
+    z0 = Math.min(z0, b.minZ);
+    x1 = Math.max(x1, b.maxX);
+    z1 = Math.max(z1, b.maxZ);
+  }
+  // Das Umland reicht hunderte Meter weit; außerhalb zählt die Randzelle.
+  x0 = Math.max(x0, -RASTER_WEITE);
+  z0 = Math.max(z0, -RASTER_WEITE);
+  x1 = Math.min(x1, RASTER_WEITE);
+  z1 = Math.min(z1, RASTER_WEITE);
+  const nx = Math.max(1, Math.ceil((x1 - x0) / ZELLE));
+  const nz = Math.max(1, Math.ceil((z1 - z0) / ZELLE));
+  const r: Raster = {
+    x0,
+    z0,
+    nx,
+    nz,
+    zellen: Array.from({ length: nx * nz }, () => []),
+  };
+  world.boxes.forEach((b, i) => {
+    for (let j = zelle(b.minZ, z0, nz); j <= zelle(b.maxZ, z0, nz); j += 1) {
+      for (let k = zelle(b.minX, x0, nx); k <= zelle(b.maxX, x0, nx); k += 1) {
+        r.zellen[j * nx + k]!.push(i);
+      }
+    }
+  });
+  raster.set(world, r);
+  return r;
+}
+const RASTER_WEITE = 120;
+
+function zelle(v: number, von: number, n: number): number {
+  return Math.max(0, Math.min(n - 1, Math.floor((v - von) / ZELLE)));
+}
+
+/** Boxen, die ein Rechteck berühren können, in der Reihenfolge der Welt. */
+function boxenBei(
+  world: CollisionWorld,
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number,
+): readonly number[] {
+  const r = rasterVon(world);
+  const k0 = zelle(minX, r.x0, r.nx);
+  const k1 = zelle(maxX, r.x0, r.nx);
+  const j0 = zelle(minZ, r.z0, r.nz);
+  const j1 = zelle(maxZ, r.z0, r.nz);
+  if (k0 === k1 && j0 === j1) return r.zellen[j0 * r.nx + k0]!;
+  const alle = new Set<number>();
+  for (let j = j0; j <= j1; j += 1) {
+    for (let k = k0; k <= k1; k += 1) {
+      for (const i of r.zellen[j * r.nx + k]!) alle.add(i);
+    }
+  }
+  return [...alle].sort((a, b) => a - b);
+}
+
 export interface MoveResult {
   pos: Vec3;
   vel: Vec3;
@@ -218,11 +300,16 @@ export function moveCapsule(
   const next: Vec3 = { x: pos.x, y: pos.y, z: pos.z };
   const v: Vec3 = { x: vel.x, y: vel.y, z: vel.z };
 
+  // Weiter als der Tick-Weg kommt die Kapsel nicht (siehe oben).
+  const wx = Math.abs(v.x * dt) + radius + 0.1;
+  const wz = Math.abs(v.z * dt) + radius + 0.1;
+  const nahe = boxenBei(world, pos.x - wx, pos.x + wx, pos.z - wz, pos.z + wz);
+
   // --- X-Achse ---
   const dx = v.x * dt;
   next.x += dx;
   const maxTiefeX = Math.abs(dx) + KONTAKT_EPS;
-  for (let i = 0; i < world.boxes.length; i += 1) {
+  for (const i of nahe) {
     const box = world.boxes[i];
     if (!box || !world.aktiv[i]) {
       continue;
@@ -251,7 +338,7 @@ export function moveCapsule(
   const dz = v.z * dt;
   next.z += dz;
   const maxTiefeZ = Math.abs(dz) + KONTAKT_EPS;
-  for (let i = 0; i < world.boxes.length; i += 1) {
+  for (const i of nahe) {
     const box = world.boxes[i];
     if (!box || !world.aktiv[i]) {
       continue;
@@ -282,7 +369,7 @@ export function moveCapsule(
   next.y += dy;
   const maxTiefeY = Math.abs(dy) + KONTAKT_EPS;
   let onGround = false;
-  for (let i = 0; i < world.boxes.length; i += 1) {
+  for (const i of nahe) {
     const box = world.boxes[i];
     if (!box || !world.aktiv[i]) {
       continue;
@@ -306,6 +393,9 @@ export function moveCapsule(
 
   return { pos: next, vel: v, onGround };
 }
+
+/** Spielraum der Vorauswahl beim Strahl (Gleitkomma), m. */
+const STRAHL_RAND = 1e-3;
 
 export interface RayHit {
   /** Weltpunkt des Treffers. */
@@ -356,22 +446,35 @@ export function raycast(
   let nearest = maxDistanz;
   let hit = false;
 
+  const endeX = origin.x + richtung.x * maxDistanz;
+  const endeZ = origin.z + richtung.z * maxDistanz;
+  const minX = Math.min(origin.x, endeX) - STRAHL_RAND;
+  const maxX = Math.max(origin.x, endeX) + STRAHL_RAND;
+  const minZ = Math.min(origin.z, endeZ) - STRAHL_RAND;
+  const maxZ = Math.max(origin.z, endeZ) + STRAHL_RAND;
+
   for (let i = 0; i < world.boxes.length; i += 1) {
     const box = world.boxes[i];
-    if (!box || !world.aktiv[i] || world.unsichtbar[i]) {
+    if (
+      !box ||
+      box.minX > maxX ||
+      box.maxX < minX ||
+      box.minZ > maxZ ||
+      box.maxZ < minZ ||
+      !world.aktiv[i] ||
+      world.unsichtbar[i]
+    ) {
       continue;
     }
     let tNear = 0;
     let tFar = maxDistanz;
-
-    const axes: Array<[number, number, number, number]> = [
-      [origin.x, richtung.x, box.minX, box.maxX],
-      [origin.y, richtung.y, box.minY, box.maxY],
-      [origin.z, richtung.z, box.minZ, box.maxZ],
-    ];
-
     let miss = false;
-    for (const [o, d, lo, hi] of axes) {
+    for (let achse = 0; achse < 3; achse += 1) {
+      const o = achse === 0 ? origin.x : achse === 1 ? origin.y : origin.z;
+      const d =
+        achse === 0 ? richtung.x : achse === 1 ? richtung.y : richtung.z;
+      const lo = achse === 0 ? box.minX : achse === 1 ? box.minY : box.minZ;
+      const hi = achse === 0 ? box.maxX : achse === 1 ? box.maxY : box.maxZ;
       if (Math.abs(d) < 1e-9) {
         if (o < lo || o > hi) {
           miss = true;
