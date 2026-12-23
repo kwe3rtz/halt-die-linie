@@ -5,7 +5,15 @@ import { describe, expect, it } from "vitest";
 import { pngAusRgba } from "./glb";
 import { ruheStand, vergleiche } from "./silhouette";
 import { baueZombie, farbTafelPixel, ZOMBIE_ARTEN } from "./zombie-modelle";
-import { gelenkStand } from "../src/sim/zombie-pose";
+import {
+  gelenkStand,
+  zombieDauer,
+  type ZombieAnimation,
+  type ZombieArt,
+} from "../src/sim/zombie-pose";
+
+const stand55 = (art: ZombieArt, anim: ZombieAnimation, anteil: number) =>
+  gelenkStand(art, anim, anteil * zombieDauer(art, anim));
 
 const { breite, hoehe, rgba } = farbTafelPixel();
 const png = pngAusRgba(breite, hoehe, rgba);
@@ -19,7 +27,12 @@ describe("Trefferkörper decken die Modelle (HL-44)", () => {
       const staende = [
         ["Ruhe", ruheStand(art)],
         ...[0, 0.25, 0.5, 0.75].map(
-          (p) => [`${lauf} ${p}`, gelenkStand(art, lauf, p)] as const,
+          (p) => [`${lauf} ${p}`, stand55(art, lauf, p)] as const,
+        ),
+        // HL-55a: auch Schlagen, Klettern und Kriechen. Geduckt ist die
+        // sichtbare Fläche kleiner, darum gilt rundum die Grenze von 6 %.
+        ...(["schlagen", "klettern", "kriechen"] as const).map(
+          (a) => [a, stand55(art, a, 0.5)] as const,
         ),
       ] as const;
       for (const [name, stand] of staende) {
@@ -28,7 +41,9 @@ describe("Trefferkörper decken die Modelle (HL-44)", () => {
           const wo = `${art}, ${name}, ${ansicht}`;
           // Sichtbar, aber nicht treffbar: von vorn (so kommen die Toten) kaum.
           expect(v.nichtTreffbar, wo).toBeLessThan(
-            ansicht === "vorn" ? 0.04 : 0.06,
+            ansicht === "vorn" && (name === "Ruhe" || name.startsWith(lauf))
+              ? 0.04
+              : 0.06,
           );
           // Etwas großzügig darf es sein, aber nicht viel.
           expect(v.ohneModell, wo).toBeLessThan(0.12);

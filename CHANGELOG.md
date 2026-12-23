@@ -6,6 +6,10 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-55a** · #225 · Auf `main` am 22.12.2026 · **Die Toten bewegen sich
+  neu.** Schon am Gang erkennt man die Art: Der Schlurfer hinkt, der Läufer
+  hetzt vorgebeugt, der Brocken wankt und stampft. Auch Schlagen, Klettern,
+  Kriechen und Umfallen sind neu, die Füße rutschen kaum noch.
 - **HL-53** · #211 · Auf `main` am 22.12.2026 · **Der Fundort verrät den
   Inhalt.** Gefallene haben eher Wertsachen, Kisten eher Munition, Tornister
   eher Ausrüstung. Gefundene Munition geht sofort in die Reserve, selten liegt
