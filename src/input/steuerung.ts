@@ -73,8 +73,7 @@ export const STEUERUNG: readonly SteuerungsGruppe[] = [
       zeile(["reload"], "Nachladen"),
       zeile(["waffe1", "waffe2", "waffe3"], "Lang-, Neben-, Nahwaffe"),
       fest("Mausrad", "Waffe wechseln"),
-      zeile(["luftAnhalten"], "Zielen: Luft anhalten"),
-      zeile(["genauHinschauen"], "Zielen: genauer hinschauen", " halten"),
+      zeile(["luftAnhalten"], "Zielen: ruhig und näher heran"),
     ],
   },
   {

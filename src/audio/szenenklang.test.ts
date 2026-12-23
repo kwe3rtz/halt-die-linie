@@ -83,6 +83,21 @@ describe("HL-47: Geräusche aus sichtbarem Spielzustand", () => {
     k.abgleichen(luft(62, true));
     expect(k.abgleichen(luft(64, false))).toEqual([]);
   });
+  it("Luft anhalten bis zum Ende (HL-65): lange still, leer nur das Keuchen", () => {
+    const k = erzeugeSzenenklang(() => 0.5);
+    const luft = (tick: number, luftAnhalten: boolean, leer = false) => {
+      const z = s(tick, 0);
+      const ausdauer = { anteil: leer ? 0 : 0.5, erschoepft: leer };
+      return { ...z, player: { ...z.player, luftAnhalten, ausdauer } };
+    };
+    k.abgleichen(luft(0, false));
+    expect(k.abgleichen(luft(1, true))).toHaveLength(1);
+    for (let i = 2; i < 60 * 9; i++)
+      expect(k.abgleichen(luft(i, true))).toEqual([]);
+    const ende = k.abgleichen(luft(540, false, true));
+    expect(ende.map((x) => x.gruppe)).toEqual(["spieler-atmen"]);
+    expect(k.abgleichen(luft(541, false, true))).toEqual([]);
+  });
   it("klettern und jagen werden je Übergang einmal hörbar", () => {
     const sim = createSim(1);
     sim.spawnEnemy("schlurfer", { x: 2, y: 0, z: 0 });

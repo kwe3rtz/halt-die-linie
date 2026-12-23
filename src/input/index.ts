@@ -17,7 +17,6 @@ export type InputAction =
   | "sprint"
   | "schleichen"
   | "luftAnhalten"
-  | "genauHinschauen"
   | "interact"
   | "ability"
   | "jump"
@@ -39,11 +38,9 @@ export const defaultBindings: KeyBindings = {
   sprint: "ShiftLeft",
   // Schleichen (HL-25): langsam und fast lautlos.
   schleichen: "KeyC",
-  // Zielen als Handwerk (HL-46): Luft anhalten (teilt sich Umschalt mit dem
-  // Sprint; beim Zielen ohne Bewegung gilt nur Luft anhalten) und genauer
-  // hinschauen (Zusatz-Zoom beim Zielen).
+  // Ruhig zielen (HL-65): teilt sich Umschalt mit dem Sprint. Beim Zielen gilt
+  // nur ruhig zielen, sonst nur der Sprint; das entscheidet die Sim.
   luftAnhalten: "ShiftLeft",
-  genauHinschauen: "KeyF",
   interact: "KeyE",
   ability: "KeyQ",
   jump: "Space",
@@ -286,7 +283,6 @@ export function createInput(target: HTMLElement): Input {
           sprint: pressedKeys.has(bindings.sprint),
           schleichen: pressedKeys.has(bindings.schleichen),
           luftAnhalten: pressedKeys.has(bindings.luftAnhalten),
-          genauHinschauen: pressedKeys.has(bindings.genauHinschauen),
           interact: pressedKeys.has(bindings.interact),
           ability: pressedKeys.has(bindings.ability),
           jump: pressedKeys.has(bindings.jump),

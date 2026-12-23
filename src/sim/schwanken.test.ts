@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   advanceSchwanken,
   createSchwankenState,
-  schwankenVerbrauch,
   LANGWAFFE_FAKTOR,
-  LUFT_MAX_S,
   NACHZITTERN_S,
   type SchwankenEingabe,
   type SchwankenState,
@@ -22,7 +20,6 @@ function eingabe(
     zielt: true,
     zielAnteil: 1,
     luftTaste: false,
-    genauTaste: false,
     sprintet: false,
     gewichtKg: 4.1,
     daempfung: 1,
@@ -152,165 +149,122 @@ describe("schwanken: Langwaffe (Rückmeldung 22.12.)", () => {
   });
 });
 
-describe("luft anhalten (HL-46)", () => {
+describe("ruhig zielen (HL-65)", () => {
+  const RUHIG = { luftTaste: true };
+
   /** Zielt eine Sekunde ein, damit das Schwanken läuft. */
-  function eingezielt() {
-    const a = createAusdauer();
+  function eingezielt(a: AusdauerState = createAusdauer()) {
     const s = createSchwankenState();
     const rng = createRng(7);
     for (let i = 0; i < 60; i++) advanceSchwanken(s, eingabe(a), DT, rng);
     return { a, s, rng };
   }
 
-  it("schwankt beim Luftanhalten fast nicht mehr", () => {
+  function ticks(
+    s: SchwankenState,
+    e: SchwankenEingabe,
+    n: number,
+    rng = createRng(1),
+  ) {
+    for (let i = 0; i < n; i++) advanceSchwanken(s, e, DT, rng);
+  }
+
+  it("Schwanken ganz weg und Zoom voll, ohne Zeitgrenze", () => {
     const { a, s, rng } = eingezielt();
-    const normal = ausschlag(createSchwankenState(), eingabe(a), 6);
-    advanceSchwanken(s, eingabe(a, { luftTaste: true }), DT, rng);
-    expect(s.luft).toBe(true);
-    let max = 0;
-    for (let t = 0; t < 2; t += DT) {
-      advanceSchwanken(s, eingabe(a, { luftTaste: true }), DT, rng);
-      max = Math.max(max, Math.hypot(s.yaw, s.pitch));
+    ticks(s, eingabe(a, RUHIG), 13, rng);
+    expect(s.genau).toBe(1);
+    for (let i = 0; i < 60 * 20; i++) {
+      advanceSchwanken(s, eingabe(a, RUHIG), DT, rng);
+      expect(s.luft).toBe(true);
+      expect(Math.hypot(s.yaw, s.pitch)).toBe(0);
     }
-    expect(max).toBeLessThan(normal * 0.15);
   });
 
-  it("verbraucht Ausdauer, solange die Luft angehalten wird", () => {
-    const { s } = eingezielt();
-    expect(schwankenVerbrauch(s)).toBe(0);
-    advanceSchwanken(
-      s,
-      eingabe(createAusdauer(), { luftTaste: true }),
-      DT,
-      createRng(1),
-    );
-    expect(schwankenVerbrauch(s)).toBeGreaterThan(0);
-  });
-
-  it("endet nach der Höchstdauer, danach Nachzittern und keine neue Luft", () => {
+  it("weich hinein und in 0,2 s zurück, ohne Sprung des Zielpunkts", () => {
     const { a, s, rng } = eingezielt();
-    for (let t = 0; t < LUFT_MAX_S + 0.2; t += DT) {
-      advanceSchwanken(s, eingabe(a, { luftTaste: true }), DT, rng);
-    }
+    let groesster = 0;
+    const lauf = (e: SchwankenEingabe, n: number) => {
+      for (let i = 0; i < n; i++) {
+        const { yaw, pitch } = s;
+        advanceSchwanken(s, e, DT, rng);
+        groesster = Math.max(
+          groesster,
+          Math.hypot(s.yaw - yaw, s.pitch - pitch),
+        );
+      }
+    };
+    lauf(eingabe(a, RUHIG), 6);
+    expect(s.genau).toBeCloseTo(0.5, 5);
+    lauf(eingabe(a, RUHIG), 30);
+    lauf(eingabe(a), 6);
     expect(s.luft).toBe(false);
-    expect(s.nachzittern).toBeGreaterThan(0);
-    // Taste loslassen und gleich wieder drücken: im Nachzittern keine Luft.
+    expect(s.genau).toBeCloseTo(0.5, 5);
+    lauf(eingabe(a), 7);
+    expect(s.genau).toBe(0);
+    expect(s.nachzittern).toBe(0);
+    // Ausschlag bis ≈ 0,005 rad; ein Sprung wäre auf einmal so groß.
+    expect(groesster).toBeLessThan(0.001);
+  });
+
+  it("leer: endet mit Nachzittern und bleibt aus, bis die Taste los war", () => {
+    const { s, rng, a } = eingezielt({ anteil: 0.5, erschoepft: false });
+    ticks(s, eingabe(a, RUHIG), 20, rng);
+    a.anteil = 0;
+    a.erschoepft = true;
+    advanceSchwanken(s, eingabe(a, RUHIG), DT, rng);
+    expect(s.luft).toBe(false);
+    expect(s.nachzittern).toBeCloseTo(NACHZITTERN_S, 5);
+    // Der Zielpunkt springt auch hier nicht weg.
+    expect(Math.hypot(s.yaw, s.pitch)).toBeLessThan(0.001);
+    // Wieder voll, Taste noch gehalten: bleibt aus.
+    a.anteil = 1;
+    a.erschoepft = false;
+    ticks(s, eingabe(a, RUHIG), 120, rng);
+    expect(s.luft).toBe(false);
+    expect(s.genau).toBe(0);
     advanceSchwanken(s, eingabe(a), DT, rng);
-    advanceSchwanken(s, eingabe(a, { luftTaste: true }), DT, rng);
-    expect(s.luft).toBe(false);
-    // Nach dem Nachzittern geht es wieder.
-    for (let t = 0; t < NACHZITTERN_S + 0.1; t += DT) {
-      advanceSchwanken(s, eingabe(a), DT, rng);
-    }
-    advanceSchwanken(s, eingabe(a, { luftTaste: true }), DT, rng);
+    advanceSchwanken(s, eingabe(a, RUHIG), DT, rng);
     expect(s.luft).toBe(true);
   });
 
   it("Nachzittern schwankt stärker als normal", () => {
-    const { a, s, rng } = eingezielt();
-    const normal = ausschlag(createSchwankenState(), eingabe(a), 6);
-    for (let t = 0; t < LUFT_MAX_S + 0.1; t += DT) {
-      advanceSchwanken(s, eingabe(a, { luftTaste: true }), DT, rng);
-    }
-    expect(ausschlag(s, eingabe(a), 0.5, rng)).toBeGreaterThan(normal * 0.9);
-  });
-
-  it("endet bei leerer Ausdauer", () => {
-    const { s, rng } = eingezielt();
-    const a: AusdauerState = { anteil: 0.5, erschoepft: false };
-    advanceSchwanken(s, eingabe(a, { luftTaste: true }), DT, rng);
-    expect(s.luft).toBe(true);
-    a.anteil = 0;
-    a.erschoepft = true;
-    advanceSchwanken(s, eingabe(a, { luftTaste: true }), DT, rng);
-    expect(s.luft).toBe(false);
-  });
-
-  it("fängt nicht an, wenn die Ausdauer fast leer oder erschöpft ist", () => {
-    const { s, rng } = eingezielt();
-    advanceSchwanken(
-      s,
-      eingabe({ anteil: 0.02, erschoepft: false }, { luftTaste: true }),
-      DT,
-      rng,
+    const a = createAusdauer();
+    const normal = createSchwankenState();
+    const zittert = createSchwankenState();
+    zittert.nachzittern = NACHZITTERN_S;
+    expect(ausschlag(zittert, eingabe(a), 0.5)).toBeGreaterThan(
+      ausschlag(normal, eingabe(a), 0.5) * 1.3,
     );
-    expect(s.luft).toBe(false);
   });
 
-  it("Loslassen oder Aufhören mit Zielen beendet sie ohne Nachzittern", () => {
-    const { a, s, rng } = eingezielt();
-    advanceSchwanken(s, eingabe(a, { luftTaste: true }), DT, rng);
-    advanceSchwanken(s, eingabe(a), DT, rng);
+  it("beginnt nicht erschöpft oder fast leer, auch nicht später von selbst", () => {
+    for (const a of [
+      { anteil: 0.02, erschoepft: false },
+      { anteil: 0.2, erschoepft: true },
+    ]) {
+      const { s, rng } = eingezielt(a);
+      ticks(s, eingabe(a, RUHIG), 5, rng);
+      expect(s.luft).toBe(false);
+      expect(s.nachzittern).toBe(0);
+      a.anteil = 1;
+      a.erschoepft = false;
+      ticks(s, eingabe(a, RUHIG), 5, rng);
+      expect(s.luft).toBe(false);
+    }
+  });
+
+  it("Taste schon vor dem Zielen gehalten: greift sofort", () => {
+    const a = createAusdauer();
+    const s = createSchwankenState();
+    const huefte = { ...RUHIG, zielt: false, zielAnteil: 0 };
+    ticks(s, eingabe(a, { ...huefte, sprintet: true }), 30);
+    expect(s.luft).toBe(false);
+    expect(s.genau).toBe(0);
+    ticks(s, eingabe(a, RUHIG), 1);
+    expect(s.luft).toBe(true);
+    // Zielen vorbei: endet ohne Nachzittern.
+    ticks(s, eingabe(a, huefte), 1);
     expect(s.luft).toBe(false);
     expect(s.nachzittern).toBe(0);
-    advanceSchwanken(s, eingabe(a, { luftTaste: true }), DT, rng);
-    expect(s.luft).toBe(true);
-    advanceSchwanken(
-      s,
-      eingabe(a, { luftTaste: true, zielt: false, zielAnteil: 0 }),
-      DT,
-      rng,
-    );
-    expect(s.luft).toBe(false);
-  });
-
-  it("Sprint beendet die Luft", () => {
-    const { a, s, rng } = eingezielt();
-    advanceSchwanken(s, eingabe(a, { luftTaste: true }), DT, rng);
-    advanceSchwanken(
-      s,
-      eingabe(a, { luftTaste: true, sprintet: true }),
-      DT,
-      rng,
-    );
-    expect(s.luft).toBe(false);
-  });
-});
-
-describe("genauer hinschauen (HL-46)", () => {
-  it("zoomt weich ein, kostet laufend Ausdauer und blendet wieder aus", () => {
-    const a = createAusdauer();
-    const s = createSchwankenState();
-    const rng = createRng(2);
-    for (let i = 0; i < 30; i++) {
-      advanceSchwanken(s, eingabe(a, { genauTaste: true }), DT, rng);
-    }
-    expect(s.genau).toBe(1);
-    expect(schwankenVerbrauch(s)).toBeGreaterThan(0);
-    for (let i = 0; i < 30; i++) {
-      advanceSchwanken(s, eingabe(a), DT, rng);
-    }
-    expect(s.genau).toBe(0);
-    expect(schwankenVerbrauch(s)).toBe(0);
-  });
-
-  it("endet bei leerer Ausdauer", () => {
-    const s = createSchwankenState();
-    const rng = createRng(2);
-    const a: AusdauerState = { anteil: 0.5, erschoepft: false };
-    for (let i = 0; i < 30; i++) {
-      advanceSchwanken(s, eingabe(a, { genauTaste: true }), DT, rng);
-    }
-    a.anteil = 0;
-    a.erschoepft = true;
-    advanceSchwanken(s, eingabe(a, { genauTaste: true }), DT, rng);
-    expect(schwankenVerbrauch(s)).toBe(0);
-    for (let i = 0; i < 30; i++) {
-      advanceSchwanken(s, eingabe(a, { genauTaste: true }), DT, rng);
-    }
-    expect(s.genau).toBe(0);
-  });
-
-  it("geht nur beim Zielen", () => {
-    const a = createAusdauer();
-    const s = createSchwankenState();
-    advanceSchwanken(
-      s,
-      eingabe(a, { genauTaste: true, zielt: false, zielAnteil: 0 }),
-      DT,
-      createRng(1),
-    );
-    expect(schwankenVerbrauch(s)).toBe(0);
-    expect(s.genau).toBe(0);
   });
 });

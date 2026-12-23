@@ -366,8 +366,9 @@ export function gewehrForm(
       [0.057, 0.011, 0.018, 0.027],
     ])
     .mesh(s, "Visierbasis", p, f.stahl);
-  // Kornsattel und Klinge: oberste Kante bleibt exakt die bisherige Sichtlinie.
-  // HL-57: breitere Klinge, matter heller Stahl; Sattel bleibt dunkel.
+  // Kornsattel und Klinge: oberste Kante liegt exakt auf der Sichtlinie.
+  // HL-57: matter heller Stahl; Sattel bleibt dunkel. Schmal, damit das Ziel
+  // dahinter sichtbar bleibt (Rückmeldung zu Bündel 10, 23.12.2026).
   new Form()
     .profil("z", [
       [0.395, 0.015, 0.013, 0.025],
@@ -379,20 +380,23 @@ export function gewehrForm(
     .profil(
       "z",
       [
-        [0.409, 0.0065, korn.y - korn.h / 2, korn.y + korn.h / 2 - 0.003],
-        [0.414, 0.0065, korn.y - korn.h / 2, korn.y + korn.h / 2],
-        [0.422, 0.005, korn.y - korn.h / 2, korn.y + korn.h / 2],
+        [0.409, 0.0035, korn.y - korn.h / 2, korn.y + korn.h / 2 - 0.003],
+        [0.414, 0.0035, korn.y - korn.h / 2, korn.y + korn.h / 2],
+        [0.422, 0.003, korn.y - korn.h / 2, korn.y + korn.h / 2],
       ],
       0.2,
     )
     .mesh(s, "Korn", p, f.korn);
-  for (const x of [-0.015, 0.015])
+  // Backen schmal und nur knapp über dem Korn: Sie rahmen, statt zu verdecken.
+  // Die Visierung steht 8 mm höher als zuerst, damit der Verschluss darunter
+  // weniger vom Ziel verdeckt.
+  for (const x of [-0.0125, 0.0125])
     new Form()
       .profil(
         "z",
         [
-          [-0.028, 0.006, 0.037, 0.053],
-          [-0.016, 0.005, 0.037, 0.053],
+          [-0.028, 0.003, 0.037, 0.0575],
+          [-0.016, 0.0025, 0.037, 0.0575],
         ],
         0.15,
         x,
@@ -442,9 +446,9 @@ export function pistoleForm(
     .profil(
       "z",
       [
-        [0.146, 0.0035, korn.y - korn.h / 2, korn.y + korn.h / 2 - 0.004],
-        [0.151, 0.0035, korn.y - korn.h / 2, korn.y + korn.h / 2],
-        [0.158, 0.003, korn.y - korn.h / 2, korn.y + korn.h / 2],
+        [0.146, 0.0021, korn.y - korn.h / 2, korn.y + korn.h / 2 - 0.004],
+        [0.151, 0.0021, korn.y - korn.h / 2, korn.y + korn.h / 2],
+        [0.158, 0.0018, korn.y - korn.h / 2, korn.y + korn.h / 2],
       ],
       0.2,
     )

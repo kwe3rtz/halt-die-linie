@@ -1,4 +1,4 @@
-// HL-46: Schwanken, Luft anhalten und genauer hinschauen in der Sim.
+// HL-46, HL-65: Schwanken und ruhig zielen (Umschalt) in der Sim.
 import { describe, expect, it } from "vitest";
 import {
   createSim,
@@ -7,6 +7,7 @@ import {
   type Sim,
   type SimOptions,
 } from "./index";
+import { ausdauerWerte } from "./ausdauer";
 
 const DT = 1 / 60;
 
@@ -76,59 +77,100 @@ describe("Schwanken in der Sim (HL-46)", () => {
     expect(lauf(3)).not.toEqual(lauf(4));
   });
 
-  it("Luft anhalten: ruhiger, kostet Ausdauer, endet nach der Höchstdauer", () => {
-    const s = sim({ schwanken: true });
-    const normal = ausschlag(s, cmd({ aim: true }), 240);
-    const vorher = s.getState().player.ausdauer.anteil;
-    const luft = cmd({ aim: true, luftAnhalten: true });
-    s.tick(luft, DT);
-    expect(s.getState().player.luftAnhalten).toBe(true);
-    expect(ausschlag(s, luft, 90)).toBeLessThan(normal * 0.2);
-    expect(s.getState().player.ausdauer.anteil).toBeLessThan(vorher - 0.05);
-    for (let i = 0; i < 240; i++) s.tick(luft, DT);
-    expect(s.getState().player.luftAnhalten).toBe(false);
-  });
-
-  it("Luft anhalten gilt nur beim Zielen", () => {
-    const s = sim({ schwanken: true });
-    s.tick(cmd({ luftAnhalten: true }), DT);
-    expect(s.getState().player.luftAnhalten).toBe(false);
-    expect(s.getState().player.ausdauer.anteil).toBe(1);
-  });
-
-  it("genauer hinschauen: Zoom steigt, Ausdauer sinkt, leer beendet es", () => {
-    const s = sim({ schwanken: true });
-    const zoom = cmd({ aim: true, genauHinschauen: true });
-    for (let i = 0; i < 30; i++) s.tick(zoom, DT);
-    expect(s.getState().player.genau).toBe(1);
-    expect(s.getState().player.ausdauer.anteil).toBeLessThan(1);
+  /** Ticks, bis `ende` gilt (höchstens 30 s). */
+  function bis(s: Sim, c: InputCommand, ende: () => boolean): number {
     let n = 0;
-    while (!s.getState().player.ausdauer.erschoepft && n++ < 60 * 40) {
-      s.tick(zoom, DT);
+    while (!ende() && n++ < 60 * 30) s.tick(c, DT);
+    return n;
+  }
+  const spieler = (s: Sim) => s.getState().player;
+  /** Umschalt, wie sie die Eingabe liefert: Sprint und ruhig zielen zugleich. */
+  const UMSCHALT = { sprint: true, luftAnhalten: true };
+
+  it("Zielen + Umschalt: Zielpunkt still, Zoom voll, bis die Ausdauer leer ist", () => {
+    const takt = ausdauerWerte(8, 1.4, 0.8);
+    const s = sim({ schwanken: true, ausdauer: takt });
+    const c = cmd({ aim: true, ...UMSCHALT });
+    for (let i = 0; i < 15; i++) s.tick(c, DT);
+    expect(spieler(s).luftAnhalten).toBe(true);
+    expect(spieler(s).genau).toBe(1);
+    expect(ausschlag(s, c, 60)).toBe(0);
+    const n = 75 + bis(s, c, () => spieler(s).ausdauer.erschoepft);
+    // So lange wie ein Sprint mit demselben Gewicht und Upgrade.
+    expect(n * DT).toBeCloseTo(takt.sprintS / takt.verbrauchFaktor, 1);
+    expect(spieler(s).luftAnhalten).toBe(false);
+    // Gehalten: Zoom geht zurück, Ausdauer erholt sich, kein Flackern.
+    for (let i = 0; i < 60 * 5; i++) {
+      s.tick(c, DT);
+      expect(spieler(s).luftAnhalten).toBe(false);
     }
-    expect(s.getState().player.ausdauer.erschoepft).toBe(true);
-    for (let i = 0; i < 30; i++) s.tick(zoom, DT);
-    expect(s.getState().player.genau).toBe(0);
-    // Mit gehaltener Taste kein Flackern, auch wenn sich die Ausdauer erholt.
+    expect(spieler(s).genau).toBe(0);
+    expect(spieler(s).ausdauer.anteil).toBe(1);
     s.tick(cmd({ aim: true }), DT);
-    for (let i = 0; i < 60 * 8; i++) s.tick(zoom, DT);
-    expect(s.getState().player.genau).toBe(0);
-    // Nach dem Loslassen geht es wieder.
-    s.tick(cmd({ aim: true }), DT);
-    for (let i = 0; i < 30; i++) s.tick(zoom, DT);
-    expect(s.getState().player.genau).toBe(1);
+    s.tick(c, DT);
+    expect(spieler(s).luftAnhalten).toBe(true);
   });
 
-  it("Sprint beendet Luft und Zoom", () => {
+  it("ohne Zielen kostet die Taste im Stand nichts", () => {
     const s = sim({ schwanken: true });
-    const beides = cmd({
-      aim: true,
-      luftAnhalten: true,
-      genauHinschauen: true,
-    });
-    for (let i = 0; i < 20; i++) s.tick(beides, DT);
-    expect(s.getState().player.luftAnhalten).toBe(true);
-    s.tick(cmd({ aim: true, sprint: true, luftAnhalten: true }, 1), DT);
-    expect(s.getState().player.luftAnhalten).toBe(false);
+    for (let i = 0; i < 30; i++) s.tick(cmd(UMSCHALT), DT);
+    expect(spieler(s).luftAnhalten).toBe(false);
+    expect(spieler(s).ausdauer.anteil).toBe(1);
   });
+
+  const tempo = (s: Sim) => Math.hypot(spieler(s).vel.x, spieler(s).vel.z);
+
+  it.each(["halten", "umschalten"] as const)(
+    "%s: vom Sprint ins Zielen greift es sofort, danach sprintet er weiter",
+    (zielModus) => {
+      const s = sim({ schwanken: true, zielModus });
+      const lauf = cmd(UMSCHALT, 1);
+      const klick = cmd({ aim: true, ...UMSCHALT }, 1);
+      const gezielt = zielModus === "halten" ? klick : lauf;
+      for (let i = 0; i < 30; i++) s.tick(lauf, DT);
+      expect(tempo(s)).toBeCloseTo(7, 5);
+      s.tick(klick, DT);
+      expect(spieler(s).luftAnhalten).toBe(true);
+      for (let i = 0; i < 30; i++) s.tick(gezielt, DT);
+      expect(spieler(s).zielen).toBe(1);
+      expect(spieler(s).genau).toBe(1);
+      // Gehen mit 60 % statt Sprint.
+      expect(tempo(s)).toBeCloseTo(4.5 * 0.6, 5);
+      // Zielen beenden, Umschalt bleibt gedrückt: Sprint.
+      const ende = zielModus === "halten" ? lauf : klick;
+      s.tick(ende, DT);
+      s.tick(lauf, DT);
+      expect(spieler(s).luftAnhalten).toBe(false);
+      expect(tempo(s)).toBeCloseTo(7, 5);
+    },
+  );
+
+  it.each(["halten", "umschalten"] as const)(
+    "%s: Nachladen beim ruhigen Zielen im Gehen bricht nicht am Umschalt ab",
+    (zielModus) => {
+      const s = sim({ schwanken: true, zielModus });
+      s.tick(cmd({ aim: true }), DT);
+      const halte = { aim: zielModus === "halten", ...UMSCHALT };
+      for (let i = 0; i < 20; i++) s.tick(cmd(halte, 1), DT);
+      s.tick(cmd({ ...halte, fire: true }, 1), DT);
+      for (let i = 0; i < 70; i++) s.tick(cmd(halte, 1), DT);
+      const vorher = spieler(s).weapon!.imLauf;
+      s.tick(cmd({ ...halte, reload: true }, 1), DT);
+      for (let i = 0; i < 20; i++) s.tick(cmd(halte, 1), DT);
+      expect(spieler(s).weapon!.reloading).toBe(true);
+      expect(spieler(s).luftAnhalten).toBe(false);
+      for (let i = 0; i < 200; i++) s.tick(cmd(halte, 1), DT);
+      expect(spieler(s).weapon!.imLauf).toBeGreaterThan(vorher);
+      // Neu gedrückt bricht der Sprint das Nachladen weiter ab.
+      if (zielModus === "umschalten") {
+        s.tick(cmd({ fire: true }), DT);
+        for (let i = 0; i < 70; i++) s.tick(cmd(), DT);
+        s.tick(cmd({ reload: true }), DT);
+        s.tick(cmd(), DT);
+        expect(spieler(s).weapon!.reloading).toBe(true);
+        s.tick(cmd(UMSCHALT, 1), DT);
+        expect(spieler(s).weapon!.reloading).toBe(false);
+      }
+    },
+  );
 });

@@ -123,10 +123,12 @@ describe("Zielen in der Sim (HL-39)", () => {
     expect(s.getState().ereignisse.map((e) => e.art)).toContain("schlag");
   });
 
-  it("sprinten beendet das zielen", () => {
+  it("beim zielen kein sprint (HL-65): die sprinttaste beendet es nicht", () => {
     const s = sim();
     ticks(s, cmd({ aim: true }), 15);
     ticks(s, cmd({ aim: true, sprint: true }, 1), 15);
+    expect(s.getState().player.zielen).toBe(1);
+    ticks(s, cmd({ sprint: true }, 1), 15);
     expect(s.getState().player.zielen).toBe(0);
   });
 

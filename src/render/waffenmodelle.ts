@@ -28,10 +28,10 @@ import {
  * Oberkante des Korns im Modell (HL-39): Beim Zielen liegt sie genau auf der
  * Sichtlinie der Kamera, die Kimme knapp darüber.
  */
-const KORN_GEWEHR = { y: 0.035, h: 0.026 };
+const KORN_GEWEHR = { y: 0.039, h: 0.034 };
 // P08: Korn höher, damit die Sichtlinie über den Gelenkbolzen geht und auf
-// der Kerbe der Kimme am Kniegelenk liegt (Oberkante 0,058).
-const KORN_PISTOLE = { y: 0.045, h: 0.026 };
+// der Kerbe der Kimme am Kniegelenk liegt (Oberkante 0,066).
+const KORN_PISTOLE = { y: 0.049, h: 0.034 };
 const kornOben = (k: { y: number; h: number }) => k.y + k.h / 2;
 
 function rampe(t: number, a: number, b: number) {
@@ -164,7 +164,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   knieForm(szene, knie, farben);
   // Kimme mit Kerbe (HL-39): zwei Backen, Oberkante auf der Sichtlinie.
   for (const x of [-0.01, 0.01])
-    block("Kimme", knie, kante, [x, 0.02, -0.113], [0.009, 0.012, 0.01]);
+    block("Kimme", knie, kante, [x, 0.024, -0.113], [0.005, 0.02, 0.01]);
   dolchForm(szene, dolch, farben);
   spatenForm(szene, spaten, farben);
   // Faust (HL-43): Ärmel von unten, darauf die geballte Hand mit Knöcheln.

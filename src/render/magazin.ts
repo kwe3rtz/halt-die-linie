@@ -2,7 +2,6 @@
 // angelegte Einträge fliegen optisch und behalten den tatsächlichen Landepunkt.
 import {
   Color3,
-  MeshBuilder,
   StandardMaterial,
   type Mesh,
   type Scene,
@@ -12,6 +11,8 @@ import type { SimState } from "../sim";
 import type { LevelBox } from "../sim/collision";
 import { sub, type Vec3 } from "../sim/math";
 import { erzeugeAbwurfPhysik } from "./huelsen";
+import { Bau } from "./gegenstandsformen";
+import { liegendesMagazin } from "./gegenstandsmodelle";
 
 type Magazin = SimState["magazine"][number];
 type Abwurf = ReturnType<ReturnType<typeof erzeugeAbwurfPhysik>["koerper"]>;
@@ -42,12 +43,15 @@ export function erzeugeMagazine(
   zufall = Math.random,
 ) {
   const mat = new StandardMaterial("magazin", scene);
-  mat.diffuseColor = new Color3(0.55, 0.5, 0.3);
-  mat.emissiveColor = new Color3(0.25, 0.22, 0.1);
-  mat.specularColor = new Color3(0, 0, 0);
+  // HL-66: Die Farbe steckt in der Form. Volles fällt durch etwas
+  // Eigenhelligkeit auf, Leeres bleibt stumpf.
+  mat.diffuseColor = new Color3(0.86, 0.85, 0.83);
+  mat.emissiveColor = new Color3(0.42, 0.39, 0.32);
+  mat.specularColor = new Color3(0.26, 0.26, 0.26);
   const leer = new StandardMaterial("magazinLeer", scene);
-  leer.diffuseColor = new Color3(0.2, 0.2, 0.2);
-  leer.specularColor = new Color3(0, 0, 0);
+  leer.diffuseColor = new Color3(0.6, 0.6, 0.6);
+  leer.emissiveColor = new Color3(0.05, 0.05, 0.05);
+  leer.specularColor = new Color3(0.16, 0.16, 0.16);
   const physik = erzeugeAbwurfPhysik(boxen);
   const bilder = new Map<number, Bild>();
   const fliegende = new Set<Bild>();
@@ -64,7 +68,9 @@ export function erzeugeMagazine(
 
   function neuesBild(m: Magazin) {
     const f = form(m.waffe);
-    const mesh = MeshBuilder.CreateBox(`magazin_${m.id}`, f, scene);
+    const b = new Bau();
+    liegendesMagazin(b, m.waffe, m.kugeln);
+    const mesh = b.meshes(`magazin_${m.id}`, scene)[0]!.mesh;
     mesh.material = m.kugeln > 0 ? mat : leer;
     mesh.isPickable = false;
     mesh.renderingGroupId = 0;
