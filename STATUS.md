@@ -71,7 +71,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-29 | Hauptmenü und Einstellungen (Wunsch 15.12.) | auf `main` (#91, Bündel 1) |
 | HL-30 | Projekt-Übersicht (Wunsch 15.12., Werkzeug) | auf `main` (#123) |
 | HL-19 | Abnahme Version 1 | offen |
-| HL-50 | Grabenlayout: Frontlinie und Wegenetz (#190, Idee #158, nach FPS-Lastprobe) | offen |
+| HL-50 | Grabenlayout: Frontlinie und Wegenetz (#190, Idee #158, nach FPS-Lastprobe) | in Arbeit (Variante B) |
 | HL-51 | Grabenlayout: Verbau und Deckung (#191) | offen |
 | HL-52 | Grabenlayout: Boden und Feinschliff (#192, Codex) | offen |
 | HL-53 | Funde und Währung (#193, Idee #160) | auf `main` (#211) |
