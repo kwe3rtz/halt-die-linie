@@ -172,17 +172,18 @@ describe("input layer", () => {
     expect(cmd.look.dx).toBe(0);
   });
 
-  it("Umschalt = Luft anhalten, F = genauer hinschauen, umbelegbar (HL-46)", () => {
+  it("Umschalt = Sprint und ruhig zielen, umbelegbar; F ist frei (HL-65)", () => {
     let b = input.poll().buttons;
     expect(b.luftAnhalten).toBe(false);
-    expect(b.genauHinschauen).toBe(false);
-    press("ShiftLeft");
+    const ohne = input.poll();
     press("KeyF");
+    expect(input.poll()).toEqual(ohne);
+    release("KeyF");
+    press("ShiftLeft");
     b = input.poll().buttons;
     expect(b.luftAnhalten).toBe(true);
-    expect(b.genauHinschauen).toBe(true);
+    expect(b.sprint).toBe(true);
     release("ShiftLeft");
-    release("KeyF");
     input.setBinding("luftAnhalten", "KeyX");
     press("KeyX");
     expect(input.poll().buttons.luftAnhalten).toBe(true);

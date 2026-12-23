@@ -108,20 +108,23 @@ describe("ausdauer (HL-11)", () => {
     }
     expect(wechsel).toBe(1);
   });
-  it("Zusatzverbrauch (HL-46): keine Erholung, sondern Verbrauch; leer = erschöpft", () => {
-    const w = ausdauerWerte(0);
-    const s = { anteil: 0.5, erschoepft: false };
-    for (let i = 0; i < 60; i += 1) {
-      expect(advanceAusdauer(s, w, false, DT, 0.1)).toBe(false);
+
+  it("ruhig zielen (HL-65): kostet je Tick genau so viel wie der Sprint", () => {
+    for (const w of [ausdauerWerte(0), ausdauerWerte(8, 1.4, 0.8)]) {
+      const sprint = createAusdauer();
+      const ruhig = createAusdauer();
+      for (let i = 0; i < 60; i += 1) {
+        advanceAusdauer(sprint, w, true, DT);
+        expect(advanceAusdauer(ruhig, w, false, DT, true)).toBe(false);
+        expect(ruhig).toEqual(sprint);
+      }
+      for (let i = 0; i < 60 * 12 && !ruhig.erschoepft; i += 1) {
+        advanceAusdauer(ruhig, w, false, DT, true);
+      }
+      expect(ruhig).toEqual({ anteil: 0, erschoepft: true });
+      // Danach erholt sie sich wieder.
+      advanceAusdauer(ruhig, w, false, DT);
+      expect(ruhig.anteil).toBeGreaterThan(0);
     }
-    expect(s.anteil).toBeCloseTo(0.4, 5);
-    for (let i = 0; i < 600; i += 1) {
-      advanceAusdauer(s, w, false, DT, 0.1);
-    }
-    expect(s.anteil).toBe(0);
-    expect(s.erschoepft).toBe(true);
-    // Ohne Zusatz erholt sie sich wieder.
-    advanceAusdauer(s, w, false, DT);
-    expect(s.anteil).toBeGreaterThan(0);
   });
 });

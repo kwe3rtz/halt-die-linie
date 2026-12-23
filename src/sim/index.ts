@@ -25,6 +25,7 @@ import {
   streueRichtung,
   streuWinkel,
   istDolchLinks,
+  willZielen,
   zielenMoeglich,
   zielTempo,
   type ZielModus,
@@ -34,7 +35,6 @@ import {
   createSchwankenState,
   LANGWAFFE_FAKTOR,
   schwankenDaempfung,
-  schwankenVerbrauch,
 } from "./schwanken";
 import {
   advanceAusdauer,
@@ -381,9 +381,9 @@ export interface SimState {
      * dorthin. 0 ohne Schwanken.
      */
     schwanken: { yaw: number; pitch: number };
-    /** HL-46: Luft wird gerade angehalten (für Anzeige und Geräusch). */
+    /** HL-65: Zielt gerade ruhig, mit angehaltener Luft (für das Geräusch). */
     luftAnhalten: boolean;
-    /** HL-46: Zusatz-Zoom „genauer hinschauen“, 0…1. */
+    /** HL-65: Zusatz-Zoom beim ruhigen Zielen, 0…1. */
     genau: number;
     /**
      * HL-44: Größter Abweichungswinkel des nächsten Schusses (rad), damit das
@@ -593,15 +593,10 @@ export interface InputCommand {
     aim: boolean;
     sprint: boolean;
     /**
-     * Luft anhalten (HL-46, Standard Umschalt): beim Zielen ruhiger, kostet
-     * Ausdauer. Fehlt = nein.
+     * Ruhig zielen (HL-65, Standard Umschalt): beim Zielen kein Schwanken und
+     * näher heran, kostet Ausdauer wie der Sprint. Fehlt = nein.
      */
     luftAnhalten?: boolean;
-    /**
-     * Genauer hinschauen (HL-46, Standard F): beim Zielen zusätzlicher Zoom,
-     * kostet laufend Ausdauer. Fehlt = nein.
-     */
-    genauHinschauen?: boolean;
     /** Schleichen (HL-25): langsam und fast lautlos. Fehlt = nein. */
     schleichen?: boolean;
     interact: boolean;
@@ -842,8 +837,8 @@ export interface SimOptions {
    */
   streuung?: boolean;
   /**
-   * HL-46: Der Zielpunkt schwankt beim Zielen, Luft anhalten und genauer
-   * hinschauen wirken. Standard aus (Tests opten ein); das Spiel schaltet es an.
+   * HL-46: Der Zielpunkt schwankt beim Zielen, ruhig zielen (HL-65) wirkt.
+   * Standard aus (Tests opten ein); das Spiel schaltet es an.
    */
   schwanken?: boolean;
   /**
@@ -903,6 +898,10 @@ export function createSim(
   // Ein gehaltener Rechtsklick, der gezielt hat, schlägt nach einem Wechsel
   // auf den Nahkampf erst nach dem Loslassen.
   let rechtsGesperrt = false;
+  // HL-65: Umschalt war beim Beginn des Nachladens noch vom ruhigen Zielen
+  // gehalten: kein Sprint (er bräche das Nachladen ab), bis geladen oder die
+  // Taste los ist.
+  let sprintNachLaden = false;
 
   let tickCount = 0;
   let firePrev = false;
@@ -1397,12 +1396,27 @@ export function createSim(
     // Schleichen (HL-25) geht vor dem Sprint: langsam und fast lautlos.
     const bewegtSich = cmd.move.x !== 0 || cmd.move.y !== 0;
     schleicht = alive && cmd.buttons.schleichen === true;
+    // HL-65: Zielen geht vor dem Sprint, auch mit gehaltener Sprinttaste.
+    const vorher = aktiv();
+    if (!cmd.buttons.sprint || vorher?.state.reloading !== true) {
+      sprintNachLaden = false;
+    }
+    const zielWunsch = willZielen(ziel, {
+      taste: cmd.buttons.aim,
+      modus: zielModus,
+      moeglich: zielenMoeglich(hand, vorher?.def.id, dolchIstLinks()),
+    });
     const sprintet = advanceAusdauer(
       ausdauer,
       ausdauerTakt,
-      alive && cmd.buttons.sprint && !schleicht && bewegtSich,
+      alive &&
+        cmd.buttons.sprint &&
+        !schleicht &&
+        bewegtSich &&
+        !zielWunsch &&
+        !sprintNachLaden,
       dt,
-      mitSchwanken ? schwankenVerbrauch(schwanken) : 0,
+      schwanken.luft,
     );
     // HL-39: Beim Zielen geht man langsamer (Anteil vom letzten Tick).
     const speed =
@@ -1528,6 +1542,7 @@ export function createSim(
         brichNachladenAb(weapon);
       }
       if (!sprintet && cmd.buttons.reload && reload(weapon, weaponDef)) {
+        sprintNachLaden = ziel.zielt && cmd.buttons.sprint;
         neu({
           art: "nachladen",
           waffe: weaponDef.id,
@@ -1560,7 +1575,6 @@ export function createSim(
             zielt: ziel.zielt,
             zielAnteil: ziel.anteil,
             luftTaste: cmd.buttons.luftAnhalten === true,
-            genauTaste: cmd.buttons.genauHinschauen === true,
             sprintet,
             gewichtKg: weaponDef.gewichtKg,
             waffenFaktor: weaponDef.id === pistoleP08.id ? 1 : LANGWAFFE_FAKTOR,
@@ -1735,7 +1749,6 @@ export function createSim(
             zielt: false,
             zielAnteil: 0,
             luftTaste: false,
-            genauTaste: false,
             sprintet,
             gewichtKg: 0,
             daempfung: 1,

@@ -27,8 +27,10 @@ const SCHRITT_PEGEL = {
 /** Mindestabstand 18 Sim-Ticks (0,3 s bei 60 Hz): nichts stapeln. */
 const SCHRITT_MIN_TICKS = 18;
 
-// Die Aufnahme „luft-anhalten“: Einatmen, Stille, ab 1,0 s Ausatmen. Gehalten
-// wird bis zu 4 s, deshalb kommt das Ausatmen getrennt beim Loslassen.
+// Die Aufnahme „luft-anhalten“: Einatmen, Stille, ab 1,0 s Ausatmen. Beim
+// ruhigen Zielen (HL-65) hält man sie, solange die Ausdauer reicht; deshalb
+// kommt das Ausatmen getrennt am Ende. Lief die Ausdauer leer, hört man
+// stattdessen das Keuchen („spieler-atmen“).
 const EINATMEN = { ab: 0, dauer: 0.7 };
 const AUSATMEN = { ab: 0.95, dauer: 1.3 };
 /** Kürzer angetippt (0,5 s): kein Ausatmen hinterher. */
@@ -106,7 +108,10 @@ export function erzeugeSzenenklang(zufall = Math.random) {
           ausschnitt: EINATMEN,
         });
       } else if (!s.luftAnhalten && luftSeit !== null) {
-        if (state.tick - luftSeit >= AUSATMEN_AB_TICKS)
+        if (
+          !s.ausdauer.erschoepft &&
+          state.tick - luftSeit >= AUSATMEN_AB_TICKS
+        )
           aus.push({
             gruppe: "luft-anhalten",
             pegel: 0.25,
