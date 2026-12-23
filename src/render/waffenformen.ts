@@ -30,6 +30,7 @@ type Farben = {
   kante: StandardMaterial;
   dunkel: StandardMaterial;
   messing: StandardMaterial;
+  korn: StandardMaterial;
 };
 
 // Abgeschrägte Querschnitte mit langen ebenen Flächen und schmalen Kanten.
@@ -366,6 +367,7 @@ export function gewehrForm(
     ])
     .mesh(s, "Visierbasis", p, f.stahl);
   // Kornsattel und Klinge: oberste Kante bleibt exakt die bisherige Sichtlinie.
+  // HL-57: breitere Klinge, matter heller Stahl; Sattel bleibt dunkel.
   new Form()
     .profil("z", [
       [0.395, 0.015, 0.013, 0.025],
@@ -377,13 +379,13 @@ export function gewehrForm(
     .profil(
       "z",
       [
-        [0.409, 0.004, korn.y - korn.h / 2, korn.y + korn.h / 2 - 0.003],
-        [0.414, 0.004, korn.y - korn.h / 2, korn.y + korn.h / 2],
-        [0.422, 0.003, korn.y - korn.h / 2, korn.y + korn.h / 2],
+        [0.409, 0.0065, korn.y - korn.h / 2, korn.y + korn.h / 2 - 0.003],
+        [0.414, 0.0065, korn.y - korn.h / 2, korn.y + korn.h / 2],
+        [0.422, 0.005, korn.y - korn.h / 2, korn.y + korn.h / 2],
       ],
       0.2,
     )
-    .mesh(s, "Korn", p, f.dunkel);
+    .mesh(s, "Korn", p, f.korn);
   for (const x of [-0.015, 0.015])
     new Form()
       .profil(
@@ -446,7 +448,7 @@ export function pistoleForm(
       ],
       0.2,
     )
-    .mesh(s, "Korn", p, f.dunkel);
+    .mesh(s, "Korn", p, f.korn);
   // Die Schalen liegen im bestehenden geneigten Griff-Drehpunkt.
   new Form()
     .profil(
