@@ -98,19 +98,44 @@ export function faerbeMesh(mesh: Mesh, ton: number): void {
 
 /** Erdfläche als Netz statt flacher Box. Großräumige Unregelmäßigkeit,
  * mit einer zweiten kleinen Welle gegen die regelmäßigen Kachelmuster.
- * Die Verformung bleibt wenige Zentimeter um die vorhandene Kollision. */
+ * Die Verformung bleibt wenige Zentimeter um die vorhandene Kollision.
+ * `erde(p)` sagt, ob ein Punkt in einem anderen Erdblock liegt (HL-50): An
+ * solchen Berührflächen bleibt die Kante, wo sie ist (keine Fuge zwischen zwei
+ * Blöcken), und ganz verdeckte Stücke entfallen. */
 export function baueErdwand(
   name: string,
   size: Vec3,
   mitte: Vec3,
   scene: Scene,
   kachel: number,
+  erde: (p: Vec3) => boolean = () => false,
 ): Mesh {
   const positionen: number[] = [];
   const uvs: number[] = [];
   const indizes: number[] = [];
   const farben: number[] = [];
   const achsen = ["x", "y", "z"] as const;
+  /** Liegt das Viereck samt Rand ganz an einem anderen Erdblock an? */
+  const verdeckt = (
+    ecken: readonly number[],
+    n: "x" | "z",
+    seite: number,
+  ): boolean => {
+    const quer = n === "x" ? "z" : "x";
+    return ecken.every((k) =>
+      [-0.15, 0.15].every((rand) => {
+        const p = {
+          x: positionen[k * 3]! + mitte.x,
+          y:
+            Math.min(positionen[k * 3 + 1]! + mitte.y, halb.y + mitte.y) - 0.02,
+          z: positionen[k * 3 + 2]! + mitte.z,
+        };
+        p[n] = mitte[n] + seite * (halb[n] + 0.05);
+        p[quer] += rand;
+        return erde({ ...p, y: Math.max(p.y, mitte.y - halb.y + 0.02) });
+      }),
+    );
+  };
   const halb = { x: size.x / 2, y: size.y / 2, z: size.z / 2 };
   for (let achse = 0; achse < 3; achse++) {
     const n = achsen[achse]!;
@@ -133,6 +158,14 @@ export function baueErdwand(
           for (const a of achsen) {
             if (Math.abs(Math.abs(p[a]) - halb[a]) < 1e-6) {
               const richtung = Math.sign(p[a]);
+              // Knapp unter der Oberkante gemessen: Ein gleich hoher Nachbar
+              // schließt bündig an.
+              const daneben = {
+                ...welt,
+                y: Math.min(welt.y, mitte.y + halb.y - 0.02),
+              };
+              daneben[a] += richtung * 0.05;
+              if (a !== "y" && erde(daneben)) continue;
               const faktor = a === "y" ? 0.045 : 0.07;
               const tiefe = a === "y" && richtung < 0 ? 0 : faktor;
               p[a] += richtung * tiefe * (gross * 0.7 + klein * 0.3);
@@ -163,6 +196,7 @@ export function baueErdwand(
           const b = a + 1;
           const c = a + nU + 1;
           const d = c + 1;
+          if (n !== "y" && verdeckt([a, b, c, d], n, seite)) continue;
           if (seite > 0) indizes.push(a, c, b, b, c, d);
           else indizes.push(a, b, c, b, d, c);
         }

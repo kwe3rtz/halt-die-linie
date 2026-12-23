@@ -166,3 +166,24 @@ it("jede Laufrostbohle verwendet einen einzelnen Holzstreifen ohne aufgemalte Fu
   scene.dispose();
   engine.dispose();
 });
+
+it("Erdblöcke schließen bündig an: keine Fuge an der Berührfläche, Verdecktes entfällt (HL-50)", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const size = { x: 4, y: 3, z: 4 };
+  const mitte = { x: 0, y: 0, z: 0 };
+  // Ein gleich hoher Nachbar liegt an der Ostseite an (x > 2).
+  const frei = baueErdwand("frei", size, mitte, scene, 2);
+  const neben = baueErdwand("neben", size, mitte, scene, 2, (p) => p.x > 2);
+  const ost = (m: typeof frei) =>
+    m
+      .getVerticesData(VertexBuffer.PositionKind)!
+      .filter((x, i) => i % 3 === 0 && x > 1.8);
+  expect(ost(frei).some((x) => Math.abs(x - 2) > 0.02)).toBe(true);
+  expect(ost(neben).every((x) => Math.abs(x - 2) < 1e-6 || x < 1.95)).toBe(
+    true,
+  );
+  expect(neben.getTotalIndices()).toBeLessThan(frei.getTotalIndices());
+  scene.dispose();
+  engine.dispose();
+});

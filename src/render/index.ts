@@ -662,6 +662,29 @@ export function createRenderer(
     if (gruppe) gruppe.meshes.push(mesh);
     else statisch.set(key, { mat, meshes: [mesh] });
   };
+  /** Liegt ein Punkt in einem anderen Erdblock als `box`? (HL-50) */
+  const erdBloecke = level.boxes.filter(
+    (b) =>
+      !b.unsichtbar &&
+      !b.nurRender &&
+      (b.oberflaeche === undefined || b.oberflaeche === "erde"),
+  );
+  const andereErde = (box: LevelBox): ((p: Vec3) => boolean) => {
+    const nachbarn = erdBloecke.filter(
+      (b) =>
+        b !== box &&
+        Math.abs(b.center.x - box.center.x) <
+          (b.size.x + box.size.x) / 2 + 0.3 &&
+        Math.abs(b.center.z - box.center.z) < (b.size.z + box.size.z) / 2 + 0.3,
+    );
+    return (p) =>
+      nachbarn.some(
+        (b) =>
+          Math.abs(p.x - b.center.x) < b.size.x / 2 &&
+          Math.abs(p.y - b.center.y) < b.size.y / 2 &&
+          Math.abs(p.z - b.center.z) < b.size.z / 2,
+      );
+  };
   level.boxes.forEach((box, i) => {
     if (box.unsichtbar) {
       return; // Kartengrenze (AP5-03): Kollision ohne Mesh
@@ -695,7 +718,14 @@ export function createRenderer(
       box.center.y + box.size.y / 2 < 2 &&
       !box.tag
     ) {
-      mesh = baueErdwand(`erdwand_${i}`, box.size, box.center, scene, 1.8);
+      mesh = baueErdwand(
+        `erdwand_${i}`,
+        box.size,
+        box.center,
+        scene,
+        1.8,
+        andereErde(box),
+      );
     } else if (trichter) {
       mesh = baueTrichter(`trichter_${i}`, box.size, scene);
       // Kurze, gebrochene Pfähle am Rand der vorhandenen Deckung. Sie

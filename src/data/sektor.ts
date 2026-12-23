@@ -625,7 +625,13 @@ const meta: SektorMeta = {
     },
     {
       id: "frontlinie",
-      bounds: aabb(-GRENZE_X, GRENZE_SUED, GRENZE_X, FRONT_MAX_Z),
+      // Samt den zugeschütteten Grabenenden: Sie sehen aus wie der Graben.
+      bounds: aabb(
+        GRABEN_RAND.minX,
+        GRENZE_SUED,
+        GRABEN_RAND.maxX,
+        FRONT_MAX_Z,
+      ),
     },
   ],
   frontLinie: {
