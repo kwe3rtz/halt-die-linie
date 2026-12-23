@@ -610,6 +610,13 @@ export function createRenderer(
   const pflockMat = flachMat("draht_pflock", 0.3, 0.24, 0.17);
   texturiere(pflockMat, "pfahl", [0.96, 0.94, 0.9]);
 
+  /** Zone einer Box; an der Kartengrenze zählt ihr innerer Rand (HL-50). */
+  const zoneDer = (box: LevelBox) => {
+    if (!meta) return null;
+    const c = box.center;
+    const innen = Math.sign(c.x) * Math.max(0, Math.abs(c.x) - box.size.x / 2);
+    return zoneAt(meta, c) ?? zoneAt(meta, { ...c, x: innen });
+  };
   const boxMaterial = (box: LevelBox): StandardMaterial => {
     if (istStrebe(box)) return balkenMat;
     if (box.oberflaeche && box.oberflaeche !== "erde") {
@@ -624,7 +631,7 @@ export function createRenderer(
     if (!meta) {
       return box.center.y > 0.25 ? parapetMat : groundMat;
     }
-    const zone = zoneAt(meta, box.center);
+    const zone = zoneDer(box);
     if (zone) {
       return zonenMat.get(zone) ?? groundMat;
     }
@@ -693,7 +700,7 @@ export function createRenderer(
     // und Bohlen ersetzt. Die ursprünglichen Level-Kollider bleiben unverändert.
     if (box.oberflaeche === "laufrost" && box.nurRender) return;
     const mat = boxMaterial(box);
-    const zone = meta ? zoneAt(meta, box.center) : null;
+    const zone = zoneDer(box);
     const trichter = istTrichter(box, zone);
     let mesh: Mesh;
     if (box.oberflaeche === "sandsack" && box.nurRender) {
