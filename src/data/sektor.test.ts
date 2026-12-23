@@ -251,6 +251,15 @@ describe("Grabenabschnitt (HL-02)", () => {
     }
   });
 
+  it("Spieler startet vor einer Nische, nicht mit Blick auf eine Traverse", () => {
+    for (const s of meta.spielerSpawn) {
+      const nische = abschnitt.nischen.some(
+        (n) => Math.abs(n.kletterPunkt.x - s.x) < 1,
+      );
+      expect(nische, `Start bei x ${s.x}`).toBe(true);
+    }
+  });
+
   it("feldtelefon (#137) hängt im laufgang und ist begehbar erreichbar", () => {
     const t = abschnitt.feldtelefon;
     expect(t.z).toBeGreaterThan(17.0);
@@ -391,25 +400,84 @@ describe("Grabenabschnitt (HL-02)", () => {
   });
 });
 
-describe("Kein Weg hinter den Parados", () => {
-  // Dort gibt es keinen Nav-Knoten: Kein Toter käme hin, der Platz wäre sicher.
-  it("Anlauf und Sprung über den Laufgang enden vor dem Parados", () => {
-    const tempo = 8.5; // Sprint, leichteste Ausrüstung, Nahkampf in der Hand
-    // Krone der drei Traversen (auch neben und über der Stummel-Mündung).
-    for (const x of [-14, -1.9, 0, 1.9, 14]) {
-      let pos: Vec3 = { x, y: OBERFLAECHE + 0.35, z: 23 };
-      let vel: Vec3 = { x: 0, y: 0, z: 0 };
-      let boden = false;
-      for (let i = 0; i < 180; i += 1) {
-        const absprung = boden && pos.z < 21 && pos.y > 0;
-        vel = { x: 0, y: absprung ? 7.2 : vel.y, z: -tempo };
-        const m = moveCapsule(world, pos, vel, R, H, DT);
-        ({ pos, vel, onGround: boden } = m);
+/** Sprint (leichteste Ausrüstung, Nahkampf in der Hand), springt am Boden. */
+function springe(von: Vec3, zu: { x: number; z: number }, s: number): Vec3[] {
+  // Alle Plätze, auf denen er dabei steht.
+  const spur: Vec3[] = [];
+  let pos = { ...von };
+  let vel: Vec3 = { x: 0, y: 0, z: 0 };
+  let boden = false;
+  for (let i = 0; i < s * 60; i += 1) {
+    const dx = zu.x - pos.x;
+    const dz = zu.z - pos.z;
+    const l = Math.hypot(dx, dz);
+    if (boden && l < 0.3) break;
+    vel = { x: (dx / l) * 8.5, y: boden ? 7.2 : vel.y, z: (dz / l) * 8.5 };
+    const m = moveCapsule(world, pos, vel, R, H, DT);
+    ({ pos, vel, onGround: boden } = m);
+    if (boden) spur.push(pos);
+  }
+  return spur;
+}
+
+describe("Keine Plätze, die kein Toter erreicht", () => {
+  it("über den Parados kommt man nicht, auch nicht aus der Luft", () => {
+    for (const x of [-14, -7, 0, 7, 14]) {
+      let pos: Vec3 = { x, y: 1.5, z: 18.2 };
+      let vel: Vec3 = { x: 0, y: 7.2, z: 0 };
+      for (let i = 0; i < 20; i += 1) {
+        ({ pos, vel } = moveCapsule(world, pos, { ...vel, z: -8.5 }, R, H, DT));
       }
-      // Er landet im Laufgang (Parados-Innenfläche z 17), nicht dahinter. An
-      // der Mündung darf er unten in den Stummel laufen.
-      const unten = pos.y < GRABEN_SOHLE + 0.3;
-      expect(unten, `x ${x}: y ${pos.y}, z ${pos.z}`).toBe(true);
+      expect(pos.z, `x ${x}`).toBeGreaterThanOrEqual(17);
+    }
+  });
+
+  it("auf den Traversen kann man nicht stehen (#217)", () => {
+    for (const x of [-14, 0, 14]) {
+      for (const seite of [-1, 1]) {
+        // Vom Feuertritt und von der Brustwehr-Krone daneben.
+        for (const [y, z] of [
+          [FEUERTRITT_OBERKANTE, 23.8],
+          [BRUSTWEHR_OBERKANTE, 24.8],
+        ] as const) {
+          const spur = springe(
+            { x: x + seite * 5, y, z },
+            { x: x - seite * 5, z },
+            2,
+          );
+          for (const s of spur) {
+            const drauf = Math.abs(s.x - x) < 2.5 && s.z < 25.4;
+            expect(drauf, `Traverse ${x}, z ${s.z}`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it("die Ruinen im Niemandsland lassen sich nicht ersteigen (#217)", () => {
+    for (const [x, z] of [
+      [-25, 36],
+      [26, 36],
+      [-25, 51],
+      [26, 51],
+      [7, 50],
+      [-2, 33.5], // Mauerrest, über den Trümmerhaufen (0 · 33) daneben
+    ] as const) {
+      const von =
+        x === -2 ? { x: 1.5, y: 0.5, z: 33 } : { x, y: 0.1, z: z - 6 };
+      const spur = springe(von, { x, z }, 3);
+      expect(Math.max(...spur.map((s) => s.y)), `${x}/${z}`).toBeLessThan(1);
+    }
+  });
+
+  it("aus jeder Nische springt man ins Vorfeld und wieder zurück", () => {
+    for (const x of [-21, -7, 7, 21]) {
+      const raus = springe({ x, y: -0.8, z: 23.8 }, { x, z: 29 }, 4);
+      const vorn = raus.at(-1)!;
+      expect(vorn.z, `hinaus ${x}`).toBeGreaterThan(27);
+      const zurueck = springe(vorn, { x, z: 20.6 }, 4);
+      const drin = zurueck.at(-1)!;
+      expect(drin.z, `zurück ${x}`).toBeLessThan(24);
     }
   });
 

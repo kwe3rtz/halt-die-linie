@@ -38,12 +38,15 @@ import {
 } from "../sim";
 import type { StartHinweis } from "../spielablauf";
 import { ensureBildschirmStyle, rekordText, type Bildschirm } from "./stopp";
+import { upgradeWirkung, zahl } from "./upgradetext";
 
 export interface UpgradeZeile {
   id: UpgradeId;
   strang: "Waffe" | "Stellung" | "Mann";
   ast: "Schütze" | "Grabenkämpfer" | null;
   name: string;
+  /** HL-64: „M98: 50 → 56 Schuss je Minute, …“ (`upgradeWirkung`). */
+  wirkung: string;
   /** „Stufe 1/3“ */
   stufe: string;
   /** „120 Sold“, „voll“ oder „kommt bald“ */
@@ -123,17 +126,12 @@ export function upgradeZeilen(f: Readonly<Fortschritt>): UpgradeZeile[] {
       strang: STRANG_NAME[def.strang],
       ast: def.ast === undefined ? null : AST_NAME[def.ast],
       name: def.name,
+      wirkung: upgradeWirkung(f, def.id),
       stufe: `Stufe ${stufe}/${def.preise.length}`,
       knopf,
       kaufbar: def.imSpiel && preis !== null && f.sold >= preis,
     };
   });
-}
-
-/** Deutsche Zahl mit fester Zahl Nachkommastellen (Komma). */
-function zahl(x: number, stellen: number): string {
-  const f = 10 ** stellen;
-  return (Math.round(x * f) / f).toFixed(stellen).replace(".", ",");
 }
 
 const kg = (x: number): string => `${zahl(x, 1)} kg`;
@@ -357,39 +355,48 @@ const CSS = `
 /* Das HUD (z 2147483646) läge sonst samt Fadenkreuz über der Tafel. */
 body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
 .hdl-bildschirm--unterstand .hdl-bildschirm__panel {
-  width: min(720px, calc(100% - 32px));
+  width: min(860px, calc(100% - 32px));
   max-height: calc(100% - 32px);
   overflow-y: auto;
 }
 .hdl-unterstand__spalten {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
   gap: 18px;
 }
 @media (max-width: 640px) {
   .hdl-unterstand__spalten { grid-template-columns: minmax(0, 1fr); }
 }
 .hdl-unterstand__strang {
-  margin: 10px 0 4px;
+  margin: 7px 0 1px;
   font-size: 13px;
   font-weight: 600;
   color: #e6c66a;
 }
 .hdl-unterstand__strang:first-of-type { margin-top: 0; }
 .hdl-unterstand__ast {
-  margin: 6px 0 2px;
+  margin: 2px 0 0;
   font-size: 11px;
   opacity: 0.6;
 }
 .hdl-unterstand__upgrade {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 96px;
+  grid-template-columns: minmax(0, 1fr) auto 80px;
   align-items: center;
-  gap: 8px;
-  padding: 3px 0;
+  gap: 0 8px;
+  padding: 2px 0;
+  line-height: 1.25;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+/* HL-64: die Wirkung unter Name und Stufe, der Knopf daneben über beide. */
+.hdl-unterstand__upgrade-wirkung {
+  grid-column: 1 / 3;
+  grid-row: 2;
+  font-size: 12px;
+  color: #b9c4ae;
+}
+.hdl-unterstand__upgrade .hdl-unterstand__kauf { grid-column: 3; grid-row: 1 / 3; }
 .hdl-unterstand__upgrade-stufe { opacity: 0.7; font-size: 12px; }
 .hdl-unterstand__kauf {
   padding: 4px 6px;
@@ -664,7 +671,7 @@ export function createUnterstand(
   // aktualisiert, damit ein gesperrter Knopf derselbe bleibt.
   const zeilen = new Map<
     UpgradeId,
-    { stufe: HTMLElement; knopf: HTMLButtonElement }
+    { wirkung: HTMLElement; stufe: HTMLElement; knopf: HTMLButtonElement }
   >();
   let gliederung = "";
   const baueUpgrades = (liste: readonly UpgradeZeile[]): void => {
@@ -691,10 +698,13 @@ export function createUnterstand(
       const zeile = el("div", "hdl-unterstand__upgrade");
       const name = el("span", "hdl-unterstand__upgrade-name");
       name.textContent = z.name;
+      const wirkung = el("span", "hdl-unterstand__upgrade-wirkung");
+      wirkung.id = `hdl-wirkung-${z.id}`;
       const stufe = el("span", "hdl-unterstand__upgrade-stufe");
       const kauf = el("button", "hdl-unterstand__kauf");
       kauf.type = "button";
       kauf.dataset.upgrade = z.id;
+      kauf.setAttribute("aria-describedby", wirkung.id);
       const id = z.id;
       kauf.addEventListener("click", (ev) => {
         // Ein Klick = höchstens ein Kauf: sperren vor dem Aufruf, frei gibt
@@ -714,9 +724,9 @@ export function createUnterstand(
           ev.preventDefault();
         }
       });
-      zeile.append(name, stufe, kauf);
+      zeile.append(name, stufe, kauf, wirkung);
       kinder.push(zeile);
-      zeilen.set(z.id, { stufe, knopf: kauf });
+      zeilen.set(z.id, { wirkung, stufe, knopf: kauf });
     }
     upgradeListe.replaceChildren(...kinder);
   };
@@ -798,6 +808,7 @@ export function createUnterstand(
         if (zeile === undefined) {
           continue;
         }
+        zeile.wirkung.textContent = z.wirkung;
         zeile.stufe.textContent = z.stufe;
         zeile.knopf.textContent = z.knopf;
         zeile.knopf.disabled = !z.kaufbar;

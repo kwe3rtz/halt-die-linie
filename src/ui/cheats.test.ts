@@ -72,6 +72,16 @@ describe("Cheat-Panel", () => {
     return b;
   };
 
+  it("ist geschlossen wirklich unsichtbar und fängt keine Klicks ab", () => {
+    createCheatPanel(root, a, () => ort);
+    const p = root.querySelector<HTMLElement>(".hdl-cheats")!;
+    expect(getComputedStyle(p).display).toBe("none");
+    cheatTaste();
+    expect(getComputedStyle(p).display).toBe("flex");
+    cheatTaste();
+    expect(getComputedStyle(p).display).toBe("none");
+  });
+
   it("Ü schaltet um und ruft preventDefault", () => {
     const p = createCheatPanel(root, a, () => ort);
     expect(p.offen()).toBe(false);

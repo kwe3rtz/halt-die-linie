@@ -58,6 +58,9 @@ export const defaultBindings: KeyBindings = {
   waffe3: "Digit3",
 };
 
+/** Ton an/aus (`KeyboardEvent.code`); liest `src/audio`, nicht die Sim. */
+export const TON_TASTE = "KeyT";
+
 /** Zifferntasten in Vorrang-Reihenfolge: bei mehreren gewinnt die kleinste. */
 const WAFFEN_TASTEN: ReadonlyArray<[InputAction, Hand]> = [
   ["waffe1", "langwaffe"],

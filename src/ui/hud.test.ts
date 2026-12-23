@@ -769,3 +769,29 @@ describe("Artilleriefeuer in der HUD (#137)", () => {
     );
   });
 });
+
+describe("hud — Hinweis beim ersten Einsatz (HL-63)", () => {
+  it("zeigt Taste und Text, wechselt und verschwindet", () => {
+    const hud = createHud();
+    const panel = document.querySelector<HTMLElement>(".hdl-hud__hinweis")!;
+    hud.update(base);
+    expect(panel.hidden).toBe(true);
+    hud.update({
+      ...base,
+      hinweis: [
+        { taste: "Rechtsklick", text: "Zielen" },
+        { taste: "Linksklick", text: "Schießen" },
+      ],
+    });
+    expect(panel.hidden).toBe(false);
+    expect(Array.from(panel.children, (c) => c.textContent)).toEqual([
+      "RechtsklickZielen",
+      "LinksklickSchießen",
+    ]);
+    hud.update({ ...base, hinweis: [{ taste: "R", text: "Nachladen" }] });
+    expect(panel.textContent).toBe("RNachladen");
+    hud.update({ ...base, hinweis: null });
+    expect(panel.hidden).toBe(true);
+    hud.dispose();
+  });
+});

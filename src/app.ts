@@ -9,6 +9,7 @@
 import { abschnitt, sektorGreybox } from "./data/sektor";
 import type { Einstellungen } from "./data/einstellungen";
 import { createInput } from "./input";
+import type { TastenText } from "./input/steuerung";
 import { createLoop } from "./loop";
 import { createRenderer } from "./render";
 import { startEtappe } from "./etappe-start";
@@ -21,11 +22,17 @@ import {
 } from "./sim";
 import { createLokalerSpeicher } from "./platform/spielstand";
 import { ladeUmgebung, speichereUmgebung } from "./platform/ton-einstellungen";
+import {
+  hatGespielt,
+  ladeHinweise,
+  speichereHinweise,
+} from "./platform/hinweise";
 import { starteSpielablauf } from "./spielablauf";
 import { allesFreigeschaltet, mitCheatSold } from "./cheats";
 import { createCheatPanel, istCheatTaste, type CheatPanel } from "./ui/cheats";
 import { createDebugOverlay } from "./ui/debug";
 import { createHud, haendeZeile } from "./ui/hud";
+import { createEinsatzHinweise } from "./ui/einsatz-hinweise";
 import { streuPixel } from "./ui/fadenkreuz";
 import { zielSichtfeld } from "./render/sichtfeld";
 import { createMenue } from "./ui/einstellungen";
@@ -127,6 +134,18 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   audio.setUmgebungsLautstaerke(umgebungsLautstaerke);
   // Bei alten Spielständen den bisherigen Wert einmal getrennt übernehmen.
   speichereUmgebung(speicher, umgebungsLautstaerke);
+  // HL-63: Hinweise beim ersten Einsatz. Gleich merken, was gilt: Sonst hielte
+  // das nächste Laden den ersten Einsatz für einen alten Spielstand.
+  const erledigteHinweise = ladeHinweise(
+    speicher,
+    hatGespielt(ablauf.fortschritt()) ||
+      ablauf.hinweise().some((h) => h.art === "abbruch" || h.art === "defekt"),
+  );
+  speichereHinweise(speicher, erledigteHinweise);
+  const einsatzHinweise = createEinsatzHinweise({
+    erledigt: erledigteHinweise,
+    merken: (e) => speichereHinweise(speicher, e),
+  });
   let pause: PauseSteuerung | null = null;
   let cheats: CheatPanel | null = null;
   // #141: gemeinsames Formular liest nur den aktuellen Zustand, nie den
@@ -147,6 +166,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     einstellungen,
     {
       ...feedbackOption,
+      onHinweiseErneut: () => einsatzHinweise.zuruecksetzen(),
       onAendern: (e) => {
         anwenden(e);
         ablauf.einstellungenAendern(e);
@@ -298,8 +318,10 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   const zeigeHud = (
     state: Readonly<SimState>,
     ereignisse: readonly SimEreignis[],
+    hinweis: readonly TastenText[] | null = null,
   ): void => {
     hud.update({
+      hinweis,
       hp: state.player.hp,
       maxHp: state.player.maxHp,
       tot: state.player.tot,
@@ -436,7 +458,11 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
         lebendeGegner: state.enemies.filter((e) => e.zustand !== "tot").length,
         drawCalls: renderer.drawCalls(),
       });
-      zeigeHud(state, frame.ereignisse);
+      zeigeHud(
+        state,
+        frame.ereignisse,
+        einsatzHinweise.update(state, frame.ereignisse, frame.simTick),
+      );
       audio.ereignisse(frame.ereignisse, state.player);
       audio.umgebung(
         document.pointerLockElement === el &&

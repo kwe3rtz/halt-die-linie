@@ -31,6 +31,7 @@ import {
   schadeSegment,
   type SegmentZustand,
 } from "./bruestung";
+import { SCHLAG_HOEHE_M } from "../data/gegner";
 import type { EnemyDef } from "../data/schema";
 import { LEICHE_LIEGEZEIT_S } from "../data/treffer";
 import { WUCHT_DAUER_S } from "../data/waffen";
@@ -875,9 +876,16 @@ export function updateEnemies(
 
     // Direktes Anmarsch-/Nahkampf-Verhalten, wenn kein Graph, der Zielknoten
     // erreicht ist, oder der Spieler nah und auf Kniehöhe frei erreichbar ist.
+    // #217: Steht der Spieler selbst draußen, geht ein Jagender auch von
+    // weiter weg direkt auf ihn zu, statt an ihm vorbei zur Nische.
+    const jagtDraussen =
+      ki !== undefined &&
+      e.ki === "jagen" &&
+      !e.drinnen &&
+      playerPos.y > GRABEN_Y;
     const nah =
       jagt &&
-      dist <= NAHKAMPF_SICHT &&
+      (dist <= NAHKAMPF_SICHT || jagtDraussen) &&
       sichtlinie(
         world,
         { x: e.pos.x, y: e.pos.y + KNIE, z: e.pos.z },
@@ -980,7 +988,12 @@ export function updateEnemies(
         // weniger ohne Arm).
         schadeSegment(segment, BRUESTUNG_SCHADEN_PRO_S * armFaktor(e) * dt);
       }
-    } else if (dist <= NAHKAMPF_REICHWEITE && direkt && jagt) {
+    } else if (
+      dist <= NAHKAMPF_REICHWEITE &&
+      Math.abs(playerPos.y - e.pos.y) <= SCHLAG_HOEHE_M &&
+      direkt &&
+      jagt
+    ) {
       e.zustand = "angriff";
       e.vel.x = 0;
       e.vel.z = 0;

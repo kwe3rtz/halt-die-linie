@@ -91,8 +91,6 @@ const NISCHE_Z0 = 19.4; // Südkante der Feuernischen = Nordkante Laufgang
 const LG_Z0 = 17.0; // Südkante Laufgang = Parados-Innenfläche
 const PARADOS_DICKE = 1.4; // → Parados-Außenkante z 15,6
 const PARADOS_Z_AUSSEN = LG_Z0 - PARADOS_DICKE; // 15,6
-/** Höhe der unsichtbaren Sperre über der Parados-Krone (höher als ein Sprung). */
-const SPERRE_UEBER_PARADOS = 8;
 
 /** x-Mitten der vier Feuernischen (die Traversen liegen dazwischen). */
 const NISCHEN_X = [-21, -7, 7, 21];
@@ -212,6 +210,44 @@ function deckung(
     { x: cx, y: (unten + top) / 2, z: cz },
     { x: sx, y: top - unten, z: sz },
   );
+}
+
+/** Höhe einer unsichtbaren Sperre über einer Krone (höher als ein Sprung). */
+const KRONEN_SPERRE = 8;
+
+/**
+ * Unsichtbare Sperre über einer Krone: Dort käme kein Toter hin, also darf auch
+ * der Spieler nicht hinauf. Schüsse und Blicke gehen hindurch.
+ */
+function nichtBetretbar(r: Rechteck, krone: number): LevelBox {
+  return {
+    ...raw(
+      {
+        x: (r.minX + r.maxX) / 2,
+        y: krone + KRONEN_SPERRE / 2,
+        z: (r.minZ + r.maxZ) / 2,
+      },
+      { x: r.maxX - r.minX, y: KRONEN_SPERRE, z: r.maxZ - r.minZ },
+    ),
+    unsichtbar: true,
+  };
+}
+
+/** Hohe Deckung, auf die man springen könnte, samt Sperre darüber (#217). */
+function ruine(
+  cx: number,
+  cz: number,
+  sx: number,
+  sz: number,
+  top: number,
+): LevelBox[] {
+  const r = {
+    minX: cx - sx / 2,
+    maxX: cx + sx / 2,
+    minZ: cz - sz / 2,
+    maxZ: cz + sz / 2,
+  };
+  return [deckung(cx, cz, sx, sz, top), nichtBetretbar(r, top)];
 }
 
 // ---------------------------------------------------------------------------
@@ -340,16 +376,16 @@ const boxes: LevelBox[] = [
   // Landmark — Beobachtungsturm-Ruine (schmal + hoch), westlich der Mittelbahn.
   raw({ x: -9, y: 3.6, z: 39 }, { x: 2.6, y: 9, z: 2.6 }),
   // Ruinen-Cluster + Trichter (Deckung, in den Taschen ZWISCHEN Bahnen/Kanten).
-  deckung(-25, 36, 6, 5, 1.6),
-  deckung(26, 36, 6, 5, 1.6),
-  deckung(-25, 51, 6, 5, 1.4),
-  deckung(26, 51, 6, 5, 1.4),
-  deckung(7, 50, 5, 5, 1.5),
+  ...ruine(-25, 36, 6, 5, 1.6),
+  ...ruine(26, 36, 6, 5, 1.6),
+  ...ruine(-25, 51, 6, 5, 1.4),
+  ...ruine(26, 51, 6, 5, 1.4),
+  ...ruine(7, 50, 5, 5, 1.5),
   // Mauerrest, hinter dem der verdeckte `reinforcement-front`-Knoten liegt
   // (nördlich davon, feindseitig bei (−2 · 35,75), außerhalb aller Nav-Kanten).
   // 2,0 m hoch: verdeckt auch den Kopf (y + 1,7) vor allen Nischen-Augen —
   // geprüft in `src/data/sektor.test.ts`.
-  deckung(-2, 33.5, 5, 3, 2.0),
+  ...ruine(-2, 33.5, 5, 3, 2.0),
   // Draht / flache Trichter (≤ 0,45 m — überschreitbar, dürfen auf Bahnen).
   deckung(-16, 32, 4, 3, 0.4),
   deckung(0, 33, 4, 3, 0.4),
@@ -386,6 +422,19 @@ const boxes: LevelBox[] = [
       maxZ: BW_Z0 + BW_DICKE,
     }),
   ),
+  // Auf ihrer Krone (samt Brustwehr davor) steht keiner (#217). Ins Vorfeld geht
+  // es aus jeder Nische über das eigene Segment.
+  ...TRAVERSEN_X.map((x) =>
+    nichtBetretbar(
+      {
+        minX: x - TRAVERSE_HALB,
+        maxX: x + TRAVERSE_HALB,
+        minZ: NISCHE_Z0,
+        maxZ: BW_Z0 + BW_DICKE,
+      },
+      OBERFLAECHE,
+    ),
+  ),
   // Laufrost: durchgehend im Laufgang, dazu je Feuernische.
   ...laufrost({
     minX: -GRENZE_X,
@@ -410,17 +459,15 @@ const boxes: LevelBox[] = [
   // (unten im Graben bleibt sie frei): Vom Feuertritt über eine Traverse kam
   // man sonst springend auf das Feld dahinter, wo kein Toter hinkommt. Schüsse
   // und Blicke gehen hindurch.
-  {
-    ...raw(
-      {
-        x: 0,
-        y: PARADOS_OBERKANTE + SPERRE_UEBER_PARADOS / 2,
-        z: (PARADOS_Z_AUSSEN + LG_Z0) / 2,
-      },
-      { x: 2 * GRENZE_X + 4, y: SPERRE_UEBER_PARADOS, z: PARADOS_DICKE },
-    ),
-    unsichtbar: true,
-  },
+  nichtBetretbar(
+    {
+      minX: -GRENZE_X - 2,
+      maxX: GRENZE_X + 2,
+      minZ: PARADOS_Z_AUSSEN,
+      maxZ: LG_Z0,
+    },
+    PARADOS_OBERKANTE,
+  ),
 
   // === Verbindungsgraben-Stummel (z 9,5…15,6) — der Weg zum Übergang (HL-08),
   //     am Südende abgeschlossen. ============================================
@@ -747,9 +794,9 @@ const meta: SektorMeta = {
   ],
   // Leit-„Spines" (AP4-05) — seit AP5-05 nicht mehr gezeichnet (KONZEPT.md §10).
   spineRouten: [],
-  // Spieler-Startpunkte im Feuergraben-Laufgang, klar zwischen den Traversen.
+  // Spieler-Startpunkte im Feuergraben-Laufgang, je vor einer Nische: Der erste
+  // Blick geht zur Brüstung. In der Mitte stünde man vor der Traversen-Wand.
   spielerSpawn: [
-    { x: 0, y: SOHLE + 0.4, z: LAUFGANG_Z },
     { x: NISCHEN_X[1]!, y: SOHLE + 0.4, z: LAUFGANG_Z },
     { x: NISCHEN_X[2]!, y: SOHLE + 0.4, z: LAUFGANG_Z },
   ],
