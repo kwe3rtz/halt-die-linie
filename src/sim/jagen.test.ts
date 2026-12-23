@@ -133,8 +133,8 @@ describe("Jagen und streifen im Graben (HL-25)", () => {
   it("wer ganz außen läuft (Spur ±1), bleibt an keiner Traverse hängen", () => {
     // Von jeder Seite an der mittleren Traverse vorbei.
     for (const [spur, startX, ziel, zielX] of [
-      [1, -7, "front-front", 7],
-      [-1, 7, "front-w", -7],
+      [1, -7, "front-front", 7.8],
+      [-1, 7, "front-w", -5.5],
     ] as const) {
       const nav = navKontext();
       const e = toterImGraben();
@@ -158,6 +158,66 @@ describe("Jagen und streifen im Graben (HL-25)", () => {
       }
       expect(da, `spur ${spur}: x ${e.pos.x}, z ${e.pos.z}`).toBe(true);
     }
+  });
+
+  it("an einer Mauerecke geht er einen Schritt zur Seite, statt ewig dagegen zu drücken (HL-50)", () => {
+    // Eine Wand ragt 5 mm in seinen Weg, das Ziel liegt genau dahinter.
+    const ecke = createCollisionWorld({
+      boxes: [
+        { center: { x: 0, y: -0.5, z: 0 }, size: { x: 60, y: 1, z: 60 } },
+        { center: { x: 5, y: 1, z: 2.345 }, size: { x: 2, y: 2, z: 4 } },
+      ],
+      spawnPoints: [],
+    });
+    const e = spawnEnemy(schlurfer, 1, { x: 0, y: 0, z: 0 });
+    const graph: NavGraph = {
+      knoten: [
+        {
+          id: "ziel",
+          pos: { x: 12, y: 0, z: 0 },
+          zone: "niemandsland",
+          engstelle: true,
+        },
+      ],
+      kanten: [],
+    };
+    let list = [e];
+    for (let i = 0; i < 60 * 6; i += 1) {
+      list = updateEnemies(
+        list,
+        ecke,
+        { x: 40, y: 0, z: 0 },
+        false,
+        () => {},
+        DT,
+        { graph, zielFuer: () => "ziel", reinfKnoten: "" },
+      );
+    }
+    expect(e.pos.x).toBeGreaterThan(8);
+  });
+
+  it("verliert er die Fährte unterwegs, sieht er zuerst dort nach (HL-50)", () => {
+    const nav = navKontext();
+    let list = [toterImGraben()];
+    const e = list[0]!;
+    // Einmal gehört, weit weg im Osten; danach steht der Spieler still.
+    const schuss = [{ pos: FERN, radius: schussLaerm("langgewehr-m98") }];
+    for (let i = 0; i < 60 * 25; i += 1) {
+      list = updateEnemies(
+        list,
+        welt,
+        FERN,
+        true,
+        () => {},
+        DT,
+        nav,
+        undefined,
+        kontext(i === 0 ? schuss : [], "front-fw"),
+      );
+    }
+    // Das Gedächtnis (5 s) reicht nicht für den Weg um drei Knicke; trotzdem
+    // ist er jetzt dort und nicht beim Streif-Ziel im Westen.
+    expect(abstand(e.pos, FERN)).toBeLessThan(6);
   });
 
   it("ein Schuss lockt ihn an: er jagt um die Traversen herum zum Spieler", () => {

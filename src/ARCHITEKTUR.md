@@ -136,6 +136,12 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   VG-Netz und Home-Line sind weg. Dazu `abschnitt: AbschnittDef` (Nischen mit
   Brüstungslinie + Kletterpunkt, Spawnpunkte, Fund-/Requisiten-Kandidaten,
   Munitionskiste, `uebergangStrecke`). EINE Quelle für Render + Sim.
+- `src/data/graben.ts` — die Form des gebrochenen Grabens (HL-50): offene
+  Flächen, Nischen-Stücke, Brüstungen. Erde, Feuertritt, Laufrost, Verbau, die
+  Sperre hinter dem Parados, die Nav-Knoten im Graben und die Kletterstellen der
+  Traversen sind daraus abgeleitet. Eine Fläche ergänzen genügt.
+- `src/sim/traverse.ts` — wo jemand steht (Graben, Vorfeld, Traverse) und welche
+  Kletterstelle ein Toter nimmt (HL-50); das Klettern selbst macht `enemies.ts`.
 - `src/sim/sektor.ts` — Typen (`ZonenId`, `SektorMeta`, `NischeDef`,
   `AbschnittDef`,
   `SektorData extends LevelData`, `FrontLinie`, `NavGraph`, `SpineRoute` …) +

@@ -2,7 +2,7 @@
 // Helfer: kein NavMesh, kein A*-über-Gitter — nur BFS über einen handgepflegten
 // Knoten-/Kantengraphen. Gehört zur headless Sim (goldene Regel).
 import type { Vec3 } from "./math";
-import type { NavGraph } from "./sektor";
+import type { NavGraph, NavKnoten } from "./sektor";
 
 /**
  * Kürzester Pfad (wenigste Kanten) von `vonId` nach `zielId` über die **offenen**
@@ -75,11 +75,17 @@ export function kuerzesterPfad(
 /**
  * Id des Graph-Knotens, der `pos` am nächsten liegt (X/Z-Abstand). Bei
  * Gleichstand gewinnt die lexikographisch kleinere Id (deterministisch).
+ * `erlaubt` schränkt die Auswahl ein; passt keiner, zählen alle.
  */
-export function naechsterKnoten(graph: NavGraph, pos: Vec3): string {
+export function naechsterKnoten(
+  graph: NavGraph,
+  pos: Vec3,
+  erlaubt?: (k: NavKnoten) => boolean,
+): string {
   let best = "";
   let bestD = Infinity;
   for (const k of graph.knoten) {
+    if (erlaubt && !erlaubt(k)) continue;
     const dx = k.pos.x - pos.x;
     const dz = k.pos.z - pos.z;
     const d = dx * dx + dz * dz;
@@ -88,7 +94,7 @@ export function naechsterKnoten(graph: NavGraph, pos: Vec3): string {
       best = k.id;
     }
   }
-  return best;
+  return best === "" && erlaubt ? naechsterKnoten(graph, pos) : best;
 }
 
 /**

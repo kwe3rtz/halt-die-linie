@@ -624,9 +624,15 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // Nachkommastellen geprüft), Welle und Nachschub gleich; die übrigen
     // Rng-Ströme sind unverschoben. Gegenprobe: der Determinismus-Doppellauf
     // oben (Seed 40404) ist grün, Anker 1 (Testwelt ohne Sektor) unverändert.
+    //
+    // HL-50 (Neubaseline, begründet): gebrochener Graben. **Positionsabhängig**:
+    // Der Spieler startet hinten in der dritten Nische (x 7,8 statt 7) und
+    // läuft gegen andere Wände. Die drei Toten kommen am selben Platz mit
+    // denselben Würfen heraus: Nischen, Zielknoten, Zustände, Welle, Segmente
+    // und ihre Positionen sind unverändert.
     expect(s.tick).toBe(600);
-    expect(s.player.pos.x).toBeCloseTo(0.6891, 3);
-    expect(s.player.pos.z).toBeCloseTo(17.3631, 3);
+    expect(s.player.pos.x).toBeCloseTo(1.4678, 3);
+    expect(s.player.pos.z).toBeCloseTo(15.0058, 3);
     expect(s.wave.welle).toBe(1);
     expect(s.wave.verbleibend).toBe(24); // ganze Etappe: 3 lebend + 21 ausstehend
     // HL-08: nur umbenannt, Verhalten gleich (`nachschub` → Einsatz-Sold,

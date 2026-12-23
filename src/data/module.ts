@@ -479,6 +479,10 @@ export function feuertrittTief(opt: {
   sohle?: number;
   bank?: number;
   stufen?: number;
+  /** Jede Stufe reicht seitlich so viel weiter als die darüber. Standard 0. */
+  seitlich?: number;
+  /** So weit steckt der Feuertritt hinten in der Brustwehr. Standard 0. */
+  einbindung?: number;
 }): LevelBox[] {
   const sohle = opt.sohle ?? GRABEN_SOHLE;
   const bank = opt.bank ?? FEUERTRITT_OBERKANTE;
@@ -494,15 +498,16 @@ export function feuertrittTief(opt: {
   for (let i = 0; i < stufen; i += 1) {
     const top = sohle + ((i + 1) / stufen) * (bank - sohle);
     const z0 = opt.zToe + (i / stufen) * spanZ;
-    const zc = (z0 + opt.zWand) / 2;
+    const z1 = opt.zWand + (opt.einbindung ?? 0);
+    const breiter = 2 * (stufen - 1 - i) * (opt.seitlich ?? 0);
     out.push(
       obx(
         cx,
         (unten + top) / 2,
-        zc,
-        sx,
+        (z0 + z1) / 2,
+        sx + breiter,
         top - unten,
-        Math.abs(opt.zWand - z0),
+        Math.abs(z1 - z0),
         "holz",
       ),
     );
@@ -965,6 +970,60 @@ export function bodenPlatten(
           ? { center: roh.center, size: roh.size }
           : roh,
       );
+    }
+  }
+  return out;
+}
+
+/**
+ * Zerlegt eine Fläche in wenige Rechtecke mit gleichem Wert. `xs`/`zs` sind alle
+ * Kanten, an denen sich `wert` ändern kann (Reihenfolge egal, doppelte erlaubt);
+ * gefragt wird in der Mitte jeder Zelle, `null` = gehört nicht dazu.
+ */
+export function zerlegeFlaeche<T>(
+  xs: readonly number[],
+  zs: readonly number[],
+  wert: (x: number, z: number) => T | null,
+): { flaeche: Rechteck; wert: T }[] {
+  const uniq = (ns: readonly number[]): number[] =>
+    [...new Set(ns.map((n) => Number(n.toFixed(4))))].sort((a, b) => a - b);
+  const x = uniq(xs);
+  const z = uniq(zs);
+  const nx = x.length - 1;
+  const nz = z.length - 1;
+  const zellen: (T | null)[] = [];
+  for (let j = 0; j < nz; j += 1) {
+    for (let i = 0; i < nx; i += 1) {
+      zellen.push(wert((x[i]! + x[i + 1]!) / 2, (z[j]! + z[j + 1]!) / 2));
+    }
+  }
+  const out: { flaeche: Rechteck; wert: T }[] = [];
+  for (let j = 0; j < nz; j += 1) {
+    for (let i = 0; i < nx; i += 1) {
+      const w = zellen[j * nx + i] ?? null;
+      if (w === null) continue;
+      let i1 = i;
+      while (i1 + 1 < nx && zellen[j * nx + i1 + 1] === w) i1 += 1;
+      const zeileGleich = (zeile: number): boolean => {
+        for (let k = i; k <= i1; k += 1) {
+          if (zellen[zeile * nx + k] !== w) return false;
+        }
+        return true;
+      };
+      let j1 = j;
+      while (j1 + 1 < nz && zeileGleich(j1 + 1)) j1 += 1;
+      for (let zeile = j; zeile <= j1; zeile += 1) {
+        for (let k = i; k <= i1; k += 1) zellen[zeile * nx + k] = null;
+      }
+      out.push({
+        flaeche: {
+          minX: x[i]!,
+          maxX: x[i1 + 1]!,
+          minZ: z[j]!,
+          maxZ: z[j1 + 1]!,
+        },
+        wert: w,
+      });
     }
   }
   return out;
