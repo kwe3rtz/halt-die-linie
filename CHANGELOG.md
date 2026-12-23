@@ -6,6 +6,12 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Bündel 11** · #240 · Auf `main` am 23.12.2026:
+  - **HL-65** · #238 · **Umschalt beim Zielen:** ruhig und näher heran, kostet
+    Ausdauer wie der Sprint. F entfällt.
+  - **HL-66** · #239 · **Gegenstände mit eigener Form:** Feldtelefon, Laternen,
+    Kisten, Fundstellen, Requisiten, Sperre und Magazine.
+  - **HL-57** · #237 · **Korn und Kimme schmaler**, das Ziel dahinter ist frei.
 - **Bündel 10** · #234 · Auf `main` am 23.12.2026:
   - **HL-50** · #233 · **Verwinkelter Graben.** Sechs Knicke, verschieden tiefe
     Nischen, höchstens 25 m Sicht. Die Toten klettern auf die Traversen und
