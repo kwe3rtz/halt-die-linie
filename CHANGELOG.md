@@ -6,6 +6,16 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Bündel 9** · #230 · Auf `main` am 23.12.2026:
+  - **HL-63** · #226 · **Steuerung im Spiel.** Übersicht im Menü und in der
+    Pause, dazu kurze Hinweise beim ersten Einsatz.
+  - **HL-64** · #227 · **Upgrades sagen, was sie bringen**, mit Zahlen vorher
+    und nachher.
+  - **Gegner** · #223/#224 · Tote treffen nur noch bis 2,2 m Höhe; Traversen und
+    Ruinen sind oben gesperrt. Wer im Vorfeld gesehen wird, wird direkt
+    angegriffen.
+  - **Fehler** · #228/#229 · Das Cheat-Menü verschwindet nach dem Schließen, und
+    jeder Einsatz beginnt mit Blick auf die Brüstung.
 - **HL-55a** · #225 · Auf `main` am 22.12.2026 · **Die Toten bewegen sich
   neu.** Schon am Gang erkennt man die Art: Der Schlurfer hinkt, der Läufer
   hetzt vorgebeugt, der Brocken wankt und stampft. Auch Schlagen, Klettern,
