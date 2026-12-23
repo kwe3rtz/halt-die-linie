@@ -1223,9 +1223,10 @@ export function createRenderer(
     // Leit-„Spines" (AP4-05) werden seit AP5-05 nicht mehr gezeichnet;
     // `meta.spineRouten` bleibt als Datenmodell (KONZEPT.md §10).
 
-    // Linien-Schild (FRONT) an der Grabenlinie, Y-Billboard.
+    // Linien-Schild (FRONT) auf dem Rücken hinter dem Graben, Y-Billboard. Auf
+    // der mittleren Traverse stünde es dem Spieler im Weg (HL-50).
     for (const [ab, text, z] of [
-      [meta.frontLinie, "FRONT", meta.frontLinie.bounds.maxZ - 8] as const,
+      [meta.frontLinie, "FRONT", meta.frontLinie.bounds.minZ + 1.5] as const,
     ]) {
       const tex = new DynamicTexture(
         `schild_${ab.id}`,
