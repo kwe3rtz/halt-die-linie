@@ -36,6 +36,7 @@ import type {
   SektorData,
   SektorMeta,
   ZonenId,
+  SchildDef,
 } from "../sim/sektor";
 import {
   baueGraben,
@@ -69,13 +70,13 @@ function raw(center: Vec3, size: Vec3): LevelBox {
 // ---------------------------------------------------------------------------
 
 // Kartengrenze (unsichtbare Sperrwände, AP5-03). HL-02: Süden von z −48 auf
-// z 8 — hinter dem Parados liegt nur noch der Grabenstummel.
+// z 8; HL-68: auf z 0, hinter den hinteren Graben mit seinem Stummel.
 const GRENZE_X = 32;
 const GRENZE_NORD = 72;
-const GRENZE_SUED = 8;
+const GRENZE_SUED = 0;
 
 // Zonen-Grenzen (lückenlose Z-Bänder über die volle Breite).
-const FRONT_MIN_Z = 12; // Linien-Bounds: Feuergraben + Parados, ohne Stummel-Ende
+const FRONT_MIN_Z = 7; // Linien-Bounds: beide Gräben, ohne den Stummel
 const FRONT_MAX_Z = 28;
 const NL_MIN_Z = 28;
 const NL_MAX_Z = 58;
@@ -277,7 +278,7 @@ const boxes: LevelBox[] = [
   feldRoh(-185, 12, 300, 760), // West (x −335 … −35)
   feldRoh(185, 12, 300, 760), // Ost (x 35 … 335)
   feldRoh(0, 274, 96, 400), // Nord (ab z = 74)
-  feldRoh(0, GRENZE_SUED - 4 - 200, 96, 400), // Süd (bis z = 4)
+  feldRoh(0, GRENZE_SUED - 4 - 200, 96, 400), // Süd (bis z = −4)
   // Flache Trichterränder / Erdhaufen im Umland (≤ 1,1 m — keine Wand).
   deckung(-42, 34, 8, 6, 0.8),
   deckung(-48, -16, 9, 7, 1.0),
@@ -285,8 +286,8 @@ const boxes: LevelBox[] = [
   deckung(48, -22, 10, 7, 1.1),
   deckung(-14, 84, 9, 6, 0.8),
   deckung(18, 90, 7, 5, 0.7),
-  deckung(-12, -6, 7, 5, 0.7),
-  deckung(20, -12, 8, 6, 1.0),
+  deckung(-12, -14, 7, 5, 0.7),
+  deckung(20, -20, 8, 6, 1.0),
 
   // === Feindseite (z 58…72) — feindliches Grabenstück + Anmarschwege. Für den
   //     Spieler nicht betretbar: unsichtbare Sperrwand bei z = 64 (nördlich der
@@ -387,7 +388,7 @@ const boxes: LevelBox[] = [
 // Nav-Graph (AP4-02) — handgepflegt entlang der begehbaren Route. Das Nav-Netz
 // deckt die Anmarschwege und den Feuergraben ab (die Feind-KI läuft darin).
 // Jede Kante schuldet dem Begehbarkeits-Test (`navgraph-begehbarkeit.test.ts`).
-// Der Grabenstummel steht **nicht** im Graphen — nie Feind-Route.
+// Der Grabenstummel steht **nicht** im Graphen — nie Feind-Route (vor ihm `h-4`).
 // ---------------------------------------------------------------------------
 
 function nk(
@@ -585,11 +586,14 @@ const NISCHEN: NischeDef[] = NISCHEN_FORM.map(
 // Semantische Metadaten
 // ---------------------------------------------------------------------------
 
-/** Die Munitionskiste hinten in der zweiten Nische, an der Rückwand. */
-const MUNITIONSKISTE: Vec3 = { x: -7.2, y: IN_GRABEN, z: 18 };
+/**
+ * Die Munitionskiste im hinteren Graben (HL-68), gegenüber der Stummel-Mündung:
+ * Wer nachfüllt, lässt die Brüstung allein.
+ */
+const MUNITIONSKISTE: Vec3 = { x: -3.8, y: IN_GRABEN, z: 8.85 };
 
-/** Das Feldtelefon (#137) an der Rückwand der dritten Nische. */
-const FELDTELEFON: Vec3 = { x: 8.8, y: IN_GRABEN, z: 17.7 };
+/** Das Feldtelefon (#137) hinten im Osten, am Knick: Man sieht es von weitem. */
+const FELDTELEFON: Vec3 = { x: 12.3, y: IN_GRABEN, z: 11.3 };
 
 /** Mitte eines Durchgangs (0 = West) auf der Sohle, um `dx` versetzt. */
 const imDurchgang = (i: number, dx: number): Vec3 => {
@@ -600,14 +604,34 @@ const imDurchgang = (i: number, dx: number): Vec3 => {
     z: (d.minZ + d.maxZ) / 2,
   };
 };
-/** Mündung und Südende des Stummels. */
-const STUMMEL_VORN = STUMMEL[0]!;
-const STUMMEL_HINTEN = STUMMEL.at(-1)!;
-const stummelMitte = (r: Rechteck, z: number): Vec3 => ({
-  x: (r.minX + r.maxX) / 2,
-  y: IN_GRABEN,
-  z,
-});
+/** Ein Platz auf der Sohle (x, z). */
+const imGraben = (x: number, z: number): Vec3 => ({ x, y: IN_GRABEN, z });
+/** Mitte des Stummels zum nächsten Abschnitt. */
+const STUMMEL_X = (STUMMEL.minX + STUMMEL.maxX) / 2;
+
+/** Wegweiser: [Text, Pfeil vom Betrachter aus, x, z, Reihe]. */
+const SCHILDER: SchildDef[] = (
+  [
+    // Vorn neben den Einmündungen: was es hinten gibt.
+    ["MUNITION", "links", -21, 17.75, 0],
+    ["MUNITION", "links", 4.25, 15.35, 0],
+    ["TELEFON", "links", 4.25, 15.35, 1],
+    ["TELEFON", "rechts", 23.1, 17.75, 0],
+    // Hinten, wo die mittlere Verbindung ankommt.
+    ["MUNITION", "rechts", 2.3, 7.55, 0],
+    ["TELEFON", "links", 2.3, 7.55, 1],
+    // Hinten am Ende jedes Gangs: wo es nach vorn geht.
+    ["FRONT", "rechts", -23.65, 11.3, 0],
+    ["FRONT", "links", 3.05, 8.5, 0],
+    ["FRONT", "rechts", 1.55, 10.9, 0],
+    ["FRONT", "links", 21.85, 9.5, 0],
+  ] as const
+).map(([text, pfeil, x, z, reihe]) => ({
+  text,
+  pfeil,
+  pos: imGraben(x, z),
+  reihe,
+}));
 
 /** Feind-Spawnpunkte (= `feindAnmarsch` = `abschnitt.spawnPunkte`). */
 const FEIND_SPAWNS: Vec3[] = SPAWNS.map((s) => ({
@@ -634,15 +658,14 @@ const meta: SektorMeta = {
   ],
   frontLinie: {
     id: "front",
-    // Feuergraben + Parados. Das Südende des Grabenstummels (z < 12) liegt
-    // bewusst außerhalb: wer dort steht, hält die Linie nicht.
+    // Beide Gräben (HL-68), ohne den Stummel zum nächsten Abschnitt.
     bounds: aabb(-GRENZE_X, FRONT_MIN_Z, GRENZE_X, FRONT_MAX_Z),
     bauSlots: NISCHEN_FORM.slice(0, 3).map((n) => ({
       x: n.bruestungX,
       y: IN_GRABEN,
       z: n.bruestungZ - FEUERTRITT_TIEFE - 1.2,
     })),
-    // Depot = die Munitionskiste im Laufgang (aus der Schusslinie).
+    // Depot = die Munitionskiste im hinteren Graben.
     depot: MUNITIONSKISTE,
     // Verdeckter Reloc-Knoten für den Watchdog.
     reinfKnoten: "reinforcement-front",
@@ -654,15 +677,17 @@ const meta: SektorMeta = {
   feindAnmarsch: FEIND_SPAWNS,
   landmark: { x: -9, y: 0, z: 39 },
   // Statische Orientierungs-Lichter für die Nacht (Petroleum-Laternen auf der
-  // Grabensohle bzw. dem Feld): Kiste, Nischen, Vorfeld. Die Helligkeit stimmt
-  // HL-02 Task 6 ab.
+  // Grabensohle bzw. dem Feld): an den drei Einmündungen, bei der Kiste, im
+  // Vorfeld. Höchstens sechs (`NACHT.lichterJeMaterial`).
   lichter: [
-    { x: -4.6, y: IN_GRABEN, z: 17.9 }, // Zweite Nische, neben der Kiste
-    { x: -20.9, y: IN_GRABEN, z: 20.6 }, // West-Nische
-    { x: 12.6, y: IN_GRABEN, z: 18.6 }, // Dritte Nische, am Knick nach Osten
+    { x: -20.9, y: IN_GRABEN, z: 17.9 }, // West-Nische, neben der Verbindung
+    { x: 4.2, y: IN_GRABEN, z: 15.5 }, // Mitte, an der Verbindung nach hinten
+    { x: 23.2, y: IN_GRABEN, z: 17.9 }, // Ost-Nische, neben der Verbindung
+    { x: -5.6, y: IN_GRABEN, z: 8.95 }, // Hinten, neben der Kiste
     { x: -9, y: 8.4, z: 39 }, // Landmark-Turm (Leuchtkugel oben auf der Ruine)
     { x: 0, y: ALT_RINNE_SOHLE + 0.3, z: 44 }, // Alt-Frontlinie im Niemandsland
   ],
+  schilder: SCHILDER,
   // Leit-„Spines" (AP4-05) — seit AP5-05 nicht mehr gezeichnet (KONZEPT.md §10).
   spineRouten: [],
   // Spieler-Startpunkte hinten in den mittleren Nischen: Der erste Blick geht
@@ -691,7 +716,7 @@ export const abschnitt: AbschnittDef = {
   nischen: NISCHEN,
   spawnPunkte: FEIND_SPAWNS,
   // Feste Plätze für die Fundstellen (Leiche, Kiste, Tornister): in den Nischen
-  // und Durchgängen, am Ende des Stummels und im Vorfeld — dort frei von
+  // und Durchgängen, im hinteren Graben samt Stummel und im Vorfeld — dort frei von
   // Trichterrändern und Draht.
   fundKandidaten: [
     { x: -29, y: IN_GRABEN, z: 18.4 },
@@ -700,7 +725,12 @@ export const abschnitt: AbschnittDef = {
     { x: -11, y: IN_GRABEN, z: 20 },
     { x: -2.6, y: IN_GRABEN, z: 21.4 },
     imDurchgang(1, -2),
-    stummelMitte(STUMMEL_HINTEN, STUMMEL_HINTEN.minZ + 0.8),
+    // Hinten (HL-68): wer sucht, lässt die Brüstung allein.
+    imGraben(-18.4, 10.9),
+    imGraben(-9, 8),
+    imGraben(STUMMEL_X, STUMMEL.minZ + 0.9),
+    imGraben(7, 10.6),
+    imGraben(17, 9.9),
     { x: 5, y: IN_GRABEN, z: 19.8 },
     imDurchgang(2, 0),
     { x: 24.4, y: IN_GRABEN, z: 20.4 },
@@ -709,9 +739,7 @@ export const abschnitt: AbschnittDef = {
     { x: 14.4, y: AUF_FELD, z: 29 },
     { x: -20, y: ALT_RINNE_SOHLE + 0.2, z: 44 },
   ],
-  // Requisiten an den Wänden und im Vorfeld. Die Stellen, an denen später
-  // Verbindungen nach hinten abgehen (Variante C: x −24…−21,8, 1,2…3,4 und
-  // 20…22,2), bleiben frei.
+  // Requisiten an den Wänden und im Vorfeld, nie in einer Einmündung.
   requisitenKandidaten: [
     { x: -31, y: IN_GRABEN, z: 20 },
     { x: -26.4, y: IN_GRABEN, z: 17.9 },
@@ -722,19 +750,20 @@ export const abschnitt: AbschnittDef = {
     { x: 18, y: IN_GRABEN, z: 20 },
     { x: 26.5, y: IN_GRABEN, z: 17.9 },
     { x: 31, y: IN_GRABEN, z: 20.4 },
+    imGraben(-14.5, 11.9),
+    imGraben(-1.2, 7.7),
+    imGraben(9.2, 11.5),
+    imGraben(18, 8.9),
     { x: -20, y: AUF_FELD, z: 34 },
     { x: 20, y: AUF_FELD, z: 40 },
   ],
   munitionskiste: MUNITIONSKISTE,
   feldtelefon: FELDTELEFON,
-  // Durchgang → Mündung → versetztes, abgeschlossenes Südende des Stummels.
+  // Vom hinteren Graben in den Stummel bis an sein abgeschlossenes Südende.
   uebergangStrecke: [
-    stummelMitte(
-      STUMMEL_VORN,
-      (DURCHGAENGE[1]!.minZ + DURCHGAENGE[1]!.maxZ) / 2,
-    ),
-    stummelMitte(STUMMEL_VORN, STUMMEL_HINTEN.maxZ - 0.4),
-    stummelMitte(STUMMEL_HINTEN, STUMMEL_HINTEN.minZ + 0.6),
+    imGraben(STUMMEL_X, 8.2),
+    imGraben(STUMMEL_X, STUMMEL.maxZ - 1.2),
+    imGraben(STUMMEL_X, STUMMEL.minZ + 0.6),
   ],
   // HL-08: Die Nachzügler kommen aus den Flanken, laufen zur Stummel-Mündung
   // und von dort zum Spieler.
@@ -744,7 +773,7 @@ export const abschnitt: AbschnittDef = {
     { x: -27, y: IN_GRABEN, z: 20 },
     { x: 27, y: IN_GRABEN, z: 20.4 },
   ],
-  uebergangKnoten: "rl-b",
+  uebergangKnoten: "h-4",
 };
 
 // ---------------------------------------------------------------------------

@@ -29,7 +29,16 @@ import {
   REQUISIT_ARTEN,
   sektorGreybox,
 } from "./sektor";
-import { DURCHGAENGE, NISCHEN_FORM, OFFEN, TRAVERSEN } from "./graben";
+import {
+  DURCHGAENGE,
+  HINTERER_GRABEN,
+  NISCHEN_FORM,
+  OFFEN,
+  STUMMEL,
+  TRAVERSEN,
+  VERBINDUNGEN,
+} from "./graben";
+import { NACHT } from "../render/nachtlicht";
 import { grabenspaten } from "./waffen";
 import { abstandZurLinie } from "../sim/bruestung";
 import { DEPOT_REICHWEITE } from "../sim/sektor";
@@ -159,7 +168,7 @@ describe("Gebrochener Graben (HL-50)", () => {
     const y = GRABEN_SOHLE + PLAYER_EYE;
     const punkte: Vec3[] = [];
     for (let x = -31.5; x <= 31.5; x += 1) {
-      for (let z = 9.8; z <= 25; z += 0.8) {
+      for (let z = 2.6; z <= 25; z += 0.8) {
         const p = { x, y, z };
         if (OFFEN.some((r) => imRechteck(r, x, z)) && !punktImKollider(p)) {
           punkte.push(p);
@@ -215,6 +224,60 @@ describe("Gebrochener Graben (HL-50)", () => {
         expect(l.fortschritt, `${n.knoten} z ${z}`).toBeGreaterThan(0.95);
       }
     }
+  });
+});
+
+describe("Zweiter Graben (HL-68)", () => {
+  const imGraben = (k: { zone: string }) => k.zone === "frontlinie";
+
+  it("zwei Rundwege: Fällt eine Verbindung aus, bleibt alles erreichbar", () => {
+    expect(VERBINDUNGEN.length).toBe(3);
+    const g = meta.navGraph;
+    const ids = g.knoten.filter(imGraben).map((k) => k.id);
+    for (const zu of ["va", "vb", "vc"]) {
+      const ohne: NavGraph = {
+        knoten: g.knoten,
+        kanten: g.kanten.filter((k) => k.von !== zu && k.nach !== zu),
+      };
+      for (const id of ids) {
+        if (id === zu) continue;
+        expect(
+          kuerzesterPfad(ohne, "front-front", id).length,
+          `${id} ohne ${zu}`,
+        ).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("überall im Graben ist der nächste Nav-Knoten frei zu sehen", () => {
+    // Sonst liefe ein Toter zu einem Knoten hinter der Mauer.
+    const verdeckt: string[] = [];
+    let geprueft = 0;
+    for (const r of [...HINTERER_GRABEN, ...VERBINDUNGEN]) {
+      for (let x = r.minX + 0.4; x < r.maxX - 0.3; x += 0.5) {
+        for (let z = r.minZ + 0.4; z < r.maxZ - 0.3; z += 0.5) {
+          const p = { x, y: GRABEN_SOHLE + 0.3, z };
+          const id = naechsterKnoten(meta.navGraph, p, imGraben);
+          const k = meta.navGraph.knoten.find((n) => n.id === id)!;
+          geprueft += 1;
+          if (!sichtlinie(world, p, { ...k.pos, y: p.y })) {
+            verdeckt.push(`${x.toFixed(1)}/${z.toFixed(1)} → ${id}`);
+          }
+        }
+      }
+    }
+    expect(geprueft).toBeGreaterThan(300);
+    expect(verdeckt).toEqual([]);
+  });
+
+  it("Kiste und Telefon liegen hinten, die Startplätze vorn an der Brüstung", () => {
+    const hinten = (p: Vec3) =>
+      HINTERER_GRABEN.some((r) => imRechteck(r, p.x, p.z));
+    expect(hinten(abschnitt.munitionskiste)).toBe(true);
+    expect(hinten(abschnitt.feldtelefon)).toBe(true);
+    for (const s of meta.spielerSpawn) expect(s.z).toBeGreaterThan(17.4);
+    // Suchen lohnt sich auch hinten.
+    expect(abschnitt.fundKandidaten.filter(hinten).length).toBeGreaterThan(3);
   });
 });
 
@@ -352,11 +415,11 @@ describe("Grabenabschnitt (HL-02)", () => {
     }
   });
 
-  it("feldtelefon (#137) hängt an der Rückwand und ist begehbar erreichbar", () => {
+  it("feldtelefon (#137) hängt hinten an einer Wand und ist begehbar erreichbar", () => {
     const t = abschnitt.feldtelefon;
     expect(punktImKollider({ ...t, y: t.y + 0.05 })).toBe(false);
     // Dahinter ist wirklich eine Wand, an der es hängt.
-    expect(punktImKollider({ x: t.x, y: t.y + 1.1, z: t.z - 0.35 })).toBe(true);
+    expect(punktImKollider({ x: t.x + 0.35, y: t.y + 1.1, z: t.z })).toBe(true);
     for (const s of meta.spielerSpawn) {
       const r = wandere(s, t);
       expect(
@@ -391,12 +454,12 @@ describe("Grabenabschnitt (HL-02)", () => {
     }
   });
 
-  it("uebergangStrecke ist ein begehbarer, abgeschlossener Grabenstummel hinter dem Parados", () => {
+  it("uebergangStrecke ist ein begehbarer, abgeschlossener Grabenstummel hinter dem hinteren Graben", () => {
     const s = abschnitt.uebergangStrecke;
     expect(s.length).toBeGreaterThanOrEqual(2);
-    // Beginnt im mittleren Durchgang, führt nach hinten aus dem Graben hinaus.
-    expect(s[0]!.z).toBeGreaterThan(15);
-    expect(s.at(-1)!.z).toBeLessThan(12);
+    // Beginnt im hinteren Graben, führt nach hinten hinaus (HL-68).
+    expect(imRechteck(HINTERER_GRABEN[1]!, s[0]!.x, s[0]!.z)).toBe(true);
+    expect(s.at(-1)!.z).toBeLessThan(HINTERER_GRABEN[1]!.minZ - 3);
     // Die ganze Strecke ist zu Fuß begehbar, ohne Sprung und ohne Absturz.
     let pos: Vec3 = { ...s[0]!, y: GRABEN_SOHLE + 0.3 };
     for (const ziel of s.slice(1)) {
@@ -479,9 +542,9 @@ describe("Grabenabschnitt (HL-02)", () => {
     expect(REQUISIT_ARTEN.length).toBe(4);
   });
 
-  it("kein Hinterland mehr: kein Nav-Knoten hinter dem Graben, keine Rückwege", () => {
+  it("kein Nav-Knoten hinter dem hinteren Graben, auch nicht im Stummel", () => {
     for (const k of meta.navGraph.knoten) {
-      expect(k.pos.z, k.id).toBeGreaterThan(15);
+      expect(k.pos.z, k.id).toBeGreaterThan(STUMMEL.maxZ);
       expect(k.id, k.id).not.toMatch(/^(home|vg|parados|hb|hrl)-/);
     }
   });
@@ -554,6 +617,33 @@ describe("Keine Plätze, die kein Toter erreicht", () => {
       }
       // Vorn ins Feld: Dort ist Platz.
       expect(steckt({ ...t.feld, y: 0.02 })).toBe(false);
+    }
+  });
+
+  it("auf die Erdinseln und hinter den hinteren Graben kommt man nicht (HL-68)", () => {
+    // Springend aus jedem hinteren Stück gegen alle vier Wände.
+    for (const r of [...HINTERER_GRABEN, ...VERBINDUNGEN, STUMMEL]) {
+      const mitte = { x: (r.minX + r.maxX) / 2, z: (r.minZ + r.maxZ) / 2 };
+      for (const [dx, dz] of [
+        [20, 0],
+        [-20, 0],
+        [0, 20],
+        [0, -20],
+      ] as const) {
+        const spur = springe(
+          { ...mitte, y: GRABEN_SOHLE + 0.1 },
+          { x: mitte.x + dx, z: mitte.z + dz },
+          3,
+        );
+        for (const p of spur) {
+          // Nach vorn durch die Nische hinaus darf man.
+          if (p.z > 17.4) break;
+          expect(
+            OFFEN.some((o) => imRechteck(o, p.x, p.z)),
+            `${p.x.toFixed(1)}/${p.z.toFixed(1)}`,
+          ).toBe(true);
+        }
+      }
     }
   });
 
@@ -728,11 +818,14 @@ describe("Nacht-Lichter (AP6-01d)", () => {
   });
 
   it("die Lichter bleiben beim Abschnitt: Kiste, Nischen, Vorfeld", () => {
-    // Hinterland, Verbindungsgräben, Home-Line und Unterstände sind weg —
-    // also auch ihre Lichter (nichts südlich des Laufgangs).
     for (const l of meta.lichter) {
-      expect(l.z, `Licht (${l.x}, ${l.z})`).toBeGreaterThan(15);
+      expect(l.z, `Licht (${l.x}, ${l.z})`).toBeGreaterThan(STUMMEL.maxZ);
     }
+    // Mehr Laternen beleuchtet kein Material (Himmel, Mond, Mündungslicht und
+    // Leuchtrakete brauchen auch einen Platz).
+    expect(meta.lichter.length).toBeLessThanOrEqual(
+      NACHT.lichterJeMaterial - 4,
+    );
   });
 });
 

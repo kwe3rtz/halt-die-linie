@@ -9,6 +9,8 @@ import { langgewehrM98, pistoleP08 } from "../data/waffen";
 import { REQUISIT_ARTEN, abschnitt, sektorGreybox } from "../data/sektor";
 import type { FundstellenArt, SimState } from "../sim";
 import { erzeugeGegenstaende, HELLIGKEIT } from "./gegenstaende";
+import { createCollisionWorld, sichtlinie } from "../sim/collision";
+import { schildOrt } from "./schilder";
 import { Bau } from "./gegenstandsformen";
 import * as modelle from "./gegenstandsmodelle";
 
@@ -80,6 +82,24 @@ describe("Gegenstände (HL-66)", () => {
     for (const m of scene.meshes) {
       expect(m.isPickable).toBe(false);
       expect(m.isWorldMatrixFrozen).toBe(true);
+    }
+  });
+
+  it("Wegweiser (HL-68): hängen frei sichtbar an der Wand", () => {
+    const schilder = sektorGreybox.meta.schilder!;
+    expect(new Set(schilder.map((s) => s.text)).size).toBe(3);
+    const zuWand = createCollisionWorld(sektorGreybox);
+    for (const s of schilder) {
+      const o = schildOrt(sektorGreybox.boxes, s);
+      const wo = `${s.text} ${o.x.toFixed(1)}/${o.z.toFixed(1)}`;
+      const vor = (d: number) => ({
+        x: o.x + Math.sin(o.yaw) * d,
+        y: o.y,
+        z: o.z + Math.cos(o.yaw) * d,
+      });
+      // Hängt an einer Wand, und aus 2 m davor sieht man es frei.
+      expect(sichtlinie(zuWand, vor(0.05), vor(-0.4)), wo).toBe(false);
+      expect(sichtlinie(zuWand, vor(2), vor(0.05)), wo).toBe(true);
     }
   });
 

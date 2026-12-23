@@ -322,7 +322,7 @@ describe("Nacht-Sektor — in der Sim", () => {
       if (e.drinnen) {
         // Im Graben: HL-25 jagt oder streift er dort,
         // sein Zielknoten liegt im Graben (`front-*` oder `rl-*`).
-        expect(e.zielKnoten).toMatch(/^(front|rl-)/);
+        expect(e.zielKnoten).toMatch(/^(front|rl-|h-|v[abc])/);
       } else if (e.zustand !== "klettern") {
         expect(e.zielKnoten).toBe(`vor-${e.nische + 1}`);
         // Vor der Brustwehr (die der dritten Nische liegt am weitesten hinten).
@@ -503,6 +503,8 @@ describe("Nacht-Sektor — Munitions-Nachschub (AP5-02)", () => {
 
   it("am Depot füllt E die Reserve auf — im laufenden Einsatz, ohne zu sterben", () => {
     const sim = createSim(mittlererSeed(), sektorGreybox);
+    // Hinten im zweiten Graben (HL-68); der Weg dorthin: `sektor.test.ts` (data).
+    sim._setSpielerPos({ x: depotFront.x + 3, y: -2.6, z: 8 });
     laufeZu(sim, depotFront);
     sim._setReserve(0);
     sim.tick(command(), DT);
@@ -530,13 +532,13 @@ describe("Nacht-Sektor — Kartengrenze & Umland (AP5-03)", () => {
   });
 
   it("das Umland schließt an jede Sektorkante bündig an — Oberkante = Geländeoberfläche, bis in den Dunst", () => {
-    // HL-02: Abschnitt ±32 · z 8…72. Proben an den Innenkanten (Feld y = 0) +
+    // HL-02: Abschnitt ±32 · z 0…72 (HL-68). Proben an den Innenkanten (Feld y = 0) +
     // im auslaufenden Umland dahinter.
     const proben: [number, number][] = [
       [-34, 40],
       [34, 40],
       [0, 76],
-      [6, 6],
+      [6, -2],
       [6, -40],
       [-200, 100],
       [200, -100],
@@ -555,7 +557,7 @@ describe("Nacht-Sektor — Kartengrenze & Umland (AP5-03)", () => {
       b.center.x + b.size.x / 2 <= -32 ||
       b.center.x - b.size.x / 2 >= 32 ||
       b.center.z - b.size.z / 2 >= 72 ||
-      b.center.z + b.size.z / 2 <= 8;
+      b.center.z + b.size.z / 2 <= 0;
     const aussen = boxes.filter((b) => !b.unsichtbar && draussen(b));
     expect(aussen.length).toBeGreaterThanOrEqual(4);
     for (const b of aussen) {
@@ -573,7 +575,7 @@ describe("Nacht-Sektor — Kartengrenze & Umland (AP5-03)", () => {
     }
     for (const k of meta.navGraph.knoten) {
       expect(Math.abs(k.pos.x)).toBeLessThan(31.7);
-      expect(k.pos.z).toBeGreaterThan(8);
+      expect(k.pos.z).toBeGreaterThan(7);
       expect(k.pos.z).toBeLessThan(72);
     }
   });

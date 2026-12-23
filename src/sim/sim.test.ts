@@ -630,8 +630,13 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // läuft gegen andere Wände. Die drei Toten kommen am selben Platz mit
     // denselben Würfen heraus: Nischen, Zielknoten, Zustände, Welle, Segmente
     // und ihre Positionen sind unverändert.
+    //
+    // HL-68 (Neubaseline, begründet): Die mittlere Verbindung nach hinten ist
+    // 2,2 m breit und beginnt bei x 1,2 (der Stummel davor bei x 1).
+    // **Positionsabhängig**: Der Spieler lehnt an ihrer Westwand (1,2 + 0,35).
+    // Alles andere ist unverändert.
     expect(s.tick).toBe(600);
-    expect(s.player.pos.x).toBeCloseTo(1.4678, 3);
+    expect(s.player.pos.x).toBeCloseTo(1.55, 3);
     expect(s.player.pos.z).toBeCloseTo(15.0058, 3);
     expect(s.wave.welle).toBe(1);
     expect(s.wave.verbleibend).toBe(24); // ganze Etappe: 3 lebend + 21 ausstehend

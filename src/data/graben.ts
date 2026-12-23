@@ -1,8 +1,8 @@
 // Der gebrochene Feuergraben (HL-50, Variante B) als Daten: offene Flächen,
 // Nischen-Stücke und Brüstungen. Wände, Kollider, Feuertritt, Verbau, Laufrost,
 // Sperren und die Nav-Knoten im Graben werden daraus abgeleitet – wer hier eine
-// Zahl ändert oder eine Fläche ergänzt (Variante C: zweiter Graben dahinter),
-// muss nirgends sonst nachziehen.
+// Zahl ändert oder eine Fläche ergänzt, muss nirgends sonst nachziehen. Dahinter
+// der zweite Graben mit drei Verbindungen (HL-68, Variante C): zwei Rundwege.
 //
 // Achsen wie in `sektor.ts`: x West → Ost, z hinten → Feind.
 import type { LevelBox } from "../sim/collision";
@@ -99,18 +99,38 @@ export const DURCHGAENGE: readonly Rechteck[] = [
   f(10.5, 20, 15.3, HINTERWAND_Z),
 ];
 
-/** Versetzter Stummel zum nächsten Abschnitt (HL-08). */
-export const STUMMEL: readonly Rechteck[] = [
-  f(1, 3.4, 12, 15),
-  f(1.8, 4.4, 9.5, 13.8),
+/**
+ * Der hintere Graben (HL-68), West → Ost, zuletzt die beiden kurzen Stücke an den
+ * Knicken. Die Stücke überlappen sich an den Knicken um eine Grabenbreite und
+ * sind so versetzt, dass man auch hinten nie weiter als 25 m sieht.
+ */
+export const HINTERER_GRABEN: readonly Rechteck[] = [
+  f(-24, -9.8, 10.2, 12.4),
+  f(-12, 3.4, 7.2, 9.4),
+  f(1.2, 12.6, 9.8, 12),
+  f(10.4, 22.2, 8.4, 10.6),
+  f(-12, -9.8, 9.4, 10.2),
+  f(1.2, 3.4, 9.4, 9.8),
 ];
+
+/** Die drei Verbindungen nach vorn (West, Mitte, Ost). */
+export const VERBINDUNGEN: readonly Rechteck[] = [
+  f(-24, -21.8, 12.4, HINTERWAND_Z),
+  f(1.2, 3.4, 12, 15),
+  f(20, 22.2, 10.6, HINTERWAND_Z),
+];
+
+/** Stummel zum nächsten Abschnitt (HL-08), hinten am hinteren Graben. */
+export const STUMMEL: Rechteck = f(-5, -2.6, 2.2, 7.2);
 
 const NISCHEN_STUECKE = NISCHEN_FORM.flatMap((n) => n.stuecke);
 /** Alles, was offen ist. */
 export const OFFEN: readonly Rechteck[] = [
   ...NISCHEN_STUECKE,
   ...DURCHGAENGE,
-  ...STUMMEL,
+  ...VERBINDUNGEN,
+  ...HINTERER_GRABEN,
+  STUMMEL,
 ];
 
 /** Die Erdblöcke zwischen den Nischen: so dick, wie die Lücke breit ist. */
@@ -302,11 +322,17 @@ function sohlenRost(): LevelBox[] {
   const flaechen: Rechteck[] = [
     ...NISCHEN_STUECKE.map((s) => ({ ...s, maxZ: s.maxZ - FEUERTRITT_TIEFE })),
     ...DURCHGAENGE,
-    ...zerlegeFlaeche(
-      STUMMEL.flatMap((s) => [s.minX, s.maxX]),
-      STUMMEL.flatMap((s) => [s.minZ, s.maxZ]),
-      (x, z) => (STUMMEL.some((s) => drin(s, x, z)) ? 1 : null),
-    ).map((t) => t.flaeche),
+    ...VERBINDUNGEN,
+    // Am Knick im Osten überlappen sich zwei Stücke: ohne doppelte Bohlen.
+    ...HINTERER_GRABEN.map((r, i) =>
+      i === 3 ? { ...r, minX: HINTERER_GRABEN[2]!.maxX } : r,
+    ),
+    {
+      ...HINTERER_GRABEN[3]!,
+      maxX: HINTERER_GRABEN[2]!.maxX,
+      maxZ: HINTERER_GRABEN[2]!.minZ,
+    },
+    STUMMEL,
   ];
   return flaechen.flatMap((r) => laufrost(r));
 }
@@ -391,8 +417,8 @@ export function grabenNetz(y: number): {
     const ost = (t.maxX + d.maxX) / 2;
     neu(`${b}-w0`, west, HINTEN_Z);
     neu(`${b}-w`, west, z, true);
-    // An der Stummel-Mündung liegt der Knoten vor ihr (Übergang, HL-08).
-    const mitte = STUMMEL.find((s) => s.maxZ === d.minZ);
+    // An einer Verbindung nach hinten liegt der Knoten vor ihr.
+    const mitte = VERBINDUNGEN.find((v) => v.maxZ === d.minZ);
     neu(
       b,
       mitte ? (mitte.minX + mitte.maxX) / 2 : (t.minX + t.maxX) / 2,
@@ -410,7 +436,64 @@ export function grabenNetz(y: number): {
     kante(NISCHEN_FORM[i]!.knoten, `${b}-w0`);
     kante(NISCHEN_FORM[i + 1]!.knoten, `${b}-o0`);
   });
+  hinteresNetz(neu, kante);
   return { knoten, kanten };
+}
+
+/**
+ * Knoten im hinteren Graben und in den Verbindungen (HL-68): `h-1`…`h-8` von
+ * West nach Ost, an jeder Ecke und Einmündung einer, dazwischen `…m`, damit der
+ * nächste Knoten nie hinter einer Mauer liegt. Je Verbindung ihre Mitte (`va`,
+ * `vb`, `vc`) und, wo sie in eine Nische mündet, ein Knoten in der Mündung
+ * (`-n`) und einer in der Nische (`-0`).
+ */
+function hinteresNetz(
+  neu: (id: string, x: number, z: number, engstelle?: boolean) => void,
+  kante: (von: string, nach: string) => void,
+): void {
+  const mx = (r: Rechteck) => (r.minX + r.maxX) / 2;
+  const mz = (r: Rechteck) => (r.minZ + r.maxZ) / 2;
+  const [w, m, o1, o2] = HINTERER_GRABEN as [
+    Rechteck,
+    Rechteck,
+    Rechteck,
+    Rechteck,
+  ];
+  const [va, vb, vc] = VERBINDUNGEN as [Rechteck, Rechteck, Rechteck];
+  const eckeWest = (m.minX + w.maxX) / 2;
+  const kette: [string, number, number][] = [
+    ["h-1", mx(va), mz(w)],
+    ["h-1m", (mx(va) + eckeWest) / 2, mz(w)],
+    ["h-2", eckeWest, mz(w)],
+    ["h-3", eckeWest, mz(m)],
+    ["h-4", mx(STUMMEL), mz(m)],
+    ["h-5", mx(vb), mz(m)],
+    ["h-6", mx(vb), mz(o1)],
+    ["h-6m", (mx(vb) + o1.maxX) / 2, mz(o1)],
+    ["h-7", (o2.minX + o1.maxX) / 2, (o2.minZ + o1.maxZ) / 2],
+    ["h-7m", (o1.maxX + mx(vc)) / 2, mz(o2)],
+    ["h-8", mx(vc), mz(o2)],
+  ];
+  kette.forEach(([id, x, z], i) => {
+    neu(id, x, z, true);
+    if (i > 0) kante(kette[i - 1]![0], id);
+  });
+  neu("vb", mx(vb), mz(vb), true);
+  kante("h-6", "vb");
+  kante("vb", "rl-b");
+  for (const [id, r, ecke, nische] of [
+    ["va", va, "h-1", 1],
+    ["vc", vc, "h-8", 4],
+  ] as const) {
+    neu(id, mx(r), mz(r), true);
+    neu(`${id}-n`, mx(r), HINTERWAND_Z - 0.6, true);
+    neu(`${id}-0`, mx(r), HINTEN_Z);
+    kante(ecke, id);
+    kante(id, `${id}-n`);
+    kante(`${id}-n`, `${id}-0`);
+    kante(`${id}-0`, `rl-${nische}`);
+    kante(`${id}-0`, NISCHEN_FORM[nische - 1]!.knoten);
+  }
 }
 
 // ---------------------------------------------------------------------------
