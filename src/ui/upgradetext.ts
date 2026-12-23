@@ -2,7 +2,7 @@
 // bringt, als „vorher → nachher“; auf der Höchststufe die aktuelle Wirkung.
 // Alle Zahlen kommen aus `kampfwerte`/`simOptionen`, also aus dem, was der Sim
 // beim Start bekommt. Hier stehen nur Wörter und Rundung.
-import { SPRINT_DAUER_S, stahlhelm, type Platz } from "../data/mann";
+import { stahlhelm, type Platz } from "../data/mann";
 import { ZONEN } from "../data/treffer";
 import { LEUCHTRAKETE_DAUER_S, type UpgradeId } from "../data/upgrades";
 import {
@@ -21,7 +21,6 @@ import {
   type AusdauerWerte,
   type Fortschritt,
 } from "../sim";
-import { schwankenDaempfung } from "../sim/schwanken";
 
 /** Deutsche Zahl mit fester Zahl Nachkommastellen (Komma). */
 export function zahl(x: number, stellen: number): string {
@@ -144,10 +143,8 @@ export function upgradeWirkung(
         voll
           ? zehntel(lies(jetzt))
           : `${zehntel(lies(jetzt))} → ${zehntel(lies(dann))}`;
-      const ruhe = (w: AusdauerWerte): number =>
-        schwankenDaempfung(w.sprintS, SPRINT_DAUER_S);
-      const ruhiger = ruhe(dann) < (voll ? 1 : ruhe(jetzt));
-      return `Sprint ${sekunden((w) => w.sprintS / w.verbrauchFaktor)} s, Erholung ${sekunden((w) => w.erholungS)} s${ruhiger ? ", Zielen ruhiger" : ""}`;
+      // Ruhig zielen kostet so viel wie der Sprint (HL-65), also gleich lange.
+      return `Sprint und ruhiges Zielen ${sekunden((w) => w.sprintS / w.verbrauchFaktor)} s, Erholung ${sekunden((w) => w.erholungS)} s`;
     }
   }
 }
