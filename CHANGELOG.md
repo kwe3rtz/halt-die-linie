@@ -6,6 +6,13 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Bündel 10** · #234 · Auf `main` am 23.12.2026:
+  - **HL-50** · #233 · **Verwinkelter Graben.** Sechs Knicke, verschieden tiefe
+    Nischen, höchstens 25 m Sicht. Die Toten klettern auf die Traversen und
+    folgen auch ins Vorfeld.
+  - **HL-57** · #232 · **Helleres Korn** bei M98 und P08.
+  - **HL-62** · #231 · **Zentrale:** Ideentext aus einem KI-Chat einfügen und in
+    die Felder übernehmen.
 - **Bündel 9** · #230 · Auf `main` am 23.12.2026:
   - **HL-63** · #226 · **Steuerung im Spiel.** Übersicht im Menü und in der
     Pause, dazu kurze Hinweise beim ersten Einsatz.

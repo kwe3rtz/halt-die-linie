@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 23. Dezember 2026, morgens · Bündel 9 (#230) und HL-55a (#225) auf `main`, **Bündel 10 (#234) zum Testen**.
+**Stand:** 23. Dezember 2026, vormittags · **Bündel 10 (#234) auf `main`**.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,8 +10,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Zum Testen (Maximilian): Bündel 10 (#234)** – HL-50 Grabenlayout Variante B (#233), HL-57 Kimme und Korn (#232), HL-62 Ideenimport (#231).
-- **Läuft:** nichts.
+- **Läuft:** Claude für @kwe3rtz: Korn schmaler (#197), HL-65 Umschalt beim Zielen (#235), HL-66 Gegenstände (#236). Codex: HL-55b Animationen der Toten (#207), am 23.12. freigegeben und gerufen.
 - **HL-55a auf `main`** (22.12., #225, von S4MW freigegeben): Neue Bewegungen der Toten je Art.
 - **HL-53 auf `main`** (22.12., #211, von S4MW freigegeben): Funde nach Ort, Munition als Fund, Munitionskiste einmal pro Welle.
 - **Bündel 8 auf `main`** (22.12., #222): HL-61, HL-45, HL-47, HL-60, Fehler der Spiellogik, Zeitmess-Test.
@@ -26,7 +25,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck`, `zentrale-zeitplan`, `hl-138-sperren`, `hl-137-artillerie`, `buendel-5` bis `buendel-8`, `hl-46-zielen-schwanken`, `zentrale-buendel-feedback`, `codex/171-magazin-flug`, `codex/173-geraeusche`, `codex/206-waffenmodelle`, `fix-182-zeitmess-test`, `hl-60-waffenplaetze`, `fix-173-ton-nachbesserung`, `fix-spiellogik`, `claude/wizardly-hopper-4tr9lk` auf GitHub löschen (Seite „Branches“).
 - **Offene Fragen an Maximilian:** –. Bestandsaufnahme zur Abnahme steht in #32.
 - **Zu tun für Maximilian:** Regel-PR #210 mergen, danach Prompt der Codex-Automation ersetzen. Die FPS-Lastprobe auf dem Mac ist erledigt (120 FPS, siehe #190), offen ist der Büro-Laptop. Nicht dringend: neuer ElevenLabs-Zugang.
-- **Als Nächstes:** Claude für @kwe3rtz: Rückmeldungen zu Bündel 10; HL-50 Variante C (zweiter Graben) später. Codex: sobald Bündel 10 auf `main` ist, HL-54 (#194) (vorab freigegeben: `bereit` setzen und Codex rufen). HL-55b (#207) wartet auf Freigabe durch Maximilian. HL-51 (#191) ist nach HL-50 möglich.
+- **Als Nächstes:** Claude für @kwe3rtz: Bündel 11; HL-50 Variante C (zweiter Graben) später. Codex: sobald das schmalere Korn auf `main` ist, HL-54 (#194) (vorab freigegeben: `bereit` setzen und Codex rufen). HL-51 (#191) ist nach HL-50 möglich, wartet auf Freigabe.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -72,7 +71,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-29 | Hauptmenü und Einstellungen (Wunsch 15.12.) | auf `main` (#91, Bündel 1) |
 | HL-30 | Projekt-Übersicht (Wunsch 15.12., Werkzeug) | auf `main` (#123) |
 | HL-19 | Abnahme Version 1 | offen |
-| HL-50 | Grabenlayout: Frontlinie und Wegenetz (#190, Idee #158, nach FPS-Lastprobe) | zum Testen (#233, Bündel 10) |
+| HL-50 | Grabenlayout: Frontlinie und Wegenetz (#190, Idee #158, nach FPS-Lastprobe) | auf `main` (#233, Bündel 10) |
 | HL-51 | Grabenlayout: Verbau und Deckung (#191) | offen |
 | HL-52 | Grabenlayout: Boden und Feinschliff (#192, Codex) | offen |
 | HL-53 | Funde und Währung (#193, Idee #160) | auf `main` (#211) |
@@ -84,9 +83,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | HL-59 | Perks, Waffen, Gegenstände, Munition (#199, Version 2, Idee #169) | offen |
 | HL-60 | Drei feste Waffenplätze (#202) | auf `main` (#215, Bündel 8) |
 | HL-61 | Bessere Waffenmodelle (#206, Codex) | auf `main` (#213, Bündel 8) |
-| HL-62 | Zentrale: Ideentext übernehmen (#208, Codex) | offen, `bereit` |
+| HL-62 | Zentrale: Ideentext übernehmen (#208, Codex) | auf `main` (#231, Bündel 10) |
 | HL-63 | Steuerung im Spiel zeigen (#218) | auf `main` (#226, Bündel 9) |
 | HL-64 | Upgrades sagen, was sie bringen (#219) | auf `main` (#227, Bündel 9) |
+| HL-65 | Umschalt beim Zielen: ruhig und näher heran (#235) | in Arbeit |
+| HL-66 | Gegenstände bekommen Gestalt (#236) | in Arbeit |
 | #38 | Einstellungen-Menü (Wunsch 10.12.) | auf `main` (#40) |
 
 ## Letzte Läufe
