@@ -250,7 +250,7 @@ export function munitionskiste(b: Bau, voll: boolean) {
     }
   } else {
     // Deckel aus einer Angel gerissen, nur Stroh und leere Streifen.
-    deckel(b, F.kistenholz, m, 1.86, 0.13);
+    deckel(b, F.kistenholz, m, 1.83, 0.13);
     stroh(b, br * 0.8, 0.045, t * 0.7, 26);
     leererStreifen(b, 0.12, 0.3, 0.5);
     leererStreifen(b, -0.22, 0.27, -0.3);
