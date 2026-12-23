@@ -158,18 +158,48 @@
       <section class="ticket" id="ticket" hidden aria-labelledby="ticket-titel">
         <h2 id="ticket-titel">Schnell-Ticket</h2>
         <form id="ticket-form">
+          <label for="t-art">Art</label>
+          <select id="t-art">
+            <option value="idee">Idee</option>
+            <option value="aufgabe">Aufgabe</option>
+            <option value="bug">Bug</option>
+          </select>
+          <div class="ticket__ideen" id="t-idee-import">
+            <label for="t-ideentext">Ideentext aus KI-Chat einfügen</label>
+            <textarea
+              id="t-ideentext"
+              rows="6"
+              placeholder="Titel: Idee: …"
+            ></textarea>
+            <button type="button" class="knopf" id="t-uebernehmen">
+              Text übernehmen
+            </button>
+          </div>
+          <label for="t-titel">Titel</label>
           <input id="t-titel" required maxlength="120" placeholder="Titel" />
-          <textarea
-            id="t-text"
-            rows="3"
-            placeholder="Kurzbeschreibung"
-          ></textarea>
+          <label for="t-text" id="t-text-label"
+            >Was soll sich im Spiel ändern?</label
+          >
+          <textarea id="t-text" rows="3"></textarea>
+          <div class="ticket__ideen" id="t-idee-felder">
+            <label for="t-zahlen">Zahlen und Begriffe</label>
+            <textarea id="t-zahlen" rows="2"></textarea>
+            <label for="t-fertig">Woran merkt man, dass es fertig ist?</label>
+            <textarea id="t-fertig" rows="3"></textarea>
+            <label for="t-abhaengig">Hängt ab von</label>
+            <textarea
+              id="t-abhaengig"
+              rows="1"
+              placeholder="#123 oder nichts bekannt"
+            ></textarea>
+            <label for="t-besprochen">Besprochen mit</label>
+            <textarea
+              id="t-besprochen"
+              rows="1"
+              placeholder="ChatGPT, Claude oder Gemini, Datum"
+            ></textarea>
+          </div>
           <div class="ticket__zeile">
-            <select id="t-art" aria-label="Art">
-              <option value="idee">Idee</option>
-              <option value="aufgabe">Aufgabe</option>
-              <option value="bug">Bug</option>
-            </select>
             <select id="t-an" aria-label="An wen">
               <option value="verwalter">An: Verwalter (sortiert ein)</option>
               <option value="claude">An: Claude</option>

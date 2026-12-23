@@ -26,6 +26,9 @@ import {
   prompt,
   REPO,
   ticketAnfrage,
+  ideentextLesen,
+  ideenBeschreibung,
+  type IdeenFelder,
   vorschauUrl,
   vorWieLange,
   type Daten,
@@ -867,6 +870,37 @@ async function pruefeToken(): Promise<void> {
   }
 }
 
+// HL-62: Nur bei Ideen die zusätzlichen Felder anzeigen. Beim Wechsel der
+// Art bleiben Eingaben erhalten; beim Anlegen werden nur passende Felder benutzt.
+function ticketArtAnzeigen() {
+  const idee = $<HTMLSelectElement>("t-art").value === "idee";
+  $("t-idee-import").hidden = !idee;
+  $("t-idee-felder").hidden = !idee;
+  $("t-text-label").textContent = idee
+    ? "Was soll sich im Spiel ändern?"
+    : "Kurzbeschreibung";
+}
+
+function ideenFelderLesen(): IdeenFelder {
+  return {
+    titel: $<HTMLInputElement>("t-titel").value,
+    aenderung: $<HTMLTextAreaElement>("t-text").value,
+    zahlen: $<HTMLTextAreaElement>("t-zahlen").value,
+    fertig: $<HTMLTextAreaElement>("t-fertig").value,
+    abhaengig: $<HTMLTextAreaElement>("t-abhaengig").value,
+    besprochen: $<HTMLTextAreaElement>("t-besprochen").value,
+  };
+}
+
+function ideenFelderFuellen(idee: IdeenFelder) {
+  $<HTMLInputElement>("t-titel").value = idee.titel;
+  $<HTMLTextAreaElement>("t-text").value = idee.aenderung;
+  $<HTMLTextAreaElement>("t-zahlen").value = idee.zahlen;
+  $<HTMLTextAreaElement>("t-fertig").value = idee.fertig;
+  $<HTMLTextAreaElement>("t-abhaengig").value = idee.abhaengig;
+  $<HTMLTextAreaElement>("t-besprochen").value = idee.besprochen;
+}
+
 function verbinde() {
   $<HTMLAnchorElement>("live").href = `${PAGES}/`;
   $("neu-laden").addEventListener("click", () => {
@@ -919,12 +953,27 @@ function verbinde() {
     void pruefeToken().then(laden);
   });
 
+  $("t-art").addEventListener("change", ticketArtAnzeigen);
+  ticketArtAnzeigen();
+  $("t-uebernehmen").addEventListener("click", () => {
+    const text = $<HTMLTextAreaElement>("t-ideentext").value;
+    if (!text.trim()) {
+      $("t-meldung").textContent = "Bitte zuerst einen Ideentext einfügen.";
+      return;
+    }
+    ideenFelderFuellen(ideentextLesen(text));
+    $("t-meldung").textContent =
+      "Text übernommen. Bitte Felder prüfen und ggf. ändern.";
+  });
+
   $("ticket-form").addEventListener("submit", (e) => {
     e.preventDefault();
     void (async () => {
       const meldung = $("t-meldung");
-      const titel = $<HTMLInputElement>("t-titel").value;
-      if (!titel.trim()) return;
+      const art = $<HTMLSelectElement>("t-art").value as TicketArt;
+      const felder = ideenFelderLesen();
+      const an = $<HTMLSelectElement>("t-an").value as Empfaenger;
+      if (!felder.titel.trim()) return;
       meldung.textContent = "Lege an …";
       try {
         const msTitel = $<HTMLSelectElement>("t-meilenstein").value;
@@ -936,10 +985,10 @@ function verbinde() {
           meilenstein = ms.find((m) => m.title === msTitel)?.number ?? null;
         }
         const anfrage = ticketAnfrage(
-          $<HTMLSelectElement>("t-art").value as TicketArt,
-          $<HTMLSelectElement>("t-an").value as Empfaenger,
-          titel,
-          $<HTMLTextAreaElement>("t-text").value,
+          art,
+          an,
+          felder.titel,
+          art === "idee" ? ideenBeschreibung(felder) : felder.aenderung,
           login ?? "unbekannt",
           meilenstein,
         );
@@ -959,6 +1008,7 @@ function verbinde() {
           link(`#${neu.number}`, neu.html_url),
         );
         $<HTMLFormElement>("ticket-form").reset();
+        ticketArtAnzeigen();
         void laden();
       } catch (fehler) {
         meldung.textContent =
