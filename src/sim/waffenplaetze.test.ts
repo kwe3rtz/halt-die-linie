@@ -91,7 +91,7 @@ describe("Waffenplätze (HL-60)", () => {
     expect(arten(e)).toEqual(["schuss"]);
   });
 
-  it("P08 mit Dolch: gezielt schwankt es, Luft anhalten wirkt (HL-46)", () => {
+  it("P08 mit Dolch: gezielt schwankt es, ruhig zielen wirkt (HL-65)", () => {
     const s = sim("nebenwaffe", { schwanken: true });
     halte(s, cmd({ aim: true }), 60);
     const { yaw, pitch } = s.getState().player.schwanken;

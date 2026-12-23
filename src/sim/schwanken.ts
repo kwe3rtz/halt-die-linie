@@ -1,9 +1,10 @@
 // Zielen als Handwerk (HL-46, design.md §7): Beim Zielen schwankt der
-// Zielpunkt (Atmung plus kleiner Zufall). Luft anhalten beruhigt ihn für ein
-// paar Sekunden und kostet Ausdauer, danach zittert es kurz stärker. „Genauer
-// hinschauen“ zoomt zusätzlich und kostet laufend Ausdauer. Alles läuft über
-// `dt` und den injizierten `Rng`; die Darstellung zeigt nur `yaw`, `pitch`
-// (Versatz des Zielpunkts, rad) und `genau` (0…1).
+// Zielpunkt (Atmung plus kleiner Zufall). Ruhig zielen (HL-65, Umschalt beim
+// Zielen) nimmt das Schwanken weg und holt das Ziel näher heran; es kostet
+// Ausdauer wie der Sprint (`advanceAusdauer`). Läuft sie dabei leer, zittert
+// es kurz stärker. Alles läuft über `dt` und den injizierten `Rng`; die
+// Darstellung zeigt nur `yaw`, `pitch` (Versatz des Zielpunkts, rad) und
+// `genau` (0…1).
 import type { Rng } from "./rng";
 import type { AusdauerState } from "./ausdauer";
 
@@ -31,21 +32,13 @@ export const NACH_SPRINT_PLUS = 0.8;
 /** Gesamtdeckel auf alle Zuschläge [C]. */
 export const SCHWANKEN_MAX_FAKTOR = 4;
 
-/** Luft anhalten: höchstens so lange, s [C]. */
-export const LUFT_MAX_S = 4;
-/** Restschwanken beim Luftanhalten (Faktor) [C]. */
-export const LUFT_FAKTOR = 0.08;
-/** Ausdauer je Sekunde beim Luftanhalten [C]: 4 s kosten 28 %. */
-export const LUFT_KOSTEN_JE_S = 0.07;
-/** Mindestens so viel Ausdauer, um die Luft anzuhalten [C]. */
-export const LUFT_MIN_ANTEIL = 0.1;
-/** Danach Nachzittern: Dauer s und Zuschlag (+100 % am Anfang) [C]. */
+/** Ruhig zielen: Ein- und Ausblenden, s [M]. */
+export const RUHIG_EINBLENDEN_S = 0.2;
+/** Mindestens so viel Ausdauer zum Beginnen [C]. */
+export const RUHIG_MIN_ANTEIL = 0.1;
+/** Nachzittern, wenn die Ausdauer dabei leer lief: Dauer s, Zuschlag am Anfang [C]. */
 export const NACHZITTERN_S = 1.5;
 export const NACHZITTERN_PLUS = 1;
-
-/** Genauer hinschauen: Ein- und Ausblenden s, Ausdauer je Sekunde [C]. */
-export const GENAU_EINBLENDEN_S = 0.2;
-export const GENAU_KOSTEN_JE_S = 0.05;
 
 export interface SchwankenState {
   /** Atmungsuhr, s. */
@@ -62,21 +55,16 @@ export interface SchwankenState {
   /** Versatz des Zielpunkts, rad (positiv wie `yaw`/`pitch` der Sim). */
   yaw: number;
   pitch: number;
-  /** Luft wird gerade angehalten. */
+  /** Zielt gerade ruhig, mit angehaltener Luft (kostet Ausdauer wie der Sprint). */
   luft: boolean;
-  /** Restzeit der Luft, s. */
-  luftRest: number;
+  /** Taste gehalten, aber keine Ausdauer: erst nach Loslassen wieder. */
+  luftGesperrt: boolean;
   /** Restzeit des Nachzitterns, s. */
   nachzittern: number;
-  luftTastePrev: boolean;
   /** Restzeit des Zuschlags nach dem Sprint, s. */
   nachSprint: number;
-  /** Zusatz-Zoom 0…1 (weich ein/aus). */
+  /** Wie weit ruhig gezielt wird, 0…1 (weich ein/aus): Ruhe und Zusatz-Zoom. */
   genau: number;
-  /** Zoom ist gewollt und erlaubt (kostet Ausdauer). */
-  genauAn: boolean;
-  /** Ausdauer war beim Zoomen leer: erst nach Loslassen der Taste wieder. */
-  genauGesperrt: boolean;
 }
 
 export function createSchwankenState(): SchwankenState {
@@ -92,13 +80,10 @@ export function createSchwankenState(): SchwankenState {
     yaw: 0,
     pitch: 0,
     luft: false,
-    luftRest: 0,
+    luftGesperrt: false,
     nachzittern: 0,
-    luftTastePrev: false,
     nachSprint: 0,
     genau: 0,
-    genauAn: false,
-    genauGesperrt: false,
   };
 }
 
@@ -107,8 +92,8 @@ export interface SchwankenEingabe {
   zielt: boolean;
   /** 0 = Hüfte, 1 = voll gezielt (`ZielState.anteil`). */
   zielAnteil: number;
+  /** Taste für ruhiges Zielen gehalten. */
   luftTaste: boolean;
-  genauTaste: boolean;
   /** Sprintet in diesem Tick. */
   sprintet: boolean;
   /** Gewicht der Waffe in der Hand, kg. */
@@ -118,11 +103,6 @@ export interface SchwankenEingabe {
   /** Faktor aus dem Ausdauer-Upgrade: 1 = keins, kleiner = ruhiger. */
   daempfung: number;
   ausdauer: Readonly<AusdauerState>;
-}
-
-/** Ausdauer je Sekunde, die Luftanhalten und Zoom gerade kosten. */
-export function schwankenVerbrauch(s: Readonly<SchwankenState>): number {
-  return (s.luft ? LUFT_KOSTEN_JE_S : 0) + (s.genauAn ? GENAU_KOSTEN_JE_S : 0);
 }
 
 /** Dämpfung aus der Sprintdauer: +40 % Dauer je Stufe → ruhiger, mindestens 0,5. */
@@ -145,40 +125,22 @@ export function advanceSchwanken(
   const aktiv = e.zielt && !e.sprintet;
   const ausdauerDa = e.ausdauer.anteil > 0 && !e.ausdauer.erschoepft;
 
-  // Luft anhalten: Taste neu drücken, nicht im Nachzittern, mit Ausdauer.
-  const flanke = e.luftTaste && !s.luftTastePrev;
-  s.luftTastePrev = e.luftTaste;
-  if (s.luft) {
-    s.luftRest -= dt;
-    if (!aktiv || !e.luftTaste) {
-      s.luft = false;
-    } else if (s.luftRest <= 0 || !ausdauerDa) {
-      s.luft = false;
-      s.nachzittern = NACHZITTERN_S;
-    }
-  } else {
-    s.nachzittern = Math.max(0, s.nachzittern - dt);
-    if (
-      aktiv &&
-      flanke &&
-      s.nachzittern <= 0 &&
-      ausdauerDa &&
-      e.ausdauer.anteil >= LUFT_MIN_ANTEIL
-    ) {
-      s.luft = true;
-      s.luftRest = LUFT_MAX_S;
-    }
+  // Ruhig zielen: solange die Taste beim Zielen gehalten wird, auch wenn sie
+  // vom Sprint her schon gedrückt war. Fehlt die Ausdauer oder läuft sie leer,
+  // bleibt es bis zum Loslassen aus.
+  s.nachzittern = Math.max(0, s.nachzittern - dt);
+  if (!e.luftTaste) {
+    s.luftGesperrt = false;
+  } else if (
+    aktiv &&
+    (!ausdauerDa || (!s.luft && e.ausdauer.anteil < RUHIG_MIN_ANTEIL))
+  ) {
+    if (s.luft) s.nachzittern = NACHZITTERN_S;
+    s.luftGesperrt = true;
   }
-
-  // Genauer hinschauen: nur beim Zielen, endet bei leerer Ausdauer.
-  if (!e.genauTaste) {
-    s.genauGesperrt = false;
-  } else if (s.genauAn && !ausdauerDa) {
-    s.genauGesperrt = true;
-  }
-  s.genauAn = aktiv && e.genauTaste && ausdauerDa && !s.genauGesperrt;
-  const schritt = dt / GENAU_EINBLENDEN_S;
-  s.genau = s.genauAn
+  s.luft = aktiv && e.luftTaste && !s.luftGesperrt;
+  const schritt = dt / RUHIG_EINBLENDEN_S;
+  s.genau = s.luft
     ? Math.min(1, s.genau + schritt)
     : Math.max(0, s.genau - schritt);
 
@@ -217,10 +179,11 @@ export function advanceSchwanken(
   const zuschlag =
     Math.min(SCHWANKEN_MAX_FAKTOR, gewicht * muede * nachSprint) *
     (e.waffenFaktor ?? 1);
-  const luft = s.luft
-    ? LUFT_FAKTOR
-    : 1 + NACHZITTERN_PLUS * (s.nachzittern / NACHZITTERN_S);
-  const betrag = SCHWANKEN_RAD * e.zielAnteil * zuschlag * luft * e.daempfung;
+  // Weich (Smoothstep) zwischen Schwanken und ganz ruhig.
+  const unruhe =
+    (1 - s.genau * s.genau * (3 - 2 * s.genau)) *
+    (1 + NACHZITTERN_PLUS * (s.nachzittern / NACHZITTERN_S));
+  const betrag = SCHWANKEN_RAD * e.zielAnteil * zuschlag * unruhe * e.daempfung;
 
   s.yaw = betrag * (Math.sin(2 * Math.PI * ATMUNG_YAW_HZ * s.zeit) + s.zufallX);
   s.pitch =

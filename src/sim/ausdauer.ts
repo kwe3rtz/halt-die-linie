@@ -48,28 +48,23 @@ export function createAusdauer(): AusdauerState {
  * Ein Tick. Mutiert `s`; liefert, ob in diesem Tick gesprintet wird.
  * `willSprinten` = Sprinttaste und Bewegung. Gesprintet wird nur mit Ausdauer
  * übrig und nicht erschöpft; sonst erholt sich die Ausdauer (auch beim Gehen).
- * `zusatz` (HL-46) = Ausdauer je Sekunde für Luftanhalten oder Zoom: Solange
- * sie anliegt (und nicht gesprintet wird), gibt es keine Erholung, sondern
- * Verbrauch; bei leer ist man erschöpft wie nach dem Sprint.
+ * `zieltRuhig` (HL-65) = ruhiges Zielen kostet genau so viel wie der Sprint;
+ * solange es wirkt, gibt es keine Erholung. Leer ist man in beiden Fällen
+ * erschöpft.
  */
 export function advanceAusdauer(
   s: AusdauerState,
   w: AusdauerWerte,
   willSprinten: boolean,
   dt: number,
-  zusatz = 0,
+  zieltRuhig = false,
 ): boolean {
   if (s.erschoepft && s.anteil >= SPRINT_WIEDER_AB) {
     s.erschoepft = false;
   }
   const sprintet = willSprinten && !s.erschoepft && s.anteil > 0;
-  if (sprintet) {
+  if (sprintet || zieltRuhig) {
     s.anteil = Math.max(0, s.anteil - (w.verbrauchFaktor / w.sprintS) * dt);
-    if (s.anteil <= 0) {
-      s.erschoepft = true;
-    }
-  } else if (zusatz > 0) {
-    s.anteil = Math.max(0, s.anteil - zusatz * dt);
     if (s.anteil <= 0) {
       s.erschoepft = true;
     }

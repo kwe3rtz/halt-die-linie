@@ -29,7 +29,7 @@ describe("Sichtfeld beim Zielen (HL-39)", () => {
   });
 });
 
-describe("Genauer hinschauen (HL-46)", () => {
+describe("Ruhig zielen: Zusatz-Zoom (HL-46, HL-65)", () => {
   it("zoomt zusätzlich um 30 %, nur mit Anteil, weich dazwischen", () => {
     const gezielt = zielSichtfeld(66, langgewehrM98.id, 1);
     expect(zielSichtfeld(66, langgewehrM98.id, 1, 0)).toBeCloseTo(gezielt, 10);
