@@ -8,6 +8,10 @@ import {
   kiMarkdown,
   lage,
   ticketAnfrage,
+  ideentextLesen,
+  ideenBeschreibung,
+  PRUEFER_CODEX,
+  type Empfaenger,
   abschnitt,
   buendelPrs,
   rueckmeldung,
@@ -355,8 +359,10 @@ describe("Ausbau 18.12.", () => {
     ]);
     // Entwurf: noch in Bearbeitung
     expect(l.spalten.arbeit.map((k) => k.nummer)).toEqual([122]);
-    // Codex-PR: geprüft wird vom Claude von S4MW
-    expect(l.spalten.pruefung[1]?.verantwortlich).toBe("Claude von @S4MW");
+    // Codex-PR: geprüft wird von Maximilians Claude (nicht vom Mitbauer).
+    expect(l.spalten.pruefung[1]?.verantwortlich).toBe("Claude (Maximilian)");
+    expect(PRUEFER_CODEX).toBe("Claude (Maximilian)");
+    expect(l.leerlauf).toContain("@S4MW");
     expect(l.buendelBereit.bereit).toBe(1);
   });
 
@@ -503,7 +509,8 @@ describe("Klartext-Stand 18.12.", () => {
 
   it("Wer muss was tun / Luft", () => {
     expect(l.aufgaben[0]?.wer).toBe("Maximilian");
-    expect(l.aufgaben.map((a) => a.wer)).toContain("Claude von @S4MW");
+    expect(l.aufgaben.map((a) => a.wer)).toContain("Claude (Maximilian)");
+    expect(l.aufgaben.map((a) => a.wer)).not.toContain("Claude von @S4MW");
     const luft = l.luft.map((p) => p.text).join(" | ");
     expect(luft).toContain("Bündel 2 geht auch jetzt schon");
     expect(luft).toContain("seit über einem Tag auf Prüfung");
@@ -620,4 +627,163 @@ describe("Bündel-Erkennung", () => {
       ])?.number,
     ).toBe(201);
   });
+});
+
+describe("HL-62: Ideentext aus den KI-Chats", () => {
+  const idee = {
+    titel: "Idee: Holzbretter",
+    aenderung: "Bretter wirken uneben. Einzelne Stücke sind gebrochen.",
+    zahlen: "2 cm Höhenunterschied, damit es begehbar bleibt.",
+    fertig:
+      "- Beim Laufen keine sichtbaren Sprünge.\n- Kleine Lücken sichtbar.",
+    abhaengig: "#123",
+    besprochen: "Gemini, 23.12.2026",
+  };
+  const format = (titelkopf: string, kopf: (s: string) => string) =>
+    [
+      titelkopf,
+      kopf("Was soll sich im Spiel ändern?"),
+      idee.aenderung,
+      kopf("Zahlen und Begriffe"),
+      idee.zahlen,
+      kopf("Woran merkt man, dass es fertig ist?"),
+      idee.fertig,
+      kopf("Hängt ab von"),
+      idee.abhaengig,
+      kopf("Besprochen mit"),
+      idee.besprochen,
+    ].join("\n\n");
+
+  it("liest das vereinbarte Format vollständig, einschließlich Zeilenumbrüchen", () => {
+    expect(ideentextLesen(format("Titel: " + idee.titel, (s) => s))).toEqual(
+      idee,
+    );
+  });
+
+  it("liest fette und Markdown-Überschriften sowie fenced code", () => {
+    const markdown = format(
+      "**Titel:** " + idee.titel,
+      (s) => "### **" + s + "**",
+    );
+    expect(
+      ideentextLesen(
+        "```text\r\n" + markdown.replaceAll("\n", "\r\n") + "\r\n```",
+      ),
+    ).toEqual(idee);
+    expect(
+      ideentextLesen(format("# Titel: " + idee.titel, (s) => "**" + s + ":**")),
+    ).toEqual(idee);
+  });
+
+  it("liest inline-Werte und die Feldnamen aus dem GitHub-Formular", () => {
+    expect(
+      ideentextLesen(
+        [
+          "**Titel: Idee: Holzbretter**",
+          "## Was soll sich ändern?: " + idee.aenderung,
+          "Zahlen und Begriffe (wenn du welche hast): " + idee.zahlen,
+          "Woran merkt man, dass es fertig ist?: " + idee.fertig,
+          "Hängt ab von (optional): #123",
+          "Besprochen mit: " + idee.besprochen,
+        ].join("\n"),
+      ),
+    ).toEqual(idee);
+  });
+
+  it("verliert weder unformatierten Text noch fremde Markdown-Abschnitte", () => {
+    const nurText = "Das Brett knarrt.\nEine zweite Zeile.";
+    expect(ideentextLesen(nurText)).toEqual({
+      titel: "",
+      aenderung: nurText,
+      zahlen: "",
+      fertig: "",
+      abhaengig: "",
+      besprochen: "",
+    });
+    const text =
+      "Einleitung\nTitel: Idee: Brett\nWas soll sich im Spiel ändern?\nHolz.\nZahlen und Begriffe\n2 m\n## Zusatz\nAuch wichtig.\nBesprochen mit\nClaude, 23.12.2026";
+    const gelesen = ideentextLesen(text);
+    expect(gelesen.titel).toBe("Idee: Brett");
+    expect(gelesen.aenderung).toContain("Einleitung");
+    expect(gelesen.aenderung).toContain("Holz.");
+    expect(gelesen.aenderung).toContain("## Zusatz\nAuch wichtig.");
+    expect(gelesen.zahlen).toBe("2 m");
+    expect(gelesen.besprochen).toBe("Claude, 23.12.2026");
+  });
+
+  it("übernimmt Erwähnungen aus dem Chat lesbar, aber ohne auslösende At-Zeichen", () => {
+    const e = ideentextLesen(
+      "Titel: Idee: @codex\nWas soll sich im Spiel ändern?\n@S4MW und @team/foo",
+    );
+    expect(e.titel).toBe("Idee: ＠codex");
+    expect(e.aenderung).toBe("＠S4MW und ＠team/foo");
+  });
+
+  it("formatiert die bearbeiteten Felder und die kanonische Abhängigkeit", () => {
+    const body = ideenBeschreibung({ ...idee, aenderung: "Geändert." });
+    expect(body).toContain("## Was soll sich im Spiel ändern?\n\nGeändert.");
+    expect(body).toContain("## Zahlen und Begriffe\n\n" + idee.zahlen);
+    expect(body).toContain(
+      "## Woran merkt man, dass es fertig ist?\n\n" + idee.fertig,
+    );
+    expect(body).toContain("**Abhängig von:** #123");
+    expect(abhaengigkeiten(body)).toEqual(["#123"]);
+    expect(body).toContain("## Besprochen mit\n\n" + idee.besprochen);
+    for (const abhaengig of [
+      "",
+      "nichts bekannt",
+      "Nichts bekannt.",
+      "„nichts bekannt“",
+    ]) {
+      expect(ideenBeschreibung({ ...idee, abhaengig })).not.toContain(
+        "Abhängig von:",
+      );
+    }
+  });
+
+  it.each(["verwalter", "claude", "codex", "s4mw"] as const)(
+    "Idee an %s erhält nur idee, keine Auslösung, auch bei Erwähnung im Titel oder Text",
+    (an: Empfaenger) => {
+      const anfrage = ticketAnfrage(
+        "idee",
+        an,
+        "Idee: @codex @S4MW",
+        "Mach @codex, @kwe3rtz und @team-name/gruppe.\n\n**Abhängig von:** #123",
+        "kwe3rtz",
+        2,
+      );
+      expect(anfrage.issue.labels).toEqual(["idee"]);
+      expect(anfrage.kommentar).toBeNull();
+      expect(anfrage.issue.title).not.toMatch(/@[\w-]/);
+      expect(anfrage.issue.body).not.toMatch(/@[\w-]/);
+      expect(anfrage.issue.title).toContain("codex");
+      expect(anfrage.issue.body).toContain("team-name/gruppe");
+      expect(abhaengigkeiten(anfrage.issue.body)).toEqual(["#123"]);
+      expect(anfrage.issue.milestone).toBe(2);
+      expect(anfrage.issue.assignees).toEqual(
+        an === "verwalter" ? undefined : [an === "s4mw" ? "S4MW" : "kwe3rtz"],
+      );
+    },
+  );
+
+  it.each(["aufgabe", "bug"] as const)(
+    "erhält das bisherige Verhalten für %s an alle Empfänger",
+    (art) => {
+      for (const an of ["verwalter", "claude", "codex", "s4mw"] as const) {
+        const r = ticketAnfrage(art, an, "Titel", "Text @codex", "kwe3rtz", 2);
+        expect(r.issue.labels).toEqual([
+          ...(art === "bug" ? ["bug"] : []),
+          ...(an === "verwalter" ? [] : ["bereit"]),
+          ...(an === "codex" ? ["codex"] : []),
+        ]);
+        expect(r.kommentar).toBe(an === "codex" ? CODEX_AUFTRAG : null);
+        expect(r.issue.body).toBe(
+          "Text @codex\n\n> Angelegt über die Zentrale von @kwe3rtz",
+        );
+        expect(r.issue.assignees).toEqual(
+          an === "verwalter" ? undefined : [an === "s4mw" ? "S4MW" : "kwe3rtz"],
+        );
+      }
+    },
+  );
 });

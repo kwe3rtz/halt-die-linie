@@ -125,7 +125,7 @@ export function imVorfeld(
 
 /** Trifft die Artillerie diesen Toten? Nur draußen, nie im Graben. */
 export function draussen(e: EnemyEntity): boolean {
-  return e.zustand !== "tot" && !e.drinnen && !e.nachzuegler;
+  return e.zustand !== "tot" && !e.drinnen;
 }
 
 const imRadius = (a: Vec3, b: Vec3): boolean =>

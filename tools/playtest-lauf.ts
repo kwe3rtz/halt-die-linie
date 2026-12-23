@@ -3,6 +3,7 @@
 // `InputCommand`, genau wie ein Mensch an Maus und Tastatur. Kein Zugriff auf
 // die `_`-Testeingänge. Alles deterministisch: feste Saat → gleiche Zahlen.
 import { abschnitt, sektorGreybox } from "../src/data/sektor";
+import { createCollisionWorld, sichtlinie } from "../src/sim/collision";
 import { neuerFortschritt } from "../src/sim/fortschritt";
 import {
   createSim,
@@ -11,6 +12,8 @@ import {
   type Sim,
   type SimState,
 } from "../src/sim/index";
+import { kuerzesterPfad, naechsterKnoten } from "../src/sim/navgraph";
+import type { NavGraph } from "../src/sim/sektor";
 import { kampfwerte, simOptionen } from "../src/sim/upgrades";
 
 /** Bots spielen im halben Takt (30 Hz): halb so viel Rechenzeit, für Balance genau genug. */
@@ -154,14 +157,78 @@ function naechster(
   return best;
 }
 
-const NISCHEN_X: readonly number[] = abschnitt.nischen.map(
-  (n) => n.kletterPunkt.x,
-);
-/** Standplatz an der Brüstung (auf der Feuertritt-Stufe, Segment der Nische). */
-const STAND_Z = 23.8;
-/** Laufgang im Graben: hier verläuft der Weg zwischen den Nischen. */
-const LAUFGANG_Z = 18.2;
+/** Ab diesem Abstand zur Brustwehr steht man auf dem Feuertritt. */
+const AN_DER_WAND = 0.4;
+/** Der Bot hält die dritte Nische: Standplatz auf dem Feuertritt am Segment. */
+const STAND = standAn(2);
 const DEPOT = abschnitt.munitionskiste;
+
+function standAn(i: number): { x: number; z: number } {
+  const n = abschnitt.nischen[i]!;
+  return { x: n.kletterPunkt.x, z: n.bruestungsLinie.a.z - AN_DER_WAND };
+}
+
+const WELT = createCollisionWorld(sektorGreybox);
+const NETZ: NavGraph = (() => {
+  const g = sektorGreybox.meta.navGraph;
+  const knoten = g.knoten.filter((k) => k.zone === "frontlinie");
+  const ids = new Set(knoten.map((k) => k.id));
+  return {
+    knoten,
+    kanten: g.kanten.filter((k) => ids.has(k.von) && ids.has(k.nach)),
+  };
+})();
+
+/** Kommt man geradeaus hin (Knie- und Schulterbreite, ohne Traverse dazwischen)? */
+function direkt(
+  von: { x: number; y: number; z: number },
+  nach: { x: number; z: number },
+): boolean {
+  const l = Math.hypot(nach.x - von.x, nach.z - von.z);
+  if (l < 0.5) return true;
+  const q = {
+    x: (-(nach.z - von.z) / l) * 0.35,
+    z: ((nach.x - von.x) / l) * 0.35,
+  };
+  // Knapp über dem Feuertritt gemessen: Stufen zählen nicht als Wand.
+  const y = -0.7;
+  return [-1, 1].every((s) =>
+    sichtlinie(
+      WELT,
+      { x: von.x + s * q.x, y, z: von.z + s * q.z },
+      { x: nach.x + s * q.x, y, z: nach.z + s * q.z },
+    ),
+  );
+}
+
+/**
+ * Weg durch den Graben: geradeaus, wenn frei, sonst über die Nav-Knoten um die
+ * Traversen herum (wie ein Mensch, der den Graben kennt). Gibt die Luftlinie
+ * zurück.
+ */
+function geheWeg(
+  cmd: InputCommand,
+  s: Readonly<SimState>,
+  x: number,
+  z: number,
+): number {
+  const p = s.player.pos;
+  const luft = Math.hypot(x - p.x, z - p.z);
+  if (direkt(p, { x, z })) {
+    gehe(cmd, s, x, z);
+    return luft;
+  }
+  const pfad = kuerzesterPfad(
+    NETZ,
+    naechsterKnoten(NETZ, p),
+    naechsterKnoten(NETZ, { x, y: p.y, z }),
+  ).map((id) => NETZ.knoten.find((k) => k.id === id)!.pos);
+  // Der am weitesten vorn liegende Knoten, der frei erreichbar ist.
+  const ziel = [...pfad].reverse().find((k) => direkt(p, k)) ??
+    pfad[0] ?? { x, z };
+  gehe(cmd, s, ziel.x, ziel.z);
+  return luft;
+}
 
 /**
  * Vorsichtiger Schütze: stellt sich an die Brüstung der mittleren Nische,
@@ -202,9 +269,9 @@ function entscheideSchuetze(
 
     // Munition holen, wenn alles verschossen ist und niemand im Graben ist.
     if (w !== null && gesamt <= 0 && !naheDrinnen) {
-      const d = gehe(cmd, s, DEPOT.x, LAUFGANG_Z);
+      const d = geheWeg(cmd, s, DEPOT.x, DEPOT.z);
       // Blick in Laufrichtung.
-      ziele(cmd, s, { x: DEPOT.x, y: p.pos.y + AUGE, z: LAUFGANG_Z });
+      ziele(cmd, s, { x: DEPOT.x, y: p.pos.y + AUGE, z: DEPOT.z });
       if (p.depotInReichweite !== null && tick % 2 === 0) {
         cmd.buttons.interact = true;
       } else if (d < 0.5 && p.depotInReichweite === null) {
@@ -215,19 +282,11 @@ function entscheideSchuetze(
       return cmd;
     }
 
-    // Stellung beziehen: x der mittleren Nische, z auf der Feuertritt-Stufe.
-    const standX = NISCHEN_X[2] ?? 7;
-    const dStand = Math.hypot(p.pos.x - standX, p.pos.z - STAND_Z);
+    // Stellung beziehen: am Segment, auf der Feuertritt-Bank.
+    const dStand = Math.hypot(p.pos.x - STAND.x, p.pos.z - STAND.z);
     if (dStand > 0.35 && naheDrinnen === false) {
-      // Erst im Laufgang auf x, dann nach vorn.
-      if (Math.abs(p.pos.x - standX) > 0.6 && p.pos.z > LAUFGANG_Z + 1.5) {
-        gehe(cmd, s, p.pos.x, LAUFGANG_Z);
-      } else if (Math.abs(p.pos.x - standX) > 0.6) {
-        gehe(cmd, s, standX, LAUFGANG_Z);
-      } else {
-        gehe(cmd, s, standX, STAND_Z);
-      }
-      ziele(cmd, s, { x: standX, y: p.pos.y + AUGE, z: 40 });
+      geheWeg(cmd, s, STAND.x, STAND.z);
+      ziele(cmd, s, { x: STAND.x, y: p.pos.y + AUGE, z: 40 });
       return cmd;
     }
 
@@ -280,12 +339,7 @@ export function neuerNahkaempfer(): Bot {
       const nah = naechster(s, (e) => e.zustand !== "anmarsch");
       if (nah === null) {
         // Warten an der Brüstung der mittleren Nische.
-        const standX = NISCHEN_X[2] ?? 7;
-        if (p.pos.z < LAUFGANG_Z + 2 && Math.abs(p.pos.x - standX) > 0.6) {
-          gehe(cmd, s, standX, LAUFGANG_Z);
-        } else {
-          gehe(cmd, s, standX, STAND_Z);
-        }
+        geheWeg(cmd, s, STAND.x, STAND.z);
         if (p.flicken !== null && !p.flicken.unterDruck) {
           cmd.buttons.interact = true;
         }
@@ -294,16 +348,9 @@ export function neuerNahkaempfer(): Bot {
       // Ziel im Graben: direkt hin. Draußen: an die Brüstung vor ihm.
       const imGraben = nah.zustand === "im_graben";
       const zielX = nah.pos.x;
-      const zielZ = imGraben ? nah.pos.z : Math.min(nah.pos.z, STAND_Z);
-      // Zwischen den Traversen läuft man im Laufgang: erst dorthin, dann x.
-      const naeher = Math.abs(p.pos.x - zielX) > 3;
-      if (naeher && p.pos.z > LAUFGANG_Z + 2) {
-        gehe(cmd, s, p.pos.x, LAUFGANG_Z);
-      } else if (naeher) {
-        gehe(cmd, s, zielX, LAUFGANG_Z);
-      } else {
-        gehe(cmd, s, zielX, zielZ);
-      }
+      const wand = standAn(Math.max(0, nah.nische)).z;
+      const zielZ = imGraben ? nah.pos.z : Math.min(nah.pos.z, wand);
+      geheWeg(cmd, s, zielX, zielZ);
       const fehler = ziele(cmd, s, {
         x: nah.pos.x,
         y: nah.pos.y + 1.0,

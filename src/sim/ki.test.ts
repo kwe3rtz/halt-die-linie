@@ -169,6 +169,7 @@ describe("Zombie-KI draußen (HL-40)", () => {
     drin.zustand = "im_graben";
     const nach = toter(0, 15);
     nach.nachzuegler = true;
+    nach.drinnen = true; // draußen verhält er sich wie jeder andere (HL-50)
     denkeDraussen([drin, nach], SPIELER, true, world, kontext(), DT);
     expect(drin.ki).toBe("schlurfen");
     expect(nach.ki).toBe("schlurfen");

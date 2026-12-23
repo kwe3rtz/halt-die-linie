@@ -161,7 +161,8 @@ describe("Nav-Graph — Begehbarkeit gegen die Kollisionswelt (AP4-06)", () => {
       if (!vor || !graben) continue;
       const r = laufe(world, vor, graben);
       expect(r.ok, n.id).toBe(false);
-      expect(r.pos.z, n.id).toBeGreaterThan(25.4); // vor der Brustwehr gestoppt
+      // Vor der Brustwehr gestoppt.
+      expect(r.pos.z, n.id).toBeGreaterThan(n.kroneAussen.a.z);
     }
   });
 });

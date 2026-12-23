@@ -296,12 +296,18 @@ describe("Nacht-Sektor — in der Sim", () => {
       );
       expect(nah || e.pos.z < 46).toBe(true);
     }
-    for (let i = 0; i < 2400; i += 1) sim.tick(command(), DT);
+    for (let i = 0; i < 2700; i += 1) sim.tick(command(), DT);
     const es = sim.getState().enemies;
     // HL-06: vor der Brüstung angekommen und am Segment. Wer ein offenes
     // Segment überklettert hat (Task 3), zielt auf den Knoten in seiner
     // Nische und steht im Graben; alle anderen sind noch draußen.
-    expect(Math.min(...es.map((e) => e.pos.z))).toBeLessThan(27.5);
+    expect(
+      es.some(
+        (e) =>
+          e.pos.z <
+          (sektorGreybox.meta.nischen[e.nische]?.kletterPunkt.z ?? 0) + 0.5,
+      ),
+    ).toBe(true);
     expect(
       es.some(
         (e) =>
@@ -312,13 +318,15 @@ describe("Nacht-Sektor — in der Sim", () => {
     ).toBe(true);
     for (const e of es) {
       expect(e.nische).toBeGreaterThanOrEqual(0);
-      if (e.pos.z < 24.2) {
-        // Im Graben (Brustwehr-Innenkante): HL-25 jagt oder streift er dort,
+      const n = sektorGreybox.meta.nischen[e.nische]!;
+      if (e.drinnen) {
+        // Im Graben: HL-25 jagt oder streift er dort,
         // sein Zielknoten liegt im Graben (`front-*` oder `rl-*`).
         expect(e.zielKnoten).toMatch(/^(front|rl-)/);
       } else if (e.zustand !== "klettern") {
         expect(e.zielKnoten).toBe(`vor-${e.nische + 1}`);
-        expect(e.pos.z).toBeGreaterThan(25.4); // Brustwehr-Außenkante
+        // Vor der Brustwehr (die der dritten Nische liegt am weitesten hinten).
+        expect(e.pos.z).toBeGreaterThan(Math.min(n.kroneAussen.a.z, 24.8));
       }
       expect(zoneAt(sektorGreybox.meta, e.pos)).not.toBeNull();
     }

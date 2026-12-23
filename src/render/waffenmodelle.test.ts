@@ -1,7 +1,19 @@
 import { it, expect } from "vitest";
-import { NullEngine, Scene, TransformNode } from "@babylonjs/core";
+import {
+  Matrix,
+  NullEngine,
+  Scene,
+  StandardMaterial,
+  TransformNode,
+  Vector3,
+  VertexBuffer,
+} from "@babylonjs/core";
 import { baueWaffen, bewegung } from "./waffenmodelle";
 import { pistoleP08, langgewehrM98 } from "../data/waffen";
+import { erzeugeSpielerKamera } from "./kamera";
+import { zielSichtfeld } from "./sichtfeld";
+import { createCollisionWorld } from "../sim/collision";
+import { abfall, createWeaponState, fire } from "../sim/weapon";
 it("Kammer öffnet vor dem Rücklauf, schließt und ruht wieder", () => {
   expect(bewegung(0, 0).hub).toBe(0);
   expect(bewegung(240, 0).hub).toBeGreaterThan(0);
@@ -197,3 +209,119 @@ it("HL-61: Nachladeteile behalten ihre eigenen Drehpunkte und Bewegung", () => {
   m.dispose();
   engine.dispose();
 });
+
+// HL-57: Sichtprüfung der tatsächlichen Mesh-Vertices in Bildkoordinaten,
+// mit derselben Perspektive und demselben Zoom wie im Spiel.
+it.each([langgewehrM98, pistoleP08])(
+  "HL-57: $name Korn lesbar, Kerbe frei und Zielachse bei jedem Sichtfeld",
+  (def) => {
+    const engine = new NullEngine({
+      renderWidth: 960,
+      renderHeight: 540,
+      textureSize: 512,
+      deterministicLockstep: false,
+      lockstepMaxSteps: 4,
+    });
+    const scene = new Scene(engine);
+    const camera = erzeugeSpielerKamera(scene, 0);
+    camera.minZ = 0.1;
+    const modelle = baueWaffen(scene, camera, 1);
+    try {
+      const modell =
+        def.id === langgewehrM98.id ? modelle.gewehr : modelle.pistole;
+      modelle.zeige(def.id, 0, Infinity, 0, 1);
+      const korn = modell.getChildMeshes().find((m) => m.name === "Korn")!;
+      const kimme = modell.getChildMeshes().filter((m) => m.name === "Kimme");
+      const mat = korn.material as StandardMaterial;
+      const hinten = kimme[0]!.material as StandardMaterial;
+      // Keine Leuchtfarbe; genügend eigener Kontrast im dunklen Graben,
+      // verglichen mit den bisher auffälligen Kimmenbacken.
+      expect(mat.diffuseColor.toLuminance()).toBeGreaterThan(
+        hinten.diffuseColor.toLuminance(),
+      );
+      expect(mat.emissiveColor.toLuminance()).toBeGreaterThan(
+        hinten.emissiveColor.toLuminance() * 2,
+      );
+      expect(mat.emissiveColor.toLuminance()).toBeLessThan(0.35);
+      const viewport = camera.viewport.toGlobal(960, 540);
+      const vertices = (mesh: typeof korn) => {
+        const p = mesh.getVerticesData(VertexBuffer.PositionKind)!;
+        const world = mesh.computeWorldMatrix(true);
+        return Array.from({ length: p.length / 3 }, (_, i) =>
+          Vector3.TransformCoordinates(Vector3.FromArray(p, i * 3), world),
+        );
+      };
+      const spitze = vertices(korn).filter((v) => Math.abs(v.y) < 0.00001);
+      expect(spitze.length).toBeGreaterThan(1);
+      for (const fov of [55, 66, 100]) {
+        for (const genau of [0, 1]) {
+          camera.fov = zielSichtfeld(fov, def.id, 1, genau);
+          const transform = camera
+            .getViewMatrix(true)
+            .multiply(camera.getProjectionMatrix(true));
+          const bild = (v: Vector3) =>
+            Vector3.Project(v, Matrix.Identity(), transform, viewport);
+          const oberkante = spitze.map(bild);
+          expect(oberkante.every((v) => Math.abs(v.y - 270) < 0.01)).toBe(true);
+          const links = Math.min(...oberkante.map((v) => v.x));
+          const rechts = Math.max(...oberkante.map((v) => v.x));
+          expect((links + rechts) / 2).toBeCloseTo(480, 4);
+          if (fov === 66 && genau === 0) {
+            expect(rechts - links).toBeGreaterThanOrEqual(
+              def.id === langgewehrM98.id ? 4 : 3.5,
+            );
+          }
+          // Selbst mit breiterem Korn muss die Lücke in der Kimme auf beiden
+          // Seiten sichtbar bleiben. Die Backen ragen nur knapp über die Mitte.
+          const backen = kimme.map((mesh) => vertices(mesh).map(bild));
+          expect(Math.max(...backen[0]!.map((v) => v.x))).toBeLessThan(links);
+          expect(Math.min(...backen[1]!.map((v) => v.x))).toBeGreaterThan(
+            rechts,
+          );
+          expect(Math.min(...backen.flat().map((v) => v.y))).toBeGreaterThan(
+            259,
+          );
+          for (const distanz of [10, 25, 50]) {
+            const ziel = bild(new Vector3(0, 0, distanz));
+            expect(ziel.x).toBeCloseTo(480, 4);
+            expect(ziel.y).toBeCloseTo(270, 4);
+          }
+        }
+      }
+    } finally {
+      modelle.dispose();
+      engine.dispose();
+    }
+  },
+);
+
+it.each([langgewehrM98, pistoleP08])(
+  "HL-57: $name trifft Testwand auf 10, 25 und 50 m ohne zusätzlichen Visier-Versatz",
+  (def) => {
+    // Reiner Test des vorhandenen Spiel-Schusses ohne Schwanken/Streuung.
+    // Das Korn zeigt die nominale Zielachse, der vorgesehene Abfall bleibt.
+    for (const distanz of [10, 25, 50]) {
+      const welt = createCollisionWorld({
+        boxes: [
+          {
+            center: { x: 0, y: 0, z: distanz + 0.5 },
+            size: { x: 4, y: 4, z: 1 },
+          },
+        ],
+        spawnPoints: [],
+      });
+      const treffer = fire(
+        createWeaponState(def),
+        welt,
+        { x: 0, y: 0, z: 0 },
+        { x: 0, y: 0, z: 1 },
+        def,
+        { gedrueckt: true, flanke: true },
+      ).treffer;
+      expect(treffer).toBeDefined();
+      expect(treffer!.punkt.x).toBeCloseTo(0, 5);
+      expect(treffer!.punkt.z).toBeCloseTo(distanz, 5);
+      expect(treffer!.punkt.y).toBeCloseTo(-abfall(def, distanz), 5);
+    }
+  },
+);

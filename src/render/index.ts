@@ -610,6 +610,13 @@ export function createRenderer(
   const pflockMat = flachMat("draht_pflock", 0.3, 0.24, 0.17);
   texturiere(pflockMat, "pfahl", [0.96, 0.94, 0.9]);
 
+  /** Zone einer Box; an der Kartengrenze zählt ihr innerer Rand (HL-50). */
+  const zoneDer = (box: LevelBox) => {
+    if (!meta) return null;
+    const c = box.center;
+    const innen = Math.sign(c.x) * Math.max(0, Math.abs(c.x) - box.size.x / 2);
+    return zoneAt(meta, c) ?? zoneAt(meta, { ...c, x: innen });
+  };
   const boxMaterial = (box: LevelBox): StandardMaterial => {
     if (istStrebe(box)) return balkenMat;
     if (box.oberflaeche && box.oberflaeche !== "erde") {
@@ -624,7 +631,7 @@ export function createRenderer(
     if (!meta) {
       return box.center.y > 0.25 ? parapetMat : groundMat;
     }
-    const zone = zoneAt(meta, box.center);
+    const zone = zoneDer(box);
     if (zone) {
       return zonenMat.get(zone) ?? groundMat;
     }
@@ -662,6 +669,29 @@ export function createRenderer(
     if (gruppe) gruppe.meshes.push(mesh);
     else statisch.set(key, { mat, meshes: [mesh] });
   };
+  /** Liegt ein Punkt in einem anderen Erdblock als `box`? (HL-50) */
+  const erdBloecke = level.boxes.filter(
+    (b) =>
+      !b.unsichtbar &&
+      !b.nurRender &&
+      (b.oberflaeche === undefined || b.oberflaeche === "erde"),
+  );
+  const andereErde = (box: LevelBox): ((p: Vec3) => boolean) => {
+    const nachbarn = erdBloecke.filter(
+      (b) =>
+        b !== box &&
+        Math.abs(b.center.x - box.center.x) <
+          (b.size.x + box.size.x) / 2 + 0.3 &&
+        Math.abs(b.center.z - box.center.z) < (b.size.z + box.size.z) / 2 + 0.3,
+    );
+    return (p) =>
+      nachbarn.some(
+        (b) =>
+          Math.abs(p.x - b.center.x) < b.size.x / 2 &&
+          Math.abs(p.y - b.center.y) < b.size.y / 2 &&
+          Math.abs(p.z - b.center.z) < b.size.z / 2,
+      );
+  };
   level.boxes.forEach((box, i) => {
     if (box.unsichtbar) {
       return; // Kartengrenze (AP5-03): Kollision ohne Mesh
@@ -670,7 +700,7 @@ export function createRenderer(
     // und Bohlen ersetzt. Die ursprünglichen Level-Kollider bleiben unverändert.
     if (box.oberflaeche === "laufrost" && box.nurRender) return;
     const mat = boxMaterial(box);
-    const zone = meta ? zoneAt(meta, box.center) : null;
+    const zone = zoneDer(box);
     const trichter = istTrichter(box, zone);
     let mesh: Mesh;
     if (box.oberflaeche === "sandsack" && box.nurRender) {
@@ -695,7 +725,14 @@ export function createRenderer(
       box.center.y + box.size.y / 2 < 2 &&
       !box.tag
     ) {
-      mesh = baueErdwand(`erdwand_${i}`, box.size, box.center, scene, 1.8);
+      mesh = baueErdwand(
+        `erdwand_${i}`,
+        box.size,
+        box.center,
+        scene,
+        1.8,
+        andereErde(box),
+      );
     } else if (trichter) {
       mesh = baueTrichter(`trichter_${i}`, box.size, scene);
       // Kurze, gebrochene Pfähle am Rand der vorhandenen Deckung. Sie
@@ -1186,9 +1223,10 @@ export function createRenderer(
     // Leit-„Spines" (AP4-05) werden seit AP5-05 nicht mehr gezeichnet;
     // `meta.spineRouten` bleibt als Datenmodell (KONZEPT.md §10).
 
-    // Linien-Schild (FRONT) an der Grabenlinie, Y-Billboard.
+    // Linien-Schild (FRONT) auf dem Rücken hinter dem Graben, Y-Billboard. Auf
+    // der mittleren Traverse stünde es dem Spieler im Weg (HL-50).
     for (const [ab, text, z] of [
-      [meta.frontLinie, "FRONT", meta.frontLinie.bounds.maxZ - 8] as const,
+      [meta.frontLinie, "FRONT", meta.frontLinie.bounds.minZ + 1.5] as const,
     ]) {
       const tex = new DynamicTexture(
         `schild_${ab.id}`,
