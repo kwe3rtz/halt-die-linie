@@ -84,11 +84,23 @@ describe("Artilleriefeuer (#137) – Anruf", () => {
 
 describe("Artilleriefeuer (#137) – Vorfeld", () => {
   it("nie näher als der Mindestabstand an der Brüstung", () => {
+    const N2 = {
+      x: nischen[1]!.kletterPunkt.x,
+      z: nischen[1]!.bruestungsLinie.a.z,
+    };
     expect(
-      imVorfeld(feld(-7, 24.2 + ARTILLERIE_MINDEST_M + 0.5), nischen, SPIELER),
+      imVorfeld(
+        feld(N2.x, N2.z + ARTILLERIE_MINDEST_M + 0.5),
+        nischen,
+        SPIELER,
+      ),
     ).toBe(true);
     expect(
-      imVorfeld(feld(-7, 24.2 + ARTILLERIE_MINDEST_M - 0.5), nischen, SPIELER),
+      imVorfeld(
+        feld(N2.x, N2.z + ARTILLERIE_MINDEST_M - 0.5),
+        nischen,
+        SPIELER,
+      ),
     ).toBe(false);
   });
 

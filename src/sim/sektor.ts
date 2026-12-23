@@ -164,7 +164,7 @@ export interface NischeDef {
  * Boxen und Nav-Graph hinaus gebraucht werden. Reine Daten.
  */
 export interface AbschnittDef {
-  /** Die 4 Feuernischen von West nach Ost (x = −21, −7, 7, 21). */
+  /** Die 4 Feuernischen von West nach Ost. */
   nischen: readonly NischeDef[];
   /** Feind-Spawnpunkte, außer Sicht am Rand des Niemandslands. */
   spawnPunkte: readonly Vec3[];

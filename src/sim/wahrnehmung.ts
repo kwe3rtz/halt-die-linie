@@ -36,7 +36,11 @@ export interface WahrnehmungsKontext {
    * Nächstes Streif-Ziel (Knoten-Id im Graben) für einen Toten, der den
    * Spieler verloren hat. Würfelt der Aufrufer aus seinem eigenen `Rng`.
    */
-  neuesStreifZiel: (e: { pos: Vec3; ziel: string }) => string;
+  neuesStreifZiel: (e: {
+    pos: Vec3;
+    ziel: string;
+    streifZeit: number;
+  }) => string;
 }
 
 /** Augenhöhe über dem Fußpunkt (Toter und Spieler, Platzhalter). */

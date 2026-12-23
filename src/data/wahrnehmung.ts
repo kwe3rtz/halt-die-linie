@@ -36,6 +36,12 @@ export const GERUCH_M = 2.5;
  * bekannten Stelle, bevor er wieder streift. **[C]**
  */
 export const GEDAECHTNIS_S = 5;
+/**
+ * Wer so lange (s) vergeblich durch den Graben streift, sucht als Nächstes dort,
+ * wo der Spieler ist (HL-50): Im verwinkelten Graben liefen die Letzten sonst
+ * minutenlang an einem stillen Spieler vorbei. **[C]**
+ */
+export const STREIF_GEDULD_S = 40;
 /** Sinne werden je Etappe um diesen Anteil schärfer (härter, §6). **[C]** */
 export const SINNE_JE_ETAPPE = 0.08;
 

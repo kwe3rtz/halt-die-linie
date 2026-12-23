@@ -104,7 +104,7 @@ import {
   wuerfleVeteran,
 } from "./veteran";
 import { naechsterKnoten as naechsterNavKnoten } from "./navgraph";
-import { SCHLEICH_TEMPO } from "../data/wahrnehmung";
+import { SCHLEICH_TEMPO, STREIF_GEDULD_S } from "../data/wahrnehmung";
 import { LEUCHTRAKETE_DAUER_S, LEUCHTRAKETE_VORAUS_M } from "../data/upgrades";
 import {
   KEIN_DRAHT,
@@ -1166,7 +1166,14 @@ export function createSim(
             return sinnesFaktor(einsatzState.etappe);
           },
           neuesStreifZiel: (e) => {
-            const hier = naechsterNavKnoten(navGraph, e.pos);
+            const imGraben = (k: { id: string }) => grabenKnoten.includes(k.id);
+            const hier = naechsterNavKnoten(navGraph, e.pos, imGraben);
+            // HL-50: Nach langem Streifen sucht er beim Spieler weiter.
+            if (e.streifZeit >= STREIF_GEDULD_S) {
+              e.streifZeit = 0;
+              const dort = naechsterNavKnoten(navGraph, player.pos, imGraben);
+              if (dort !== hier) return dort;
+            }
             // Weder der nächste noch der gerade erreichte Knoten.
             const andere = grabenKnoten.filter(
               (id) => id !== hier && id !== e.ziel,

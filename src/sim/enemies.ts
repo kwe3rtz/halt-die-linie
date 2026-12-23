@@ -158,6 +158,8 @@ export interface EnemyEntity {
   gedaechtnis: number;
   /** Knoten, zu dem er beim Streifen im Graben läuft ("" = neu wählen). */
   streifZiel: string;
+  /** Sekunden im Graben, seit er den Spieler zuletzt bemerkte (HL-50). */
+  streifZeit: number;
   /**
    * Gewürfelte Eigenschaften (HL-27a): Aggression, Schärfe der Sinne,
    * Riechweite. Ohne Wurf normal.
@@ -345,6 +347,7 @@ export function spawnEnemy(
     faehrte: null,
     gedaechtnis: 0,
     streifZiel: "",
+    streifZeit: 0,
     wesen: { ...wesen },
     panzerung,
     ki: "schlurfen",
@@ -507,7 +510,7 @@ function loeseFest(
   if (e.festVersuche === 1) {
     const start = erreichbarerKnoten(world, nav.graph, e.pos);
     const amZiel = e.pfadIndex >= e.pfad.length;
-    const ziel = amZiel ? naechsterKnoten(nav.graph, playerPos) : e.ziel;
+    const ziel = amZiel ? knotenBei(nav.graph, playerPos, e.drinnen) : e.ziel;
     // Die Kante, auf der der Gegner hängt (letzter erreichter → aktueller
     // Wegpunkt), ist offensichtlich nicht begehbar: für diese Planung sperren,
     // sonst liefert BFS denselben Weg noch einmal.
@@ -552,6 +555,61 @@ function loeseFest(
 
   nav.onDespawn?.(e);
   return false;
+}
+
+/**
+ * Nächster Knoten auf der Seite, auf der der Tote läuft: im Graben (`drinnen`)
+ * nur Graben-Knoten, draußen nur die im Feld (HL-50). Sonst nähme er am
+ * Feuertritt den näheren Knoten jenseits der Brüstung und fände keinen Weg.
+ */
+function knotenBei(graph: NavGraph, pos: Vec3, drinnen: boolean): string {
+  return naechsterKnoten(graph, pos, (k) => k.pos.y < GRABEN_Y === drinnen);
+}
+
+/** So weit (m) sucht ein Toter seitlich nach dem Ende einer Kante. */
+const ECKEN_SUCHE_M = [0.1, 0.25, 0.5, 0.8] as const;
+
+/**
+ * An einer Ecke hängen (HL-50): Er drückt gegen eine Wand, an der er mit einem
+ * kleinen Schritt zur Seite vorbeikäme. Liefert die Richtung dieses Schritts
+ * oder `null`, wenn die Wand breiter ist. `wunsch` ist seine Geschwindigkeit.
+ */
+function umDieEcke(
+  world: CollisionWorld,
+  pos: Vec3,
+  wunsch: { x: number; z: number },
+): { x: number; z: number } | null {
+  const entlangX = Math.abs(wunsch.x) >= Math.abs(wunsch.z);
+  const s = Math.sign(entlangX ? wunsch.x : wunsch.z);
+  if (s === 0) return null;
+  const vor = entlangX ? { x: s, z: 0 } : { x: 0, z: s };
+  const quer = entlangX ? wunsch.z : wunsch.x;
+  const erste = quer < 0 ? -1 : 1;
+  const schritt = (von: Vec3, r: { x: number; z: number }, m: number): Vec3 =>
+    moveCapsule(
+      world,
+      von,
+      { x: r.x * m * 60, y: 0, z: r.z * m * 60 },
+      ENEMY_RADIUS,
+      ENEMY_HEIGHT,
+      1 / 60,
+    ).pos;
+  const weg = (von: Vec3): number => {
+    const p = schritt({ ...von, y: pos.y + 0.01 }, vor, 0.3);
+    return Math.abs(entlangX ? p.x - von.x : p.z - von.z);
+  };
+  // Nur an einer Wand: Im Gedränge schieben ihn andere, da hilft das nicht.
+  if (weg(pos) > 0.1) return null;
+  for (const m of ECKEN_SUCHE_M) {
+    for (const seite of [erste, -erste]) {
+      const r = entlangX ? { x: 0, z: seite } : { x: seite, z: 0 };
+      const neben = schritt({ ...pos, y: pos.y + 0.01 }, r, m);
+      const da = Math.abs(entlangX ? neben.z - pos.z : neben.x - pos.x);
+      if (da < m - 0.01) continue;
+      if (weg(neben) > 0.25) return r;
+    }
+  }
+  return null;
 }
 
 /** Konsumiert erreichte Wegpunkte und liefert den nächsten anzulaufenden. */
@@ -836,16 +894,23 @@ export function updateEnemies(
             NAHKAMPF_REICHWEITE
         ) {
           e.gedaechtnis = 0;
+          e.faehrte = null;
         }
         if (!spielerLebt) {
           e.gedaechtnis = 0;
         }
       }
       jagt = e.gedaechtnis > 0 && e.faehrte !== null;
+      e.streifZeit = jagt ? 0 : e.streifZeit + dt;
       if (jagt) {
         e.streifZiel = "";
       } else if (e.streifZiel === "") {
-        e.streifZiel = sinne.neuesStreifZiel(e);
+        // HL-50: Die Fährte verloren, bevor er dort war → erst dort nachsehen.
+        e.streifZiel =
+          e.faehrte && nav
+            ? knotenBei(nav.graph, e.faehrte, true)
+            : sinne.neuesStreifZiel(e);
+        e.faehrte = null;
       }
     }
     // Wohin der Tote im Graben will: zum Spieler (ohne Sinne), zur Fährte
@@ -860,14 +925,14 @@ export function updateEnemies(
     if (nav) {
       const ziel = sinne
         ? jagdPunkt
-          ? naechsterKnoten(nav.graph, jagdPunkt)
+          ? knotenBei(nav.graph, jagdPunkt, e.drinnen)
           : e.streifZiel
         : nav.zielFuer(e);
       if (ziel !== e.ziel) {
         e.ziel = ziel;
         e.pfad = kuerzesterPfad(
           nav.graph,
-          naechsterKnoten(nav.graph, e.pos),
+          knotenBei(nav.graph, e.pos, e.drinnen),
           ziel,
         );
         e.pfadIndex = 0;
@@ -936,8 +1001,8 @@ export function updateEnemies(
       // (AP5-04). Genau das tat bisher erst der Watchdog nach 4 s Stillstand —
       // mit 12 s Wandkontakt bis zum Despawn. Ohne Graph-Weg (z. B. Front
       // steht, Spieler hinten) bleibt es bei der Luftlinie wie bisher.
-      const hier = naechsterKnoten(nav.graph, e.pos);
-      const dort = naechsterKnoten(nav.graph, jagdPunkt);
+      const hier = knotenBei(nav.graph, e.pos, e.drinnen);
+      const dort = knotenBei(nav.graph, jagdPunkt, e.drinnen);
       if (hier !== dort && e.pfad[e.pfad.length - 1] !== dort) {
         const pfad = kuerzesterPfad(nav.graph, hier, dort);
         if (pfad.length > 1) {
@@ -950,6 +1015,8 @@ export function updateEnemies(
     // Vor der Brüstung gilt das Ziel nie als „direkt auf den Spieler".
     const direkt = vorBruestung ? false : amZiel || nah;
 
+    /** Eigener Antrieb dieses Ticks, bevor ihn das Gedränge verschiebt. */
+    let wunsch: { x: number; z: number } | null = null;
     const marschModus =
       nav !== undefined && !direkt && !anBruestung && stehplatz === undefined;
 
@@ -1057,6 +1124,7 @@ export function updateEnemies(
       if (zd > 1e-6) {
         e.vel.x = (zdx / zd) * speed;
         e.vel.z = (zdz / zd) * speed;
+        wunsch = { x: e.vel.x, z: e.vel.z };
       } else {
         e.vel.x = 0;
         e.vel.z = 0;
@@ -1129,7 +1197,7 @@ export function updateEnemies(
       e.vel.z *= SPERRE_BREMSE;
     }
 
-    const moved = moveCapsule(
+    let moved = moveCapsule(
       world,
       e.pos,
       e.vel,
@@ -1137,6 +1205,25 @@ export function updateEnemies(
       ENEMY_HEIGHT,
       dt,
     );
+    if (nav && wunsch) {
+      const soll = Math.hypot(wunsch.x, wunsch.z) * dt;
+      const ist = Math.hypot(moved.pos.x - e.pos.x, moved.pos.z - e.pos.z);
+      const ecke =
+        ist < FEST_MIN_FORTSCHRITT * soll
+          ? umDieEcke(world, e.pos, wunsch)
+          : null;
+      if (ecke) {
+        const tempo = soll / dt;
+        moved = moveCapsule(
+          world,
+          e.pos,
+          { x: ecke.x * tempo, y: e.vel.y, z: ecke.z * tempo },
+          ENEMY_RADIUS,
+          ENEMY_HEIGHT,
+          dt,
+        );
+      }
+    }
     // #138: Durch die Sperre kommt er nicht: er bleibt stehen und schlägt
     // auf sie ein (wie auf die Brüstung). Das zählt nicht als festgefahren.
     // Streift er sie nur, gleitet er vorbei; wer drinsteht (gestoßen,
