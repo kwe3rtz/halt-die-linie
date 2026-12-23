@@ -69,6 +69,10 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   const stahl = material("Brünierung", "#454544", 0.24);
   const kante = material("Blankstahl", "#888680", 0.35);
   const dunkel = material("Eisen", "#242628", 0.12);
+  // HL-57: die freiliegende Kornklinge bleibt auch bei Nacht als matter
+  // Stahl sichtbar. Kein Leuchtpunkt und kein zusätzliches Mesh.
+  const korn = material("Kornstahl", "#A39E92", 0.12);
+  korn.emissiveColor = korn.diffuseColor.scale(0.32);
   const messing = material("Messing", "#B28946", 0.38);
   holz.diffuseTexture = waffenOberflaeche(scene, "holz");
   stahl.diffuseTexture = waffenOberflaeche(scene, "stahl");
@@ -133,7 +137,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     [mass.breite, mass.hoehe, mass.tiefe],
   );
   const szene = { scene, gruppe };
-  const farben = { holz, griff, stahl, kante, dunkel, messing };
+  const farben = { holz, griff, stahl, kante, dunkel, messing, korn };
   gewehrForm(szene, gewehr, farben, KORN_GEWEHR);
   const kammer = knoten("Kammer", gewehr);
   kammer.position.set(0, 0.01, -0.16);
@@ -269,6 +273,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
         griff,
         dunkel,
         kante,
+        korn,
         messing,
         haut,
         tuch,
