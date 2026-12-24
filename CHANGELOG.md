@@ -6,6 +6,7 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-68** · #243 · **Zweiter Graben** hinter der Linie, mit drei Verbindungen und zwei Rundwegen. Kiste und Feldtelefon liegen hinten, Holzschilder weisen den Weg. Die Toten schneiden den Weg ab (höchstens drei zugleich). Auf `main` am 24.12.2026.
 - **Bündel 11** · #240 · Auf `main` am 23.12.2026:
   - **HL-65** · #238 · **Umschalt beim Zielen:** ruhig und näher heran, kostet
     Ausdauer wie der Sprint. F entfällt.

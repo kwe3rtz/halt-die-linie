@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 23. Dezember 2026, mittags · Bündel 11 (#240) auf `main`, **HL-68 Zweiter Graben (#243) zum Testen**.
+**Stand:** 24. Dezember 2026 · Bündel 11 (#240) und HL-68 Zweiter Graben (#243) auf `main`.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,7 +10,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **Zum Testen (Maximilian):** HL-68 Zweiter Graben, Variante C (#243), einzeln statt im Bündel, weil es groß ist.
+- **HL-68 auf `main`** (24.12., #243, von Maximilian freigegeben): Zweiter Graben, Variante C.
 - **Läuft:** Für Codex `bereit`: HL-54 Hände und Waffen (#194), HL-55b Animationen der Toten (#207), HL-67 Texturen (#241). Der Aufruf per Kommentar in Issues geht seit 23.12. nicht („currently unavailable“), die Aufträge holt die Codex-Automation.
 - **HL-55a auf `main`** (22.12., #225, von S4MW freigegeben): Neue Bewegungen der Toten je Art.
 - **HL-53 auf `main`** (22.12., #211, von S4MW freigegeben): Funde nach Ort, Munition als Fund, Munitionskiste einmal pro Welle.
@@ -26,7 +26,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck`, `zentrale-zeitplan`, `hl-138-sperren`, `hl-137-artillerie`, `buendel-5` bis `buendel-8`, `hl-46-zielen-schwanken`, `zentrale-buendel-feedback`, `codex/171-magazin-flug`, `codex/173-geraeusche`, `codex/206-waffenmodelle`, `fix-182-zeitmess-test`, `hl-60-waffenplaetze`, `fix-173-ton-nachbesserung`, `fix-spiellogik`, `claude/wizardly-hopper-4tr9lk` auf GitHub löschen (Seite „Branches“).
 - **Offene Fragen an Maximilian:** –. Bestandsaufnahme zur Abnahme steht in #32.
 - **Zu tun für Maximilian:** Regel-PR #210 mergen, danach Prompt der Codex-Automation ersetzen. Die FPS-Lastprobe auf dem Mac ist erledigt (120 FPS, siehe #190), offen ist der Büro-Laptop. Nicht dringend: neuer ElevenLabs-Zugang.
-- **Als Nächstes:** Claude für @kwe3rtz: Rückmeldungen zu HL-68 (#243), danach die Texturen aus #241 einbauen. HL-51 (#191) ist nach HL-68 sinnvoll, wartet auf Freigabe.
+- **Als Nächstes:** Claude für @kwe3rtz: nichts Eigenes frei; die Texturen aus #241 einbauen, sobald Codex sie liefert. HL-51 (#191) liegt bei S4MW und kann nach HL-68 starten.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -97,11 +97,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-24 | Chat Maximilian: HL-68 (#243) freigegeben und gemergt; kein weiteres Paket frei (übrige `bereit`-Issues gehören Codex) |
 | 2026-12-23 | Chat Maximilian: Bündel 11 gemergt; HL-68 Zweiter Graben → #243, alle Prüfungen grün (1708 Tests); HL-54 (#194) für Codex freigegeben |
 | 2026-12-23 | Chat Maximilian: Bündel 10 gemergt; Korn → #237, HL-65 → #238, HL-66 → #239; HL-55b (#207) und HL-67 (#241) an Codex. Bündel 11 → PR #240, alle Prüfungen grün (1666 Tests) |
 | 2026-12-23 | Chat Maximilian: Bündel 9 gemergt; Layouts zur Auswahl, B gewählt; HL-50 → #233; Codex-PRs #231 (HL-62) und #232 (HL-57) geprüft. Bündel 10 → PR #234, alle Prüfungen grün (1558 Tests) |
 | 2026-12-22 | Chat Maximilian („bündel 8 passt … weiter gehts“): Bündel 8 gemergt; HL-63 → #226, HL-64 → #227, #217 (Variante A) → #223 und #224, Cheat-Menü → #228, Startblick → #229; HL-57 (#197) an Codex. Bündel 9 → PR #230, `npm run check` grün (1466 Tests) |
-| 2026-12-22 | Chat S4MW: HL-53 (#193) → PR #211 (Anteile je Fundstelle, Munition in die Reserve, Goldene Taschenuhr, Kiste einmal je Welle; ein Review, Plündern neben der Kiste behoben), `npm run check` grün (1393 Tests), getestet und gemergt. Balance-Bot als Schütze unverändert. Optionaler Browser-Smoke rot wegen Bildrate. Danach HL-55a (#195) → PR #225 (Bewegungen je Art, Füße rutschen kaum, ein Review, `npm run check` grün mit 1455 Tests; Balance-Bot 89/89 % statt 90/89 %), getestet und gemergt |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
