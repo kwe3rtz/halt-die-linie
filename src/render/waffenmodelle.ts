@@ -13,6 +13,7 @@ import {
 import { pistoleP08, langgewehrM98 } from "../data/waffen";
 import { viewmodelMass } from "./effekte";
 import { weich } from "./sichtfeld";
+import { baueSpielerarm, type Wippen } from "./spielerarme";
 import {
   gewehrForm,
   pistoleForm,
@@ -170,9 +171,40 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   // Faust (HL-43): Ärmel von unten, darauf die geballte Hand mit Knöcheln.
   rund("Ärmel", faust, tuch, [0, 0.08, 0], 0.11, 0.2, 0.095);
   rund("Handgelenk", faust, haut, [0, 0.2, 0], 0.07, 0.05, 0.068);
-  block("Hand", faust, haut, [0, 0.27, 0], [0.095, 0.1, 0.075]);
-  block("Knöchel", faust, haut, [0, 0.325, 0.01], [0.1, 0.025, 0.07]);
-  block("Daumen", faust, haut, [0.045, 0.27, 0.03], [0.025, 0.07, 0.03]);
+  // Abgerundete, facettierte Faust mit einzeln sichtbaren Knöcheln.
+  const faustForm = (name: string, ort: Punkt, mass: Punkt) => {
+    const m = teil(
+      MeshBuilder.CreateSphere(name, { diameter: 1, segments: 5 }, scene),
+      faust,
+      haut,
+      ort,
+    );
+    m.scaling.set(...mass);
+  };
+  faustForm("Hand", [0, 0.27, 0], [0.095, 0.095, 0.075]);
+  for (let i = 0; i < 4; i++)
+    faustForm(
+      "Knöchel",
+      [-0.033 + 0.022 * i, 0.308 - 0.003 * i, 0.016],
+      [0.028, 0.035, 0.047],
+    );
+  faustForm("Daumen", [0.041, 0.267, 0.03], [0.032, 0.065, 0.039]);
+  // HL-54: Zwei echte Griffe je Schusswaffe, Nahkampf mit Hand am Stiel.
+  // Die Ärmel verbinden das Handgelenk mit einem Punkt unterhalb der Kamera.
+  const arm = (p: TransformNode, name: string, seite: -1 | 1, weite = 1) =>
+    baueSpielerarm(scene, p, name, seite, haut, tuch, gruppe, weite);
+  const gewehrRechts = arm(gewehr, "M98 rechts", 1);
+  const gewehrLinks = arm(gewehr, "M98 links", -1, 0.9);
+  const pistoleRechts = arm(pistole, "P08 rechts", 1, 0.78);
+  const pistoleLinks = arm(pistole, "P08 links", -1, 0.78);
+  const ersatzRechts = arm(ersatz, "Langwaffe rechts", 1, 0.7);
+  const ersatzLinks = arm(ersatz, "Langwaffe links", -1, 0.7);
+  arm(dolch, "Dolch", -1, 0.7).pose([0, 0.31, 0], [0, 0, 0], [-0.13, -0.17, 0]);
+  arm(spaten, "Spaten", -1, 0.65).pose(
+    [0, 0.19, 0],
+    [0, 0, 0],
+    [-0.15, -0.17, 0],
+  );
   const modelle = [gewehr, pistole, ersatz];
   function zeige(
     id: string | null,
@@ -180,6 +212,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     alter: number,
     laden: number,
     zielen = 0,
+    wippen: Wippen = { x: 0, y: 0, roll: 0 },
   ) {
     const aktiv = !id
       ? null
@@ -207,11 +240,11 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
           ? -kornOben(KORN_GEWEHR)
           : -viewmodelMass(id).hoehe / 2;
     aktiv.position.set(
-      x * (1 - a),
-      huefte + (visier - huefte) * a - senkung,
+      x * (1 - a) + wippen.x,
+      huefte + (visier - huefte) * a - senkung + wippen.y,
       z,
     );
-    aktiv.rotation.z = ladung * 0.36;
+    aktiv.rotation.z = ladung * 0.36 + wippen.roll;
     aktiv.rotation.y = aktiv === ersatz ? 0 : -0.12 * (1 - a);
     kammer.rotation.z = hub * 1.12;
     kammer.position.z = -0.16 - 0.108 * weg;
@@ -224,6 +257,64 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     magazin.position.y = -0.1 - 0.12 * rampe(laden, 0.1, 1);
     knie.rotation.x =
       0.72 * Math.max(ladung, rampe(alter, 0, 55) - rampe(alter, 55, 145));
+    // Die vorhandenen Verschluss-/Magazin-Fortschritte geben den Takt vor.
+    if (aktiv === gewehr) {
+      const greift = Math.max(hub, weg);
+      const streifenGriff =
+        laden > 0
+          ? rampe(laden, 0.08, 0.32) * (1 - rampe(laden, 0.72, 0.98))
+          : 0;
+      const griffX =
+        0.091 * Math.cos(kammer.rotation.z) +
+        0.025 * Math.sin(kammer.rotation.z);
+      const griffY =
+        0.01 +
+        0.091 * Math.sin(kammer.rotation.z) -
+        0.025 * Math.cos(kammer.rotation.z);
+      const griffZ = kammer.position.z - 0.069;
+      const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+      gewehrRechts.pose(
+        [
+          mix(mix(0, griffX, greift), 0.037, streifenGriff),
+          mix(
+            mix(-0.066, griffY, greift),
+            streifen.position.y + 0.014,
+            streifenGriff,
+          ),
+          mix(mix(-0.31, griffZ, greift), -0.085, streifenGriff),
+        ],
+        [0.15, 0, greift * 0.6],
+        [0.19, -0.25, -0.77],
+      );
+      gewehrLinks.pose(
+        [0, -0.041, 0.15],
+        [Math.PI / 2, 0, 0],
+        [-0.23, -0.23, -0.72],
+      );
+    } else if (aktiv === pistole) {
+      pistoleRechts.pose(
+        [0, -0.098, -0.113],
+        [0.39, 0, 0],
+        [0.2, -0.28, -0.45],
+      );
+      const wechseln = rampe(laden, 0.04, 0.3) * (1 - rampe(laden, 0.85, 1));
+      pistoleLinks.pose(
+        [
+          -0.025 - 0.048 * wechseln,
+          -0.12 + wechseln * (magazin.position.y + 0.025),
+          -0.11 - 0.025 * wechseln,
+        ],
+        [0.22, 0, -0.35 - 0.3 * wechseln],
+        [-0.19, -0.28, -0.45],
+      );
+    } else {
+      ersatzRechts.pose([0, -0.035, -0.12], [0, 0, 0], [0.19, -0.25, -0.77]);
+      ersatzLinks.pose(
+        [0, -0.028, 0.1],
+        [Math.PI / 2, 0, 0],
+        [-0.23, -0.23, -0.72],
+      );
+    }
   }
   zeige(null, 0, Infinity, 0);
   return {

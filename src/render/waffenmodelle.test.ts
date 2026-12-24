@@ -168,7 +168,13 @@ it("HL-61: alle vier Waffen bleiben im Dreiecksbudget und haben eigene facettier
     [m.dolch, ["Klinge", "Holzgriff"], 8],
     [m.spaten, ["Blatt", "Stiel"], 7],
   ] as const) {
-    const teile = modell.getChildMeshes();
+    const alles = modell.getChildMeshes();
+    const arme = alles.filter((mesh) => mesh.name.startsWith("Spieler"));
+    expect(arme.length).toBeLessThanOrEqual(4);
+    expect(
+      arme.reduce((n, mesh) => n + mesh.getTotalIndices() / 3, 0),
+    ).toBeLessThanOrEqual(3000);
+    const teile = alles.filter((mesh) => !mesh.name.startsWith("Spieler"));
     const dreiecke = teile.reduce(
       (n, mesh) => n + mesh.getTotalIndices() / 3,
       0,
