@@ -5,7 +5,6 @@ import {
   Color3,
   Color4,
   DirectionalLight,
-  DynamicTexture,
   Engine,
   HemisphericLight,
   Mesh,
@@ -654,7 +653,13 @@ export function createRenderer(
     const i = meta.zonen.findIndex(
       (z) => box.center.z >= z.bounds.minZ && box.center.z < z.bounds.maxZ,
     );
-    return i < 0 ? meta.zonen.length : i;
+    if (i < 0) return meta.zonen.length;
+    // HL-68: Der hintere Graben für sich; wer nach vorn schaut, zeichnet ihn
+    // nicht mit.
+    return meta.zonen[i]!.id === "frontlinie" &&
+      box.center.z < (meta.hinterGrabenBisZ ?? -Infinity)
+      ? meta.zonen.length + 1
+      : i;
   };
   const statisch = new Map<string, { mat: StandardMaterial; meshes: Mesh[] }>();
   const statischDazu = (mesh: Mesh, mat: StandardMaterial, box: LevelBox) => {
@@ -811,6 +816,9 @@ export function createRenderer(
     }
     merged.material = mat;
     merged.renderingGroupId = GROUP_WORLD;
+    // Genau prüfen, ob es im Bild ist: Um diese breiten, flachen Bänder reicht
+    // die sonst benutzte Kugel weit herum, auch hinter die Kamera.
+    merged.cullingStrategy = Mesh.CULLINGSTRATEGY_STANDARD;
     meshes.push(merged);
   }
 
@@ -959,10 +967,7 @@ export function createRenderer(
     scene.clearColor = new Color4(...licht.farbe, 1);
   };
 
-  // --- Lesbarkeit: Linien-Schilder, Zonen-Tore, Instand-Marker, Nacht-Lichter -
-  const leitMeshes: Mesh[] = [];
-  const leitMats: StandardMaterial[] = [];
-  const leitTexturen: DynamicTexture[] = [];
+  // --- Lesbarkeit: Wegweiser und Nacht-Lichter -
   const nachtLichter: PointLight[] = [];
 
   // Kleiner Punktstrahler je Sturmlaterne (`meta.lichter`), ohne Animation. Die
@@ -986,47 +991,13 @@ export function createRenderer(
     // Leit-„Spines" (AP4-05) werden seit AP5-05 nicht mehr gezeichnet;
     // `meta.spineRouten` bleibt als Datenmodell (KONZEPT.md §10).
 
-    // Linien-Schild (FRONT) auf dem Rücken hinter dem Graben, Y-Billboard. Auf
-    // der mittleren Traverse stünde es dem Spieler im Weg (HL-50).
-    for (const [ab, text, z] of [
-      [meta.frontLinie, "FRONT", meta.frontLinie.bounds.minZ + 1.5] as const,
-    ]) {
-      const tex = new DynamicTexture(
-        `schild_${ab.id}`,
-        { width: 256, height: 96 },
-        scene,
-        false,
-      );
-      tex.hasAlpha = true;
-      const ctx = tex.getContext();
-      ctx.fillStyle = "#12140f";
-      ctx.fillRect(0, 0, 256, 96);
-      tex.drawText(text, null, 68, "bold 56px sans-serif", "#e8e4c8", "");
-      const mat = new StandardMaterial(`schildMat_${ab.id}`, scene);
-      mat.diffuseTexture = tex;
-      mat.emissiveColor = new Color3(0.5, 0.48, 0.4);
-      mat.specularColor = new Color3(0, 0, 0);
-      leitMats.push(mat);
-      leitTexturen.push(tex);
-      const schild = MeshBuilder.CreatePlane(
-        `schild_${ab.id}`,
-        { width: 2.4, height: 0.9 },
-        scene,
-      );
-      schild.position.set((ab.bounds.minX + ab.bounds.maxX) / 2, 0.9, z);
-      schild.billboardMode = 2; // BILLBOARDMODE_Y
-      schild.material = mat;
-      schild.isPickable = false;
-      schild.renderingGroupId = GROUP_WORLD;
-      leitMeshes.push(schild);
-    }
-
     // HL-02: die Zonen-Tore (Pylone am Rückzugs-Übergang ins Hinterland)
     // entfallen — der Grabenabschnitt hat kein Hinterland mehr.
 
     // Nacht-Lichter (AP6-01): Sturmlaternen mit statischem Licht.
     meta.lichter.forEach(baueNachtLicht);
     gegenstaende.baueLaternen(meta.lichter);
+    gegenstaende.baueSchilder(meta.schilder ?? []);
   }
 
   // --- Stellung (HL-14): Drahtverhau vor den Nischen, Leuchtrakete --------
@@ -1464,17 +1435,8 @@ export function createRenderer(
       leuchtLicht.dispose();
       glut.dispose();
       glutMat.dispose();
-      for (const m of leitMeshes) {
-        m.dispose();
-      }
       for (const l of nachtLichter) {
         l.dispose();
-      }
-      for (const m of leitMats) {
-        m.dispose();
-      }
-      for (const t of leitTexturen) {
-        t.dispose();
       }
       for (const m of zonenMat.values()) {
         m.dispose(false, true);

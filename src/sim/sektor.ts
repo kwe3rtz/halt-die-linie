@@ -113,6 +113,17 @@ export interface Vorderkante {
   z: number;
 }
 
+/** Holzschild an einer Grabenwand (HL-68). Nur Darstellung. */
+export interface SchildDef {
+  text: string;
+  /** Wohin der Pfeil zeigt, vom Betrachter aus. */
+  pfeil: "links" | "rechts";
+  /** Punkt auf der Sohle dicht vor der Wand, an der es hängt. */
+  pos: Vec3;
+  /** Mehrere übereinander: 0 = oben. */
+  reihe: number;
+}
+
 /** Semantische Metadaten neben der reinen Geometrie eines `LevelData`. */
 export interface SektorMeta {
   zonen: ZonenEintrag[];
@@ -137,6 +148,10 @@ export interface SektorMeta {
    * statischen Strahler + ein emissives Mesh — keine dynamischen Lichter.
    */
   lichter: Vec3[];
+  /** Südlich davon liegt der hintere Graben (HL-68). Nur Darstellung. */
+  hinterGrabenBisZ?: number;
+  /** Wegweiser im Graben (HL-68). Fehlt: keine. */
+  schilder?: readonly SchildDef[];
   /** Leit-„Spines" (AP4-05) — seit AP5-05 nicht mehr gezeichnet, hier `[]`. */
   spineRouten: SpineRoute[];
   /** Spieler-Startpunkte an der Frontlinie. */
@@ -214,7 +229,7 @@ export interface AbschnittDef {
    * Nischen-Enden, ≥ 8 m vom Stummel-Südende.
    */
   nachzueglerPunkte: readonly Vec3[];
-  /** Nav-Knoten an der Stummel-Mündung — erstes Ziel der Nachzügler ("rl-b"). */
+  /** Nav-Knoten an der Stummel-Mündung — erstes Ziel der Nachzügler ("h-4"). */
   uebergangKnoten: string;
 }
 

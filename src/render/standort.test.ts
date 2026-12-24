@@ -98,15 +98,16 @@ describe("Standort (HL-66)", () => {
     }
   });
 
-  it("das Feldtelefon hängt vor dem Verbau der Rückwand", () => {
+  it("das Feldtelefon hängt vor dem Verbau der Wand am Knick", () => {
     const s = wandPunkt(boxen, abschnitt.feldtelefon, {
       breite: 0.5,
       vonY: 1,
       bisY: 1.75,
     });
-    expect(s.yaw).toBe(0);
-    expect(s.x).toBe(abschnitt.feldtelefon.x);
-    expect(s.z).toBeGreaterThan(17.4);
-    expect(s.z).toBeLessThan(17.52);
+    // Ostwand des vorderen Stücks (x 12,6), Vorderseite nach Westen (HL-68).
+    expect(s.yaw).toBeCloseTo(-Math.PI / 2, 6);
+    expect(s.z).toBeCloseTo(abschnitt.feldtelefon.z, 6);
+    expect(s.x).toBeLessThan(12.6);
+    expect(s.x).toBeGreaterThan(12.48);
   });
 });

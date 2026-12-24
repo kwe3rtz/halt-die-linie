@@ -67,6 +67,20 @@ export const DRUCK_SCHADEN = 2;
 /** Segmente bis so weit (m, seitlich) vor einem Spawnplatz zählen. **[C]** */
 export const SCHUBS_NAH_M = 12;
 
+// --- Den Weg abschneiden (HL-68, src/sim/abschneiden.ts) -------------------------
+
+/**
+ * Von so vielen Toten, die den Spieler im Graben jagen, geht einer außen herum
+ * und kommt ihm über den anderen Rundweg entgegen … **[C]**
+ */
+export const ABSCHNEIDEN_JE = 3;
+/** … aber nie mehr als so viele zugleich. **[C]** */
+export const ABSCHNEIDEN_MAX = 3;
+/** Längster Umweg (m), den dafür einer geht: fast ein ganzer Rundweg. **[C]** */
+export const ABSCHNEIDEN_WEG_M = 70;
+/** So lange (s) verliert er dabei die Spur nicht. **[C]** */
+export const ABSCHNEIDEN_SPUR_S = 30;
+
 // --- Gedränge (src/sim/enemies.ts) --------------------------------------------
 
 /**

@@ -4,7 +4,7 @@
 // deterministisch, ohne Zufall; die Bewegung macht `enemies.ts`.
 import type { Vec3 } from "./math";
 import type { NavGraph, TraverseDef, Vorderkante } from "./sektor";
-import { kuerzesterPfad } from "./navgraph";
+import { kuerzesterWeg } from "./navgraph";
 
 /** Wo jemand steht: im Graben, im Vorfeld oder auf Traverse `n`. */
 export type Ort = "graben" | "feld" | number;
@@ -70,7 +70,7 @@ export function waehleAufstieg(
   for (const [t, def] of k.traversen.entries()) {
     if (typeof wohin === "number" && wohin !== t) continue;
     for (const [s, stelle] of def.stellen.entries()) {
-      const pfad = kuerzesterPfad(graph, hier, stelle.knoten);
+      const { pfad } = kuerzesterWeg(graph, hier, stelle.knoten);
       if (pfad.length === 0) continue;
       let weg = 0;
       let p = von;

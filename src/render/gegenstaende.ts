@@ -16,6 +16,7 @@ import type { RequisitArt } from "../data/sektor";
 import type { FundstellenArt, SimState } from "../sim";
 import type { LevelBox } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
+import type { SchildDef } from "../sim/sektor";
 import { baueSackStapel } from "./grabengrafik";
 import { Bau, type Oberflaechenart } from "./gegenstandsformen";
 import {
@@ -38,6 +39,7 @@ import {
   type Standflaeche,
   type Standort,
 } from "./standort";
+import { baueSchriften, schildBrett, schildOrt } from "./schilder";
 import { waffenOberflaeche } from "./waffenformen";
 
 /**
@@ -207,6 +209,24 @@ export function erzeugeGegenstaende(
       amOrt(b, s, () => laterne(b, Math.min(0.35, p.y - y)));
     }
     if (orte.length) laternen.push(...setze("laternen", b));
+  };
+
+  // --- Wegweiser (HL-68): Bretter ein Mesh, Schriften ein Mesh -------------
+  const bretter: Teil[] = [];
+  let schriften: ReturnType<typeof baueSchriften> | null = null;
+  const baueSchilder = (schilder: readonly SchildDef[]) => {
+    weg(bretter);
+    schriften?.dispose();
+    schriften = null;
+    if (!schilder.length) return;
+    const mitOrt = schilder.map((def) => ({
+      def,
+      ort: schildOrt(boxen, def),
+    }));
+    const b = new Bau();
+    for (const { ort } of mitOrt) schildBrett(b, ort);
+    bretter.push(...setze("schilder", b));
+    schriften = baueSchriften(scene, mitOrt, gruppe);
   };
 
   // --- Feldtelefon ---------------------------------------------------------
@@ -406,6 +426,7 @@ export function erzeugeGegenstaende(
 
   return {
     baueLaternen,
+    baueSchilder,
     syncTelefon,
     syncKiste,
     syncFundstellen,
@@ -413,7 +434,8 @@ export function erzeugeGegenstaende(
     syncSperre,
     materialAnzahl: material.anzahl,
     dispose() {
-      for (const l of [laternen, telefon, kiste]) weg(l);
+      for (const l of [laternen, bretter, telefon, kiste]) weg(l);
+      schriften?.dispose();
       for (const v of funde.values()) weg(v.teile);
       funde.clear();
       for (const m of requisiten) m.dispose();

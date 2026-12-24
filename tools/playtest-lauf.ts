@@ -33,7 +33,7 @@ export const MAX_SEKUNDEN = 3600;
 /** Standard-Obergrenze der Etappen je Einsatz (danach heimkehren am Stopp). */
 export const STANDARD_MAX_ETAPPEN = 2;
 
-export type ProfilId = "schuetze" | "nahkaempfer" | "gemischt";
+export type ProfilId = "schuetze" | "nahkaempfer" | "gemischt" | "laeufer";
 
 export interface Profil {
   id: ProfilId;
@@ -383,6 +383,141 @@ export function neuerGemischter(): Bot {
   };
 }
 
+/**
+ * Die Runde des Läufers (HL-68): der westliche Rundweg über Durchgänge, vordere
+ * Nischen und den hinteren Graben, an der Munitionskiste vorbei. Fehlen die
+ * hinteren Knoten, pendelt er im vorderen Graben.
+ */
+const RUNDE = [
+  "rl-b",
+  "rl-b-w",
+  "rl-b-w0",
+  "rl-2",
+  "rl-a-o0",
+  "rl-a-o",
+  "rl-a",
+  "rl-a-w",
+  "rl-a-w0",
+  "rl-1",
+  "va-0",
+  "va-n",
+  "va",
+  "h-1",
+  "h-1m",
+  "h-2",
+  "h-3",
+  "h-4",
+  "h-5",
+  "h-6",
+  "vb",
+].flatMap((id) => NETZ.knoten.filter((k) => k.id === id).map((k) => k.pos));
+/** Auf so weit (m) dreht er sich im Laufen um und schießt. */
+const LAEUFER_SCHUSS_M = 16;
+/** So nah vor ihm: Er kehrt um und läuft die Runde andersherum. */
+const LAEUFER_KEHRT_M = 6;
+const LAEUFER_NACHFUELLEN = 10;
+
+/**
+ * Läufer (HL-68): läuft ununterbrochen im Kreis, dreht sich dabei nach den
+ * Verfolgern um und schießt. Versperrt ihm einer den Weg, kehrt er um. Prüft, ob
+ * das Im-Kreis-Laufen ein sicherer Trick ist.
+ */
+export function neuerLaeufer(): Bot {
+  let ziel = 0;
+  let richtung = 1;
+  let gekehrt = 0;
+  let feuerPrev = false;
+  const n = RUNDE.length;
+  const istKreis = NETZ.knoten.some((k) => k.id === "vb");
+  return {
+    entscheide(s) {
+      const cmd = leer();
+      const p = s.player;
+      if (p.tot) return cmd;
+      gekehrt = Math.max(0, gekehrt - DT);
+      const weiter = (): void => {
+        if (!istKreis && (ziel + richtung < 0 || ziel + richtung >= n)) {
+          richtung = -richtung;
+        }
+        ziel = (ziel + richtung + n) % n;
+      };
+      let w = RUNDE[ziel]!;
+      if (Math.hypot(w.x - p.pos.x, w.z - p.pos.z) < 0.7) {
+        weiter();
+        w = RUNDE[ziel]!;
+      }
+      const sieht = (e: EnemyView): boolean =>
+        sichtlinie(
+          WELT,
+          { x: p.pos.x, y: p.pos.y + AUGE, z: p.pos.z },
+          { x: e.pos.x, y: e.pos.y + ZIEL_HOEHE, z: e.pos.z },
+        );
+      const voraus = (e: EnemyView): boolean =>
+        (e.pos.x - p.pos.x) * (w.x - p.pos.x) +
+          (e.pos.z - p.pos.z) * (w.z - p.pos.z) >
+        0;
+      const nah = naechster(s, (e) =>
+        e.zustand === "im_graben" || e.zustand === "angriff"
+          ? abstand(s, e) < LAEUFER_SCHUSS_M && sieht(e)
+          : false,
+      );
+      if (
+        nah !== null &&
+        gekehrt === 0 &&
+        abstand(s, nah) < LAEUFER_KEHRT_M &&
+        voraus(nah)
+      ) {
+        richtung = -richtung;
+        gekehrt = 2;
+        weiter();
+        w = RUNDE[ziel]!;
+      }
+      geheWeg(cmd, s, w.x, w.z);
+      const waffe = p.weapon;
+      if (
+        waffe !== null &&
+        waffe.kugelnGesamt <= LAEUFER_NACHFUELLEN &&
+        p.depotInReichweite !== null
+      ) {
+        cmd.buttons.interact = true;
+      }
+      if (waffe !== null && nah !== null && waffe.imLauf > 0) {
+        const fehler = ziele(cmd, s, {
+          x: nah.pos.x,
+          y: nah.pos.y + ZIEL_HOEHE,
+          z: nah.pos.z,
+        });
+        cmd.buttons.fire = fehler < 0.03 && !waffe.reloading && !feuerPrev;
+      } else {
+        ziele(cmd, s, { x: w.x, y: p.pos.y + AUGE, z: w.z });
+        if (
+          waffe !== null &&
+          waffe.imLauf === 0 &&
+          waffe.reserve > 0 &&
+          !waffe.reloading
+        ) {
+          cmd.buttons.reload = true;
+        }
+      }
+      // Wer ihm den Weg versperrt und schon zuschlägt, bekommt den Spaten; ist
+      // einer dicht dran, rennt er, solange die Ausdauer reicht.
+      const dran = nah !== null ? abstand(s, nah) : Infinity;
+      const spaten = nah !== null && dran < 2.1 && voraus(nah);
+      cmd.wechsel = spaten ? "nahkampf" : "langwaffe";
+      if (spaten) {
+        cmd.buttons.fire = false;
+        cmd.buttons.nahkampf = true;
+      } else if (dran < 4) {
+        cmd.buttons.sprint = true;
+        cmd.buttons.fire = false;
+        ziele(cmd, s, { x: w.x, y: p.pos.y + AUGE, z: w.z });
+      }
+      feuerPrev = cmd.buttons.fire;
+      return cmd;
+    },
+  };
+}
+
 export const PROFILE: readonly Profil[] = [
   {
     id: "schuetze",
@@ -402,6 +537,13 @@ export const PROFILE: readonly Profil[] = [
     waffen: "start",
     optional: true,
     neuerBot: neuerGemischter,
+  },
+  {
+    id: "laeufer",
+    name: "Läufer im Kreis",
+    waffen: "start",
+    optional: true,
+    neuerBot: neuerLaeufer,
   },
 ];
 
