@@ -38,6 +38,12 @@ import {
 } from "../sim";
 import type { StartHinweis } from "../spielablauf";
 import { ensureBildschirmStyle, rekordText, type Bildschirm } from "./stopp";
+import {
+  createPerkListe,
+  perkTexte,
+  type OnPerk,
+  type PerkTexte,
+} from "./perkliste";
 import { upgradeWirkung, zahl } from "./upgradetext";
 
 export interface UpgradeZeile {
@@ -96,6 +102,8 @@ export interface UnterstandTexte {
   lager: LagerZeile[];
   /** „Gewicht 5,5 kg · Tempo 0,94“ */
   gewicht: string;
+  /** HL-73: Perk-Plätze und Perks (`perkliste.ts`). */
+  perks: PerkTexte;
   hinweise: string[];
   upgrades: UpgradeZeile[];
 }
@@ -339,6 +347,7 @@ export function unterstandTexte(
     lagerTitel: `Lager ${f.lager.length}/${LAGER_PLAETZE}`,
     lager: lagerZeilen(f),
     gewicht: gewichtText(f),
+    perks: perkTexte(f),
     hinweise: hinweise.map(hinweisText),
     upgrades: upgradeZeilen(f),
   };
@@ -492,6 +501,8 @@ export function createUnterstand(
     onUmruesten(platz: Platz, id: string | null): void;
     /** HL-16: Lager-Eintrag `index` anlegen, instand setzen oder verkaufen. */
     onLager?(aktion: "anlegen" | "instand" | "verkaufen", index: number): void;
+    /** HL-73: Perk kaufen, anlegen oder ablegen. */
+    onPerk?: OnPerk;
   },
 ): Bildschirm<UnterstandTexte> {
   const doc = parent.ownerDocument;
@@ -530,11 +541,13 @@ export function createUnterstand(
     "hdl-unterstand__abschnitt hdl-unterstand__lager-titel",
   );
   const lagerListe = el("div", "hdl-unterstand__lager");
+  const perks = createPerkListe(doc, aktionen.onPerk);
   const links = el("div", "hdl-unterstand__links");
   links.append(
     abschnitt,
     plaetze,
     gewichtZeile,
+    perks.element,
     lagerTitel,
     lagerListe,
     hinweise,
@@ -787,6 +800,7 @@ export function createUnterstand(
         }
       }
       gewichtZeile.textContent = t.gewicht;
+      perks.zeigen(t.perks);
       lagerTitel.textContent = t.lagerTitel;
       baueLager(t.lager);
       hinweise.replaceChildren(

@@ -21,6 +21,7 @@ describe("unterstandTexte", () => {
       kopf: "Sold 340 · Rekord: Etappe 6",
       ausruestung: expect.any(Array) as unknown,
       gewicht: "Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86",
+      perks: expect.any(Object) as unknown,
       hinweise: [],
       upgrades: expect.any(Array) as unknown,
       lagerTitel: "Lager 0/12",

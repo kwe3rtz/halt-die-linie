@@ -273,6 +273,16 @@ Summe aller Preise: **2.000 Sold**.
 
 - Upgrades gelten für den **Waffentyp**, also auch für eine gefundene P08. **[C]**
 - **Wirkung im Unterstand** **[M]** (HL-64, 22.12.2026): Unter jedem Upgrade steht in einer Zeile, was die nächste Stufe bringt, als „vorher → nachher“ („M98: 50 → 56 Schuss je Minute, nachladen 1,6 → 1,3 s“), auf der Höchststufe die aktuelle Wirkung. Die Zahlen rechnet `src/ui/upgradetext.ts` aus `kampfwerte`/`simOptionen`, nie von Hand. **[C]** Der Nahkampfdrill nennt die Waffe im Nahkampf-Platz, Ausdauer rechnet mit dem getragenen Gewicht (Start 5,5 s Sprint statt 6 s), M98 und P08 zählen auch abgelegt. Der Dolch vergleicht vor dem Kauf mit dem Spaten.
+- **Perks** **[M]** (Entscheidung 25.12.2026, HL-73; Wirkungen aus `WAFFEN.md`) / **[C]** (Preise, Plätze, Geltung): Perks kauft man einmal im Unterstand, sie bleiben für immer und gehen auch beim Tod nicht verloren. Wirken tut nur, was in einem **Perk-Platz** liegt; gewechselt wird nur im Unterstand. Es gibt einen Platz, ab Rekord Etappe 5 einen zweiten (verdient, nicht gekauft). Ein neuer Perk kommt gleich in einen freien Platz. Die Wirkung steht wie bei den Upgrades als „vorher → nachher“.
+
+  | Perk             | Wirkung                                                                                                                     | Preis (Sold) |
+  | ---------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------ |
+  | **Bandelier**    | +50 % Reservemunition der Langwaffe, gerundet auf ganze Streifen oder Magazine (M98: 45 → 70); auch die Kiste füllt so weit | 90           |
+  | **Ruhiger Atem** | −40 % Schwanken beim Zielen mit der Langwaffe                                                                               | 110          |
+  | **Schnelllader** | −30 % Nachladezeit aller Schusswaffen, zusätzlich zu Ladedrill und Nahkampfdrill                                            | 150          |
+
+  Die Perks (350 Sold) zählen nicht zu den 2.000 Sold der Upgrades; der Referenzspieler im Rechenmodell kauft keine. Gasmaske, Schwerlast, Beutegänger und Handgranaten-Gurt kommen später.
+
 - „Empfohlen“-Hinweise statt Sperren **[M]**: Der Stopp-Bildschirm zeigt vor dem Vorrücken einen Hinweis, wenn das Rechenmodell die nächste Etappe für die aktuelle Ausrüstung als zu schwer einschätzt, zum Beispiel „Etappe 5: empfohlen Stahlhelm oder Brüstung II“. **[C]**
 
 ## 12. Spielweisen
@@ -355,7 +365,7 @@ Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand
 - **Gast** spielt sofort, sein Fortschritt liegt lokal im Browser. **[M]**
 - **Konto** speichert den Fortschritt über alle Rechner. Anmeldung per Klick über Google, Discord oder GitHub über einen fertigen Dienst (Vorschlag: Supabase, kostenlose Stufe). Es gibt keine eigenen Passwörter. Beim Anlegen des Kontos wird der Gast-Fortschritt übernommen. **[M]**
 - Der Spielstand liegt **von Anfang an hinter einer Schnittstelle** `SpielstandSpeicher` (laden, speichern). Erst kommt die lokale Umsetzung, das Konto ist ein spätes Paket in Version 1. **[M]**
-- **Inhalt** (nur das Nötigste) **[C]**: Formatversion, Sold, Upgrade-Stufen, Lager mit Zustand, Rekord, Einstellungen und, solange ein Einsatz läuft, der Einsatzstand (für die Abbruch-Regel).
+- **Inhalt** (nur das Nötigste) **[C]**: Formatversion, Sold, Upgrade-Stufen, Perks (gekauft und angelegt, HL-73), Lager mit Zustand, Rekord, Einstellungen und, solange ein Einsatz läuft, der Einsatzstand (für die Abbruch-Regel).
 - Gespeichert wird beim Betreten des Unterstands, beim Kauf, beim Start eines Einsatzes und an **jedem Stopp-Bildschirm**. Dort wird der Einsatzstand gesichert: Etappe, Einsatz-Sold, Brotbeutel und getragene Funde. Während einer Etappe wird nichts gespeichert. **[C]**
 - Bevor jemand außer Maximilian und eingeladenen Testern spielt, braucht es **Datenschutzerklärung und Impressum**. **[M]**
 

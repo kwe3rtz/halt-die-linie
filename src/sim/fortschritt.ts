@@ -28,6 +28,7 @@ import {
   type Fund,
   type LagerEintrag,
 } from "./funde";
+import { bereinigePerks, keinePerks, type PerkStand } from "./perks";
 import { todesGutschrift } from "./wirtschaft";
 
 export const FORMAT_VERSION = 2;
@@ -54,6 +55,11 @@ export interface Fortschritt {
   sold: number;
   rekord: number;
   upgrades: Partial<Record<UpgradeId, number>>;
+  /**
+   * HL-73. Kam ohne neue `FORMAT_VERSION` dazu: `migriere` ergänzt das
+   * fehlende Feld, und ältere Fassungen des Spiels lesen den Stand weiter.
+   */
+  perks: PerkStand;
   ausruestung: Ausruestung;
   lager: LagerEintrag[];
   einstellungen: Einstellungen;
@@ -76,6 +82,7 @@ export function neuerFortschritt(): Fortschritt {
     sold: 0,
     rekord: 0,
     upgrades: {},
+    perks: keinePerks(),
     ausruestung: startAusruestung(),
     lager: [],
     einstellungen: { ...STANDARD_EINSTELLUNGEN },
@@ -358,8 +365,8 @@ function bereinigeEinsatz(roh: unknown): EinsatzStand | null {
 /**
  * Rohdaten (z. B. aus JSON) → gültiger Fortschritt (Format 1 oder 2, Ergebnis
  * immer `FORMAT_VERSION`). `null`, wenn ein Feld
- * fehlt oder den falschen Typ hat (alle acht Felder, `sold`/`rekord` Zahlen
- * ≥ 0). Großzügig nur innen: Einstellungen geklemmt, Upgrades/Langwaffe/
+ * fehlt oder den falschen Typ hat (alle Felder außer `perks`, `sold`/`rekord`
+ * Zahlen ≥ 0). Großzügig nur innen: Einstellungen geklemmt, Upgrades/Langwaffe/
  * laufender Einsatz bereinigt.
  */
 export function migriere(roh: unknown): Fortschritt | null {
@@ -391,6 +398,7 @@ export function migriere(roh: unknown): Fortschritt | null {
     sold: Math.floor(sold),
     rekord: Math.floor(rekord),
     upgrades,
+    perks: bereinigePerks(roh.perks, Math.floor(rekord)),
     ausruestung: bereinigeAusruestung(roh.ausruestung, version, { upgrades }),
     lager: bereinigeLager(roh.lager),
     einstellungen: normalisiereEinstellungen(roh.einstellungen),

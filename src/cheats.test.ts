@@ -25,6 +25,10 @@ describe("allesFreigeschaltet", () => {
     }
     expect(neu.upgrades.stacheldraht).toBe(2);
     expect(neu.upgrades.leuchtraketen).toBe(1);
+    expect(neu.perks).toEqual({
+      gekauft: ["bandelier", "ruhigerAtem", "schnelllader"],
+      angelegt: [],
+    });
   });
 
   it("rüstet Gekauftes aus und lässt den Sold gleich", () => {
