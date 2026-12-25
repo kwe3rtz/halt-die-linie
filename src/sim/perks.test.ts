@@ -230,12 +230,14 @@ describe("Perks in der Sim", () => {
 
 describe("Perks im Rechenmodell", () => {
   it("Die Empfehlung rechnet mit den angelegten Perks weiter", () => {
-    // Fiele der Perk beim Vergleich weg, sähe jeder Kauf schlechter aus.
-    const k = werte(mitPerks("schnelllader"));
-    expect(bewerteEtappe(k, 4, 1).ld).toBeGreaterThan(
-      bewerteEtappe(werte(stand()), 4, 1).ld,
+    // Nur Ausdauer fehlt, und die bringt weniger als der Schnelllader: Fiele
+    // der Perk beim Vergleich weg, gäbe es gar keine Empfehlung mehr.
+    const u = { ...vollausbau(), ausdauer: 0 };
+    const k = kampfwerte(
+      { upgrades: u, perks: mitPerks("schnelllader").perks },
+      traegtGekauftes(u, neuerFortschritt().ausruestung),
     );
-    expect(bewerteEtappe(k, 6, 1).empfehlung).not.toBeNull();
+    expect(bewerteEtappe(k, 12, 1).empfehlung).toBe("ausdauer");
   });
 
   it("Schnelllader macht die Startausrüstung nicht zu stark (Etappe 4 bleibt zu schwer)", () => {
