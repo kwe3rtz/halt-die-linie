@@ -6,6 +6,14 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Bündel 12** · #260 · Auf `main` am 25.12.2026:
+  - **HL-54** · #244 · **Hände und Arme** an den Waffen in Ich-Sicht (Codex).
+  - **HL-69** · #252 · **Unterstand als gestaltetes Menü** im Stil von 1916.
+  - **HL-72** · #255 · **Grabenkeule und Geschärfter Spaten** (Kauf).
+  - **HL-71** · #258 · **Enfeld, Karabiner M98 und Webbley** als Wahlwaffen.
+  - **HL-73** · #259 · **Perks:** Bandelier, Ruhiger Atem, Schnelllader.
+  - **HL-74** · #254 · **12 Sammelstücke** mit eigener Seite „Sammlung“.
+  - **HL-56** · #245 · nur Doku (Skins nur Konzept).
 - **HL-68** · #243 · **Zweiter Graben** hinter der Linie, mit drei Verbindungen und zwei Rundwegen. Kiste und Feldtelefon liegen hinten, Holzschilder weisen den Weg. Die Toten schneiden den Weg ab (höchstens drei zugleich). Auf `main` am 24.12.2026.
 - **Bündel 11** · #240 · Auf `main` am 23.12.2026:
   - **HL-65** · #238 · **Umschalt beim Zielen:** ruhig und näher heran, kostet
