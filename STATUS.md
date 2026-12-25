@@ -98,11 +98,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-25 | Geplanter Bau-Lauf (Maximilian): keine Freigabe, keine Rückmeldung; nichts gebaut, weil Obergrenze der geprüften PRs erreicht, Bündel 12 (#260) wartet auf den Test. FPS-Rot (#261) ist Messrauschen der Runner, nicht HL-68 (Diagnose im Issue); Fix nach dem Test |
 | 2026-12-25 | Chat Maximilian („196, 198, 199 starten“, „bau richtig hart“): Entscheidungen zu HL-56/58/59 in design.md (#245); #199 geteilt in HL-69 bis HL-74 (#246, #248 bis #251), fünf Pakete parallel gebaut, Bündel 12 → #260, `npm run check` grün (1816 Tests); HL-58 (#198) Raum im Hintergrund wartet auf Codex-Bilder (#247) |
 | 2026-12-24 | Chat Maximilian: HL-68 (#243) freigegeben und gemergt; kein weiteres Paket frei (übrige `bereit`-Issues gehören Codex) |
 | 2026-12-23 | Chat Maximilian: Bündel 11 gemergt; HL-68 Zweiter Graben → #243, alle Prüfungen grün (1708 Tests); HL-54 (#194) für Codex freigegeben |
 | 2026-12-23 | Chat Maximilian: Bündel 10 gemergt; Korn → #237, HL-65 → #238, HL-66 → #239; HL-55b (#207) und HL-67 (#241) an Codex. Bündel 11 → PR #240, alle Prüfungen grün (1666 Tests) |
-| 2026-12-23 | Chat Maximilian: Bündel 9 gemergt; Layouts zur Auswahl, B gewählt; HL-50 → #233; Codex-PRs #231 (HL-62) und #232 (HL-57) geprüft. Bündel 10 → PR #234, alle Prüfungen grün (1558 Tests) |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
