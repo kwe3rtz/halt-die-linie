@@ -72,7 +72,7 @@ function werte(
     a[p as Platz] = { art: "gekauft", id: waffe };
   }
   const k = kampfwerte(
-    { upgrades: { ...f.upgrades, pistole: 1, [id]: stufe } },
+    { ...f, upgrades: { ...f.upgrades, pistole: 1, [id]: stufe } },
     a,
   );
   return {

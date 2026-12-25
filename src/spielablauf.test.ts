@@ -727,3 +727,30 @@ describe("Spielablauf: Cheat (HL-20)", () => {
     expect(a.sim()).toBe(sim);
   });
 });
+
+describe("Perks (HL-73)", () => {
+  it("Kauf wirkt im vorbereiteten Einsatz, wird gespeichert, im Einsatz gesperrt", async () => {
+    const start = { ...neuerFortschritt(), sold: 100 };
+    const { z, speicher } = zaehlSpeicher(() => Promise.resolve(start));
+    const a = await starteSpielablauf({ speicher, neueSim });
+    const vorher = z.anzahl;
+    expect(a.perk("kaufen", "schnelllader")).toBe(false);
+    expect(z.anzahl).toBe(vorher);
+    expect(a.perk("kaufen", "bandelier")).toBe(true);
+    expect(z.letzter).toMatchObject({
+      sold: 10,
+      perks: { gekauft: ["bandelier"], angelegt: ["bandelier"] },
+    });
+    expect(a.sim().getState().player.weapon?.reserve).toBe(70);
+    expect(a.perk("ablegen", "bandelier")).toBe(true);
+    expect(a.sim().getState().player.weapon?.reserve).toBe(45);
+    expect(a.perk("anlegen", "bandelier")).toBe(true);
+    a.inDenGraben();
+    expect(a.perk("ablegen", "bandelier")).toBe(false);
+    // Perks gehen beim Tod nicht verloren.
+    a.sim().applyDamage(1e6);
+    tick(a);
+    expect(a.sim().getState().einsatz.phase).toBe("gefallen");
+    expect(a.fortschritt().perks.angelegt).toEqual(["bandelier"]);
+  });
+});

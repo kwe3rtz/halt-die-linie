@@ -105,6 +105,26 @@ export interface SchwankenEingabe {
   ausdauer: Readonly<AusdauerState>;
 }
 
+/** Zuschlag der schweren Waffe auf das Schwanken. */
+function gewichtFaktor(gewichtKg: number): number {
+  return 1 + GEWICHT_JE_KG * Math.max(0, gewichtKg - GEWICHT_FREI_KG);
+}
+
+/**
+ * Größter Ausschlag der Atmung zur Seite, rad: voll gezielt, ausgeruht, ohne
+ * Zufall. Für die Zahlen im Unterstand (HL-73).
+ */
+export function ausschlagInRuhe(
+  e: Pick<SchwankenEingabe, "gewichtKg" | "waffenFaktor" | "daempfung">,
+): number {
+  return (
+    SCHWANKEN_RAD *
+    gewichtFaktor(e.gewichtKg) *
+    (e.waffenFaktor ?? 1) *
+    e.daempfung
+  );
+}
+
 /** Dämpfung aus der Sprintdauer: +40 % Dauer je Stufe → ruhiger, mindestens 0,5. */
 export function schwankenDaempfung(sprintS: number, basisSprintS: number) {
   return Math.min(1, Math.max(0.5, basisSprintS / sprintS));
@@ -171,8 +191,7 @@ export function advanceSchwanken(
   s.zufallX = s.zufallVonX + (s.zufallNachX - s.zufallVonX) * w;
   s.zufallY = s.zufallVonY + (s.zufallNachY - s.zufallVonY) * w;
 
-  const gewicht =
-    1 + GEWICHT_JE_KG * Math.max(0, e.gewichtKg - GEWICHT_FREI_KG);
+  const gewicht = gewichtFaktor(e.gewichtKg);
   const muede =
     1 + (1 - Math.min(1, Math.max(0, e.ausdauer.anteil / AUSDAUER_RUHIG_AB)));
   const nachSprint = 1 + NACH_SPRINT_PLUS * (s.nachSprint / NACH_SPRINT_S);

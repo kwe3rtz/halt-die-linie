@@ -45,7 +45,9 @@ import {
   type Fortschritt,
 } from "./fortschritt";
 import type { SimOptions } from "./index";
+import type { PerkId } from "../data/perks";
 import { ausdauerWerte } from "./ausdauer";
+import { mitBandelier, perkNachladeFaktor, perkSchwankenFaktor } from "./perks";
 import { gewicht, tempoFaktor } from "./gewicht";
 import { nachladeVollS } from "./weapon";
 
@@ -190,6 +192,8 @@ export interface NahkampfWerte {
 
 export interface Kampfwerte {
   stufen: UpgradeStufen;
+  /** Angelegte Perks (HL-73), in den Werten schon verrechnet. */
+  perks: readonly PerkId[];
   ausruestung: Ausruestung;
   /** `null`, wenn keine Langwaffe ausgerüstet ist. */
   langwaffe: SchussWerte | null;
@@ -215,6 +219,8 @@ export interface Kampfwerte {
   sprintFaktor: number;
   /** Ausdauer: Faktor auf die Erholungszeit. */
   erholungFaktor: number;
+  /** Ruhiger Atem: Faktor auf das Schwanken der Langwaffe. */
+  schwankenFaktor: number;
 }
 
 /** `wert × (100 + prozent) / 100`, halbe Werte abgerundet (110,5 → 110). */
@@ -247,26 +253,32 @@ function schussWerte(
   };
 }
 
-/** Alle Upgrade-Wirkungen für einen Stand und eine Ausrüstung (§11). */
+/**
+ * Alle Wirkungen von Upgrades und angelegten Perks für einen Stand und eine
+ * Ausrüstung (§11). Ohne `perks` wirken keine.
+ */
 export function kampfwerte(
-  f: Pick<Fortschritt, "upgrades">,
+  f: Pick<Fortschritt, "upgrades"> & Partial<Pick<Fortschritt, "perks">>,
   a: Ausruestung,
 ): Kampfwerte {
   const s = stufen(f.upgrades);
+  const perks = f.perks?.angelegt ?? [];
+  const perkNachladen = perkNachladeFaktor(perks);
 
   // Spitzgeschoss und Ladedrill gelten nur für den Waffentyp M98 (§11).
   let langwaffe: SchussWerte | null = null;
-  const def = langwaffeDef(a);
-  if (def !== null) {
+  const imLangPlatz = langwaffeDef(a);
+  if (imLangPlatz !== null) {
+    const def = mitBandelier(imLangPlatz, perks);
     langwaffe =
       def.id === langgewehrM98.id
         ? schussWerte(
             def,
             SPITZGESCHOSS_PROZENT * s.spitzgeschoss,
             LADEDRILL_TAKT_PROZENT * s.ladedrill,
-            1 - LADEDRILL_NACHLADEN * s.ladedrill,
+            (1 - LADEDRILL_NACHLADEN * s.ladedrill) * perkNachladen,
           )
-        : schussWerte(def, 0, 0, 1);
+        : schussWerte(def, 0, 0, perkNachladen);
   }
 
   // Nebenwaffe und Nahkampf aus der Ausrüstung (HL-12). Der Nahkampfdrill
@@ -280,7 +292,7 @@ export function kampfwerte(
           pistoleP08,
           0,
           0,
-          1 - NAHKAMPFDRILL_P08_NACHLADEN * s.nahkampfdrill,
+          (1 - NAHKAMPFDRILL_P08_NACHLADEN * s.nahkampfdrill) * perkNachladen,
           nebenZustand,
         )
       : null;
@@ -315,6 +327,7 @@ export function kampfwerte(
 
   return {
     stufen: s,
+    perks,
     ausruestung: a,
     langwaffe,
     nebenwaffe,
@@ -336,6 +349,7 @@ export function kampfwerte(
     erlittenFaktor: helmAuf ? 1 - helmSchutz : 1,
     sprintFaktor: 1 + AUSDAUER_SPRINT * s.ausdauer,
     erholungFaktor: 1 - AUSDAUER_ERHOLUNG * s.ausdauer,
+    schwankenFaktor: perkSchwankenFaktor(perks),
   };
 }
 
@@ -362,6 +376,7 @@ export function simOptionen(
     | "erlittenFaktor"
     | "draht"
     | "leuchtraketen"
+    | "schwankenFaktor"
   >
 > {
   return {
@@ -380,5 +395,6 @@ export function simOptionen(
       schadenProS: k.drahtSchadenProS,
     },
     leuchtraketen: k.leuchtraketen,
+    schwankenFaktor: k.schwankenFaktor,
   };
 }

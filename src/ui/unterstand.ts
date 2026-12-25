@@ -42,6 +42,12 @@ import {
 } from "../sim";
 import type { StartHinweis } from "../spielablauf";
 import { ensureBildschirmStyle, rekordText, type Bildschirm } from "./stopp";
+import {
+  createPerkListe,
+  perkTexte,
+  type OnPerk,
+  type PerkTexte,
+} from "./perkliste";
 import type { UnterstandOptik } from "./unterstand-optik";
 import { UNTERSTAND_CSS } from "./unterstand-stil";
 import { upgradeWirkung, zahl } from "./upgradetext";
@@ -102,6 +108,8 @@ export interface UnterstandTexte {
   lager: LagerZeile[];
   /** „Gewicht 5,5 kg · Tempo 0,94“ */
   gewicht: string;
+  /** HL-73: Perk-Plätze und Perks (`perkliste.ts`). */
+  perks: PerkTexte;
   hinweise: string[];
   upgrades: UpgradeZeile[];
 }
@@ -364,6 +372,7 @@ export function unterstandTexte(
     lagerTitel: `Lager ${f.lager.length}/${LAGER_PLAETZE}`,
     lager: lagerZeilen(f),
     gewicht: gewichtText(f),
+    perks: perkTexte(f),
     hinweise: hinweise.map(hinweisText),
     upgrades: upgradeZeilen(f),
   };
@@ -391,6 +400,8 @@ export function createUnterstand(
     onUmruesten(platz: Platz, id: string | null): void;
     /** HL-16: Lager-Eintrag `index` anlegen, instand setzen oder verkaufen. */
     onLager?(aktion: "anlegen" | "instand" | "verkaufen", index: number): void;
+    /** HL-73: Perk kaufen, anlegen oder ablegen. */
+    onPerk?: OnPerk;
   },
 ): Bildschirm<UnterstandDaten> {
   const doc = parent.ownerDocument;
@@ -458,9 +469,10 @@ export function createUnterstand(
   const lagerTitel = el("h3", "hdl-unterstand__abschnitt");
   const faecher = schmuck("hdl-unterstand__faecher");
   const lagerListe = el("div", "hdl-unterstand__lager");
+  const perks = createPerkListe(doc, aktionen.onPerk);
   const links = el("div", "hdl-unterstand__links");
   const ausruestungsBlatt = el("section", "hdl-unterstand__blatt");
-  ausruestungsBlatt.append(abschnitt, plaetze, gewichtZeile);
+  ausruestungsBlatt.append(abschnitt, plaetze, gewichtZeile, perks.element);
   links.append(ausruestungsBlatt, hinweise);
   const lagerBlatt = el(
     "section",
@@ -748,6 +760,7 @@ export function createUnterstand(
         }
       }
       gewichtZeile.textContent = t.gewicht;
+      perks.zeigen(t.perks);
       lagerTitel.textContent = t.lagerTitel;
       baueLager(t.lager, t.optik);
       hinweise.replaceChildren(

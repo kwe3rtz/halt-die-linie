@@ -1,5 +1,6 @@
 // HL-20: Cheats nur zum Testen (fliegt in HL-19 wieder raus). Reine
 // Funktionen auf dem Fortschritt; sie schreiben nur bestehende Felder.
+import { PERKS } from "./data/perks";
 import { UPGRADES } from "./data/upgrades";
 import type { Fortschritt } from "./sim/fortschritt";
 import { ruesteGekauftesAus } from "./sim/upgrades";
@@ -14,7 +15,8 @@ export function mitCheatSold(f: Fortschritt): Fortschritt {
 
 /**
  * Jedes Upgrade im Spiel auf Maximalstufe („kommt bald“ bleibt, wie es ist),
- * Gekauftes ausgerüstet (Reihenfolge `UPGRADES`). Der Sold bleibt gleich.
+ * Gekauftes ausgerüstet (Reihenfolge `UPGRADES`). Alle Perks sind gekauft,
+ * angelegt bleibt die eigene Wahl (HL-73). Der Sold bleibt gleich.
  */
 export function allesFreigeschaltet(f: Fortschritt): Fortschritt {
   const upgrades = { ...f.upgrades };
@@ -26,5 +28,6 @@ export function allesFreigeschaltet(f: Fortschritt): Fortschritt {
     upgrades[u.id] = u.preise.length;
     ausruestung = ruesteGekauftesAus(ausruestung, u.id);
   }
-  return { ...f, upgrades, ausruestung };
+  const perks = { ...f.perks, gekauft: PERKS.map((p) => p.id) };
+  return { ...f, upgrades, perks, ausruestung };
 }

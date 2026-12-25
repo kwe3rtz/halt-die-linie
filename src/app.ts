@@ -247,6 +247,10 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       ablauf.ruesteUm(p, id);
       zeigeUnterstand();
     },
+    onPerk: (aktion, id) => {
+      ablauf.perk(aktion, id);
+      zeigeUnterstand();
+    },
     onLager: (aktion, index) => {
       if (aktion === "anlegen") {
         ablauf.legeFundAn(index);

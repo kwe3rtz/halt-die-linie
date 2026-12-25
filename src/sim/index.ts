@@ -294,6 +294,9 @@ export {
   vollausbau,
 } from "./upgrades";
 export type { Kampfwerte, UpgradeStufen } from "./upgrades";
+// Perks (HL-73).
+export { kaufePerk, legePerkAb, legePerkAn, perkPlaetze } from "./perks";
+export type { PerkStand } from "./perks";
 export { gewicht, tempoFaktor, tempoMitHand } from "./gewicht";
 export { ausdauerWerte } from "./ausdauer";
 export type { AusdauerState, AusdauerWerte } from "./ausdauer";
@@ -841,6 +844,8 @@ export interface SimOptions {
    * Standard aus (Tests opten ein); das Spiel schaltet es an.
    */
   schwanken?: boolean;
+  /** HL-73 (Ruhiger Atem): Faktor auf das Schwanken der Langwaffe. Standard 1. */
+  schwankenFaktor?: number;
   /**
    * HL-23: Taste 2 nimmt mit P08 und Dolch beides, der Rechtsklick sticht.
    * Standard aus (HL-60: streng drei Plätze, der Rechtsklick zielt); gedacht
@@ -891,6 +896,7 @@ export function createSim(
   const schwanken = createSchwankenState();
   const schwankenRng = createRng((seed ^ 0x46464646) >>> 0);
   const mitSchwanken = options.schwanken === true;
+  const schwankenFaktor = options.schwankenFaktor ?? 1;
   // HL-23 hinter dem Schalter (HL-60).
   const pistoleMitDolch = options.pistoleMitDolch === true;
   // Restzeit des Ziehens nach einem Wechsel: so lange kein Zielen.
@@ -1578,7 +1584,9 @@ export function createSim(
             sprintet,
             gewichtKg: weaponDef.gewichtKg,
             waffenFaktor: weaponDef.id === pistoleP08.id ? 1 : LANGWAFFE_FAKTOR,
-            daempfung: schwankenDaempfung(ausdauerTakt.sprintS, SPRINT_DAUER_S),
+            daempfung:
+              schwankenDaempfung(ausdauerTakt.sprintS, SPRINT_DAUER_S) *
+              (hand === "langwaffe" ? schwankenFaktor : 1),
             ausdauer,
           },
           dt,
