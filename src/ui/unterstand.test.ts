@@ -24,6 +24,7 @@ describe("unterstandTexte", () => {
       gewicht: "Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86",
       perks: expect.any(Object) as unknown,
       hinweise: [],
+      sammlung: expect.any(Object) as unknown,
       upgrades: expect.any(Array) as unknown,
       lagerTitel: "Lager 0/12",
       lager: [],

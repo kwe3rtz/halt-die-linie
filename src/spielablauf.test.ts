@@ -262,6 +262,38 @@ describe("Spielablauf (HL-09)", () => {
     });
   });
 
+  it("HL-74: Sammelstück heimbringen → Sold, Sammlung gespeichert, Hinweis nur beim ersten Mal", async () => {
+    const { z, speicher } = zaehlSpeicher();
+    const a = await starteSpielablauf({ speicher, neueSim });
+    const heimMitSoldbuch = (): void => {
+      a.inDenGraben();
+      zumStopp(a);
+      const o = simOptionen(
+        kampfwerte(a.fortschritt(), a.fortschritt().ausruestung),
+      );
+      a.sim().ruesteUm(o, [
+        {
+          art: "wertsache",
+          name: "Soldbuch",
+          zustand: null,
+          wertSold: 3,
+          sammelstueck: "soldbuch",
+        },
+      ]);
+      a.zurueckInDenUnterstand();
+    };
+    heimMitSoldbuch();
+    expect(z.letzter?.sammlung).toEqual(["soldbuch"]);
+    expect(a.hinweise()[0]).toMatchObject({
+      wertsachen: 3,
+      neueStuecke: ["Soldbuch"],
+    });
+    heimMitSoldbuch();
+    expect(z.letzter?.sammlung).toEqual(["soldbuch"]);
+    expect(a.hinweise()[0]).toMatchObject({ wertsachen: 3 });
+    expect(a.hinweise()[0]).not.toHaveProperty("neueStuecke");
+  });
+
   it("HL-16: P08 am Stopp anlegen, heimbringen, ablegen, instand setzen, verkaufen", async () => {
     const { z, speicher } = zaehlSpeicher();
     const a = await starteSpielablauf({ speicher, neueSim });

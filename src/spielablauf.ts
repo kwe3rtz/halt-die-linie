@@ -12,6 +12,7 @@
 import type { Einstellungen } from "./data/einstellungen";
 import type { Platz } from "./data/mann";
 import type { PerkId } from "./data/perks";
+import { SAMMELSTUECKE } from "./data/sammlung";
 import type { UpgradeId } from "./data/upgrades";
 import type { SpielstandSpeicher } from "./platform/spielstand";
 import type { EinsatzPhase } from "./sim/einsatz";
@@ -51,6 +52,8 @@ export type StartHinweis =
       verkauft: number;
       /** … für so viel Sold. */
       verkauftSold: number;
+      /** HL-74: Namen der Stücke, die neu in der Sammlung sind; fehlt: keine. */
+      neueStuecke?: string[];
     }
   | { art: "fluechtig" };
 
@@ -233,7 +236,11 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
       if (phase === "stopp") {
         const stand = sim.heimkehren();
         const { verkauft } = einlagern(f.lager, stand.brotbeutel);
+        const vorher = f.sammlung;
         f = verbucheHeimkehr(f, stand);
+        const neueStuecke = SAMMELSTUECKE.filter(
+          (s) => f.sammlung.includes(s.id) && !vorher.includes(s.id),
+        ).map((s) => s.name);
         const beutel = stand.brotbeutel;
         startHinweise = [
           {
@@ -246,6 +253,7 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
             ausruestung: beutel.filter((x) => x.art !== "wertsache").length,
             verkauft: verkauft.length,
             verkauftSold: verkauft.reduce((s, v) => s + v.erloes, 0),
+            ...(neueStuecke.length > 0 ? { neueStuecke } : {}),
           },
         ];
       } else if (phase === "gefallen") {

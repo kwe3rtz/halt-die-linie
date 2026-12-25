@@ -197,6 +197,7 @@ import { gegnerDefs } from "../data/gegner";
 import type { FundstellenArt } from "../data/funde";
 import {
   brockenFund,
+  fundText,
   legeFundstellen,
   munitionsFund,
   pluenderSchritt,
@@ -2052,7 +2053,8 @@ export function createSim(
         : null;
     if (beute.gefunden !== null) {
       const { fund } = beute.gefunden;
-      let name = fund.name;
+      // HL-74: Ein Sammelstück meldet sich als solches.
+      let name = fund.sammelstueck === undefined ? fund.name : fundText(fund);
       if (fund.art === "munition") {
         // HL-53: sofort in die Reserve, auch über das Maximum hinaus.
         name = schusswaffen()
