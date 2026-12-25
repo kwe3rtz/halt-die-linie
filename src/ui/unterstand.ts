@@ -6,8 +6,9 @@
 // absetzen/aufsetzen. HL-12: P08 ablegen/mitnehmen und Dolch bzw. Spaten
 // nehmen, sobald Pistole bzw. Grabendolch gekauft sind. HL-16: das Lager
 // (12 Plätze) mit Anlegen, Instand setzen und Verkaufen; getragene Funde
-// zeigen Zustand und Wirkung und lassen sich ablegen. Optik wie Stopp/Gefallen, aber fast deckend und eine
-// z-Ebene unter dem Pause-Menü, das „Einstellungen“ öffnet. Gekauft und
+// zeigen Zustand und Wirkung und lassen sich ablegen. HL-69: gestaltet als
+// Papiere von 1916 (`unterstand-stil.ts`, `unterstand-optik.ts`), fast deckend
+// und eine z-Ebene unter dem Pause-Menü, das „Einstellungen“ öffnet. Gekauft und
 // umgerüstet wird im Spielablauf, die Tafel zeigt nur Texte und Knöpfe.
 import { FUND_NAMEN, INSTAND_MAX, LAGER_PLAETZE } from "../data/funde";
 import { stahlhelm, type Hand, type Platz } from "../data/mann";
@@ -38,6 +39,8 @@ import {
 } from "../sim";
 import type { StartHinweis } from "../spielablauf";
 import { ensureBildschirmStyle, rekordText, type Bildschirm } from "./stopp";
+import type { UnterstandOptik } from "./unterstand-optik";
+import { UNTERSTAND_CSS } from "./unterstand-stil";
 import { upgradeWirkung, zahl } from "./upgradetext";
 
 export interface UpgradeZeile {
@@ -99,6 +102,9 @@ export interface UnterstandTexte {
   hinweise: string[];
   upgrades: UpgradeZeile[];
 }
+
+/** Texte und (HL-69) was die Tafel dazu zeichnet; ohne `optik` nur die Texte. */
+export type UnterstandDaten = UnterstandTexte & { optik?: UnterstandOptik };
 
 const STRANG_NAME: Record<Strang, UpgradeZeile["strang"]> = {
   waffe: "Waffe",
@@ -346,132 +352,6 @@ export function unterstandTexte(
 
 const STYLE_ID = "hdl-unterstand-style";
 
-// Ergänzt den gemeinsamen Bildschirm-Stil (`stopp.ts`).
-const CSS = `
-.hdl-bildschirm.hdl-bildschirm--unterstand {
-  z-index: 2147483645;
-  background: rgba(8, 9, 8, 0.92);
-}
-/* Das HUD (z 2147483646) läge sonst samt Fadenkreuz über der Tafel. */
-body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
-.hdl-bildschirm--unterstand .hdl-bildschirm__panel {
-  width: min(860px, calc(100% - 32px));
-  max-height: calc(100% - 32px);
-  overflow-y: auto;
-}
-.hdl-unterstand__spalten {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
-  gap: 18px;
-}
-@media (max-width: 640px) {
-  .hdl-unterstand__spalten { grid-template-columns: minmax(0, 1fr); }
-}
-.hdl-unterstand__strang {
-  margin: 7px 0 1px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #e6c66a;
-}
-.hdl-unterstand__strang:first-of-type { margin-top: 0; }
-.hdl-unterstand__ast {
-  margin: 2px 0 0;
-  font-size: 11px;
-  opacity: 0.6;
-}
-.hdl-unterstand__upgrade {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 80px;
-  align-items: center;
-  gap: 0 8px;
-  padding: 2px 0;
-  line-height: 1.25;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-/* HL-64: die Wirkung unter Name und Stufe, der Knopf daneben über beide. */
-.hdl-unterstand__upgrade-wirkung {
-  grid-column: 1 / 3;
-  grid-row: 2;
-  font-size: 12px;
-  color: #b9c4ae;
-}
-.hdl-unterstand__upgrade .hdl-unterstand__kauf { grid-column: 3; grid-row: 1 / 3; }
-.hdl-unterstand__upgrade-stufe { opacity: 0.7; font-size: 12px; }
-.hdl-unterstand__kauf {
-  padding: 4px 6px;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  color: #e6ece0;
-  background: rgba(216, 226, 208, 0.12);
-  border: 1px solid rgba(216, 226, 208, 0.25);
-  border-radius: 3px;
-  cursor: pointer;
-}
-.hdl-unterstand__kauf:hover:not(:disabled) { background: rgba(216, 226, 208, 0.22); }
-.hdl-unterstand__kauf:disabled { cursor: default; opacity: 0.45; }
-.hdl-unterstand__kauf:focus-visible { outline: 2px solid #e6ece0; outline-offset: 2px; }
-.hdl-unterstand__kopf {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 16px;
-  margin-bottom: 14px;
-}
-.hdl-unterstand__kopf .hdl-bildschirm__titel { margin: 0; }
-.hdl-unterstand__abschnitt {
-  margin: 0 0 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  opacity: 0.6;
-}
-.hdl-unterstand__platz {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  min-height: 26px;
-  padding: 2px 0;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.hdl-unterstand__platz-titel { opacity: 0.7; font-size: 12px; }
-.hdl-unterstand__gewicht {
-  margin-top: 6px;
-  padding-top: 6px;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  border-top: 1px solid rgba(216, 226, 208, 0.14);
-}
-.hdl-unterstand__lager-titel { margin-top: 14px; }
-.hdl-unterstand__lager-zeile {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 3px;
-  padding: 4px 0;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  border-bottom: 1px solid rgba(216, 226, 208, 0.08);
-}
-.hdl-unterstand__lager-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
-.hdl-unterstand__lager-leer { font-size: 12px; opacity: 0.6; }
-.hdl-unterstand__hinweise { margin-top: 12px; }
-.hdl-unterstand__hinweise:empty { display: none; }
-.hdl-unterstand__hinweis {
-  white-space: pre-line;
-  margin-bottom: 6px;
-  padding: 6px 8px;
-  font-size: 12px;
-  color: #e6c66a;
-  background: rgba(230, 198, 106, 0.08);
-  border-left: 2px solid rgba(230, 198, 106, 0.6);
-}
-`;
-
 function ensureStyle(doc: Document): void {
   ensureBildschirmStyle(doc);
   if (doc.getElementById(STYLE_ID)) {
@@ -479,7 +359,7 @@ function ensureStyle(doc: Document): void {
   }
   const style = doc.createElement("style");
   style.id = STYLE_ID;
-  style.textContent = CSS;
+  style.textContent = UNTERSTAND_CSS;
   doc.head.appendChild(style);
 }
 
@@ -493,7 +373,7 @@ export function createUnterstand(
     /** HL-16: Lager-Eintrag `index` anlegen, instand setzen oder verkaufen. */
     onLager?(aktion: "anlegen" | "instand" | "verkaufen", index: number): void;
   },
-): Bildschirm<UnterstandTexte> {
+): Bildschirm<UnterstandDaten> {
   const doc = parent.ownerDocument;
   ensureStyle(doc);
 
@@ -505,6 +385,21 @@ export function createUnterstand(
     node.className = cls;
     return node;
   };
+  const textEl = <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    cls: string,
+    text: string,
+  ): HTMLElementTagNameMap[K] => {
+    const node = el(tag, cls);
+    node.textContent = text;
+    return node;
+  };
+  /** Reiner Schmuck: für die Vorlesehilfe unsichtbar. */
+  const schmuck = (cls: string): HTMLSpanElement => {
+    const node = el("span", cls);
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  };
 
   const root = el("div", "hdl-bildschirm hdl-bildschirm--unterstand");
   root.hidden = true;
@@ -514,34 +409,61 @@ export function createUnterstand(
 
   const kopfZeile = el("div", "hdl-unterstand__kopf");
   const titel = el("h2", "hdl-bildschirm__titel");
-  const kopf = el(
-    "div",
-    "hdl-bildschirm__zeile hdl-bildschirm__zeile--gross hdl-unterstand__sold",
+  const poststempel = schmuck("hdl-unterstand__poststempel");
+  poststempel.append(
+    textEl("span", "hdl-unterstand__poststempel-ort", "Feldpost"),
+    textEl("span", "hdl-unterstand__poststempel-jahr", "1916"),
   );
-  kopfZeile.append(titel, kopf);
+  const kopf = el("div", "hdl-unterstand__sold");
+  kopfZeile.append(titel, poststempel, kopf);
+
+  /** „Sold 340 · Rekord: Etappe 6“: je Teil eine Karte, der Text bleibt ganz. */
+  const zeigeKopf = (text: string): void => {
+    kopf.replaceChildren(
+      ...text.split(" · ").flatMap((teil, i) => {
+        const karte = textEl("span", "hdl-unterstand__kopfkarte", teil);
+        if (i === 0) {
+          return [karte];
+        }
+        karte.classList.add("hdl-unterstand__kopfkarte--rekord");
+        return [textEl("span", "hdl-unterstand__kopf-trenner", " · "), karte];
+      }),
+    );
+  };
 
   const abschnitt = el("h3", "hdl-unterstand__abschnitt");
   abschnitt.textContent = "Ausrüstung";
   const plaetze = el("div", "hdl-unterstand__plaetze");
   const gewichtZeile = el("div", "hdl-unterstand__gewicht");
   const hinweise = el("div", "hdl-unterstand__hinweise");
-  const lagerTitel = el(
-    "h3",
-    "hdl-unterstand__abschnitt hdl-unterstand__lager-titel",
-  );
+  const lagerTitel = el("h3", "hdl-unterstand__abschnitt");
+  const faecher = schmuck("hdl-unterstand__faecher");
   const lagerListe = el("div", "hdl-unterstand__lager");
   const links = el("div", "hdl-unterstand__links");
-  links.append(
-    abschnitt,
-    plaetze,
-    gewichtZeile,
-    lagerTitel,
-    lagerListe,
-    hinweise,
+  const ausruestungsBlatt = el("section", "hdl-unterstand__blatt");
+  ausruestungsBlatt.append(abschnitt, plaetze, gewichtZeile);
+  links.append(ausruestungsBlatt, hinweise);
+  const lagerBlatt = el(
+    "section",
+    "hdl-unterstand__blatt hdl-unterstand__lagerblatt",
   );
+  lagerBlatt.append(lagerTitel, faecher, lagerListe);
 
   /** Lager neu bauen (HL-16); ein Klick sperrt alle Lager-Knöpfe bis zum nächsten `zeigen`. */
-  const baueLager = (liste: readonly LagerZeile[]): void => {
+  const baueLager = (
+    liste: readonly LagerZeile[],
+    optik: UnterstandOptik | undefined,
+  ): void => {
+    faecher.replaceChildren(
+      ...Array.from({ length: optik?.lagerPlaetze ?? 0 }, (_, i) =>
+        el(
+          "span",
+          i < liste.length
+            ? "hdl-unterstand__fach hdl-unterstand__fach--belegt"
+            : "hdl-unterstand__fach",
+        ),
+      ),
+    );
     const knoepfe: HTMLButtonElement[] = [];
     const lagerKnopf = (
       text: string,
@@ -571,12 +493,8 @@ export function createUnterstand(
     };
     lagerListe.replaceChildren(
       ...(liste.length === 0
-        ? [
-            Object.assign(el("div", "hdl-unterstand__lager-leer"), {
-              textContent: "leer",
-            }),
-          ]
-        : liste.map((z) => {
+        ? [textEl("div", "hdl-unterstand__lager-leer", "leer")]
+        : liste.map((z, i) => {
             const zeile = el("div", "hdl-unterstand__lager-zeile");
             const text = el("span", "hdl-unterstand__lager-text");
             text.textContent = z.text;
@@ -588,7 +506,17 @@ export function createUnterstand(
               );
             }
             leiste.append(lagerKnopf(z.verkauf, true, "verkaufen", z));
-            zeile.append(text, leiste);
+            const zustand = optik?.lager[i];
+            if (zustand === undefined) {
+              zeile.append(text, leiste);
+              return zeile;
+            }
+            const balken = schmuck("hdl-unterstand__zustand");
+            const fuellung = el("span", "hdl-unterstand__zustand-fuellung");
+            fuellung.style.width = `${zustand.prozent}%`;
+            fuellung.dataset.note = zustand.note;
+            balken.append(fuellung);
+            zeile.append(text, balken, leiste);
             return zeile;
           })),
     );
@@ -652,7 +580,9 @@ export function createUnterstand(
         };
         verdrahte(k, false);
         verdrahte(k2, true);
-        zeile.append(t, i);
+        const texte = el("div", "hdl-unterstand__platz-text");
+        texte.append(t, i);
+        zeile.append(schmuck("hdl-unterstand__bild"), texte);
         platzZeilen.set(z.platz, eintrag);
         return zeile;
       }),
@@ -662,16 +592,22 @@ export function createUnterstand(
   const upgradeTitel = el("h3", "hdl-unterstand__abschnitt");
   upgradeTitel.textContent = "Upgrades";
   const upgradeListe = el("div", "hdl-unterstand__upgrades");
-  const rechts = el("div", "hdl-unterstand__rechts");
+  const rechts = el("section", "hdl-unterstand__blatt hdl-unterstand__rechts");
   rechts.append(upgradeTitel, upgradeListe);
   const spalten = el("div", "hdl-unterstand__spalten");
-  spalten.append(links, rechts);
+  spalten.append(links, rechts, lagerBlatt);
 
   // Je Upgrade eine feste Zeile; gebaut beim ersten `zeigen`, danach nur
   // aktualisiert, damit ein gesperrter Knopf derselbe bleibt.
   const zeilen = new Map<
     UpgradeId,
-    { wirkung: HTMLElement; stufe: HTMLElement; knopf: HTMLButtonElement }
+    {
+      zeile: HTMLElement;
+      wirkung: HTMLElement;
+      stufe: HTMLElement;
+      marken: HTMLElement;
+      knopf: HTMLButtonElement;
+    }
   >();
   let gliederung = "";
   const baueUpgrades = (liste: readonly UpgradeZeile[]): void => {
@@ -701,6 +637,9 @@ export function createUnterstand(
       const wirkung = el("span", "hdl-unterstand__upgrade-wirkung");
       wirkung.id = `hdl-wirkung-${z.id}`;
       const stufe = el("span", "hdl-unterstand__upgrade-stufe");
+      const marken = schmuck("hdl-unterstand__marken");
+      const stand = el("span", "hdl-unterstand__upgrade-stand");
+      stand.append(marken, stufe);
       const kauf = el("button", "hdl-unterstand__kauf");
       kauf.type = "button";
       kauf.dataset.upgrade = z.id;
@@ -724,9 +663,9 @@ export function createUnterstand(
           ev.preventDefault();
         }
       });
-      zeile.append(name, stufe, kauf, wirkung);
+      zeile.append(name, stand, kauf, wirkung);
       kinder.push(zeile);
-      zeilen.set(z.id, { wirkung, stufe, knopf: kauf });
+      zeilen.set(z.id, { zeile, wirkung, stufe, marken, knopf: kauf });
     }
     upgradeListe.replaceChildren(...kinder);
   };
@@ -756,7 +695,7 @@ export function createUnterstand(
   return {
     zeigen: (t) => {
       titel.textContent = t.titel;
-      kopf.textContent = t.kopf;
+      zeigeKopf(t.kopf);
       const folge = t.ausruestung.map((z) => z.platz).join("|");
       if (folge !== platzFolge) {
         platzFolge = folge;
@@ -769,6 +708,9 @@ export function createUnterstand(
         }
         p.titel.textContent = z.titel;
         p.inhalt.textContent = z.inhalt;
+        if (t.optik !== undefined) {
+          p.zeile.dataset.herkunft = t.optik.plaetze[z.platz];
+        }
         p.ziel = z.knopf?.ziel ?? null;
         p.ziel2 = z.zweiterKnopf?.ziel ?? null;
         for (const [knopf, daten] of [
@@ -788,11 +730,16 @@ export function createUnterstand(
       }
       gewichtZeile.textContent = t.gewicht;
       lagerTitel.textContent = t.lagerTitel;
-      baueLager(t.lager);
+      baueLager(t.lager, t.optik);
       hinweise.replaceChildren(
-        ...t.hinweise.map((text) => {
+        ...t.hinweise.map((text, i) => {
           const zeile = el("div", "hdl-unterstand__hinweis");
-          zeile.textContent = text;
+          const art = t.optik?.hinweise[i];
+          if (art !== undefined) {
+            zeile.dataset.art = art;
+            zeile.append(textEl("span", "hdl-unterstand__hinweis-art", art));
+          }
+          zeile.append(textEl("div", "hdl-unterstand__hinweis-text", text));
           return zeile;
         }),
       );
@@ -810,6 +757,20 @@ export function createUnterstand(
         }
         zeile.wirkung.textContent = z.wirkung;
         zeile.stufe.textContent = z.stufe;
+        const optik = t.optik?.upgrades[z.id];
+        if (optik !== undefined) {
+          zeile.zeile.dataset.status = optik.status;
+          zeile.marken.replaceChildren(
+            ...Array.from({ length: optik.stufen }, (_, i) =>
+              el(
+                "span",
+                i < optik.stufe
+                  ? "hdl-unterstand__marke hdl-unterstand__marke--voll"
+                  : "hdl-unterstand__marke",
+              ),
+            ),
+          );
+        }
         zeile.knopf.textContent = z.knopf;
         zeile.knopf.disabled = !z.kaufbar;
         zeile.knopf.setAttribute("aria-label", `${z.name}: ${z.knopf}`);
