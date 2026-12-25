@@ -1,6 +1,6 @@
 // Baut die drei Toten (HL-07) als Low-Poly-GLB: facettierte Körperteile, starr
 // an elf Gelenken (eine Gewichtung je Ecke), eine 16×16-Farbtafel als Textur
-// und sechs Animationen. Vorlage: Konzeptbögen aus #71 (`docs/konzept/`).
+// und zehn Animationen. Vorlage: Konzeptbögen aus #71 (`docs/konzept/`).
 // Deterministisch: dieselbe Eingabe ergibt Byte für Byte dieselbe Datei.
 import { GltfBau } from "./glb";
 import {
@@ -9,13 +9,11 @@ import {
   GELENKE,
   GLIED_GELENKE,
   gelenkVersatz,
-  pose,
-  quatAusEuler,
+  gelenkStand,
   unterschenkelLaenge,
   weltLage,
   ZOMBIE_ANIMATIONEN,
   zombieDauer,
-  ZOMBIE_SCHLEIFE,
   type Bau,
   type Gelenk,
   type V3,
@@ -456,7 +454,11 @@ function teileFuer(art: ZombieArt, b: Bau): Teil[] {
           farbe: art === "laeufer" ? "haut" : "haut",
         },
         { y: -b.unterarm * 0.7, rx: 0.045 * d, rz: 0.05 * d, farbe: aermel },
-        { y: 0.03, rx: 0.052 * d, rz: 0.055 * d, farbe: aermel },
+        // Gerundeter Ellenbogen um den Drehpunkt: beim starken Beugen
+        // (Klettern, Schlagen) bleibt der Anschluss an den Oberarm sichtbar.
+        { y: 0, rx: 0.052 * d, rz: 0.055 * d, farbe: aermel },
+        { y: 0.035 * d, rx: 0.038 * d, rz: 0.041 * d, farbe: aermel },
+        { y: 0.052 * d, rx: 0.014 * d, rz: 0.014 * d, farbe: aermel },
       ],
     });
   }
@@ -477,6 +479,7 @@ function teileFuer(art: ZombieArt, b: Bau): Teil[] {
       gelenk: `unterschenkel${s}`,
       seiten: 8,
       blut: 0.05,
+      deckel: "oben",
       ringe: [
         { y: -us, rx: 0.06 * d, rz: 0.07 * d, farbe: "stiefel" },
         { y: -us + 0.08, rx: 0.055 * d, rz: 0.06 * d, farbe: "stiefel" },
@@ -486,7 +489,11 @@ function teileFuer(art: ZombieArt, b: Bau): Teil[] {
           rz: 0.065 * d,
           farbe: art === "laeufer" ? "hose" : "stiefel",
         },
-        { y: 0.02, rx: 0.07 * d, rz: 0.075 * d, farbe: hose },
+        // Kniekappe folgt dem Unterschenkel. Auch beim Abstützen oder
+        // Kriechen bleibt das Hosenbein ohne offene, flache Schnittkante.
+        { y: 0, rx: 0.07 * d, rz: 0.075 * d, farbe: hose },
+        { y: 0.045 * d, rx: 0.052 * d, rz: 0.055 * d, farbe: hose },
+        { y: 0.07 * d, rx: 0.017 * d, rz: 0.02 * d, farbe: hose },
       ],
     });
     teile.push({
@@ -538,7 +545,8 @@ const SEED: Record<ZombieArt, number> = {
   laeufer: 23,
   brocken: 71,
 };
-const SCHRITTE = 24;
+const MIN_SCHRITTE = 24;
+const STUETZSTELLEN_PRO_S = 30;
 
 export function baueZombie(art: ZombieArt, png: Uint8Array): Uint8Array {
   const b = BAU[art];
@@ -688,20 +696,35 @@ export function baueZombie(art: ZombieArt, png: Uint8Array): Uint8Array {
 
   j.animations = ZOMBIE_ANIMATIONEN.map((anim) => {
     const dauer = zombieDauer(art, anim);
-    const n = SCHRITTE + 1;
-    const zeiten = new Float32Array(n).map((_, i) => (i / SCHRITTE) * dauer);
-    const posen = Array.from({ length: n }, (_, i) => {
-      const t = i / SCHRITTE;
-      return pose(anim, art, b, ZOMBIE_SCHLEIFE[anim] ? t % 1 : t);
-    });
+    const schritte = Math.max(
+      MIN_SCHRITTE,
+      Math.ceil(dauer * STUETZSTELLEN_PRO_S),
+    );
+    const n = schritte + 1;
+    const zeiten = new Float32Array(n).map((_, i) => (i / schritte) * dauer);
+    // Dieselbe Pose und Hüftposition wie Live-Figur und Trefferkörper.
+    // Am letzten Schlüssel Schleifen exakt schließen (keine Rundungsdrift).
+    const posen = Array.from({ length: n }, (_, i) =>
+      gelenkStand(art, anim, (i / schritte) * dauer),
+    );
     const ein = bau.accessor(zeiten, "SCALAR", { minMax: true });
     const samplers: unknown[] = [];
     const channels: unknown[] = [];
     for (const g of GELENKE) {
       const q = new Float32Array(n * 4);
-      posen.forEach((ps, i) =>
-        q.set(quatAusEuler(ps.rot[g] ?? [0, 0, 0]), i * 4),
-      );
+      posen.forEach((ps, i) => {
+        const dreh = ps.rot[g];
+        // Quaternionen q und -q zeigen dieselbe Drehung. Aufeinanderfolgende
+        // Schlüssel im selben Halbraum halten den kurzen Interpolationsweg.
+        const dot =
+          i === 0
+            ? 1
+            : dreh.reduce(
+                (sum, wert, k) => sum + wert * (q[(i - 1) * 4 + k] ?? 0),
+                0,
+              );
+        q.set(dot < 0 ? dreh.map((wert) => -wert) : dreh, i * 4);
+      });
       samplers.push({
         input: ein,
         output: bau.accessor(q, "VEC4"),
@@ -713,11 +736,7 @@ export function baueZombie(art: ZombieArt, png: Uint8Array): Uint8Array {
       });
     }
     const tr = new Float32Array(n * 3);
-    const ruhe = versatz.huefte;
-    posen.forEach((ps, i) => {
-      const v = ps.huefte ?? [0, 0, 0];
-      tr.set([ruhe[0] + v[0], ruhe[1] + v[1], ruhe[2] + v[2]], i * 3);
-    });
+    posen.forEach((ps, i) => tr.set(ps.huefte, i * 3));
     samplers.push({
       input: ein,
       output: bau.accessor(tr, "VEC3"),

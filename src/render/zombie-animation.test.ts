@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { EnemyView } from "../sim";
+import { gelenkStand, zombieDauer } from "../sim/zombie-pose";
 import { NORMALES_WESEN } from "../sim/wesen";
 import { KLETTERN_S } from "../data/wirtschaft";
 import {
   animationFuer,
+  ZombieBewegung,
+  SterbeUebergang,
   blickWinkel,
   sterbeArt,
   sterbeBlick,
@@ -187,5 +190,54 @@ describe("blickWinkel", () => {
     expect(blickWinkel({ x: 0, z: 1 })).toBeCloseTo(0);
     expect(blickWinkel({ x: 1, z: 0 })).toBeCloseTo(Math.PI / 2);
     expect(blickWinkel({ x: 0, z: -1 })).toBeCloseTo(Math.PI);
+  });
+});
+
+describe("HL-55b: Übergang aus der zuletzt gezeichneten Haltung", () => {
+  it.each(["schlurfer", "laeufer", "brocken"] as const)(
+    "%s: Klettern → Sterben startet ohne Sprung, endet unabhängig von der Bildrate",
+    (art) => {
+      const vorher = gelenkStand(art, "klettern", 0.6);
+      const a = new ZombieBewegung(art);
+      const b = new ZombieBewegung(art);
+      a.stelle(vorher);
+      b.stelle(vorher);
+      expect(a.spiele("sterben", 1, 1000)).toEqual(vorher);
+      expect(b.spiele("sterben", 1, 1000)).toEqual(vorher);
+      for (let t = 1010; t < 1150; t += 10) a.spiele("sterben", 1, t);
+      expect(a.spiele("sterben", 1, 1150)).toEqual(
+        b.spiele("sterben", 1, 1150),
+      );
+      const ende = gelenkStand(art, "sterben", zombieDauer(art, "sterben"));
+      expect(a.spiele("sterben", 1, 3000)).toEqual(ende);
+      expect(a.spiele("sterben", 1, 3016)).toBeNull();
+    },
+  );
+
+  it("nimmt beim lebenden Bild unverändert die Haltung der Sim und setzt die Animation zurück", () => {
+    const bewegung = new ZombieBewegung("schlurfer");
+    const bild = gelenkStand("schlurfer", "kriechen", 0.8);
+    bewegung.spiele("gehen", 1, 0);
+    bewegung.stelle(bild);
+    expect(bewegung.spiele("sterbenKopf", 1, 10)).toEqual(bild);
+  });
+
+  it("dreht über die kurze Seite und folgt der fallenden Sim-Position", () => {
+    const start = {
+      ort: { x: 1, y: 1.8, z: 2 },
+      dreh: Math.PI - 0.1,
+      rollen: 0.2,
+    };
+    const ziel = {
+      ort: { x: 1, y: 1.7, z: 2 },
+      dreh: -Math.PI + 0.1,
+      rollen: 0,
+    };
+    const u = new SterbeUebergang(start, ziel, 1000);
+    expect(u.bild(ziel, 1000)).toEqual(start);
+    const tiefer = { ...ziel, ort: { ...ziel.ort, y: 1 } };
+    expect(u.bild(tiefer, 1070).ort.y).toBeLessThan(1.1);
+    expect(Math.abs(u.bild(tiefer, 1070).dreh)).toBeGreaterThan(3);
+    expect(u.bild(tiefer, 1200)).toEqual(tiefer);
   });
 });

@@ -1,7 +1,7 @@
 // Die Toten als animierte Modelle (HL-07): einmal laden, je Gegner eine Kopie
 // mit eigenem Skelett. Keine Spiellogik — lebende Tote stellt der Renderer
-// Bild für Bild nach dem Körperbild der Sim (HL-33), nur das Sterben spielt
-// die Animation aus dem Modell (`animationFuer`).
+// Bild für Bild nach dem Körperbild der Sim (HL-33), nur das Sterben wird
+// nach der Zeit des Renderers weich aus dem letzten Bild fortgeführt.
 import {
   Color3,
   LoadAssetContainerAsync,
@@ -11,7 +11,6 @@ import {
   TransformNode,
   Vector3,
   type AbstractMesh,
-  type AnimationGroup,
   type AssetContainer,
   type BaseTexture,
   type PBRMaterial,
@@ -20,10 +19,11 @@ import {
 import { registerBuiltInLoaders } from "@babylonjs/loaders/dynamic";
 import {
   ZOMBIE_ANIMATIONEN,
-  ZOMBIE_SCHLEIFE,
+  ZombieBewegung,
   type ZombieAnimation,
 } from "./zombie-animation";
 import { GELENKE, GLIED_GELENKE, type GelenkStand } from "../sim/zombie-pose";
+import { artVon } from "../sim/koerperbild";
 import type { Gliedmasse } from "../data/kriecher";
 
 export {
@@ -39,8 +39,6 @@ export const ZOMBIE_ARTEN = ["schlurfer", "laeufer", "brocken"] as const;
  * 40 m erkennbar, §5) — wie bisher die aufgehellte Kapsel-Tönung.
  */
 const LEUCHTEN = new Color3(0.36, 0.36, 0.36);
-/** Überblendung zwischen zwei Animationen (Anteil je Bild). */
-const UEBERBLENDUNG = 0.12;
 /** HL-34: So viel vom Ansatz eines abgeschossenen Glieds bleibt als Stumpf. */
 const STUMPF = 0.3;
 /** So lange (s) liegt ein abgeschossenes Glied, bevor es verschwindet. */
@@ -58,10 +56,10 @@ export interface ZombieInstanz {
   /** Grundfarbe des Eigenleuchtens (Treffer- und Angriffstönung setzen darauf auf). */
   leuchten: Color3;
   /**
-   * Spielt eine Animation aus dem Modell (nur noch das Sterben; gleiche: nur
-   * Tempo anpassen). Blendet vom zuletzt gestellten Bild über.
+   * Spielt die gemeinsame Pose (Sterben oder Notfall ohne Körperbild).
+   * Blendet zeitbasiert vom zuletzt gestellten Bild über.
    */
-  spiele(anim: ZombieAnimation, tempo: number): void;
+  spiele(anim: ZombieAnimation, tempo: number, nowMs: number): void;
   /**
    * HL-33: stellt die Gelenke genau auf den Stand aus dem Körperbild der Sim
    * (lebende Tote) – dieselbe Haltung, aus der die Trefferkörper entstehen.
@@ -147,7 +145,14 @@ export function ladeZombies(
       if (i >= 0) c.materials.splice(i, 1);
       pbr.dispose(false, false);
     }
-    for (const g of c.animationGroups) g.stop();
+    // GLB-Clips bleiben Bestandteil des Assets (auch für Modellwerkzeuge);
+    // im Spiel kommen die Posen direkt aus der gemeinsamen Quelle. Vor dem
+    // Klonen entsorgen, damit nicht zehn unbenutzte Gruppen pro Toten entstehen.
+    for (const a of ZOMBIE_ANIMATIONEN) {
+      if (!c.animationGroups.some((g) => g.name === a))
+        console.warn(`Animation „${a}“ fehlt im Modell`);
+    }
+    for (const g of c.animationGroups.splice(0)) g.dispose();
     vorlagen.set(art, c);
     geladen++;
     fortschritt(geladen, ZOMBIE_ARTEN.length);
@@ -199,54 +204,40 @@ export function ladeZombies(
       }
     }
 
-    const gruppen = new Map<string, AnimationGroup>();
-    for (const g of kopie.animationGroups) {
-      g.stop();
-      g.enableBlending = true;
-      g.blendingSpeed = UEBERBLENDUNG;
-      gruppen.set(g.name, g);
-    }
-    for (const a of ZOMBIE_ANIMATIONEN) {
-      if (!gruppen.has(a)) console.warn(`Animation „${a}“ fehlt im Modell`);
-    }
     const gelenke = new Map<string, TransformNode>();
     for (const k of wurzel.getChildTransformNodes(false)) {
       if ((GELENKE as readonly string[]).includes(k.name))
         gelenke.set(k.name, k);
     }
 
-    let grund: ZombieAnimation | null = null;
+    const bewegung = new ZombieBewegung(
+      artVon(vorlagen.has(defId) ? defId : "schlurfer"),
+    );
+    const setze = (stand: GelenkStand): void => {
+      for (const [name, k] of gelenke) {
+        const q = stand.rot[name as keyof GelenkStand["rot"]];
+        if (!q) continue;
+        if (k.rotationQuaternion) {
+          k.rotationQuaternion.set(q[0], q[1], q[2], q[3]);
+        } else {
+          k.rotationQuaternion = new Quaternion(q[0], q[1], q[2], q[3]);
+        }
+        if (name === "huefte") {
+          k.position.set(stand.huefte[0], stand.huefte[1], stand.huefte[2]);
+        }
+      }
+    };
     return {
       wurzel,
       material,
       leuchten: LEUCHTEN,
-      spiele(anim, tempo) {
-        if (anim === grund) {
-          const g = gruppen.get(anim);
-          if (g) g.speedRatio = tempo;
-          return;
-        }
-        grund = anim;
-        for (const g of gruppen.values()) if (g.isPlaying) g.stop();
-        gruppen.get(anim)?.start(ZOMBIE_SCHLEIFE[anim], tempo);
+      spiele(anim, tempo, nowMs) {
+        const stand = bewegung.spiele(anim, tempo, nowMs);
+        if (stand) setze(stand);
       },
       stelle(stand) {
-        if (grund !== null) {
-          for (const g of gruppen.values()) if (g.isPlaying) g.stop();
-          grund = null;
-        }
-        for (const [name, k] of gelenke) {
-          const q = stand.rot[name as keyof GelenkStand["rot"]];
-          if (!q) continue;
-          if (k.rotationQuaternion) {
-            k.rotationQuaternion.set(q[0], q[1], q[2], q[3]);
-          } else {
-            k.rotationQuaternion = new Quaternion(q[0], q[1], q[2], q[3]);
-          }
-          if (name === "huefte") {
-            k.position.set(stand.huefte[0], stand.huefte[1], stand.huefte[2]);
-          }
-        }
+        bewegung.stelle(stand);
+        setze(stand);
       },
       verliere(glied, nowMs) {
         const [ansatzName, restName] = GLIED_GELENKE[glied];
