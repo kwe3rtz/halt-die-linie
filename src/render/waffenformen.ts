@@ -895,3 +895,172 @@ export function waffenOberflaeche(scene: Scene, art: "holz" | "stahl") {
   t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
   return t;
 }
+
+/**
+ * HL-71, Platzhalter: das Enfeld-Kurzgewehr auf dem Gewehrmodell – der
+ * Holzschaft reicht bis zur stumpfen Stahlnase, dazu das tiefe Magazin für
+ * zehn Schuss. Bleibt unter der Sichtlinie.
+ */
+export function enfeldTeile(s: Szene, p: Node, f: Farben) {
+  return [
+    new Form()
+      .profil(
+        "z",
+        [
+          [0.3, 0.024, -0.039, 0.023],
+          [0.38, 0.023, -0.036, 0.022],
+          [0.388, 0.021, -0.034, 0.02],
+        ],
+        0.4,
+      )
+      .mesh(s, "Enfeld-Vorderschaft", p, f.holz),
+    new Form()
+      .profil("z", [
+        [0.386, 0.024, -0.037, 0.023],
+        [0.43, 0.024, -0.036, 0.023],
+        [0.437, 0.019, -0.03, 0.019],
+      ])
+      .profil(
+        "z",
+        [
+          [-0.196, 0.021, -0.112, -0.05],
+          [-0.186, 0.023, -0.12, -0.05],
+          [-0.09, 0.023, -0.106, -0.05],
+          [-0.082, 0.02, -0.1, -0.05],
+        ],
+        0.2,
+      )
+      .mesh(s, "Enfeld-Magazin und Nase", p, f.dunkel),
+  ];
+}
+
+/**
+ * HL-71, Platzhalter: Webbley-Revolver. Rahmen, Trommel mit Kammern,
+ * achtkantiger Lauf und Griff; `trommel` ist der Drehpunkt der Trommel.
+ */
+export function revolverForm(
+  s: Szene,
+  p: Node,
+  heft: Node,
+  trommel: Node,
+  f: Farben,
+  korn: { y: number; h: number },
+) {
+  new Form()
+    .profil(
+      "z",
+      [
+        [-0.112, 0.014, -0.03, 0.024],
+        [-0.095, 0.019, -0.04, 0.034],
+        [-0.066, 0.019, -0.042, 0.036],
+        [-0.06, 0.016, -0.04, 0.035],
+      ],
+      0.3,
+    )
+    // Brücke über und Steg unter der Trommel.
+    .profil("z", [
+      [-0.062, 0.011, 0.026, 0.036],
+      [0.036, 0.011, 0.026, 0.036],
+    ])
+    .profil("z", [
+      [-0.062, 0.013, -0.042, -0.03],
+      [0.036, 0.013, -0.042, -0.03],
+    ])
+    .profil(
+      "z",
+      [
+        [0.03, 0.016, -0.04, 0.036],
+        [0.05, 0.015, -0.026, 0.036],
+        [0.166, 0.013, -0.006, 0.033],
+        [0.17, 0.011, -0.003, 0.031],
+      ],
+      0.45,
+    )
+    .mesh(s, "Rahmenprofil", p, f.stahl);
+  const kammern = new Form().rund(
+    "z",
+    [
+      [-0.056, 0.026, 0],
+      [-0.052, 0.029, 0],
+      [0.022, 0.029, 0],
+      [0.028, 0.025, 0],
+    ],
+    12,
+  );
+  kammern.mesh(s, "Trommel", trommel, f.dunkel);
+  const huelsen = new Form();
+  for (let i = 0; i < 6; i++) {
+    const w = (i * Math.PI) / 3;
+    huelsen.rund(
+      "z",
+      [
+        [-0.059, 0.006, Math.sin(w) * 0.018],
+        [-0.055, 0.006, Math.sin(w) * 0.018],
+      ],
+      8,
+      Math.cos(w) * 0.018,
+    );
+  }
+  huelsen.mesh(s, "Trommelpatronen", trommel, f.messing);
+  new Form()
+    .profil(
+      "z",
+      [
+        [0.146, 0.0021, korn.y - korn.h / 2, korn.y + korn.h / 2 - 0.004],
+        [0.151, 0.0021, korn.y - korn.h / 2, korn.y + korn.h / 2],
+        [0.158, 0.0018, korn.y - korn.h / 2, korn.y + korn.h / 2],
+      ],
+      0.2,
+    )
+    .mesh(s, "Korn", p, f.korn);
+  for (const x of [-0.01, 0.01])
+    new Form()
+      .profil(
+        "z",
+        [
+          [-0.1, 0.0025, 0.03, korn.y + korn.h / 2 + 0.002],
+          [-0.09, 0.0025, 0.03, korn.y + korn.h / 2 + 0.002],
+        ],
+        0.15,
+        x,
+      )
+      .mesh(s, "Kimme", p, f.kante);
+  new Form()
+    .profil(
+      "y",
+      [
+        [-0.15, 0.024, -0.03, 0.03],
+        [-0.138, 0.029, -0.036, 0.034],
+        [-0.09, 0.026, -0.03, 0.03],
+        [-0.04, 0.021, -0.025, 0.026],
+        [-0.005, 0.018, -0.024, 0.026],
+      ],
+      0.5,
+    )
+    .mesh(s, "Griffschalen", heft, f.holz);
+  buegel(s, p, f.dunkel, -0.062, -0.026, 0.028, 0.034);
+  bogen(
+    s,
+    "Abzug",
+    p,
+    f.stahl,
+    [
+      [0, -0.04, -0.018],
+      [0, -0.055, -0.028],
+      [0, -0.072, -0.024],
+    ],
+    0.004,
+  );
+}
+
+/** Hahn des Revolvers, im eigenen Drehpunkt (HL-71, Platzhalter). */
+export function hahnForm(s: Szene, p: Node, f: Farben) {
+  new Form()
+    .profil("y", [
+      [-0.01, 0.007, -0.008, 0.008],
+      [0.02, 0.006, -0.004, 0.009],
+      [0.03, 0.008, 0.002, 0.02],
+      [0.034, 0.007, 0.006, 0.02],
+    ])
+    .mesh(s, "Hahn", p, f.dunkel);
+}

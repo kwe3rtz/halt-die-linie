@@ -1,6 +1,7 @@
 // v1-Waffen — echte, spielbare Defs (im Gegensatz zu den Typ-Stubs in
 // `beispiele.ts`). Alle Zahlen sind PLATZHALTER für den ersten Kampf-Loop
 // (AP2), Balancing kommt später. Orientierung: WAFFEN.md „v1-Arsenal".
+import { enfeldMk3, karabinerM98, webbleyMk6 } from "./neue-waffen";
 import type { NachladeArt, NahkampfDef, WeaponDef } from "./schema";
 
 export const FALLBESCHLEUNIGUNG = 9.81;
@@ -177,6 +178,8 @@ export const schusswaffen: readonly WeaponDef[] = [
   langgewehrM98,
   sturmMp18,
   tankgewehrM1918,
+  enfeldMk3,
+  karabinerM98,
 ];
 
 /**
@@ -223,14 +226,39 @@ export const pistoleP08: WeaponDef = {
   gewichtKg: 0.9,
 };
 
+/** Die Nebenwaffen mit Id (`PLATZ_DEFS.nebenwaffe`, HL-71). */
+export const nebenwaffen: readonly WeaponDef[] = [pistoleP08, webbleyMk6];
+
 /**
- * Alle Schusswaffen mit Id, Langwaffen und Nebenwaffe (HL-12) – die
+ * Alle Schusswaffen mit Id, Langwaffen und Nebenwaffen (HL-12) – die
  * Darstellung sucht hier ihr `gefuehl`.
  */
 export const alleSchusswaffen: readonly WeaponDef[] = [
   ...schusswaffen,
-  pistoleP08,
+  ...nebenwaffen,
 ];
+
+/** Bauart einer Schusswaffe: was Bild, Ton und Schwanken gemeinsam haben. */
+export type Bauart = "gewehr" | "pistole" | "revolver";
+
+const BAUART: Readonly<Record<string, Bauart>> = {
+  [langgewehrM98.id]: "gewehr",
+  [enfeldMk3.id]: "gewehr",
+  [karabinerM98.id]: "gewehr",
+  [pistoleP08.id]: "pistole",
+  [webbleyMk6.id]: "revolver",
+};
+
+/**
+ * HL-71: „gewehr“ = Repetierer mit Ladestreifen wie das M98 (auch
+ * Spitzgeschoss und Ladedrill gelten dafür). Die Testwaffen MP 18 und
+ * Tankgewehr sowie Unbekanntes → `null`.
+ */
+export function bauart(id: string | undefined): Bauart | null {
+  return id !== undefined && Object.hasOwn(BAUART, id)
+    ? (BAUART[id] ?? null)
+    : null;
+}
 
 /** Standard-Startwaffe des Spielers in AP2. */
 export const standardWaffe: WeaponDef = langgewehrM98;

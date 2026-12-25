@@ -456,6 +456,21 @@ export function reload(state: WeaponState, def: WeaponDef): boolean {
 }
 
 /**
+ * HL-28: Das alte Magazin fällt samt Rest zu Boden, auch ein leeres. Ein
+ * Ladestreifen hält höchstens fünf: Was mehr im Gewehr war (Enfeld, HL-71),
+ * fällt als zweiter Streifen.
+ */
+function wirfAltesAb(state: WeaponState, def: WeaponDef): void {
+  const pack = packungGroesse(def);
+  let rest = state.imLauf;
+  do {
+    state.abwurf.push(Math.min(rest, pack));
+    rest -= pack;
+  } while (rest > 0);
+  state.imLauf = 0;
+}
+
+/**
  * Bricht ein laufendes Nachladen ab (Sprint, Spieltest 10.12.). Schon fertig
  * geladene Blöcke bleiben, der angefangene Block ist verloren. Mutiert `state`.
  */
@@ -491,9 +506,7 @@ export function advanceWeapon(
   while (state.reloading && state.reloadRest <= 0) {
     // Bei Ladestreifen-Waffen mit Magazin > 5 verwirft nur der erste Block (M98: 5).
     if (state.verwerfen) {
-      // HL-28: Das alte Magazin fällt samt Rest zu Boden, auch ein leeres.
-      state.abwurf.push(state.imLauf);
-      state.imLauf = 0;
+      wirfAltesAb(state, def);
       state.verwerfen = false;
     }
     const wollen = Math.min(packungGroesse(def), def.magazin - state.imLauf);

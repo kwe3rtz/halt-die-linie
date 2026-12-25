@@ -9,7 +9,7 @@ import {
   type CollisionWorld,
   type LevelData,
 } from "./collision";
-import { grabenspaten, pistoleP08, standardWaffe } from "../data/waffen";
+import { grabenspaten, standardWaffe } from "../data/waffen";
 import {
   GEHEN_M_S,
   SPRINT_DAUER_S,
@@ -1430,7 +1430,9 @@ export function createSim(
       (sprintet ? SPRINT_SPEED : WALK_SPEED * zielTempo(ziel.anteil)) *
       (schleicht ? SCHLEICH_TEMPO : 1) *
       tempoFaktor *
-      (handTempo?.[hand] ?? 1);
+      (handTempo === undefined
+        ? 1
+        : (aktiv()?.def.handTempo ?? handTempo[hand]));
     player.vel.x = wishX * speed;
     player.vel.z = wishZ * speed;
 
@@ -1467,11 +1469,14 @@ export function createSim(
     // Hand. Mit dem Nahkampf in der Hand (HL-12) entfällt der
     // Schusswaffen-Block. Die Timer laufen vor dem Wechsel, damit das Ziehen
     // volle `ZIEHEN_S` dauert.
-    if (lang !== null && langDef !== null) {
-      advanceWeapon(lang, langDef, dt);
-    }
-    if (neben !== null && nebenDef !== null) {
-      advanceWeapon(neben, nebenDef, dt);
+    for (const { state, def } of schusswaffen()) {
+      const vorher = state.reloadRest;
+      advanceWeapon(state, def, dt);
+      // HL-71: Jeder weitere Block (zweiter Streifen, nächste Patrone) meldet
+      // sich wieder, damit man ihn hört.
+      if (state.reloading && state.reloadRest > vorher) {
+        neu({ art: "nachladen", waffe: def.id, dauerS: state.reloadRest });
+      }
     }
     advanceNahkampf(nahkampf, dt);
     // HL-28: Abgeworfene Magazine liegen vor den Füßen (leicht versetzt, damit
@@ -1511,9 +1516,9 @@ export function createSim(
           brichNachladenAb(alt.state);
         }
         hand = neueHand;
-        const ziehen = ZIEHEN_S[hand];
-        ziehRest = ziehen;
         const neuInHand = aktiv();
+        const ziehen = neuInHand?.def.ziehenS ?? ZIEHEN_S[hand];
+        ziehRest = ziehen;
         if (neuInHand !== null) {
           neuInHand.state.cooldown = Math.max(neuInHand.state.cooldown, ziehen);
         } else {
@@ -1584,7 +1589,8 @@ export function createSim(
             luftTaste: cmd.buttons.luftAnhalten === true,
             sprintet,
             gewichtKg: weaponDef.gewichtKg,
-            waffenFaktor: weaponDef.id === pistoleP08.id ? 1 : LANGWAFFE_FAKTOR,
+            waffenFaktor:
+              weaponDef.category === "pistole" ? 1 : LANGWAFFE_FAKTOR,
             daempfung:
               schwankenDaempfung(ausdauerTakt.sprintS, SPRINT_DAUER_S) *
               (hand === "langwaffe" ? schwankenFaktor : 1),

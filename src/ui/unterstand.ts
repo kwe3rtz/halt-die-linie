@@ -12,16 +12,22 @@
 // umgerüstet wird im Spielablauf, die Tafel zeigt nur Texte und Knöpfe.
 import { FUND_NAMEN, INSTAND_MAX, LAGER_PLAETZE } from "../data/funde";
 import { stahlhelm, type Hand, type Platz } from "../data/mann";
+import {
+  enfeldMk3,
+  karabinerM98,
+  NEUE_KURZNAMEN,
+  webbleyMk6,
+} from "../data/neue-waffen";
 import { UPGRADES, type Strang, type UpgradeId } from "../data/upgrades";
 import {
   grabendolch,
   faeuste,
   grabenkeule,
   grabenspaten,
+  langgewehrM98,
   nahkampfwaffen,
   pistoleP08,
   scharfspaten,
-  standardWaffe,
 } from "../data/waffen";
 import {
   freigeschaltet,
@@ -75,7 +81,8 @@ export interface AusruestungsZeile {
   /** „Langgewehr M98 · 4,1 kg“ oder „–“ */
   inhalt: string;
   /**
-   * Zweiter Knopf (HL-43, nur Nahkampf): „ablegen“ für Spaten oder Dolch
+   * Zweiter Knopf (HL-43): bei Lang- und Nebenwaffe „Enfeld nehmen“ usw., die
+   * nächste freigeschaltete Waffe reihum (HL-71). Nahkampf: „ablegen“ für Spaten oder Dolch
    * (dann boxt man mit den Fäusten), bei den Fäusten „Dolch nehmen“, wenn
    * gekauft. Fehlt oder `null` = keiner.
    */
@@ -238,6 +245,43 @@ function nahkampfKnoepfe(
   };
 }
 
+/** Was man im Unterstand zur Wahl hat, in der Reihenfolge des Knopfs (HL-71). */
+const WAHL: Readonly<Record<"langwaffe" | "nebenwaffe", readonly string[]>> = {
+  langwaffe: [langgewehrM98.id, enfeldMk3.id, karabinerM98.id],
+  nebenwaffe: [pistoleP08.id, webbleyMk6.id],
+};
+
+/**
+ * Knöpfe für Lang- und Nebenwaffe (HL-71): „ablegen“/„mitnehmen“ wie bisher,
+ * dazu die nächste freigeschaltete Waffe. Bei leerem Platz nimmt „mitnehmen“
+ * die erste freigeschaltete.
+ */
+function wahlKnoepfe(
+  f: Readonly<Fortschritt>,
+  platz: "langwaffe" | "nebenwaffe",
+  jetzt: string | null,
+): Pick<AusruestungsZeile, "knopf" | "zweiterKnopf"> {
+  const frei = WAHL[platz].filter((id) => freigeschaltet(f, id));
+  const erste = frei[0];
+  // Leer: „mitnehmen“ nimmt die erste, der zweite Knopf die nächste.
+  const ab = jetzt === null ? 0 : frei.indexOf(jetzt);
+  const naechste = frei[(ab + 1) % frei.length];
+  const knopf: Knopf | null =
+    jetzt !== null
+      ? { text: "ablegen", ziel: null }
+      : erste === undefined
+        ? null
+        : { text: "mitnehmen", ziel: erste };
+  if (naechste === undefined || naechste === (jetzt ?? erste)) {
+    return { knopf };
+  }
+  const name = KURZNAME[naechste] ?? naechste;
+  return {
+    knopf,
+    zweiterKnopf: { text: `${name} nehmen`, ziel: naechste },
+  };
+}
+
 export function ausruestungsZeilen(
   f: Readonly<Fortschritt>,
 ): AusruestungsZeile[] {
@@ -252,23 +296,15 @@ export function ausruestungsZeilen(
       platz: "langwaffe",
       titel: "Langwaffe",
       inhalt: inhalt(lang),
-      knopf:
-        lang === null
-          ? { text: "mitnehmen", ziel: standardWaffe.id }
-          : { text: "ablegen", ziel: null },
+      ...wahlKnoepfe(f, "langwaffe", lang?.id ?? null),
     },
     {
       platz: "nebenwaffe",
       titel: "Nebenwaffe",
       inhalt: inhalt(neben, a.nebenwaffe),
-      knopf:
-        a.nebenwaffe?.art === "fund"
-          ? ablegen(f)
-          : !freigeschaltet(f, pistoleP08.id)
-            ? null
-            : neben === null
-              ? { text: "mitnehmen", ziel: pistoleP08.id }
-              : { text: "ablegen", ziel: null },
+      ...(a.nebenwaffe?.art === "fund"
+        ? { knopf: ablegen(f) }
+        : wahlKnoepfe(f, "nebenwaffe", neben?.id ?? null)),
     },
     {
       platz: "nahkampf",
@@ -306,11 +342,14 @@ const KURZNAME: Readonly<Record<string, string>> = {
   "sturm-mp-18": "MP 18",
   "tankgewehr-m1918": "M1918",
   "pistole-p08": "P08",
+  ...NEUE_KURZNAMEN,
   grabenspaten: "Spaten",
   grabendolch: "Dolch",
   grabenkeule: "Keule",
   scharfspaten: "Spaten",
 };
+
+type TempoDef = { id: string; name: string; handTempo?: number };
 
 /**
  * „Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86“ (HL-41): das Tempo je
@@ -320,16 +359,16 @@ const KURZNAME: Readonly<Record<string, string>> = {
 export function gewichtText(f: Readonly<Fortschritt>): string {
   const a = f.ausruestung;
   const g = gewicht(a);
-  const haende: [Hand, { id: string; name: string } | null][] = [
+  const haende: [Hand, TempoDef | null][] = [
     ["nahkampf", nahkampfDef(a)],
     ["nebenwaffe", nebenwaffeDef(a)],
     ["langwaffe", langwaffeDef(a)],
   ];
   const tempo = haende
-    .filter((h): h is [Hand, { id: string; name: string }] => h[1] !== null)
+    .filter((h): h is [Hand, TempoDef] => h[1] !== null)
     .map(
       ([hand, def]) =>
-        `${KURZNAME[def.id] ?? def.name} ${zahl(tempoMitHand(g, hand), 2)}`,
+        `${KURZNAME[def.id] ?? def.name} ${zahl(tempoMitHand(g, hand, def), 2)}`,
     )
     .join(" / ");
   return `Gewicht ${kg(g)} · Tempo mit ${tempo}`;

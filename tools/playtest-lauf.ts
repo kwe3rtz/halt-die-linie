@@ -2,6 +2,7 @@
 // Die Bots sehen nur den Zustand der Sim (`getState`) und handeln nur über
 // `InputCommand`, genau wie ein Mensch an Maus und Tastatur. Kein Zugriff auf
 // die `_`-Testeingänge. Alles deterministisch: feste Saat → gleiche Zahlen.
+import { PLATZ_IDS } from "../src/data/mann";
 import { abschnitt, sektorGreybox } from "../src/data/sektor";
 import { createCollisionWorld, sichtlinie } from "../src/sim/collision";
 import { neuerFortschritt } from "../src/sim/fortschritt";
@@ -571,6 +572,8 @@ export interface EinsatzErgebnis {
 
 export interface LaufOptionen {
   maxEtappen: number;
+  /** HL-71: andere Langwaffe als das M98 (Def-Id, `--waffe`). */
+  langwaffe?: string | undefined;
 }
 
 /** Spielt einen Einsatz mit Saat `saat` bis Tod, Etappen-Grenze oder Zeitgrenze. */
@@ -580,7 +583,14 @@ export function spieleEinsatz(
   opt: LaufOptionen,
 ): EinsatzErgebnis {
   const f = neuerFortschritt();
-  const o = simOptionen(kampfwerte(f, f.ausruestung));
+  const ausruestung = { ...f.ausruestung };
+  if (opt.langwaffe !== undefined) {
+    if (!PLATZ_IDS.langwaffe.includes(opt.langwaffe)) {
+      throw new Error(`Unbekannte Langwaffe: ${opt.langwaffe}`);
+    }
+    ausruestung.langwaffe = { art: "gekauft", id: opt.langwaffe };
+  }
+  const o = simOptionen(kampfwerte(f, ausruestung));
   const sim: Sim = createSim(saat, sektorGreybox, {
     waves: true,
     ...o,

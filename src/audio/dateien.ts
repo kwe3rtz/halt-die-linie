@@ -1,12 +1,13 @@
 // HL-47: nur Dateinamen, keine Audiodaten oder ElevenLabs-Prompts im Bundle.
 // Die Tabelle entspricht tools/geraeusche/liste.json (Test prüft Gleichheit).
+import { enfeldMk3, karabinerM98, webbleyMk6 } from "../data/neue-waffen";
 import {
+  alleSchusswaffen,
+  bauart,
   grabendolch,
   grabenkeule,
   grabenspaten,
-  langgewehrM98,
   NACHLADE_BLOCK_S,
-  pistoleP08,
   scharfspaten,
 } from "../data/waffen";
 import type { SimEreignis } from "../sim";
@@ -83,6 +84,13 @@ export function istSchlagwaffe(waffe: string | undefined): boolean {
   return waffe !== undefined && Object.hasOwn(SCHWUNG_TEMPO, waffe);
 }
 
+/** Tonhöhe der Schuss-Aufnahme je Waffe; ohne Eintrag unverändert. */
+const SCHUSS_TEMPO: Readonly<Record<string, number>> = {
+  [enfeldMk3.id]: 1.05,
+  [karabinerM98.id]: 1.1,
+  [webbleyMk6.id]: 0.8,
+};
+
 /** Erster Eintrag ersetzt den Platzhalter, weitere sind optionale Zusätze. */
 export function dateiKlaenge(
   e: SimEreignis,
@@ -90,27 +98,31 @@ export function dateiKlaenge(
 ): readonly DateiKlang[] {
   switch (e.art) {
     case "schuss":
-      if (e.waffe === langgewehrM98.id)
-        return [
-          klang("m98-schuss", 0.94),
-          klang("m98-repetieren", 0.36, 0.29, 1.4),
-        ];
-      if (e.waffe === pistoleP08.id) return [klang("p08-schuss", 0.79)];
-      return [];
+      // HL-71: dieselben Aufnahmen je Bauart, in eigener Tonhöhe.
+      switch (bauart(e.waffe)) {
+        case "gewehr":
+          return [
+            klang("m98-schuss", 0.94, 0, SCHUSS_TEMPO[e.waffe]),
+            klang("m98-repetieren", 0.36, 0.29, 1.4),
+          ];
+        case "pistole":
+        case "revolver":
+          return [klang("p08-schuss", 0.79, 0, SCHUSS_TEMPO[e.waffe])];
+        default:
+          return [];
+      }
     case "nachladen": {
       // Mit Drill lädt der Mann schneller: das Geräusch hält Schritt, sonst
       // klickte der Streifen erst nach dem fertigen Nachladen.
-      const def =
-        e.waffe === langgewehrM98.id
-          ? langgewehrM98
-          : e.waffe === pistoleP08.id
-            ? pistoleP08
-            : null;
-      if (!def) return [];
+      const art = bauart(e.waffe);
+      const def = alleSchusswaffen.find((w) => w.id === e.waffe);
+      if (!def || art === null) return [];
+      // Revolver: je Patrone ein kurzes Klicken (die Sim meldet jede).
+      if (art === "revolver") return [klang("leer", 0.3, 0, 0.85)];
       const normal = def.nachladeS ?? NACHLADE_BLOCK_S[def.nachladeArt];
       return [
         klang(
-          def === langgewehrM98 ? "m98-ladestreifen" : "p08-nachladen",
+          art === "gewehr" ? "m98-ladestreifen" : "p08-nachladen",
           0.55,
           0,
           normal / e.dauerS,

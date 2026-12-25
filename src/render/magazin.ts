@@ -6,7 +6,7 @@ import {
   type Mesh,
   type Scene,
 } from "@babylonjs/core";
-import { langgewehrM98, pistoleP08 } from "../data/waffen";
+import { bauart } from "../data/waffen";
 import type { SimState } from "../sim";
 import type { LevelBox } from "../sim/collision";
 import { sub, type Vec3 } from "../sim/math";
@@ -24,11 +24,11 @@ const EPS = 0.0002;
 
 type Form = { width: number; height: number; depth: number };
 function form(waffe: string): Form {
-  if (waffe === langgewehrM98.id)
+  if (bauart(waffe) === "gewehr")
     return { width: 0.038, height: 0.102, depth: 0.008 };
-  if (waffe === pistoleP08.id)
+  if (bauart(waffe) === "pistole")
     return { width: 0.055, height: 0.145, depth: 0.059 };
-  // Nur M98/P08 sind Teil von HL-45; andere behalten das alte Aussehen.
+  // Nur Gewehre mit Ladestreifen und die P08 sind Teil von HL-45; andere behalten das alte Aussehen.
   return { width: 0.12, height: 0.05, depth: 0.22 };
 }
 type Flug = {
@@ -74,7 +74,7 @@ export function erzeugeMagazine(
     mesh.material = m.kugeln > 0 ? mat : leer;
     mesh.isPickable = false;
     mesh.renderingGroupId = 0;
-    const bewegt = m.waffe === langgewehrM98.id || m.waffe === pistoleP08.id;
+    const bewegt = bauart(m.waffe) !== null;
     const bild: Bild = {
       mesh,
       ziel: {
@@ -100,7 +100,7 @@ export function erzeugeMagazine(
   ) {
     if (fliegende.size >= MAX_FLIEGENDE_MAGAZINE) return;
     const f = form(m.waffe);
-    const m98 = m.waffe === langgewehrM98.id;
+    const m98 = bauart(m.waffe) === "gewehr";
     // Das P08-Magazin fällt unter dem Griff, der Streifen springt aufwärts/rechts.
     // Die horizontale Geschwindigkeit zielt grob auf den Sim-Liegepunkt.
     const vy = (m98 ? 1.65 : -0.85) + spieler.y * 0.25;
@@ -197,7 +197,7 @@ export function erzeugeMagazine(
     for (const m of magazine) {
       if (bilder.has(m.id)) continue;
       const bild = neuesBild(m);
-      if (m.waffe !== langgewehrM98.id && m.waffe !== pistoleP08.id) continue;
+      if (bauart(m.waffe) === null) continue;
       const start = punkt(m.waffe);
       if (start) wirf(bild, m, start, yaw, spieler, kamera);
     }

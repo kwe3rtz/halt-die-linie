@@ -1,4 +1,4 @@
-// `npm run playtest [-- --einsaetze N --etappen N --profil id --alle --json]`:
+// `npm run playtest [-- --einsaetze N --etappen N --profil id --waffe id --alle --json]`:
 // spielt komplette Einsätze mit Bots durch (Balance-Bot, Issue #139).
 // Saaten 1..N je Profil, gleiche Saaten ergeben exakt dieselben Zahlen.
 // Mehrere Profile laufen als eigene Prozesse nebeneinander (`--seriell`: nacheinander).
@@ -31,6 +31,7 @@ const zahlArg = (name: string, standard: number): number => {
 
 const einsaetze = zahlArg("einsaetze", 500);
 const maxEtappen = zahlArg("etappen", STANDARD_MAX_ETAPPEN);
+const langwaffe = wert("waffe");
 const profilArg = wert("profil");
 const profile =
   profilArg !== undefined
@@ -58,6 +59,7 @@ function imKind(id: string): Promise<ProfilAuswertung> {
         String(einsaetze),
         "--etappen",
         String(maxEtappen),
+        ...(langwaffe === undefined ? [] : ["--waffe", langwaffe]),
         "--json",
       ],
       { stdio: ["ignore", "pipe", "inherit"] },
@@ -87,7 +89,7 @@ async function main(): Promise<void> {
   const parallel = profile.length > 1 && !args.includes("--seriell");
   const auswertungen = parallel
     ? await Promise.all(profile.map((p) => imKind(p.id)))
-    : profile.map((p) => spieleProfil(p, einsaetze, { maxEtappen }));
+    : profile.map((p) => spieleProfil(p, einsaetze, { maxEtappen, langwaffe }));
   if (args.includes("--json")) {
     console.log(
       JSON.stringify({ einsaetze, maxEtappen, auswertungen }, null, 2),

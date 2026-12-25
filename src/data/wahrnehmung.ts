@@ -10,6 +10,9 @@ export const SCHUSS_LAERM_M: Readonly<Record<string, number>> = {
   "langgewehr-m98": 40,
   "pistole-p08": 25,
   "sturm-mp-18": 30,
+  "enfeld-mk3": 40,
+  "karabiner-m98": 40,
+  "webbley-mk6": 30,
 };
 /** Für Waffen ohne eigenen Eintrag. **[C]** */
 export const SCHUSS_LAERM_STANDARD_M = 30;
