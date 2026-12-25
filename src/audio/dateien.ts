@@ -2,10 +2,12 @@
 // Die Tabelle entspricht tools/geraeusche/liste.json (Test prüft Gleichheit).
 import {
   grabendolch,
+  grabenkeule,
   grabenspaten,
   langgewehrM98,
   NACHLADE_BLOCK_S,
   pistoleP08,
+  scharfspaten,
 } from "../data/waffen";
 import type { SimEreignis } from "../sim";
 
@@ -66,6 +68,21 @@ const klang = (
   tempo = 1,
 ): DateiKlang => ({ gruppe, pegel, versatz, tempo });
 
+/**
+ * Nahkampfwaffen, die geschwungen werden: Spielrate des Schwungs. Keule und
+ * Geschärfter Spaten (HL-72) nutzen die Spaten-Dateien, tiefer bzw. heller.
+ */
+const SCHWUNG_TEMPO: Readonly<Record<string, number>> = {
+  [grabenspaten.id]: 1,
+  [grabenkeule.id]: 0.8,
+  [scharfspaten.id]: 1.2,
+};
+
+/** Klingt der Treffer dieser Waffe dumpf wie der Spaten? */
+export function istSchlagwaffe(waffe: string | undefined): boolean {
+  return waffe !== undefined && Object.hasOwn(SCHWUNG_TEMPO, waffe);
+}
+
 /** Erster Eintrag ersetzt den Platzhalter, weitere sind optionale Zusätze. */
 export function dateiKlaenge(
   e: SimEreignis,
@@ -104,7 +121,7 @@ export function dateiKlaenge(
       return [klang("leer", 0.4)];
     case "treffer":
       if (nahkampf === grabendolch.id) return [klang("dolch-stich", 0.52)];
-      if (nahkampf === grabenspaten.id) return [klang("spaten-treffer", 0.55)];
+      if (istSchlagwaffe(nahkampf)) return [klang("spaten-treffer", 0.55)];
       return [klang(e.kopf ? "tote-kopftreffer" : "tote-treffer", 0.52)];
     case "kill":
       return [klang("tote-sterben", 0.45)];
@@ -119,7 +136,8 @@ export function dateiKlaenge(
     case "schlag":
       if (e.waffe === grabendolch.id)
         return [klang("spaten-schwung", 0.28, 0, 1.55)];
-      if (e.waffe === grabenspaten.id) return [klang("spaten-schwung", 0.43)];
+      if (istSchlagwaffe(e.waffe))
+        return [klang("spaten-schwung", 0.43, 0, SCHWUNG_TEMPO[e.waffe])];
       return [];
     case "wucht":
       return [klang("spaten-treffer", 0.55)];
@@ -152,7 +170,7 @@ export function klangKontext(
       davor?.art === "treffer" &&
       davor.gegnerId === e.gegnerId &&
       schwung?.art === "schlag" &&
-      schwung.waffe === grabenspaten.id,
+      istSchlagwaffe(schwung.waffe),
   };
 }
 

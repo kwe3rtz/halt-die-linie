@@ -94,7 +94,7 @@ function gekauft(id: string): AusruestungsRef {
 
 /**
  * Legt Gekauftes in seinen Platz, wenn der frei ist (HL-12): P08 in die leere
- * Nebenwaffe, Dolch in einen leeren Nahkampf-Platz oder statt des Spatens,
+ * Nebenwaffe, Nahkampfwaffen in einen leeren Platz oder statt des Spatens,
  * Stahlhelm auf den leeren Kopf. Sonst (oder ohne Platz) dieselbe Referenz.
  */
 export function ruesteGekauftesAus(a: Ausruestung, id: UpgradeId): Ausruestung {
@@ -103,11 +103,14 @@ export function ruesteGekauftesAus(a: Ausruestung, id: UpgradeId): Ausruestung {
       return a.nebenwaffe === null
         ? { ...a, nebenwaffe: gekauft(pistoleP08.id) }
         : a;
-    case "grabendolch": {
+    case "grabendolch":
+    case "grabenkeule":
+    case "scharfspaten": {
+      // Upgrade- und Waffen-Id sind hier gleich.
       const n = a.nahkampf;
       const frei =
         n === null || (n.art === "gekauft" && n.id === grabenspaten.id);
-      return frei ? { ...a, nahkampf: gekauft(grabendolch.id) } : a;
+      return frei ? { ...a, nahkampf: gekauft(id) } : a;
     }
     case "stahlhelm":
       return a.kopf === null ? { ...a, kopf: gekauft(stahlhelm.id) } : a;
@@ -181,6 +184,7 @@ export interface SchussWerte {
 export interface NahkampfWerte {
   /** Wirksame Def (Schaden, Intervall). */
   def: NahkampfDef;
+  /** Keule und Geschärfter Spaten (HL-72) rechnen wie der Spaten. */
   risikoArt: "faeuste" | "spaten" | "dolch";
 }
 

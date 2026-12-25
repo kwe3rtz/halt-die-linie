@@ -87,8 +87,11 @@ Dritte Nation (slawisch / „Zarenreich") → Backlog.
 | Waffe | Profil |
 |---|---|
 | **Grabendolch** | Schneller Nahkampf, Stich von hinten = hoher Schaden. |
+| **Grabenkeule** | Langsam und wuchtig: viel Schaden, stößt weit zurück und betäubt. Schwer. |
+| **Geschärfter Spaten** | Schneller als der Grabenspaten, weiter als der Dolch, stößt kaum. |
 
-Grabenkeule / geschärfter Spaten → mit dem Sturmtruppler (Backlog).
+Grabenkeule und Geschärfter Spaten sind mit HL-72 im Spiel (Werte:
+`docs/design.md` §8). Der Grabenspaten ist die Startwaffe.
 
 ### Wandwaffen · nicht im Loadout wählbar
 
@@ -110,7 +113,7 @@ dauerhafter Ersatz — die exotische WW1-Tech.
 |---|---|
 | **Kaiserreich** | Langgewehr M98 · MG 15 · P08 · Stielgranate |
 | **Albion** | Enfeld-Kurzgewehr Mk III · Lewin-MG · Webbley Mk VI · Splittergranate |
-| **neutral** (kein Bonus für irgendwen) | Karabiner M98 · Gasgranate · Grabendolch · alle Wandwaffen |
+| **neutral** (kein Bonus für irgendwen) | Karabiner M98 · Gasgranate · Grabendolch · Grabenkeule · Geschärfter Spaten · alle Wandwaffen |
 
 Nicht-vertraute Waffen sind voll nutzbar — nur ohne den Handhabungs-Bonus.
 
@@ -167,7 +170,7 @@ universell vs. klassenspezifisch folgt.
 ## Backlog (WW1-Waffen für später)
 
 - **Sturmtruppler-Arsenal:** Grabenflinte M97 (pump, `einzeln`), Kleif-
-  Flammenwerfer, Grabenkeule, Sturm-MP als Signatur statt Wandwaffe.
+  Flammenwerfer, Sturm-MP als Signatur statt Wandwaffe.
 - **Scharfschützengewehr** — mit Zielfernrohr / Periskop-Aufsatz für Schüsse aus
   der Deckung (mit dem Scharfschützen).
 - **Dritte Nation** (slawisch / „Zarenreich") — Mossin-Nagant-Äquivalent,

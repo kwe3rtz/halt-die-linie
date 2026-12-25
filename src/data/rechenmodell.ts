@@ -61,7 +61,11 @@ export const MAX_EINSAETZE = 60;
 /** Können des Durchschnittsspielers (Stopp-Hinweis, Korridor). */
 export const REFERENZ_KOENNEN = 1;
 
-/** Kaufreihenfolge des Referenzspielers (18 Käufe, §16.2). */
+/**
+ * Kaufreihenfolge des Referenzspielers (18 Käufe, §16.2). Grabenkeule und
+ * Geschärfter Spaten (HL-72) fehlen mit Absicht: Sie sind eine Wahl statt des
+ * Dolchs, keine weitere Stufe, und nur eine Nahkampfwaffe passt in den Platz.
+ */
 export const REFERENZ_REIHENFOLGE: readonly UpgradeId[] = [
   "pistole",
   "bruestung",

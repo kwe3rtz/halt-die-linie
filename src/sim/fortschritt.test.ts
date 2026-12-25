@@ -7,9 +7,11 @@ import {
 import { PLATZ_DEFS, PLATZ_IDS, stahlhelm, type Platz } from "../data/mann";
 import {
   grabendolch,
+  grabenkeule,
   grabenspaten,
   langgewehrM98,
   pistoleP08,
+  scharfspaten,
   sturmMp18,
   standardWaffe,
   tankgewehrM1918,
@@ -492,7 +494,12 @@ describe("fortschritt — langwaffeDef", () => {
       tankgewehrM1918,
     ]);
     expect(PLATZ_DEFS.nebenwaffe).toEqual([pistoleP08]);
-    expect(PLATZ_DEFS.nahkampf).toEqual([grabenspaten, grabendolch]);
+    expect(PLATZ_DEFS.nahkampf).toEqual([
+      grabenspaten,
+      grabendolch,
+      grabenkeule,
+      scharfspaten,
+    ]);
     expect(PLATZ_DEFS.kopf).toEqual([stahlhelm]);
   });
 });

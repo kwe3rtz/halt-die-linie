@@ -10,7 +10,13 @@ import {
   type Node,
   type Mesh,
 } from "@babylonjs/core";
-import { pistoleP08, langgewehrM98 } from "../data/waffen";
+import {
+  grabenkeule,
+  grabenspaten,
+  langgewehrM98,
+  pistoleP08,
+  scharfspaten,
+} from "../data/waffen";
 import { viewmodelMass } from "./effekte";
 import { weich } from "./sichtfeld";
 import {
@@ -18,6 +24,8 @@ import {
   pistoleForm,
   dolchForm,
   spatenForm,
+  keulenForm,
+  scharfspatenForm,
   kammerForm,
   knieForm,
   magazinForm,
@@ -126,6 +134,8 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     pistole = knoten("P08"),
     dolch = knoten("Dolch"),
     spaten = knoten("Spaten"),
+    keule = knoten("Grabenkeule"),
+    scharf = knoten("Geschärfter Spaten"),
     faust = knoten("Faust");
   const ersatz = knoten("Übrige Langwaffen");
   const mass = viewmodelMass(langgewehrM98.id);
@@ -167,6 +177,15 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     block("Kimme", knie, kante, [x, 0.024, -0.113], [0.005, 0.02, 0.01]);
   dolchForm(szene, dolch, farben);
   spatenForm(szene, spaten, farben);
+  // HL-72: Platzhalter, bis Codex die richtigen Formen baut.
+  keulenForm(szene, keule, farben);
+  scharfspatenForm(szene, scharf, farben);
+  /** Alles, was geschwungen wird (gleiche Bewegung), je Waffen-Id. */
+  const schlagwaffen: ReadonlyMap<string, TransformNode> = new Map([
+    [grabenspaten.id, spaten],
+    [grabenkeule.id, keule],
+    [scharfspaten.id, scharf],
+  ]);
   // Faust (HL-43): Ärmel von unten, darauf die geballte Hand mit Knöcheln.
   rund("Ärmel", faust, tuch, [0, 0.08, 0], 0.11, 0.2, 0.095);
   rund("Handgelenk", faust, haut, [0, 0.2, 0], 0.07, 0.05, 0.068);
@@ -231,6 +250,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     pistole,
     dolch,
     spaten,
+    schlagwaffen,
     faust,
     zeige,
     /** Austritt am bewegten Viewmodel, in Weltkoordinaten. */
@@ -266,7 +286,8 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
       return null;
     },
     dispose() {
-      for (const m of [...modelle, dolch, spaten, faust]) m.dispose();
+      for (const m of [...modelle, dolch, ...schlagwaffen.values(), faust])
+        m.dispose();
       for (const mat of [
         stahl,
         holz,

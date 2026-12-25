@@ -670,6 +670,84 @@ export function spatenForm(s: Szene, p: Node, f: Farben) {
   niete.mesh(s, "Niet", p, f.kante);
 }
 
+/** HL-72, Platzhalter: der Grabenspaten mit blank geschliffenen Kanten. */
+export function scharfspatenForm(s: Szene, p: Node, f: Farben) {
+  spatenForm(s, p, f);
+  // Dünne blanke Platte hinter dem gewölbten Blatt; vorn ist nur ihr Rand zu
+  // sehen, unten läuft sie spitzer zu als das stumpfe Blatt.
+  new Form()
+    .profil(
+      "y",
+      [
+        [0.44, 0.095, -0.0145, -0.0125],
+        [0.47, 0.105, -0.0145, -0.0125],
+        [0.585, 0.104, -0.012, -0.01],
+        [0.618, 0.088, -0.009, -0.007],
+        [0.642, 0.045, -0.008, -0.006],
+        [0.652, 0.008, -0.0075, -0.0065],
+      ],
+      0.1,
+    )
+    .mesh(s, "Schneide", p, f.kante);
+}
+
+/** HL-72, Platzhalter: gedrechselte Keule, Eisenringe und Nägel am Kopf. */
+export function keulenForm(s: Szene, p: Node, f: Farben) {
+  new Form()
+    .rund("y", [
+      [0.005, 0.02, 0],
+      [0.014, 0.029, 0],
+      [0.034, 0.029, 0],
+      [0.05, 0.02, 0],
+      [0.2, 0.019, 0],
+      [0.34, 0.022, 0],
+      [0.4, 0.028, 0],
+    ])
+    .mesh(s, "Keulenstiel", p, f.holz);
+  new Form()
+    .rund("y", [
+      [0.07, 0.022, 0],
+      [0.076, 0.025, 0],
+      [0.184, 0.025, 0],
+      [0.19, 0.021, 0],
+    ])
+    .mesh(s, "Griffwicklung", p, f.griff);
+  new Form()
+    .rund("y", [
+      [0.385, 0.026, 0],
+      [0.415, 0.042, 0],
+      [0.46, 0.05, 0],
+      [0.56, 0.052, 0],
+      [0.59, 0.045, 0],
+      [0.602, 0.03, 0],
+    ])
+    .mesh(s, "Keulenkopf", p, f.holz);
+  const ringe = new Form();
+  for (const y of [0.44, 0.55])
+    ringe.rund("y", [
+      [y, 0.05, 0],
+      [y + 0.003, 0.056, 0],
+      [y + 0.017, 0.056, 0],
+      [y + 0.02, 0.05, 0],
+    ]);
+  ringe.mesh(s, "Eisenring", p, f.dunkel);
+  // Nägel rundum zwischen den Ringen: je zwei nach vorn/hinten und zur Seite.
+  const naegel = new Form();
+  for (const y of [0.485, 0.522])
+    for (const r of [-1, 1]) {
+      const spitze = [
+        [r * 0.045, 0.008, y],
+        [r * 0.055, 0.008, y],
+        [r * 0.072, 0.0015, y],
+      ] as const;
+      // Von klein nach groß, sonst zeigen die Flächen nach innen.
+      const folge = r > 0 ? spitze : [...spitze].reverse();
+      naegel.rund("x", folge, 6);
+      naegel.rund("z", folge, 6);
+    }
+  naegel.mesh(s, "Nagel", p, f.kante);
+}
+
 // Bewegliche Teile benutzen genau die vorhandenen Knoten aus waffenmodelle.ts.
 // Beim Drehen/Schieben bewegen sich also alle Facetten gemeinsam.
 export function kammerForm(s: Szene, p: Node, f: Farben) {

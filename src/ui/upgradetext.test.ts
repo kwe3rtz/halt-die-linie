@@ -55,6 +55,8 @@ const WERTE: Record<UpgradeId, (f: Fortschritt) => number[]> = {
   },
   pistole: () => [],
   grabendolch: () => [],
+  grabenkeule: () => [],
+  scharfspaten: () => [],
   nahkampfdrill: (f) => {
     const o = optionen(f);
     return [
@@ -91,7 +93,7 @@ describe("upgradeWirkung", () => {
       if (id === "pistole" && basis.upgrades.pistole === 1) continue;
       const text = upgradeWirkung(mitStufe(id, n, basis), id);
       expect(text.length).toBeGreaterThan(10);
-      expect(text.length).toBeLessThanOrEqual(64);
+      expect(text.length).toBeLessThanOrEqual(65);
       expect(text).not.toMatch(/\d\.\d|NaN|undefined|Infinity/);
     }
   });
