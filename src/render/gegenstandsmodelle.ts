@@ -1,6 +1,6 @@
 // HL-66: Die Gegenstände selbst, reine Formen ohne Material und Ort. Ursprung
 // auf dem Boden (beim Feldtelefon an der Wand), Vorderseite nach +z, Meter.
-import { langgewehrM98, pistoleP08 } from "../data/waffen";
+import { bauart } from "../data/waffen";
 import { Bau, streu, type Punkt, type Rohrpunkt } from "./gegenstandsformen";
 
 const F = {
@@ -1522,7 +1522,7 @@ export function liegendesMagazin(b: Bau, waffe: string, kugeln: number) {
         7,
       );
   };
-  if (waffe === langgewehrM98.id) {
+  if (bauart(waffe) === "gewehr") {
     b.brett("metall", F.stahl, [0, 0, -0.002], [0.034, 0.102, 0.003], 0.001);
     for (const s of [-1, 1])
       b.brett(
@@ -1533,7 +1533,7 @@ export function liegendesMagazin(b: Bau, waffe: string, kugeln: number) {
         0.001,
       );
     patronen(Math.min(5, kugeln), -0.034, 0.017, 0.001);
-  } else if (waffe === pistoleP08.id) {
+  } else if (bauart(waffe) === "pistole") {
     b.brett("metall", F.stahl, [-0.011, 0.004, 0], [0.031, 0.125, 0.05], 0.007);
     b.brett(
       "metall",

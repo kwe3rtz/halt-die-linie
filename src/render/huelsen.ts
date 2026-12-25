@@ -6,7 +6,7 @@ import {
   type Scene,
   type Vector3,
 } from "@babylonjs/core";
-import { langgewehrM98, pistoleP08 } from "../data/waffen";
+import { bauart } from "../data/waffen";
 import { aabbFromBox, type Aabb, type LevelBox } from "../sim/collision";
 import { add, dot, scale, sub, type Vec3 } from "../sim/math";
 import { AUSWURF_M98_MS } from "./waffenmodelle";
@@ -339,10 +339,12 @@ export function erzeugeHuelsen(
   let restzeit = 0;
   return {
     schuss(waffe: string, now: number) {
-      if (waffe === langgewehrM98.id || waffe === pistoleP08.id) {
+      // Der Revolver (HL-71) wirft beim Schuss nichts aus.
+      const art = bauart(waffe);
+      if (art === "gewehr" || art === "pistole") {
         ausstehend.push({
           waffe,
-          zeit: now + (waffe === langgewehrM98.id ? AUSWURF_M98_MS : 0),
+          zeit: now + (art === "gewehr" ? AUSWURF_M98_MS : 0),
         });
       }
     },
@@ -406,7 +408,7 @@ export function erzeugeHuelsen(
         if (!start) return false;
         const h = vorrat[naechste]!;
         naechste = (naechste + 1) % MAX_HUELSEN;
-        const pistole = a.waffe === pistoleP08.id;
+        const pistole = bauart(a.waffe) === "pistole";
         const radius = Math.hypot(HALBE_LAENGE * (pistole ? 0.6 : 1), RADIUS);
         const r = { x: radius, y: radius, z: radius };
         const nah = naheBoxen(start, welt);

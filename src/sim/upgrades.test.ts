@@ -36,10 +36,13 @@ function mitSold(
 }
 
 describe("Upgrade-Daten", () => {
+  // HL-71: Wahlwaffen zählen nicht zum Ausbau.
+  const ausbau = UPGRADES.filter((u) => !u.wahl);
+
   it("upgrades: 10 Stück, 18 Stufen, Summe aller Preise 2.000", () => {
-    expect(UPGRADES).toHaveLength(10);
-    expect(UPGRADES.reduce((s, u) => s + u.preise.length, 0)).toBe(18);
-    expect(UPGRADES.flatMap((u) => u.preise).reduce((s, p) => s + p, 0)).toBe(
+    expect(ausbau).toHaveLength(10);
+    expect(ausbau.reduce((s, u) => s + u.preise.length, 0)).toBe(18);
+    expect(ausbau.flatMap((u) => u.preise).reduce((s, p) => s + p, 0)).toBe(
       2000,
     );
   });
@@ -110,7 +113,8 @@ describe("kaufe", () => {
     expect(stufen({ ladedrill: 1 }).ladedrill).toBe(1);
     expect(stufen({}).stahlhelm).toBe(0);
     const v = vollausbau();
-    expect(Object.values(v).reduce((s, n) => s + n, 0)).toBe(18);
+    // 18 Stufen und die drei Wahlwaffen (HL-71).
+    expect(Object.values(v).reduce((s, n) => s + n, 0)).toBe(21);
     expect(v.spitzgeschoss).toBe(3);
   });
 });

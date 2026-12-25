@@ -65,9 +65,9 @@ describe("unterstandTexte", () => {
     });
   });
 
-  it("unterstandTexte zeigt 10 Upgrades in drei Strängen", () => {
+  it("unterstandTexte zeigt 10 Upgrades und 3 Wahlwaffen in drei Strängen", () => {
     const t = unterstandTexte(fortschritt({ sold: 60 }), []);
-    expect(t.upgrades).toHaveLength(10);
+    expect(t.upgrades).toHaveLength(13);
     expect(new Set(t.upgrades.map((z) => z.strang))).toEqual(
       new Set(["Waffe", "Stellung", "Mann"]),
     );
@@ -185,6 +185,53 @@ describe("unterstandTexte", () => {
     expect(helm.gewicht).toBe(
       "Gewicht 6,8 kg · Tempo mit Spaten 0,97 / M98 0,82",
     );
+  });
+
+  it("HL-71: gekaufte Lang- und Nebenwaffen reihum nehmen", () => {
+    const start = neuerFortschritt().ausruestung;
+    const zeilen = (
+      upgrades: Fortschritt["upgrades"],
+      lang: string | null,
+      neben: string | null = null,
+    ) =>
+      unterstandTexte(
+        fortschritt({
+          upgrades,
+          ausruestung: {
+            ...start,
+            langwaffe: lang === null ? null : { art: "gekauft", id: lang },
+            nebenwaffe: neben === null ? null : { art: "gekauft", id: neben },
+          },
+        }),
+        [],
+      );
+    const alle = { enfeld: 1, karabiner: 1, webbley: 1, pistole: 1 };
+    const zweiter = (lang: string | null) =>
+      zeilen(alle, lang).ausruestung[0]?.zweiterKnopf;
+    expect(zweiter("langgewehr-m98")).toEqual({
+      text: "Enfeld nehmen",
+      ziel: "enfeld-mk3",
+    });
+    expect(zweiter("enfeld-mk3")?.ziel).toBe("karabiner-m98");
+    expect(zweiter("karabiner-m98")).toEqual({
+      text: "M98 nehmen",
+      ziel: "langgewehr-m98",
+    });
+    expect(zweiter(null)?.ziel).toBe("enfeld-mk3");
+
+    // Nebenwaffe: nur Webbley gekauft → „mitnehmen“ nimmt ihn.
+    expect(zeilen({ webbley: 1 }, null).ausruestung[1]).toMatchObject({
+      knopf: { text: "mitnehmen", ziel: "webbley-mk6" },
+    });
+    const w = zeilen(alle, "karabiner-m98", "webbley-mk6");
+    expect(w.ausruestung[1]).toEqual({
+      platz: "nebenwaffe",
+      titel: "Nebenwaffe",
+      inhalt: "Webbley-Revolver Mk VI · 1,1 kg",
+      knopf: { text: "ablegen", ziel: null },
+      zweiterKnopf: { text: "P08 nehmen", ziel: "pistole-p08" },
+    });
+    expect(w.gewicht).toMatch(/Webbley 0,92 \/ Karabiner 0,90$/);
   });
 
   it("nebenwaffe und nahkampf umrüsten, sobald gekauft", () => {
@@ -784,6 +831,6 @@ describe("createUnterstand", () => {
       (n) => n.textContent,
     );
     expect(aeste).toEqual(["Schütze", "Grabenkämpfer"]);
-    expect(document.querySelectorAll("button[data-upgrade]")).toHaveLength(10);
+    expect(document.querySelectorAll("button[data-upgrade]")).toHaveLength(13);
   });
 });

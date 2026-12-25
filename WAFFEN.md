@@ -47,6 +47,9 @@ Dritte Nation (slawisch / „Zarenreich") → Backlog.
 
 ## v1-Arsenal
 
+> **Im Spiel (HL-71):** Langgewehr M98, P08, dazu Enfeld-Kurzgewehr Mk III,
+> Karabiner M98 und Webbley-Revolver Mk VI. Gültige Werte: `docs/design.md` §8.
+
 ### Primär — Repetiergewehr · Klassen-Bonus: Schütze
 
 | Waffe | Nation | Feuerart | Schuss | Nachladen | Profil |

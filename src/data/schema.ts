@@ -136,6 +136,10 @@ export interface WeaponDef {
   gefuehl: WaffenGefuehl;
   /** Gewicht in kg (design.md §7, HL-11). */
   gewichtKg: number;
+  /** HL-71: eigener Hand-Faktor aufs Tempo statt `HAND_TEMPO` des Platzes. */
+  handTempo?: number;
+  /** HL-71: eigene Ziehzeit in s statt `ZIEHEN_S` des Platzes. */
+  ziehenS?: number;
 }
 
 // ---------------------------------------------------------------------------

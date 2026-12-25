@@ -62,7 +62,12 @@ import { ZIEHEN_S } from "../data/mann";
 import { baueWaffen } from "./waffenmodelle";
 import { erzeugeHuelsen } from "./huelsen";
 import { erzeugeMagazine } from "./magazin";
-import { faeuste, grabendolch, grabenspaten } from "../data/waffen";
+import {
+  alleSchusswaffen,
+  faeuste,
+  grabendolch,
+  grabenspaten,
+} from "../data/waffen";
 import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
 import { PARAPET_OBERKANTE } from "../data/module";
 import {
@@ -1214,7 +1219,9 @@ export function createRenderer(
       // HL-12: Waffenwechsel – die gezogene Waffe taucht von unten auf.
       if (e.art === "ziehen") {
         ziehenSeit = now;
-        ziehenDauerMs = ZIEHEN_S[e.hand] * 1000;
+        ziehenDauerMs =
+          (alleSchusswaffen.find((w) => w.id === e.waffe)?.ziehenS ??
+            ZIEHEN_S[e.hand]) * 1000;
         continue;
       }
       if (e.art === "wucht") {

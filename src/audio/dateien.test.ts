@@ -36,6 +36,20 @@ describe("HL-47: echte Dateien", () => {
       "p08-schuss",
     ]);
     expect(dateiKlaenge(schuss("sturm-mp-18"))).toEqual([]);
+    // HL-71: gleiche Aufnahmen je Bauart, eigene Tonhöhe.
+    for (const [neu, alt] of [
+      ["enfeld-mk3", "langgewehr-m98"],
+      ["karabiner-m98", "langgewehr-m98"],
+      ["webbley-mk6", "pistole-p08"],
+    ] as const) {
+      const [a, b] = [dateiKlaenge(schuss(neu)), dateiKlaenge(schuss(alt))];
+      expect(a.map((k) => k.gruppe)).toEqual(b.map((k) => k.gruppe));
+      expect(a[0]?.tempo).not.toBe(b[0]?.tempo);
+    }
+    expect(
+      dateiKlaenge({ art: "nachladen", waffe: "webbley-mk6", dauerS: 0.5 })[0]
+        ?.gruppe,
+    ).toBe("leer");
     expect(
       dateiKlaenge({ art: "nachladen", waffe: "pistole-p08", dauerS: 1.6 })[0]
         ?.gruppe,

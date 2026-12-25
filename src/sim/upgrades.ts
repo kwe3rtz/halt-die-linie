@@ -4,7 +4,7 @@
 //
 // `kampfwerte` rechnet ALLE Upgrade-Wirkungen an einer Stelle aus (Design §11);
 // Sim (`simOptionen`), Rechenmodell und Stopp-Hinweis lesen nur diese Werte.
-import { HAND_TEMPO, stahlhelm } from "../data/mann";
+import { HAND_TEMPO, stahlhelm, WAHLWAFFEN } from "../data/mann";
 import type { NahkampfDef, WeaponDef } from "../data/schema";
 import {
   AUSDAUER_ERHOLUNG,
@@ -25,10 +25,10 @@ import {
   type UpgradeId,
 } from "../data/upgrades";
 import {
+  bauart,
   faeuste,
   grabendolch,
   grabenspaten,
-  langgewehrM98,
   pistoleP08,
 } from "../data/waffen";
 import { zustandsFaktor } from "./funde";
@@ -135,6 +135,17 @@ export function traegtGekauftes(
 }
 
 /**
+ * Legt eine gerade gekaufte Wahlwaffe (HL-71) in ihren Platz, auch statt einer
+ * anderen gekauften. Ein getragener Fund bleibt.
+ */
+function nimmWahlwaffe(a: Ausruestung, id: UpgradeId): Ausruestung {
+  const w = WAHLWAFFEN[id];
+  return w === undefined || a[w.platz]?.art === "fund"
+    ? a
+    : { ...a, [w.platz]: gekauft(w.id) };
+}
+
+/**
  * Kauft die nächste Stufe. `f` bleibt unverändert; Sold wird nie negativ.
  * Gekauftes belegt keinen Lagerplatz (§9) und kommt gleich in seinen Platz,
  * wenn der frei ist (`ruesteGekauftesAus`).
@@ -158,7 +169,7 @@ export function kaufe(
       ...f,
       sold: f.sold - preis,
       upgrades: { ...f.upgrades, [id]: (f.upgrades[id] ?? 0) + 1 },
-      ausruestung: ruesteGekauftesAus(f.ausruestung, id),
+      ausruestung: nimmWahlwaffe(ruesteGekauftesAus(f.ausruestung, id), id),
     },
   };
 }
@@ -189,7 +200,7 @@ export interface Kampfwerte {
   ausruestung: Ausruestung;
   /** `null`, wenn keine Langwaffe ausgerüstet ist. */
   langwaffe: SchussWerte | null;
-  /** P08, wenn sie im Nebenwaffen-Platz liegt und gekauft oder gefunden ist, sonst `null`. */
+  /** P08 oder Webbley, wenn sie im Nebenwaffen-Platz liegt und gekauft oder gefunden ist, sonst `null`. */
   nebenwaffe: SchussWerte | null;
   /** Die Waffe im Nahkampf-Platz; leer → Fäuste, nicht gekauft → Spaten. */
   nahkampf: NahkampfWerte;
@@ -250,12 +261,14 @@ export function kampfwerte(
 ): Kampfwerte {
   const s = stufen(f.upgrades);
 
-  // Spitzgeschoss und Ladedrill gelten nur für den Waffentyp M98 (§11).
+  // Spitzgeschoss und Ladedrill gelten für die Repetierer mit Ladestreifen:
+  // M98, Enfeld und Karabiner (§11, HL-71).
+  // (Testwaffen MP 18 und Tankgewehr: ohne Upgrades.)
   let langwaffe: SchussWerte | null = null;
   const def = langwaffeDef(a);
   if (def !== null) {
     langwaffe =
-      def.id === langgewehrM98.id
+      bauart(def.id) === "gewehr"
         ? schussWerte(
             def,
             SPITZGESCHOSS_PROZENT * s.spitzgeschoss,
@@ -266,14 +279,14 @@ export function kampfwerte(
   }
 
   // Nebenwaffe und Nahkampf aus der Ausrüstung (HL-12). Der Nahkampfdrill
-  // gilt dem Waffentyp: jeder P08 und jeder Nahkampfwaffe, auch gefundenen
+  // gilt dem Waffentyp: jeder Pistole, jedem Revolver und jeder Nahkampfwaffe, auch gefundenen
   // (HL-16). Ein Fund braucht keinen Kauf; sein Zustand wirkt auf den Schaden.
   const nebenZustand = platzZustand(a, "nebenwaffe");
+  const neben = nebenwaffeDef(a);
   const nebenwaffe =
-    nebenwaffeDef(a)?.id === pistoleP08.id &&
-    (s.pistole >= 1 || istFund(a, "nebenwaffe"))
+    neben !== null && (freigeschaltet(f, neben.id) || istFund(a, "nebenwaffe"))
       ? schussWerte(
-          pistoleP08,
+          neben,
           0,
           0,
           1 - NAHKAMPFDRILL_P08_NACHLADEN * s.nahkampfdrill,

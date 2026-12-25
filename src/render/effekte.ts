@@ -5,6 +5,7 @@
 // Die Babylon-Seite (Licht, Splitter) liegt in `effekte-szene.ts`.
 import type { RueckstossGefuehl } from "../data/schema";
 import type { Hand } from "../data/mann";
+import { webbleyMk6 } from "../data/neue-waffen";
 import {
   alleSchusswaffen,
   grabendolch,
@@ -238,6 +239,7 @@ const VIEWMODEL_LANG: ViewmodelMass = {
 };
 const VIEWMODEL_JE_WAFFE: ReadonlyMap<string, ViewmodelMass> = new Map([
   [pistoleP08.id, { breite: 0.03, hoehe: 0.06, tiefe: 0.16, x: 0.15, z: 0.6 }],
+  [webbleyMk6.id, { breite: 0.03, hoehe: 0.06, tiefe: 0.18, x: 0.15, z: 0.6 }],
 ]);
 
 /** Viewmodel-Maße zur Def-Id der Schusswaffe in der Hand; unbekannt → M98. */

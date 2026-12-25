@@ -92,7 +92,8 @@ for (const [name, k] of spielweisen) {
   console.log(`  ${name}: Etappe ${n} (gerechnet als ${sw})`);
 }
 
-const summe = UPGRADES.reduce(
+// Ohne die Wahlwaffen (HL-71), die zählen nicht zum Ausbau.
+const summe = UPGRADES.filter((u) => !u.wahl).reduce(
   (s, u) => s + u.preise.reduce((a, b) => a + b, 0),
   0,
 );

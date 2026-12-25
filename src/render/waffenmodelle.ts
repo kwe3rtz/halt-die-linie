@@ -10,7 +10,8 @@ import {
   type Node,
   type Mesh,
 } from "@babylonjs/core";
-import { pistoleP08, langgewehrM98 } from "../data/waffen";
+import { enfeldMk3, karabinerM98 } from "../data/neue-waffen";
+import { bauart, langgewehrM98 } from "../data/waffen";
 import { viewmodelMass } from "./effekte";
 import { weich } from "./sichtfeld";
 import {
@@ -22,6 +23,9 @@ import {
   knieForm,
   magazinForm,
   waffenOberflaeche,
+  enfeldTeile,
+  revolverForm,
+  hahnForm,
 } from "./waffenformen";
 
 /**
@@ -32,6 +36,10 @@ const KORN_GEWEHR = { y: 0.039, h: 0.034 };
 // P08: Korn höher, damit die Sichtlinie über den Gelenkbolzen geht und auf
 // der Kerbe der Kimme am Kniegelenk liegt (Oberkante 0,066).
 const KORN_PISTOLE = { y: 0.049, h: 0.034 };
+// HL-71: Webbley, Visierung über der Trommelbrücke.
+const KORN_REVOLVER = { y: 0.041, h: 0.026 };
+/** HL-71, Platzhalter: der Karabiner ist das Gewehrmodell, kürzer. */
+const KARABINER_LAENGE = 0.82;
 const kornOben = (k: { y: number; h: number }) => k.y + k.h / 2;
 
 function rampe(t: number, a: number, b: number) {
@@ -124,6 +132,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   }
   const gewehr = knoten("M98"),
     pistole = knoten("P08"),
+    revolver = knoten("Webbley"),
     dolch = knoten("Dolch"),
     spaten = knoten("Spaten"),
     faust = knoten("Faust");
@@ -165,6 +174,18 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   // Kimme mit Kerbe (HL-39): zwei Backen, Oberkante auf der Sichtlinie.
   for (const x of [-0.01, 0.01])
     block("Kimme", knie, kante, [x, 0.024, -0.113], [0.005, 0.02, 0.01]);
+  // HL-71: Platzhalter für die neuen Waffen; Enfeld und Karabiner teilen sich
+  // Verschluss, Ladestreifen und Bewegung mit dem M98.
+  const enfeld = enfeldTeile(szene, gewehr, farben);
+  const revolverHeft = knoten("Revolvergriff", revolver);
+  revolverHeft.position.set(0, -0.022, -0.098);
+  revolverHeft.rotation.x = 0.42;
+  const trommel = knoten("Trommelachse", revolver);
+  trommel.position.set(0, -0.002, 0);
+  revolverForm(szene, revolver, revolverHeft, trommel, farben, KORN_REVOLVER);
+  const hahn = knoten("Hahnachse", revolver);
+  hahn.position.set(0, 0.012, -0.112);
+  hahnForm(szene, hahn, farben);
   dolchForm(szene, dolch, farben);
   spatenForm(szene, spaten, farben);
   // Faust (HL-43): Ärmel von unten, darauf die geballte Hand mit Knöcheln.
@@ -173,7 +194,19 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   block("Hand", faust, haut, [0, 0.27, 0], [0.095, 0.1, 0.075]);
   block("Knöchel", faust, haut, [0, 0.325, 0.01], [0.1, 0.025, 0.07]);
   block("Daumen", faust, haut, [0.045, 0.27, 0.03], [0.025, 0.07, 0.03]);
-  const modelle = [gewehr, pistole, ersatz];
+  const modelle = [gewehr, pistole, revolver, ersatz];
+  const modellFuer = (id: string) => {
+    switch (bauart(id)) {
+      case "gewehr":
+        return gewehr;
+      case "pistole":
+        return pistole;
+      case "revolver":
+        return revolver;
+      default:
+        return ersatz;
+    }
+  };
   function zeige(
     id: string | null,
     senkung: number,
@@ -181,16 +214,12 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     laden: number,
     zielen = 0,
   ) {
-    const aktiv = !id
-      ? null
-      : id === pistoleP08.id
-        ? pistole
-        : id === langgewehrM98.id
-          ? gewehr
-          : ersatz;
+    const aktiv = id ? modellFuer(id) : null;
     for (const m of modelle)
       if (m.isEnabled(false) !== (m === aktiv)) m.setEnabled(m === aktiv);
     if (!aktiv || !id) return;
+    for (const m of enfeld) m.setEnabled(id === enfeldMk3.id);
+    gewehr.scaling.z = id === karabinerM98.id ? KARABINER_LAENGE : 1;
     const { x, z } = viewmodelMass(id);
     const { hub, weg, ladung } = bewegung(alter, laden);
     // HL-39: Beim Zielen wandert die Waffe in die Bildmitte, das Korn auf
@@ -205,7 +234,9 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
         ? -kornOben(KORN_PISTOLE)
         : aktiv === gewehr
           ? -kornOben(KORN_GEWEHR)
-          : -viewmodelMass(id).hoehe / 2;
+          : aktiv === revolver
+            ? -kornOben(KORN_REVOLVER)
+            : -viewmodelMass(id).hoehe / 2;
     aktiv.position.set(
       x * (1 - a),
       huefte + (visier - huefte) * a - senkung,
@@ -224,26 +255,31 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     magazin.position.y = -0.1 - 0.12 * rampe(laden, 0.1, 1);
     knie.rotation.x =
       0.72 * Math.max(ladung, rampe(alter, 0, 55) - rampe(alter, 55, 145));
+    // HL-71: Der Hahn schlägt beim Schuss vor und spannt sich mit dem Abzug;
+    // die Trommel dreht je Schuss und je geladener Patrone eine Kammer weiter.
+    hahn.rotation.x = -0.6 * (rampe(alter, 60, 260) - rampe(alter, 300, 420));
+    trommel.rotation.z =
+      (Math.PI / 3) *
+      Math.max(rampe(alter, 60, 260) % 1, rampe(laden, 0.6, 1) % 1);
   }
   zeige(null, 0, Infinity, 0);
   return {
     gewehr,
     pistole,
+    revolver,
     dolch,
     spaten,
     faust,
     zeige,
     /** Austritt am bewegten Viewmodel, in Weltkoordinaten. */
     auswurfPunkt(id: string | undefined) {
+      // Der Revolver behält seine Hülsen in der Trommel.
+      const art = bauart(id);
       const modell =
-        id === langgewehrM98.id
-          ? gewehr
-          : id === pistoleP08.id
-            ? pistole
-            : null;
+        art === "gewehr" ? gewehr : art === "pistole" ? pistole : null;
       if (!modell?.isEnabled()) return null;
       const lokal =
-        id === langgewehrM98.id
+        art === "gewehr"
           ? new Vector3(0.032, 0.038, -0.105)
           : new Vector3(0.029, 0.045, 0.018);
       return Vector3.TransformCoordinates(
@@ -253,12 +289,12 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     },
     /** Position am Ende der Ladebewegung, bevor das neue Magazin erscheint. */
     magazinAuswurfPunkt(id: string) {
-      if (id === pistoleP08.id && pistole.isEnabled())
+      if (bauart(id) === "pistole" && pistole.isEnabled())
         return Vector3.TransformCoordinates(
           new Vector3(0, -0.22, 0),
           heft.computeWorldMatrix(true),
         );
-      if (id === langgewehrM98.id && gewehr.isEnabled())
+      if (bauart(id) === "gewehr" && gewehr.isEnabled())
         return Vector3.TransformCoordinates(
           new Vector3(0, 0.11, -0.101),
           gewehr.computeWorldMatrix(true),
