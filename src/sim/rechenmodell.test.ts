@@ -8,7 +8,13 @@ import {
 } from "../data/rechenmodell";
 import { UPGRADES } from "../data/upgrades";
 import { stahlhelm } from "../data/mann";
-import { grabendolch, langgewehrM98, pistoleP08 } from "../data/waffen";
+import {
+  grabendolch,
+  grabenkeule,
+  langgewehrM98,
+  pistoleP08,
+  scharfspaten,
+} from "../data/waffen";
 import { neuerFortschritt, startAusruestung } from "./fortschritt";
 import {
   bewerteEtappe,
@@ -53,7 +59,13 @@ describe("Rechenmodell: Korridor (design.md §16.4)", () => {
   it("Spielweisen bei Vollausbau innerhalb ±1 Etappe", () => {
     // Wie der Referenzspieler: Er trägt, was er kauft.
     const voll = vollausbau();
-    const uSchuetze = { ...voll, grabendolch: 0, nahkampfdrill: 0 };
+    const uSchuetze = {
+      ...voll,
+      grabendolch: 0,
+      grabenkeule: 0,
+      scharfspaten: 0,
+      nahkampfdrill: 0,
+    };
     const schuetze = kampfwerte(
       { upgrades: uSchuetze },
       traegtGekauftes(uSchuetze, M98),
@@ -66,6 +78,27 @@ describe("Rechenmodell: Korridor (design.md §16.4)", () => {
     const s = tiefsteHaltbareEtappe(schuetze, REFERENZ_KOENNEN);
     const g = tiefsteHaltbareEtappe(graben, REFERENZ_KOENNEN);
     expect(Math.abs(s - g)).toBeLessThanOrEqual(1);
+  });
+
+  it("Keule und Geschärfter Spaten ersetzen den Dolch bis auf ±1 Etappe (HL-72)", () => {
+    const voll = { upgrades: vollausbau() };
+    for (const langwaffe of [M98.langwaffe, null]) {
+      const tiefe = (id: string) =>
+        tiefsteHaltbareEtappe(
+          kampfwerte(voll, {
+            ...traegtGekauftes(voll.upgrades, M98),
+            langwaffe,
+            nahkampf: { art: "gekauft", id },
+          }),
+          REFERENZ_KOENNEN,
+        );
+      for (const w of [grabenkeule, scharfspaten]) {
+        expect(
+          Math.abs(tiefe(w.id) - tiefe(grabendolch.id)),
+          w.name,
+        ).toBeLessThanOrEqual(1);
+      }
+    }
   });
 
   it("traegtGekauftes: Vollausbau trägt M98, P08, Dolch und Helm", () => {

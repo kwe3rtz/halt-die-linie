@@ -6,18 +6,28 @@
 // absetzen/aufsetzen. HL-12: P08 ablegen/mitnehmen und Dolch bzw. Spaten
 // nehmen, sobald Pistole bzw. Grabendolch gekauft sind. HL-16: das Lager
 // (12 Plätze) mit Anlegen, Instand setzen und Verkaufen; getragene Funde
-// zeigen Zustand und Wirkung und lassen sich ablegen. Optik wie Stopp/Gefallen, aber fast deckend und eine
-// z-Ebene unter dem Pause-Menü, das „Einstellungen“ öffnet. Gekauft und
+// zeigen Zustand und Wirkung und lassen sich ablegen. HL-69: gestaltet als
+// Papiere von 1916 (`unterstand-stil.ts`, `unterstand-optik.ts`), fast deckend
+// und eine z-Ebene unter dem Pause-Menü, das „Einstellungen“ öffnet. Gekauft und
 // umgerüstet wird im Spielablauf, die Tafel zeigt nur Texte und Knöpfe.
 import { FUND_NAMEN, INSTAND_MAX, LAGER_PLAETZE } from "../data/funde";
 import { stahlhelm, type Hand, type Platz } from "../data/mann";
+import {
+  enfeldMk3,
+  karabinerM98,
+  NEUE_KURZNAMEN,
+  webbleyMk6,
+} from "../data/neue-waffen";
 import { UPGRADES, type Strang, type UpgradeId } from "../data/upgrades";
 import {
   grabendolch,
   faeuste,
+  grabenkeule,
   grabenspaten,
+  langgewehrM98,
+  nahkampfwaffen,
   pistoleP08,
-  standardWaffe,
+  scharfspaten,
 } from "../data/waffen";
 import {
   freigeschaltet,
@@ -37,7 +47,16 @@ import {
   type LagerEintrag,
 } from "../sim";
 import type { StartHinweis } from "../spielablauf";
+import { createSammlung, sammlungTexte, type SammlungTexte } from "./sammlung";
 import { ensureBildschirmStyle, rekordText, type Bildschirm } from "./stopp";
+import {
+  createPerkListe,
+  perkTexte,
+  type OnPerk,
+  type PerkTexte,
+} from "./perkliste";
+import type { UnterstandOptik } from "./unterstand-optik";
+import { UNTERSTAND_CSS } from "./unterstand-stil";
 import { upgradeWirkung, zahl } from "./upgradetext";
 
 export interface UpgradeZeile {
@@ -62,14 +81,15 @@ export interface AusruestungsZeile {
   /** „Langgewehr M98 · 4,1 kg“ oder „–“ */
   inhalt: string;
   /**
-   * Zweiter Knopf (HL-43, nur Nahkampf): „ablegen“ für Spaten oder Dolch
+   * Zweiter Knopf (HL-43): bei Lang- und Nebenwaffe „Enfeld nehmen“ usw., die
+   * nächste freigeschaltete Waffe reihum (HL-71). Nahkampf: „ablegen“ für Spaten oder Dolch
    * (dann boxt man mit den Fäusten), bei den Fäusten „Dolch nehmen“, wenn
    * gekauft. Fehlt oder `null` = keiner.
    */
   zweiterKnopf?: { text: string; ziel: string | null } | null;
   /**
    * „ablegen“/„mitnehmen“ (Langwaffe; Nebenwaffe nur mit gekaufter P08),
-   * „Dolch nehmen“/„Spaten nehmen“ (Nahkampf, nur mit gekauftem Dolch),
+   * „Dolch nehmen“, „Keule nehmen“ … (Nahkampf: die nächste gekaufte Waffe),
    * „absetzen“/„aufsetzen“ (Kopf, nur gekauft), sonst `null`. `ziel` ist
    * die Id für den Platz, `null` leert ihn.
    */
@@ -96,9 +116,16 @@ export interface UnterstandTexte {
   lager: LagerZeile[];
   /** „Gewicht 5,5 kg · Tempo 0,94“ */
   gewicht: string;
+  /** HL-73: Perk-Plätze und Perks (`perkliste.ts`). */
+  perks: PerkTexte;
   hinweise: string[];
+  /** HL-74: Knopf und Seite „Sammlung“ (`sammlung.ts`). */
+  sammlung: SammlungTexte;
   upgrades: UpgradeZeile[];
 }
+
+/** Texte und (HL-69) was die Tafel dazu zeichnet; ohne `optik` nur die Texte. */
+export type UnterstandDaten = UnterstandTexte & { optik?: UnterstandOptik };
 
 const STRANG_NAME: Record<Strang, UpgradeZeile["strang"]> = {
   waffe: "Waffe",
@@ -179,28 +206,79 @@ export function lagerZeilen(f: Readonly<Fortschritt>): LagerZeile[] {
 /** Die vier Plätze in fester Reihenfolge (§9). */
 type Knopf = { text: string; ziel: string | null };
 
-/** Knöpfe der Nahkampf-Zeile (HL-12, HL-16, HL-43). */
+/** Knopftexte zum Anlegen, in der Reihenfolge von `nahkampfwaffen`. */
+const NAHKAMPF_NEHMEN: Readonly<Record<string, string>> = {
+  [grabenspaten.id]: "Spaten nehmen",
+  [grabendolch.id]: "Dolch nehmen",
+  [grabenkeule.id]: "Keule nehmen",
+  [scharfspaten.id]: "Scharfen Spaten nehmen",
+};
+
+/**
+ * Knöpfe der Nahkampf-Zeile (HL-12, HL-16, HL-43). Der erste Knopf nimmt die
+ * nächste freigeschaltete Waffe, reihum (HL-72); mit nur Spaten und Dolch
+ * wechselt er also zwischen beiden.
+ */
 function nahkampfKnoepfe(
   fund: boolean,
   nahId: string,
-  dolchGekauft: boolean,
+  frei: readonly string[],
   fundAblegen: Knopf | null,
 ): { knopf: Knopf | null; zweiterKnopf: Knopf | null } {
-  const spaten: Knopf = { text: "Spaten nehmen", ziel: grabenspaten.id };
-  const dolch: Knopf = { text: "Dolch nehmen", ziel: grabendolch.id };
   if (fund) {
     return { knopf: fundAblegen, zweiterKnopf: null };
   }
+  const nimm = (id: string | undefined): Knopf | null =>
+    id === undefined
+      ? null
+      : { text: NAHKAMPF_NEHMEN[id] ?? "nehmen", ziel: id };
   if (nahId === faeuste.id) {
-    return { knopf: spaten, zweiterKnopf: dolchGekauft ? dolch : null };
+    return { knopf: nimm(frei[0]), zweiterKnopf: nimm(frei[1]) };
   }
   const weg: Knopf = { text: "ablegen", ziel: null };
-  if (!dolchGekauft) {
+  if (frei.length < 2) {
     return { knopf: weg, zweiterKnopf: null };
   }
   return {
-    knopf: nahId === grabendolch.id ? spaten : dolch,
+    knopf: nimm(frei[(frei.indexOf(nahId) + 1) % frei.length]),
     zweiterKnopf: weg,
+  };
+}
+
+/** Was man im Unterstand zur Wahl hat, in der Reihenfolge des Knopfs (HL-71). */
+const WAHL: Readonly<Record<"langwaffe" | "nebenwaffe", readonly string[]>> = {
+  langwaffe: [langgewehrM98.id, enfeldMk3.id, karabinerM98.id],
+  nebenwaffe: [pistoleP08.id, webbleyMk6.id],
+};
+
+/**
+ * Knöpfe für Lang- und Nebenwaffe (HL-71): „ablegen“/„mitnehmen“ wie bisher,
+ * dazu die nächste freigeschaltete Waffe. Bei leerem Platz nimmt „mitnehmen“
+ * die erste freigeschaltete.
+ */
+function wahlKnoepfe(
+  f: Readonly<Fortschritt>,
+  platz: "langwaffe" | "nebenwaffe",
+  jetzt: string | null,
+): Pick<AusruestungsZeile, "knopf" | "zweiterKnopf"> {
+  const frei = WAHL[platz].filter((id) => freigeschaltet(f, id));
+  const erste = frei[0];
+  // Leer: „mitnehmen“ nimmt die erste, der zweite Knopf die nächste.
+  const ab = jetzt === null ? 0 : frei.indexOf(jetzt);
+  const naechste = frei[(ab + 1) % frei.length];
+  const knopf: Knopf | null =
+    jetzt !== null
+      ? { text: "ablegen", ziel: null }
+      : erste === undefined
+        ? null
+        : { text: "mitnehmen", ziel: erste };
+  if (naechste === undefined || naechste === (jetzt ?? erste)) {
+    return { knopf };
+  }
+  const name = KURZNAME[naechste] ?? naechste;
+  return {
+    knopf,
+    zweiterKnopf: { text: `${name} nehmen`, ziel: naechste },
   };
 }
 
@@ -218,35 +296,27 @@ export function ausruestungsZeilen(
       platz: "langwaffe",
       titel: "Langwaffe",
       inhalt: inhalt(lang),
-      knopf:
-        lang === null
-          ? { text: "mitnehmen", ziel: standardWaffe.id }
-          : { text: "ablegen", ziel: null },
+      ...wahlKnoepfe(f, "langwaffe", lang?.id ?? null),
     },
     {
       platz: "nebenwaffe",
       titel: "Nebenwaffe",
       inhalt: inhalt(neben, a.nebenwaffe),
-      knopf:
-        a.nebenwaffe?.art === "fund"
-          ? ablegen(f)
-          : !freigeschaltet(f, pistoleP08.id)
-            ? null
-            : neben === null
-              ? { text: "mitnehmen", ziel: pistoleP08.id }
-              : { text: "ablegen", ziel: null },
+      ...(a.nebenwaffe?.art === "fund"
+        ? { knopf: ablegen(f) }
+        : wahlKnoepfe(f, "nebenwaffe", neben?.id ?? null)),
     },
     {
       platz: "nahkampf",
       titel: "Nahkampf",
       inhalt: inhalt(nah, a.nahkampf),
       // Leer gilt als Fäuste (`nahkampfDef`, HL-43); ein Fund wird abgelegt.
-      // Spaten und Dolch lassen sich immer ablegen (→ Fäuste), von den
-      // Fäusten führen „Spaten nehmen“ und (gekauft) „Dolch nehmen“ zurück.
+      // Gekauftes lässt sich immer ablegen (→ Fäuste), von den Fäusten
+      // führen „Spaten nehmen“ und die erste gekaufte Waffe zurück.
       ...nahkampfKnoepfe(
         a.nahkampf?.art === "fund",
         nah.id,
-        freigeschaltet(f, grabendolch.id),
+        nahkampfwaffen.map((w) => w.id).filter((id) => freigeschaltet(f, id)),
         ablegen(f),
       ),
     },
@@ -272,9 +342,14 @@ const KURZNAME: Readonly<Record<string, string>> = {
   "sturm-mp-18": "MP 18",
   "tankgewehr-m1918": "M1918",
   "pistole-p08": "P08",
+  ...NEUE_KURZNAMEN,
   grabenspaten: "Spaten",
   grabendolch: "Dolch",
+  grabenkeule: "Keule",
+  scharfspaten: "Spaten",
 };
+
+type TempoDef = { id: string; name: string; handTempo?: number };
 
 /**
  * „Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86“ (HL-41): das Tempo je
@@ -284,16 +359,16 @@ const KURZNAME: Readonly<Record<string, string>> = {
 export function gewichtText(f: Readonly<Fortschritt>): string {
   const a = f.ausruestung;
   const g = gewicht(a);
-  const haende: [Hand, { id: string; name: string } | null][] = [
+  const haende: [Hand, TempoDef | null][] = [
     ["nahkampf", nahkampfDef(a)],
     ["nebenwaffe", nebenwaffeDef(a)],
     ["langwaffe", langwaffeDef(a)],
   ];
   const tempo = haende
-    .filter((h): h is [Hand, { id: string; name: string }] => h[1] !== null)
+    .filter((h): h is [Hand, TempoDef] => h[1] !== null)
     .map(
       ([hand, def]) =>
-        `${KURZNAME[def.id] ?? def.name} ${zahl(tempoMitHand(g, hand), 2)}`,
+        `${KURZNAME[def.id] ?? def.name} ${zahl(tempoMitHand(g, hand, def), 2)}`,
     )
     .join(" / ");
   return `Gewicht ${kg(g)} · Tempo mit ${tempo}`;
@@ -319,6 +394,9 @@ export function hinweisText(h: StartHinweis): string {
       return [
         text,
         ...h.einzelwerte.map((w) => w.name + " · " + w.sold + " Sold"),
+        ...(h.neueStuecke === undefined
+          ? []
+          : [`Neu in der Sammlung: ${h.neueStuecke.join(", ")}`]),
       ].join("\n");
     }
     case "defekt":
@@ -339,138 +417,14 @@ export function unterstandTexte(
     lagerTitel: `Lager ${f.lager.length}/${LAGER_PLAETZE}`,
     lager: lagerZeilen(f),
     gewicht: gewichtText(f),
+    perks: perkTexte(f),
     hinweise: hinweise.map(hinweisText),
+    sammlung: sammlungTexte(f.sammlung),
     upgrades: upgradeZeilen(f),
   };
 }
 
 const STYLE_ID = "hdl-unterstand-style";
-
-// Ergänzt den gemeinsamen Bildschirm-Stil (`stopp.ts`).
-const CSS = `
-.hdl-bildschirm.hdl-bildschirm--unterstand {
-  z-index: 2147483645;
-  background: rgba(8, 9, 8, 0.92);
-}
-/* Das HUD (z 2147483646) läge sonst samt Fadenkreuz über der Tafel. */
-body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
-.hdl-bildschirm--unterstand .hdl-bildschirm__panel {
-  width: min(860px, calc(100% - 32px));
-  max-height: calc(100% - 32px);
-  overflow-y: auto;
-}
-.hdl-unterstand__spalten {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
-  gap: 18px;
-}
-@media (max-width: 640px) {
-  .hdl-unterstand__spalten { grid-template-columns: minmax(0, 1fr); }
-}
-.hdl-unterstand__strang {
-  margin: 7px 0 1px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #e6c66a;
-}
-.hdl-unterstand__strang:first-of-type { margin-top: 0; }
-.hdl-unterstand__ast {
-  margin: 2px 0 0;
-  font-size: 11px;
-  opacity: 0.6;
-}
-.hdl-unterstand__upgrade {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 80px;
-  align-items: center;
-  gap: 0 8px;
-  padding: 2px 0;
-  line-height: 1.25;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-/* HL-64: die Wirkung unter Name und Stufe, der Knopf daneben über beide. */
-.hdl-unterstand__upgrade-wirkung {
-  grid-column: 1 / 3;
-  grid-row: 2;
-  font-size: 12px;
-  color: #b9c4ae;
-}
-.hdl-unterstand__upgrade .hdl-unterstand__kauf { grid-column: 3; grid-row: 1 / 3; }
-.hdl-unterstand__upgrade-stufe { opacity: 0.7; font-size: 12px; }
-.hdl-unterstand__kauf {
-  padding: 4px 6px;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  color: #e6ece0;
-  background: rgba(216, 226, 208, 0.12);
-  border: 1px solid rgba(216, 226, 208, 0.25);
-  border-radius: 3px;
-  cursor: pointer;
-}
-.hdl-unterstand__kauf:hover:not(:disabled) { background: rgba(216, 226, 208, 0.22); }
-.hdl-unterstand__kauf:disabled { cursor: default; opacity: 0.45; }
-.hdl-unterstand__kauf:focus-visible { outline: 2px solid #e6ece0; outline-offset: 2px; }
-.hdl-unterstand__kopf {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 16px;
-  margin-bottom: 14px;
-}
-.hdl-unterstand__kopf .hdl-bildschirm__titel { margin: 0; }
-.hdl-unterstand__abschnitt {
-  margin: 0 0 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  opacity: 0.6;
-}
-.hdl-unterstand__platz {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  min-height: 26px;
-  padding: 2px 0;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.hdl-unterstand__platz-titel { opacity: 0.7; font-size: 12px; }
-.hdl-unterstand__gewicht {
-  margin-top: 6px;
-  padding-top: 6px;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  border-top: 1px solid rgba(216, 226, 208, 0.14);
-}
-.hdl-unterstand__lager-titel { margin-top: 14px; }
-.hdl-unterstand__lager-zeile {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 3px;
-  padding: 4px 0;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  border-bottom: 1px solid rgba(216, 226, 208, 0.08);
-}
-.hdl-unterstand__lager-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
-.hdl-unterstand__lager-leer { font-size: 12px; opacity: 0.6; }
-.hdl-unterstand__hinweise { margin-top: 12px; }
-.hdl-unterstand__hinweise:empty { display: none; }
-.hdl-unterstand__hinweis {
-  white-space: pre-line;
-  margin-bottom: 6px;
-  padding: 6px 8px;
-  font-size: 12px;
-  color: #e6c66a;
-  background: rgba(230, 198, 106, 0.08);
-  border-left: 2px solid rgba(230, 198, 106, 0.6);
-}
-`;
 
 function ensureStyle(doc: Document): void {
   ensureBildschirmStyle(doc);
@@ -479,7 +433,7 @@ function ensureStyle(doc: Document): void {
   }
   const style = doc.createElement("style");
   style.id = STYLE_ID;
-  style.textContent = CSS;
+  style.textContent = UNTERSTAND_CSS;
   doc.head.appendChild(style);
 }
 
@@ -492,8 +446,10 @@ export function createUnterstand(
     onUmruesten(platz: Platz, id: string | null): void;
     /** HL-16: Lager-Eintrag `index` anlegen, instand setzen oder verkaufen. */
     onLager?(aktion: "anlegen" | "instand" | "verkaufen", index: number): void;
+    /** HL-73: Perk kaufen, anlegen oder ablegen. */
+    onPerk?: OnPerk;
   },
-): Bildschirm<UnterstandTexte> {
+): Bildschirm<UnterstandDaten> {
   const doc = parent.ownerDocument;
   ensureStyle(doc);
 
@@ -505,6 +461,21 @@ export function createUnterstand(
     node.className = cls;
     return node;
   };
+  const textEl = <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    cls: string,
+    text: string,
+  ): HTMLElementTagNameMap[K] => {
+    const node = el(tag, cls);
+    node.textContent = text;
+    return node;
+  };
+  /** Reiner Schmuck: für die Vorlesehilfe unsichtbar. */
+  const schmuck = (cls: string): HTMLSpanElement => {
+    const node = el("span", cls);
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  };
 
   const root = el("div", "hdl-bildschirm hdl-bildschirm--unterstand");
   root.hidden = true;
@@ -514,34 +485,62 @@ export function createUnterstand(
 
   const kopfZeile = el("div", "hdl-unterstand__kopf");
   const titel = el("h2", "hdl-bildschirm__titel");
-  const kopf = el(
-    "div",
-    "hdl-bildschirm__zeile hdl-bildschirm__zeile--gross hdl-unterstand__sold",
+  const poststempel = schmuck("hdl-unterstand__poststempel");
+  poststempel.append(
+    textEl("span", "hdl-unterstand__poststempel-ort", "Feldpost"),
+    textEl("span", "hdl-unterstand__poststempel-jahr", "1916"),
   );
-  kopfZeile.append(titel, kopf);
+  const kopf = el("div", "hdl-unterstand__sold");
+  kopfZeile.append(titel, poststempel, kopf);
+
+  /** „Sold 340 · Rekord: Etappe 6“: je Teil eine Karte, der Text bleibt ganz. */
+  const zeigeKopf = (text: string): void => {
+    kopf.replaceChildren(
+      ...text.split(" · ").flatMap((teil, i) => {
+        const karte = textEl("span", "hdl-unterstand__kopfkarte", teil);
+        if (i === 0) {
+          return [karte];
+        }
+        karte.classList.add("hdl-unterstand__kopfkarte--rekord");
+        return [textEl("span", "hdl-unterstand__kopf-trenner", " · "), karte];
+      }),
+    );
+  };
 
   const abschnitt = el("h3", "hdl-unterstand__abschnitt");
   abschnitt.textContent = "Ausrüstung";
   const plaetze = el("div", "hdl-unterstand__plaetze");
   const gewichtZeile = el("div", "hdl-unterstand__gewicht");
   const hinweise = el("div", "hdl-unterstand__hinweise");
-  const lagerTitel = el(
-    "h3",
-    "hdl-unterstand__abschnitt hdl-unterstand__lager-titel",
-  );
+  const lagerTitel = el("h3", "hdl-unterstand__abschnitt");
+  const faecher = schmuck("hdl-unterstand__faecher");
   const lagerListe = el("div", "hdl-unterstand__lager");
+  const perks = createPerkListe(doc, aktionen.onPerk);
   const links = el("div", "hdl-unterstand__links");
-  links.append(
-    abschnitt,
-    plaetze,
-    gewichtZeile,
-    lagerTitel,
-    lagerListe,
-    hinweise,
+  const ausruestungsBlatt = el("section", "hdl-unterstand__blatt");
+  ausruestungsBlatt.append(abschnitt, plaetze, gewichtZeile, perks.element);
+  links.append(ausruestungsBlatt, hinweise);
+  const lagerBlatt = el(
+    "section",
+    "hdl-unterstand__blatt hdl-unterstand__lagerblatt",
   );
+  lagerBlatt.append(lagerTitel, faecher, lagerListe);
 
   /** Lager neu bauen (HL-16); ein Klick sperrt alle Lager-Knöpfe bis zum nächsten `zeigen`. */
-  const baueLager = (liste: readonly LagerZeile[]): void => {
+  const baueLager = (
+    liste: readonly LagerZeile[],
+    optik: UnterstandOptik | undefined,
+  ): void => {
+    faecher.replaceChildren(
+      ...Array.from({ length: optik?.lagerPlaetze ?? 0 }, (_, i) =>
+        el(
+          "span",
+          i < liste.length
+            ? "hdl-unterstand__fach hdl-unterstand__fach--belegt"
+            : "hdl-unterstand__fach",
+        ),
+      ),
+    );
     const knoepfe: HTMLButtonElement[] = [];
     const lagerKnopf = (
       text: string,
@@ -571,12 +570,8 @@ export function createUnterstand(
     };
     lagerListe.replaceChildren(
       ...(liste.length === 0
-        ? [
-            Object.assign(el("div", "hdl-unterstand__lager-leer"), {
-              textContent: "leer",
-            }),
-          ]
-        : liste.map((z) => {
+        ? [textEl("div", "hdl-unterstand__lager-leer", "leer")]
+        : liste.map((z, i) => {
             const zeile = el("div", "hdl-unterstand__lager-zeile");
             const text = el("span", "hdl-unterstand__lager-text");
             text.textContent = z.text;
@@ -588,7 +583,17 @@ export function createUnterstand(
               );
             }
             leiste.append(lagerKnopf(z.verkauf, true, "verkaufen", z));
-            zeile.append(text, leiste);
+            const zustand = optik?.lager[i];
+            if (zustand === undefined) {
+              zeile.append(text, leiste);
+              return zeile;
+            }
+            const balken = schmuck("hdl-unterstand__zustand");
+            const fuellung = el("span", "hdl-unterstand__zustand-fuellung");
+            fuellung.style.width = `${zustand.prozent}%`;
+            fuellung.dataset.note = zustand.note;
+            balken.append(fuellung);
+            zeile.append(text, balken, leiste);
             return zeile;
           })),
     );
@@ -652,7 +657,9 @@ export function createUnterstand(
         };
         verdrahte(k, false);
         verdrahte(k2, true);
-        zeile.append(t, i);
+        const texte = el("div", "hdl-unterstand__platz-text");
+        texte.append(t, i);
+        zeile.append(schmuck("hdl-unterstand__bild"), texte);
         platzZeilen.set(z.platz, eintrag);
         return zeile;
       }),
@@ -662,16 +669,22 @@ export function createUnterstand(
   const upgradeTitel = el("h3", "hdl-unterstand__abschnitt");
   upgradeTitel.textContent = "Upgrades";
   const upgradeListe = el("div", "hdl-unterstand__upgrades");
-  const rechts = el("div", "hdl-unterstand__rechts");
+  const rechts = el("section", "hdl-unterstand__blatt hdl-unterstand__rechts");
   rechts.append(upgradeTitel, upgradeListe);
   const spalten = el("div", "hdl-unterstand__spalten");
-  spalten.append(links, rechts);
+  spalten.append(links, rechts, lagerBlatt);
 
   // Je Upgrade eine feste Zeile; gebaut beim ersten `zeigen`, danach nur
   // aktualisiert, damit ein gesperrter Knopf derselbe bleibt.
   const zeilen = new Map<
     UpgradeId,
-    { wirkung: HTMLElement; stufe: HTMLElement; knopf: HTMLButtonElement }
+    {
+      zeile: HTMLElement;
+      wirkung: HTMLElement;
+      stufe: HTMLElement;
+      marken: HTMLElement;
+      knopf: HTMLButtonElement;
+    }
   >();
   let gliederung = "";
   const baueUpgrades = (liste: readonly UpgradeZeile[]): void => {
@@ -701,6 +714,9 @@ export function createUnterstand(
       const wirkung = el("span", "hdl-unterstand__upgrade-wirkung");
       wirkung.id = `hdl-wirkung-${z.id}`;
       const stufe = el("span", "hdl-unterstand__upgrade-stufe");
+      const marken = schmuck("hdl-unterstand__marken");
+      const stand = el("span", "hdl-unterstand__upgrade-stand");
+      stand.append(marken, stufe);
       const kauf = el("button", "hdl-unterstand__kauf");
       kauf.type = "button";
       kauf.dataset.upgrade = z.id;
@@ -724,15 +740,15 @@ export function createUnterstand(
           ev.preventDefault();
         }
       });
-      zeile.append(name, stufe, kauf, wirkung);
+      zeile.append(name, stand, kauf, wirkung);
       kinder.push(zeile);
-      zeilen.set(z.id, { wirkung, stufe, knopf: kauf });
+      zeilen.set(z.id, { zeile, wirkung, stufe, marken, knopf: kauf });
     }
     upgradeListe.replaceChildren(...kinder);
   };
 
   const leiste = el("div", "hdl-bildschirm__knoepfe");
-  const knopf = (text: string, haupt: boolean, onKlick: () => void): void => {
+  const knopf = (text: string, haupt: boolean, onKlick: () => void) => {
     const k = el(
       "button",
       haupt
@@ -745,18 +761,35 @@ export function createUnterstand(
       onKlick();
     });
     leiste.append(k);
+    return k;
   };
   knopf("Einstellungen", false, () => aktionen.onEinstellungen());
+  // HL-74: eigene Seite über der Tafel; solange sie offen ist, ruht diese.
+  let sammlungDaten: SammlungTexte | null = null;
+  const sammlungKnopf = knopf("Sammlung", false, () => {
+    if (sammlungDaten !== null) {
+      root.inert = true;
+      sammlung.zeigen(sammlungDaten);
+    }
+  });
   knopf("In den Graben", true, () => aktionen.onInDenGraben());
 
   panel.append(kopfZeile, spalten, leiste);
   root.append(panel);
   parent.appendChild(root);
+  const sammlung = createSammlung(parent, {
+    onZurueck: () => {
+      root.inert = false;
+      sammlungKnopf.focus();
+    },
+  });
 
   return {
     zeigen: (t) => {
+      sammlungDaten = t.sammlung;
+      sammlungKnopf.textContent = t.sammlung.knopf;
       titel.textContent = t.titel;
-      kopf.textContent = t.kopf;
+      zeigeKopf(t.kopf);
       const folge = t.ausruestung.map((z) => z.platz).join("|");
       if (folge !== platzFolge) {
         platzFolge = folge;
@@ -769,6 +802,9 @@ export function createUnterstand(
         }
         p.titel.textContent = z.titel;
         p.inhalt.textContent = z.inhalt;
+        if (t.optik !== undefined) {
+          p.zeile.dataset.herkunft = t.optik.plaetze[z.platz];
+        }
         p.ziel = z.knopf?.ziel ?? null;
         p.ziel2 = z.zweiterKnopf?.ziel ?? null;
         for (const [knopf, daten] of [
@@ -787,12 +823,18 @@ export function createUnterstand(
         }
       }
       gewichtZeile.textContent = t.gewicht;
+      perks.zeigen(t.perks);
       lagerTitel.textContent = t.lagerTitel;
-      baueLager(t.lager);
+      baueLager(t.lager, t.optik);
       hinweise.replaceChildren(
-        ...t.hinweise.map((text) => {
+        ...t.hinweise.map((text, i) => {
           const zeile = el("div", "hdl-unterstand__hinweis");
-          zeile.textContent = text;
+          const art = t.optik?.hinweise[i];
+          if (art !== undefined) {
+            zeile.dataset.art = art;
+            zeile.append(textEl("span", "hdl-unterstand__hinweis-art", art));
+          }
+          zeile.append(textEl("div", "hdl-unterstand__hinweis-text", text));
           return zeile;
         }),
       );
@@ -810,6 +852,20 @@ export function createUnterstand(
         }
         zeile.wirkung.textContent = z.wirkung;
         zeile.stufe.textContent = z.stufe;
+        const optik = t.optik?.upgrades[z.id];
+        if (optik !== undefined) {
+          zeile.zeile.dataset.status = optik.status;
+          zeile.marken.replaceChildren(
+            ...Array.from({ length: optik.stufen }, (_, i) =>
+              el(
+                "span",
+                i < optik.stufe
+                  ? "hdl-unterstand__marke hdl-unterstand__marke--voll"
+                  : "hdl-unterstand__marke",
+              ),
+            ),
+          );
+        }
         zeile.knopf.textContent = z.knopf;
         zeile.knopf.disabled = !z.kaufbar;
         zeile.knopf.setAttribute("aria-label", `${z.name}: ${z.knopf}`);
@@ -823,10 +879,13 @@ export function createUnterstand(
       if (aktiv instanceof HTMLElement && root.contains(aktiv)) {
         aktiv.blur();
       }
+      sammlung.verbergen();
+      root.inert = false;
       root.hidden = true;
     },
     offen: () => !root.hidden,
     dispose: () => {
+      sammlung.dispose();
       root.remove();
     },
   };

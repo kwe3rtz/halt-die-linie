@@ -6,6 +6,7 @@ import {
   createUnterstand,
   hinweisText,
   unterstandTexte,
+  type AusruestungsZeile,
   type UnterstandTexte,
 } from "./unterstand";
 
@@ -21,7 +22,9 @@ describe("unterstandTexte", () => {
       kopf: "Sold 340 · Rekord: Etappe 6",
       ausruestung: expect.any(Array) as unknown,
       gewicht: "Gewicht 5,5 kg · Tempo mit Spaten 1,01 / M98 0,86",
+      perks: expect.any(Object) as unknown,
       hinweise: [],
+      sammlung: expect.any(Object) as unknown,
       upgrades: expect.any(Array) as unknown,
       lagerTitel: "Lager 0/12",
       lager: [],
@@ -65,9 +68,9 @@ describe("unterstandTexte", () => {
     });
   });
 
-  it("unterstandTexte zeigt 10 Upgrades in drei Strängen", () => {
+  it("unterstandTexte zeigt 12 Upgrades und 3 Wahlwaffen in drei Strängen", () => {
     const t = unterstandTexte(fortschritt({ sold: 60 }), []);
-    expect(t.upgrades).toHaveLength(10);
+    expect(t.upgrades).toHaveLength(15);
     expect(new Set(t.upgrades.map((z) => z.strang))).toEqual(
       new Set(["Waffe", "Stellung", "Mann"]),
     );
@@ -187,6 +190,53 @@ describe("unterstandTexte", () => {
     );
   });
 
+  it("HL-71: gekaufte Lang- und Nebenwaffen reihum nehmen", () => {
+    const start = neuerFortschritt().ausruestung;
+    const zeilen = (
+      upgrades: Fortschritt["upgrades"],
+      lang: string | null,
+      neben: string | null = null,
+    ) =>
+      unterstandTexte(
+        fortschritt({
+          upgrades,
+          ausruestung: {
+            ...start,
+            langwaffe: lang === null ? null : { art: "gekauft", id: lang },
+            nebenwaffe: neben === null ? null : { art: "gekauft", id: neben },
+          },
+        }),
+        [],
+      );
+    const alle = { enfeld: 1, karabiner: 1, webbley: 1, pistole: 1 };
+    const zweiter = (lang: string | null) =>
+      zeilen(alle, lang).ausruestung[0]?.zweiterKnopf;
+    expect(zweiter("langgewehr-m98")).toEqual({
+      text: "Enfeld nehmen",
+      ziel: "enfeld-mk3",
+    });
+    expect(zweiter("enfeld-mk3")?.ziel).toBe("karabiner-m98");
+    expect(zweiter("karabiner-m98")).toEqual({
+      text: "M98 nehmen",
+      ziel: "langgewehr-m98",
+    });
+    expect(zweiter(null)?.ziel).toBe("enfeld-mk3");
+
+    // Nebenwaffe: nur Webbley gekauft → „mitnehmen“ nimmt ihn.
+    expect(zeilen({ webbley: 1 }, null).ausruestung[1]).toMatchObject({
+      knopf: { text: "mitnehmen", ziel: "webbley-mk6" },
+    });
+    const w = zeilen(alle, "karabiner-m98", "webbley-mk6");
+    expect(w.ausruestung[1]).toEqual({
+      platz: "nebenwaffe",
+      titel: "Nebenwaffe",
+      inhalt: "Webbley-Revolver Mk VI · 1,1 kg",
+      knopf: { text: "ablegen", ziel: null },
+      zweiterKnopf: { text: "P08 nehmen", ziel: "pistole-p08" },
+    });
+    expect(w.gewicht).toMatch(/Webbley 0,92 \/ Karabiner 0,90$/);
+  });
+
   it("nebenwaffe und nahkampf umrüsten, sobald gekauft", () => {
     const start = neuerFortschritt().ausruestung;
     // Ohne Kauf kein Knopf (wie HL-11); den Spaten kann man ablegen (HL-43).
@@ -279,6 +329,43 @@ describe("unterstandTexte", () => {
       knopf: { text: "Spaten nehmen", ziel: "grabenspaten" },
       zweiterKnopf: { text: "ablegen", ziel: null },
     });
+  });
+
+  it("nahkampf reihum: jede gekaufte Waffe ist erreichbar (HL-72)", () => {
+    const upgrades = { grabendolch: 1, grabenkeule: 1, scharfspaten: 1 };
+    const knoepfe: string[] = [];
+    let id: string | null = "grabenspaten";
+    for (let i = 0; i < 4; i += 1) {
+      const zeile: AusruestungsZeile | undefined = unterstandTexte(
+        fortschritt({
+          upgrades,
+          ausruestung: {
+            ...neuerFortschritt().ausruestung,
+            nahkampf: { art: "gekauft", id: id ?? "" },
+          },
+        }),
+        [],
+      ).ausruestung[2];
+      expect(zeile?.zweiterKnopf).toEqual({ text: "ablegen", ziel: null });
+      knoepfe.push(zeile?.knopf?.text ?? "");
+      id = zeile?.knopf?.ziel ?? null;
+    }
+    expect(knoepfe).toEqual([
+      "Dolch nehmen",
+      "Keule nehmen",
+      "Scharfen Spaten nehmen",
+      "Spaten nehmen",
+    ]);
+    // Fäuste, nur die Keule gekauft: zurück zum Spaten oder zur Keule.
+    const faust = unterstandTexte(
+      fortschritt({
+        upgrades: { grabenkeule: 1 },
+        ausruestung: { ...neuerFortschritt().ausruestung, nahkampf: null },
+      }),
+      [],
+    ).ausruestung[2];
+    expect(faust?.knopf?.ziel).toBe("grabenspaten");
+    expect(faust?.zweiterKnopf?.ziel).toBe("grabenkeule");
   });
 
   it("grabenkämpfer im unterstand: Gewicht 2,5 kg · Tempo 1,03", () => {
@@ -784,6 +871,6 @@ describe("createUnterstand", () => {
       (n) => n.textContent,
     );
     expect(aeste).toEqual(["Schütze", "Grabenkämpfer"]);
-    expect(document.querySelectorAll("button[data-upgrade]")).toHaveLength(10);
+    expect(document.querySelectorAll("button[data-upgrade]")).toHaveLength(15);
   });
 });

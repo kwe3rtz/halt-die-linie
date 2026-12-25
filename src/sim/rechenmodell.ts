@@ -235,7 +235,10 @@ export function dauerS(k: Kampfwerte, etappe: number, koennen: number): number {
  */
 function mitStufeMehr(k: Kampfwerte, id: UpgradeId): Kampfwerte {
   return kampfwerte(
-    { upgrades: { ...k.stufen, [id]: k.stufen[id] + 1 } },
+    {
+      upgrades: { ...k.stufen, [id]: k.stufen[id] + 1 },
+      perks: { gekauft: k.perks, angelegt: k.perks },
+    },
     ruesteGekauftesAus(k.ausruestung, id),
   );
 }

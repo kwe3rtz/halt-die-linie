@@ -9,7 +9,7 @@ import {
   type CollisionWorld,
   type LevelData,
 } from "./collision";
-import { grabenspaten, pistoleP08, standardWaffe } from "../data/waffen";
+import { grabenspaten, standardWaffe } from "../data/waffen";
 import {
   GEHEN_M_S,
   SPRINT_DAUER_S,
@@ -197,6 +197,7 @@ import { gegnerDefs } from "../data/gegner";
 import type { FundstellenArt } from "../data/funde";
 import {
   brockenFund,
+  fundText,
   legeFundstellen,
   munitionsFund,
   pluenderSchritt,
@@ -294,6 +295,9 @@ export {
   vollausbau,
 } from "./upgrades";
 export type { Kampfwerte, UpgradeStufen } from "./upgrades";
+// Perks (HL-73).
+export { kaufePerk, legePerkAb, legePerkAn, perkPlaetze } from "./perks";
+export type { PerkStand } from "./perks";
 export { gewicht, tempoFaktor, tempoMitHand } from "./gewicht";
 export { ausdauerWerte } from "./ausdauer";
 export type { AusdauerState, AusdauerWerte } from "./ausdauer";
@@ -841,6 +845,8 @@ export interface SimOptions {
    * Standard aus (Tests opten ein); das Spiel schaltet es an.
    */
   schwanken?: boolean;
+  /** HL-73 (Ruhiger Atem): Faktor auf das Schwanken der Langwaffe. Standard 1. */
+  schwankenFaktor?: number;
   /**
    * HL-23: Taste 2 nimmt mit P08 und Dolch beides, der Rechtsklick sticht.
    * Standard aus (HL-60: streng drei Plätze, der Rechtsklick zielt); gedacht
@@ -891,6 +897,7 @@ export function createSim(
   const schwanken = createSchwankenState();
   const schwankenRng = createRng((seed ^ 0x46464646) >>> 0);
   const mitSchwanken = options.schwanken === true;
+  const schwankenFaktor = options.schwankenFaktor ?? 1;
   // HL-23 hinter dem Schalter (HL-60).
   const pistoleMitDolch = options.pistoleMitDolch === true;
   // Restzeit des Ziehens nach einem Wechsel: so lange kein Zielen.
@@ -1423,7 +1430,9 @@ export function createSim(
       (sprintet ? SPRINT_SPEED : WALK_SPEED * zielTempo(ziel.anteil)) *
       (schleicht ? SCHLEICH_TEMPO : 1) *
       tempoFaktor *
-      (handTempo?.[hand] ?? 1);
+      (handTempo === undefined
+        ? 1
+        : (aktiv()?.def.handTempo ?? handTempo[hand]));
     player.vel.x = wishX * speed;
     player.vel.z = wishZ * speed;
 
@@ -1460,11 +1469,14 @@ export function createSim(
     // Hand. Mit dem Nahkampf in der Hand (HL-12) entfällt der
     // Schusswaffen-Block. Die Timer laufen vor dem Wechsel, damit das Ziehen
     // volle `ZIEHEN_S` dauert.
-    if (lang !== null && langDef !== null) {
-      advanceWeapon(lang, langDef, dt);
-    }
-    if (neben !== null && nebenDef !== null) {
-      advanceWeapon(neben, nebenDef, dt);
+    for (const { state, def } of schusswaffen()) {
+      const vorher = state.reloadRest;
+      advanceWeapon(state, def, dt);
+      // HL-71: Jeder weitere Block (zweiter Streifen, nächste Patrone) meldet
+      // sich wieder, damit man ihn hört.
+      if (state.reloading && state.reloadRest > vorher) {
+        neu({ art: "nachladen", waffe: def.id, dauerS: state.reloadRest });
+      }
     }
     advanceNahkampf(nahkampf, dt);
     // HL-28: Abgeworfene Magazine liegen vor den Füßen (leicht versetzt, damit
@@ -1504,9 +1516,9 @@ export function createSim(
           brichNachladenAb(alt.state);
         }
         hand = neueHand;
-        const ziehen = ZIEHEN_S[hand];
-        ziehRest = ziehen;
         const neuInHand = aktiv();
+        const ziehen = neuInHand?.def.ziehenS ?? ZIEHEN_S[hand];
+        ziehRest = ziehen;
         if (neuInHand !== null) {
           neuInHand.state.cooldown = Math.max(neuInHand.state.cooldown, ziehen);
         } else {
@@ -1577,8 +1589,11 @@ export function createSim(
             luftTaste: cmd.buttons.luftAnhalten === true,
             sprintet,
             gewichtKg: weaponDef.gewichtKg,
-            waffenFaktor: weaponDef.id === pistoleP08.id ? 1 : LANGWAFFE_FAKTOR,
-            daempfung: schwankenDaempfung(ausdauerTakt.sprintS, SPRINT_DAUER_S),
+            waffenFaktor:
+              weaponDef.category === "pistole" ? 1 : LANGWAFFE_FAKTOR,
+            daempfung:
+              schwankenDaempfung(ausdauerTakt.sprintS, SPRINT_DAUER_S) *
+              (hand === "langwaffe" ? schwankenFaktor : 1),
             ausdauer,
           },
           dt,
@@ -2044,7 +2059,8 @@ export function createSim(
         : null;
     if (beute.gefunden !== null) {
       const { fund } = beute.gefunden;
-      let name = fund.name;
+      // HL-74: Ein Sammelstück meldet sich als solches.
+      let name = fund.sammelstueck === undefined ? fund.name : fundText(fund);
       if (fund.art === "munition") {
         // HL-53: sofort in die Reserve, auch über das Maximum hinaus.
         name = schusswaffen()

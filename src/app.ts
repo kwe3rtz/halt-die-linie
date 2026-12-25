@@ -46,6 +46,7 @@ import {
 } from "./ui/stopp";
 import { createGefallenBildschirm, gefallenTexte } from "./ui/gefallen";
 import { createUnterstand, unterstandTexte } from "./ui/unterstand";
+import { unterstandOptik } from "./ui/unterstand-optik";
 import { createAudio } from "./audio";
 import { startSaat } from "./saat";
 import { startwaffe } from "./startwaffe";
@@ -246,6 +247,10 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       ablauf.ruesteUm(p, id);
       zeigeUnterstand();
     },
+    onPerk: (aktion, id) => {
+      ablauf.perk(aktion, id);
+      zeigeUnterstand();
+    },
     onLager: (aktion, index) => {
       if (aktion === "anlegen") {
         ablauf.legeFundAn(index);
@@ -380,7 +385,12 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // nächste Einsatz. Die neue Sim fängt bei Tick 0 an: ohne Sprung mischte der
   // Renderer noch vom alten Standort aus (Startbild mit altem Blick).
   function zeigeUnterstand(): void {
-    unterstand.zeigen(unterstandTexte(ablauf.fortschritt(), ablauf.hinweise()));
+    const fortschritt = ablauf.fortschritt();
+    const hinweise = ablauf.hinweise();
+    unterstand.zeigen({
+      ...unterstandTexte(fortschritt, hinweise),
+      optik: unterstandOptik(fortschritt, hinweise),
+    });
     const state = ablauf.sim().getState();
     renderer.springen(state);
     beobachtePhase(state.einsatz.phase);

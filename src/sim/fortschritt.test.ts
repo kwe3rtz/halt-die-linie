@@ -1,3 +1,4 @@
+import { enfeldMk3, karabinerM98, webbleyMk6 } from "../data/neue-waffen";
 import { describe, expect, it } from "vitest";
 import {
   GRENZEN,
@@ -7,9 +8,11 @@ import {
 import { PLATZ_DEFS, PLATZ_IDS, stahlhelm, type Platz } from "../data/mann";
 import {
   grabendolch,
+  grabenkeule,
   grabenspaten,
   langgewehrM98,
   pistoleP08,
+  scharfspaten,
   sturmMp18,
   standardWaffe,
   tankgewehrM1918,
@@ -490,9 +493,16 @@ describe("fortschritt — langwaffeDef", () => {
       langgewehrM98,
       sturmMp18,
       tankgewehrM1918,
+      enfeldMk3,
+      karabinerM98,
     ]);
-    expect(PLATZ_DEFS.nebenwaffe).toEqual([pistoleP08]);
-    expect(PLATZ_DEFS.nahkampf).toEqual([grabenspaten, grabendolch]);
+    expect(PLATZ_DEFS.nebenwaffe).toEqual([pistoleP08, webbleyMk6]);
+    expect(PLATZ_DEFS.nahkampf).toEqual([
+      grabenspaten,
+      grabendolch,
+      grabenkeule,
+      scharfspaten,
+    ]);
     expect(PLATZ_DEFS.kopf).toEqual([stahlhelm]);
   });
 });

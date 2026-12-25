@@ -22,12 +22,15 @@ import { UPGRADES, type UpgradeId } from "../data/upgrades";
 import { faeuste, grabenspaten, standardWaffe } from "../data/waffen";
 import { rekordNach, type EinsatzStand } from "./einsatz";
 import { BROTBEUTEL_PLAETZE, LAGER_PLAETZE } from "../data/funde";
+import { sammelstueck, type SammelstueckId } from "../data/sammlung";
 import {
   einlagern,
   wertsachenSold,
   type Fund,
   type LagerEintrag,
 } from "./funde";
+import { bereinigePerks, keinePerks, type PerkStand } from "./perks";
+import { bereinigeSammlung, ergaenzeSammlung } from "./sammlung";
 import { todesGutschrift } from "./wirtschaft";
 
 export const FORMAT_VERSION = 2;
@@ -54,8 +57,15 @@ export interface Fortschritt {
   sold: number;
   rekord: number;
   upgrades: Partial<Record<UpgradeId, number>>;
+  /**
+   * HL-73. Kam ohne neue `FORMAT_VERSION` dazu: `migriere` ergänzt das
+   * fehlende Feld, und ältere Fassungen des Spiels lesen den Stand weiter.
+   */
+  perks: PerkStand;
   ausruestung: Ausruestung;
   lager: LagerEintrag[];
+  /** HL-74: heimgebrachte Sammelstücke, jedes einmal; bleibt für immer. */
+  sammlung: readonly SammelstueckId[];
   einstellungen: Einstellungen;
   laufenderEinsatz: EinsatzStand | null;
 }
@@ -76,8 +86,10 @@ export function neuerFortschritt(): Fortschritt {
     sold: 0,
     rekord: 0,
     upgrades: {},
+    perks: keinePerks(),
     ausruestung: startAusruestung(),
     lager: [],
+    sammlung: [],
     einstellungen: { ...STANDARD_EINSTELLUNGEN },
     laufenderEinsatz: null,
   };
@@ -87,7 +99,8 @@ export function neuerFortschritt(): Fortschritt {
  * Heimkehr: Einsatz-Sold und die Wertsachen aus dem Brotbeutel (HL-15) werden
  * Sold, Rekord anheben, kein laufender Einsatz. Gefundene Ausrüstung kommt ins
  * Lager (HL-16); passt sie nicht mehr hinein, wird sie sofort verkauft
- * (`einlagern`). Getragene Funde bleiben angelegt.
+ * (`einlagern`). Getragene Funde bleiben angelegt. Sammelstücke kommen
+ * zusätzlich zum Sold in die Sammlung (HL-74).
  */
 export function verbucheHeimkehr(
   f: Fortschritt,
@@ -103,6 +116,7 @@ export function verbucheHeimkehr(
       verkauft.reduce((s, v) => s + v.erloes, 0),
     rekord: rekordNach(f.rekord, stand),
     lager,
+    sammlung: ergaenzeSammlung(f.sammlung, stand.brotbeutel),
     laufenderEinsatz: null,
   };
 }
@@ -324,11 +338,13 @@ function bereinigeBrotbeutel(roh: unknown): Fund[] {
     const art = x.art as Fund["art"];
     const name = typeof x.name === "string" ? x.name : art;
     if (art === "wertsache") {
+      const stueck = sammelstueck(x.sammelstueck);
       aus.push({
         art,
         name,
         zustand: null,
         wertSold: ganzeZahl(x.wertSold, 0, 0),
+        ...(stueck === undefined ? {} : { sammelstueck: stueck.id }),
       });
     } else {
       const z =
@@ -358,8 +374,10 @@ function bereinigeEinsatz(roh: unknown): EinsatzStand | null {
 /**
  * Rohdaten (z. B. aus JSON) → gültiger Fortschritt (Format 1 oder 2, Ergebnis
  * immer `FORMAT_VERSION`). `null`, wenn ein Feld
- * fehlt oder den falschen Typ hat (alle acht Felder, `sold`/`rekord` Zahlen
- * ≥ 0). Großzügig nur innen: Einstellungen geklemmt, Upgrades/Langwaffe/
+ * fehlt oder den falschen Typ hat (alle Felder außer `perks` und `sammlung`,
+ * `sold`/`rekord` Zahlen ≥ 0). `perks` (HL-73) und `sammlung` (HL-74) dürfen
+ * fehlen, ältere Stände laden mit leeren Werten. Großzügig nur innen:
+ * Einstellungen geklemmt, Upgrades/Langwaffe/
  * laufender Einsatz bereinigt.
  */
 export function migriere(roh: unknown): Fortschritt | null {
@@ -391,8 +409,10 @@ export function migriere(roh: unknown): Fortschritt | null {
     sold: Math.floor(sold),
     rekord: Math.floor(rekord),
     upgrades,
+    perks: bereinigePerks(roh.perks, Math.floor(rekord)),
     ausruestung: bereinigeAusruestung(roh.ausruestung, version, { upgrades }),
     lager: bereinigeLager(roh.lager),
+    sammlung: bereinigeSammlung(roh.sammlung),
     einstellungen: normalisiereEinstellungen(roh.einstellungen),
     laufenderEinsatz: bereinigeEinsatz(roh.laufenderEinsatz),
   };

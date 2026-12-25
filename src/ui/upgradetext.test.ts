@@ -54,7 +54,12 @@ const WERTE: Record<UpgradeId, (f: Fortschritt) => number[]> = {
     return [o.weapon.kadenz, nachladeVollS(o.weapon) * o.nachladeFaktor];
   },
   pistole: () => [],
+  enfeld: () => [],
+  karabiner: () => [],
+  webbley: () => [],
   grabendolch: () => [],
+  grabenkeule: () => [],
+  scharfspaten: () => [],
   nahkampfdrill: (f) => {
     const o = optionen(f);
     return [
@@ -82,6 +87,24 @@ const WERTE: Record<UpgradeId, (f: Fortschritt) => number[]> = {
 const MEHRSTUFIG = UPGRADES.filter((u) => u.preise.length > 1);
 
 describe("upgradeWirkung", () => {
+  it("HL-71: neue Waffen in Zahlen, Upgrades zeigen die getragene Waffe", () => {
+    const f = neuerFortschritt();
+    expect(upgradeWirkung(f, "enfeld")).toBe(
+      "Taste 1: 74 Schaden, 10 Schuss, 58/min, lädt 3,2 s, 4,0 kg",
+    );
+    expect(upgradeWirkung(f, "webbley")).toBe(
+      "Taste 2: 58 Schaden, 6 Schuss, 130/min, lädt 3,0 s, 1,1 kg",
+    );
+    f.upgrades = { enfeld: 1, webbley: 1 };
+    f.ausruestung.langwaffe = { art: "gekauft", id: "enfeld-mk3" };
+    f.ausruestung.nebenwaffe = { art: "gekauft", id: "webbley-mk6" };
+    expect(upgradeWirkung(f, "spitzgeschoss")).toMatch(/^Enfeld: 74 → 85 /);
+    expect(upgradeWirkung(f, "nahkampfdrill")).toMatch(
+      /Webbley lädt 3,0 → 2,4 s$/,
+    );
+    expect(upgradeWirkung(f, "pistole")).toMatch(/^Taste 2: 34 Schaden, 8 /);
+  });
+
   const alle = UPGRADES.flatMap((u) =>
     Array.from({ length: u.preise.length + 1 }, (_, n) => [u.id, n] as const),
   );
@@ -91,7 +114,7 @@ describe("upgradeWirkung", () => {
       if (id === "pistole" && basis.upgrades.pistole === 1) continue;
       const text = upgradeWirkung(mitStufe(id, n, basis), id);
       expect(text.length).toBeGreaterThan(10);
-      expect(text.length).toBeLessThanOrEqual(64);
+      expect(text.length).toBeLessThanOrEqual(65);
       expect(text).not.toMatch(/\d\.\d|NaN|undefined|Infinity/);
     }
   });

@@ -11,6 +11,8 @@
 // `speichern` läuft ohne `await`.
 import type { Einstellungen } from "./data/einstellungen";
 import type { Platz } from "./data/mann";
+import type { PerkId } from "./data/perks";
+import { SAMMELSTUECKE } from "./data/sammlung";
 import type { UpgradeId } from "./data/upgrades";
 import type { SpielstandSpeicher } from "./platform/spielstand";
 import type { EinsatzPhase } from "./sim/einsatz";
@@ -25,6 +27,7 @@ import {
   type Fortschritt,
 } from "./sim/fortschritt";
 import type { Sim } from "./sim/index";
+import { kaufePerk, legePerkAb, legePerkAn } from "./sim/perks";
 import { kampfwerte, kaufe, simOptionen, upgradeDef } from "./sim/upgrades";
 import { einlagern, wertsachenSold } from "./sim/funde";
 import {
@@ -49,8 +52,19 @@ export type StartHinweis =
       verkauft: number;
       /** … für so viel Sold. */
       verkauftSold: number;
+      /** HL-74: Namen der Stücke, die neu in der Sammlung sind; fehlt: keine. */
+      neueStuecke?: string[];
     }
   | { art: "fluechtig" };
+
+/** HL-73: Was der Knopf an einem Perk tut. */
+export type PerkAktion = "kaufen" | "anlegen" | "ablegen";
+
+const PERK_BUCHUNG = {
+  kaufen: kaufePerk,
+  anlegen: legePerkAn,
+  ablegen: legePerkAb,
+} as const;
 
 export type EinsatzSim = Pick<Sim, "getState" | "heimkehren" | "ruesteUm">;
 
@@ -103,6 +117,8 @@ export interface Spielablauf<S extends EinsatzSim> {
   setzeInstand(index: number): boolean;
   /** HL-16, nur im Unterstand: Lager-Eintrag `index` verkaufen. */
   verkaufe(index: number): boolean;
+  /** HL-73, nur im Unterstand: Perk kaufen, anlegen oder ablegen. */
+  perk(aktion: PerkAktion, id: PerkId): boolean;
 }
 
 export async function starteSpielablauf<S extends EinsatzSim>(t: {
@@ -220,7 +236,11 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
       if (phase === "stopp") {
         const stand = sim.heimkehren();
         const { verkauft } = einlagern(f.lager, stand.brotbeutel);
+        const vorher = f.sammlung;
         f = verbucheHeimkehr(f, stand);
+        const neueStuecke = SAMMELSTUECKE.filter(
+          (s) => f.sammlung.includes(s.id) && !vorher.includes(s.id),
+        ).map((s) => s.name);
         const beutel = stand.brotbeutel;
         startHinweise = [
           {
@@ -233,6 +253,7 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
             ausruestung: beutel.filter((x) => x.art !== "wertsache").length,
             verkauft: verkauft.length,
             verkauftSold: verkauft.reduce((s, v) => s + v.erloes, 0),
+            ...(neueStuecke.length > 0 ? { neueStuecke } : {}),
           },
         ];
       } else if (phase === "gefallen") {
@@ -330,6 +351,10 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
 
     verkaufe(index: number): boolean {
       return imUnterstand(verkaufe(f, index));
+    },
+
+    perk(aktion: PerkAktion, id: PerkId): boolean {
+      return imUnterstand(PERK_BUCHUNG[aktion](f, id));
     },
   };
 }

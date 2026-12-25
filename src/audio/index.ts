@@ -14,18 +14,15 @@
 // Stummschaltbar (Taste `T`), getrennte Effekt- und Umgebungslautstärke.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
-import {
-  grabendolch,
-  grabenspaten,
-  langgewehrM98,
-  pistoleP08,
-} from "../data/waffen";
+import { enfeldMk3, karabinerM98, webbleyMk6 } from "../data/neue-waffen";
+import { bauart, grabendolch, pistoleP08 } from "../data/waffen";
 import { TON_TASTE } from "../input";
 import type { SimState, SimEreignis } from "../sim";
 import {
   dateiKlaenge,
   erzeugeDateiPuffer,
   fastLeer,
+  istSchlagwaffe,
   klangKontext,
   type DateiGruppe,
 } from "./dateien";
@@ -156,6 +153,23 @@ const SCHUSS_KLANG: Record<string, SchussKlang> = {
     knallFreq: 210,
     knallDauer: 0.06,
     knallGain: 0.14,
+  },
+  // HL-71: Enfeld etwas heller als das M98, der kurze Karabiner knallt
+  // schärfer, der Webbley tiefer und satter als die P08.
+  [enfeldMk3.id]: { ...SCHUSS_M98, rauschFreq: 2000, knallFreq: 120 },
+  [karabinerM98.id]: {
+    ...SCHUSS_M98,
+    rauschFreq: 2300,
+    rauschGain: 0.28,
+    knallFreq: 130,
+  },
+  [webbleyMk6.id]: {
+    rauschDauer: 0.06,
+    rauschFreq: 2800,
+    rauschGain: 0.18,
+    knallFreq: 150,
+    knallDauer: 0.09,
+    knallGain: 0.2,
   },
 };
 
@@ -698,7 +712,9 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     if (!vorgeladen && dateien) {
       vorgeladen = true;
       dateien.vorladen([
-        ...(state.player.weapon?.defId === pistoleP08.id
+        ...(["pistole", "revolver"].includes(
+          bauart(state.player.weapon?.defId) ?? "",
+        )
           ? (["p08-schuss", "m98-schuss"] as const)
           : (["m98-schuss", "p08-schuss"] as const)),
         "m98-repetieren",
@@ -917,7 +933,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         if (!echt && k)
           spieleKlang(
             ac,
-            kontext.nahkampf === grabenspaten.id ? "wucht" : k.klang,
+            istSchlagwaffe(kontext.nahkampf) ? "wucht" : k.klang,
             k.waffe,
           );
         for (const zusatz of dateien.slice(1))
@@ -945,7 +961,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         const ac = sicherCtx();
         if (ac) {
           const toene =
-            spieler?.weapon?.defId === langgewehrM98.id ? WARNTON_M98 : WARNTON;
+            bauart(spieler?.weapon?.defId) === "gewehr" ? WARNTON_M98 : WARNTON;
           for (const [hz, dauer, spitze, ab] of toene)
             rauschen(ac, "highpass", hz, dauer, spitze, ab);
         }

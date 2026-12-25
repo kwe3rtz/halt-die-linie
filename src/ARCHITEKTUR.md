@@ -60,7 +60,10 @@ Bildschirme (HL-08/HL-09): Stopp, Gefallen und der Unterstand
 offen, steht der Loop ohne Pointer-Lock und Esc öffnet kein Pause-Menü
 (`verbindePause`, `bildschirmOffen`). Der Unterstand ist der Startbildschirm
 und liegt eine z-Ebene unter dem Pause-Menü, das er über „Einstellungen“ (Knopf
-„Zurück“) öffnet.
+„Zurück“) öffnet. Seit HL-69 ist er als Papiere von 1916 gestaltet: Texte und
+DOM in `unterstand.ts`, Marken und Zustände rein in `unterstand-optik.ts`, Farben
+und CSS in `unterstand-stil.ts`. Die Umrisse der Ausrüstung
+(`.hdl-unterstand__bild`) sind Platzhalter für Bilder von Codex.
 
 ## Spielstand
 
@@ -68,7 +71,9 @@ und liegt eine z-Ebene unter dem Pause-Menü, das er über „Einstellungen“ (
 `speichern`, `dauerhaft`) mit der lokalen Umsetzung `createLokalerSpeicher`
 (`localStorage`, Schlüssel `hdl-spielstand`, Sicherung bei unlesbarem Stand,
 Rückfall auf den Arbeitsspeicher). Der Inhalt (`Fortschritt`) und seine
-Buchungen und Migration liegen rein in `src/sim/fortschritt.ts`.
+Buchungen und Migration liegen rein in `src/sim/fortschritt.ts`. Neue Felder
+dürfen in alten Ständen fehlen (`sammlung`, HL-74: Daten `src/data/sammlung.ts`,
+Buchung `src/sim/sammlung.ts`, Seite `src/ui/sammlung.ts`).
 `src/spielablauf.ts` (ohne DOM) setzt die Speicherpunkte (Unterstand, Start
 eines Einsatzes, jeder Stopp, Tod, Einstellungen) und die Abbruch-Regel beim
 Neuladen um; `src/app.ts` ruft ihn je Frame (`beobachte`) und an den Knöpfen.

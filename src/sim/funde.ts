@@ -29,6 +29,12 @@ import {
   type FundArt,
   type FundstellenArt,
 } from "../data/funde";
+import {
+  SAMMELSTUECK_CHANCE,
+  SAMMELSTUECKE,
+  type SammelstueckDef,
+  type SammelstueckId,
+} from "../data/sammlung";
 import type { WeaponDef } from "../data/schema";
 import { UPGRADES } from "../data/upgrades";
 import type { Vec3 } from "./math";
@@ -46,6 +52,8 @@ export interface Fund {
   zustand: number | null;
   /** Sold beim Heimkehren, nur bei Wertsachen; sonst `null`. */
   wertSold: number | null;
+  /** HL-74: Diese Wertsache kommt beim Heimkehren in die Sammlung. */
+  sammelstueck?: SammelstueckId;
 }
 
 export interface Fundstelle {
@@ -90,11 +98,28 @@ function zieheGewichtet<T>(
 }
 
 /**
+ * HL-74: Sammelstück dieser Fundstelle oder `null`. Nutzt den Wurf für den
+ * seltenen Fund mit (Bereich gleich hinter der Goldenen Taschenuhr), damit
+ * kein weiterer Zufallswert gezogen wird und die Folge gleich bleibt.
+ */
+function sammelstueckAus(
+  wurf: number,
+  stelle: FundstellenArt,
+): SammelstueckDef | null {
+  const anteil = (wurf - SELTENER_FUND.chance) / SAMMELSTUECK_CHANCE;
+  if (anteil < 0 || anteil >= 1) {
+    return null;
+  }
+  const passend = SAMMELSTUECKE.filter((s) => s.fundort === stelle);
+  return passend[Math.floor(anteil * passend.length)] ?? null;
+}
+
+/**
  * Würfelt den Fund einer Fundstelle (§10, HL-53): Die Art der Stelle bestimmt
  * die Anteile (`FUND_ANTEILE`). Ohne Schusswaffe am Mann wird aus Munition
  * eine Wertsache. Wertsachen: Wert `wertsacheAnteil(etappe)` von S(etappe),
- * gerundet; selten die Goldene Taschenuhr mit dreifachem Wert. Ausrüstung:
- * Zustand 30–70 %.
+ * gerundet; selten die Goldene Taschenuhr mit dreifachem Wert oder ein
+ * Sammelstück zum gewöhnlichen Wert (HL-74). Ausrüstung: Zustand 30–70 %.
  */
 export function wuerfleFund(
   rng: Rng,
@@ -126,14 +151,25 @@ export function wuerfleFund(
   const anteil = rng.range(spanne.min, spanne.max);
   const wert = Math.round(etappenGrundsold(etappe) * anteil);
   const name = WERTSACHEN_NAMEN[rng.int(0, WERTSACHEN_NAMEN.length - 1)]!;
-  return rng.next() < SELTENER_FUND.chance
-    ? {
+  const wurf = rng.next();
+  if (wurf < SELTENER_FUND.chance) {
+    return {
+      art: "wertsache",
+      name: SELTENER_FUND.name,
+      zustand: null,
+      wertSold: wert * SELTENER_FUND.faktor,
+    };
+  }
+  const stueck = sammelstueckAus(wurf, stelle);
+  return stueck === null
+    ? { art: "wertsache", name, zustand: null, wertSold: wert }
+    : {
         art: "wertsache",
-        name: SELTENER_FUND.name,
+        name: stueck.name,
         zustand: null,
-        wertSold: wert * SELTENER_FUND.faktor,
-      }
-    : { art: "wertsache", name, zustand: null, wertSold: wert };
+        wertSold: wert,
+        sammelstueck: stueck.id,
+      };
 }
 
 /** Schuss aus einem Munitionsfund für diese Waffe (HL-53). */
@@ -289,8 +325,11 @@ export function wertsachenSold(brotbeutel: readonly Fund[]): number {
   return brotbeutel.reduce((s, f) => s + (f.wertSold ?? 0), 0);
 }
 
-/** „Taschenuhr“, „P08 (55 %)“ */
+/** „Taschenuhr“, „Soldbuch (Sammelstück)“, „P08 (55 %)“ */
 export function fundText(f: Fund): string {
+  if (f.sammelstueck !== undefined) {
+    return `${f.name} (Sammelstück)`;
+  }
   return f.zustand === null
     ? f.name
     : `${f.name} (${Math.round(f.zustand * 100)} %)`;

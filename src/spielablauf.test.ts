@@ -262,6 +262,38 @@ describe("Spielablauf (HL-09)", () => {
     });
   });
 
+  it("HL-74: Sammelstück heimbringen → Sold, Sammlung gespeichert, Hinweis nur beim ersten Mal", async () => {
+    const { z, speicher } = zaehlSpeicher();
+    const a = await starteSpielablauf({ speicher, neueSim });
+    const heimMitSoldbuch = (): void => {
+      a.inDenGraben();
+      zumStopp(a);
+      const o = simOptionen(
+        kampfwerte(a.fortschritt(), a.fortschritt().ausruestung),
+      );
+      a.sim().ruesteUm(o, [
+        {
+          art: "wertsache",
+          name: "Soldbuch",
+          zustand: null,
+          wertSold: 3,
+          sammelstueck: "soldbuch",
+        },
+      ]);
+      a.zurueckInDenUnterstand();
+    };
+    heimMitSoldbuch();
+    expect(z.letzter?.sammlung).toEqual(["soldbuch"]);
+    expect(a.hinweise()[0]).toMatchObject({
+      wertsachen: 3,
+      neueStuecke: ["Soldbuch"],
+    });
+    heimMitSoldbuch();
+    expect(z.letzter?.sammlung).toEqual(["soldbuch"]);
+    expect(a.hinweise()[0]).toMatchObject({ wertsachen: 3 });
+    expect(a.hinweise()[0]).not.toHaveProperty("neueStuecke");
+  });
+
   it("HL-16: P08 am Stopp anlegen, heimbringen, ablegen, instand setzen, verkaufen", async () => {
     const { z, speicher } = zaehlSpeicher();
     const a = await starteSpielablauf({ speicher, neueSim });
@@ -725,5 +757,32 @@ describe("Spielablauf: Cheat (HL-20)", () => {
     expect(a.fortschritt().sold).toBe(10);
     expect(z.anzahl).toBe(vorher);
     expect(a.sim()).toBe(sim);
+  });
+});
+
+describe("Perks (HL-73)", () => {
+  it("Kauf wirkt im vorbereiteten Einsatz, wird gespeichert, im Einsatz gesperrt", async () => {
+    const start = { ...neuerFortschritt(), sold: 100 };
+    const { z, speicher } = zaehlSpeicher(() => Promise.resolve(start));
+    const a = await starteSpielablauf({ speicher, neueSim });
+    const vorher = z.anzahl;
+    expect(a.perk("kaufen", "schnelllader")).toBe(false);
+    expect(z.anzahl).toBe(vorher);
+    expect(a.perk("kaufen", "bandelier")).toBe(true);
+    expect(z.letzter).toMatchObject({
+      sold: 10,
+      perks: { gekauft: ["bandelier"], angelegt: ["bandelier"] },
+    });
+    expect(a.sim().getState().player.weapon?.reserve).toBe(70);
+    expect(a.perk("ablegen", "bandelier")).toBe(true);
+    expect(a.sim().getState().player.weapon?.reserve).toBe(45);
+    expect(a.perk("anlegen", "bandelier")).toBe(true);
+    a.inDenGraben();
+    expect(a.perk("ablegen", "bandelier")).toBe(false);
+    // Perks gehen beim Tod nicht verloren.
+    a.sim().applyDamage(1e6);
+    tick(a);
+    expect(a.sim().getState().einsatz.phase).toBe("gefallen");
+    expect(a.fortschritt().perks.angelegt).toEqual(["bandelier"]);
   });
 });

@@ -36,6 +36,20 @@ describe("HL-47: echte Dateien", () => {
       "p08-schuss",
     ]);
     expect(dateiKlaenge(schuss("sturm-mp-18"))).toEqual([]);
+    // HL-71: gleiche Aufnahmen je Bauart, eigene Tonhöhe.
+    for (const [neu, alt] of [
+      ["enfeld-mk3", "langgewehr-m98"],
+      ["karabiner-m98", "langgewehr-m98"],
+      ["webbley-mk6", "pistole-p08"],
+    ] as const) {
+      const [a, b] = [dateiKlaenge(schuss(neu)), dateiKlaenge(schuss(alt))];
+      expect(a.map((k) => k.gruppe)).toEqual(b.map((k) => k.gruppe));
+      expect(a[0]?.tempo).not.toBe(b[0]?.tempo);
+    }
+    expect(
+      dateiKlaenge({ art: "nachladen", waffe: "webbley-mk6", dauerS: 0.5 })[0]
+        ?.gruppe,
+    ).toBe("leer");
     expect(
       dateiKlaenge({ art: "nachladen", waffe: "pistole-p08", dauerS: 1.6 })[0]
         ?.gruppe,
@@ -121,6 +135,30 @@ describe("HL-47: echte Dateien", () => {
     expect(klangKontext(liste, 7).nahkampf).toBeUndefined();
     expect(dateiKlaenge(treffer)[0]?.gruppe).toBe("tote-treffer");
   });
+  it.each(["grabenkeule", "scharfspaten"])(
+    "%s (HL-72): klingt mit den Spaten-Dateien, Wucht nicht doppelt",
+    (waffe) => {
+      const schwung: SimEreignis = { art: "schlag", waffe };
+      expect(dateiKlaenge(schwung)[0]?.gruppe).toBe("spaten-schwung");
+      const treffer: SimEreignis = {
+        art: "treffer",
+        gegnerId: 7,
+        kopf: false,
+        schaden: 10,
+        pos: V,
+      };
+      expect(dateiKlaenge(treffer, waffe)[0]?.gruppe).toBe("spaten-treffer");
+      const wucht: SimEreignis = {
+        art: "wucht",
+        gegnerId: 7,
+        pos: V,
+        richtung: V,
+      };
+      expect(
+        klangKontext([schwung, treffer, wucht], 2).wuchtBereitsVertont,
+      ).toBe(true);
+    },
+  );
   it("warnt nur beim echten Schuss, nach dem noch genau eine Patrone bleibt", () => {
     const m98 = { defId: "langgewehr-m98", imLauf: 1 };
     expect(fastLeer([schuss(m98.defId)], m98)).toBe(true);
