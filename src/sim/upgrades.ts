@@ -279,7 +279,7 @@ export function kampfwerte(
   }
 
   // Nebenwaffe und Nahkampf aus der Ausrüstung (HL-12). Der Nahkampfdrill
-  // gilt dem Waffentyp: jeder Pistole, jedem Revolver und jeder Nahkampfwaffe, auch gefundenen
+  // gilt dem Waffentyp: P08, Webbley und jeder Nahkampfwaffe, auch gefundenen
   // (HL-16). Ein Fund braucht keinen Kauf; sein Zustand wirkt auf den Schaden.
   const nebenZustand = platzZustand(a, "nebenwaffe");
   const neben = nebenwaffeDef(a);
