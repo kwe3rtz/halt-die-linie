@@ -27,6 +27,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Aufgabe für Maximilian:** Zweige `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck`, `zentrale-zeitplan`, `hl-138-sperren`, `hl-137-artillerie`, `buendel-5` bis `buendel-8`, `hl-46-zielen-schwanken`, `zentrale-buendel-feedback`, `codex/171-magazin-flug`, `codex/173-geraeusche`, `codex/206-waffenmodelle`, `fix-182-zeitmess-test`, `hl-60-waffenplaetze`, `fix-173-ton-nachbesserung`, `fix-spiellogik`, `claude/wizardly-hopper-4tr9lk` auf GitHub löschen (Seite „Branches“).
 - **Offene Fragen an Maximilian:** –. Bestandsaufnahme zur Abnahme steht in #32.
 - **Zu tun für Maximilian:** Regel-PR #210 mergen, danach Prompt der Codex-Automation ersetzen. Die FPS-Lastprobe auf dem Mac ist erledigt (120 FPS, siehe #190), offen ist der Büro-Laptop. Nicht dringend: neuer ElevenLabs-Zugang.
+- **Zum Testen (Maximilian):** #262 Fix FPS-Messung (nur Technik, nichts im Spiel zu prüfen).
 - **Als Nächstes:** Claude für @kwe3rtz: nichts Eigenes frei; die Texturen aus #241 einbauen, sobald Codex sie liefert. HL-51 (#191) liegt bei S4MW und kann nach HL-68 starten.
 
 ## Arbeitsteilung (ab 14.12.2026)
@@ -98,11 +99,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-25 | Chat Maximilian: Bündel 12 (#260) freigegeben und gemergt (Changelog, Issues zu); #261 FPS-Test gebaut → #262 (bestes von drei Messfenstern), alle Prüfungen grün (1818 Tests), Browser-Test im PR grün |
 | 2026-12-25 | Geplanter Bau-Lauf (Maximilian): keine Freigabe, keine Rückmeldung; nichts gebaut, weil Obergrenze der geprüften PRs erreicht, Bündel 12 (#260) wartet auf den Test. FPS-Rot (#261) ist Messrauschen der Runner, nicht HL-68 (Diagnose im Issue); Fix nach dem Test |
 | 2026-12-25 | Chat Maximilian („196, 198, 199 starten“, „bau richtig hart“): Entscheidungen zu HL-56/58/59 in design.md (#245); #199 geteilt in HL-69 bis HL-74 (#246, #248 bis #251), fünf Pakete parallel gebaut, Bündel 12 → #260, `npm run check` grün (1816 Tests); HL-58 (#198) Raum im Hintergrund wartet auf Codex-Bilder (#247) |
 | 2026-12-24 | Chat Maximilian: HL-68 (#243) freigegeben und gemergt; kein weiteres Paket frei (übrige `bereit`-Issues gehören Codex) |
 | 2026-12-23 | Chat Maximilian: Bündel 11 gemergt; HL-68 Zweiter Graben → #243, alle Prüfungen grün (1708 Tests); HL-54 (#194) für Codex freigegeben |
-| 2026-12-23 | Chat Maximilian: Bündel 10 gemergt; Korn → #237, HL-65 → #238, HL-66 → #239; HL-55b (#207) und HL-67 (#241) an Codex. Bündel 11 → PR #240, alle Prüfungen grün (1666 Tests) |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
