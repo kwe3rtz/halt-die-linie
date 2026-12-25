@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 24. Dezember 2026 · Bündel 11 (#240) und HL-68 Zweiter Graben (#243) auf `main`.
+**Stand:** 25. Dezember 2026 · **Bündel 12 (#260) zum Testen**; HL-68 (#243) auf `main`.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,6 +10,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
+- **Zum Testen (Maximilian):** Bündel 12 (#260): HL-54 (#244), HL-69 Unterstand-Menü (#252), HL-72 Nahkampf (#255), HL-71 neue Waffen (#258), HL-73 Perks (#259), HL-74 Sammelstücke (#254), HL-56 Doku (#245). Offen: 12 Upgrades statt „8–10“ im Design; FPS-Check rot (#261). Codex-Aufträge #247, #253, #256, #257.
 - **HL-68 auf `main`** (24.12., #243, von Maximilian freigegeben): Zweiter Graben, Variante C.
 - **Läuft:** Für Codex `bereit`: HL-54 Hände und Waffen (#194), HL-55b Animationen der Toten (#207), HL-67 Texturen (#241). Der Aufruf per Kommentar in Issues geht seit 23.12. nicht („currently unavailable“), die Aufträge holt die Codex-Automation.
 - **HL-55a auf `main`** (22.12., #225, von S4MW freigegeben): Neue Bewegungen der Toten je Art.
@@ -97,11 +98,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-25 | Chat Maximilian („196, 198, 199 starten“, „bau richtig hart“): Entscheidungen zu HL-56/58/59 in design.md (#245); #199 geteilt in HL-69 bis HL-74 (#246, #248 bis #251), fünf Pakete parallel gebaut, Bündel 12 → #260, `npm run check` grün (1816 Tests); HL-58 (#198) Raum im Hintergrund wartet auf Codex-Bilder (#247) |
 | 2026-12-24 | Chat Maximilian: HL-68 (#243) freigegeben und gemergt; kein weiteres Paket frei (übrige `bereit`-Issues gehören Codex) |
 | 2026-12-23 | Chat Maximilian: Bündel 11 gemergt; HL-68 Zweiter Graben → #243, alle Prüfungen grün (1708 Tests); HL-54 (#194) für Codex freigegeben |
 | 2026-12-23 | Chat Maximilian: Bündel 10 gemergt; Korn → #237, HL-65 → #238, HL-66 → #239; HL-55b (#207) und HL-67 (#241) an Codex. Bündel 11 → PR #240, alle Prüfungen grün (1666 Tests) |
 | 2026-12-23 | Chat Maximilian: Bündel 9 gemergt; Layouts zur Auswahl, B gewählt; HL-50 → #233; Codex-PRs #231 (HL-62) und #232 (HL-57) geprüft. Bündel 10 → PR #234, alle Prüfungen grün (1558 Tests) |
-| 2026-12-22 | Chat Maximilian („bündel 8 passt … weiter gehts“): Bündel 8 gemergt; HL-63 → #226, HL-64 → #227, #217 (Variante A) → #223 und #224, Cheat-Menü → #228, Startblick → #229; HL-57 (#197) an Codex. Bündel 9 → PR #230, `npm run check` grün (1466 Tests) |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
