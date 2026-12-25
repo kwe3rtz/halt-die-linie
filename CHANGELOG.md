@@ -7,14 +7,6 @@ liegen in `tickets/erledigt/`.
 ## Version 1
 
 - **Bündel 12** · #260 · Auf `main` am 25.12.2026:
-  - **HL-54** · #244 · **Hände und Arme** an den Waffen (Codex).
-  - **HL-69** · #252 · **Unterstand als gestaltetes Menü** im Stil von 1916: Papier, Stempel, Feldpost.
-  - **HL-72** · #255 · **Grabenkeule** und **Geschärfter Spaten** (Kauf).
-  - **HL-71** · #258 · **Enfeld-Kurzgewehr, Karabiner M98 und Webbley-Revolver** als Wahlwaffen.
-  - **HL-73** · #259 · **Perks:** Bandelier, Schnelllader, Ruhiger Atem; ein Platz, der zweite ab Rekord Etappe 5.
-  - **HL-74** · #254 · **12 Sammelstücke** mit eigener Seite „Sammlung“.
-  - **HL-56** · #245 · Doku: Skins nur Konzept, Umfang HL-58/59.
-- **Bündel 12** · #260 · Auf `main` am 25.12.2026:
   - **HL-54** · #244 · **Hände und Arme** an den Waffen in Ich-Sicht (Codex).
   - **HL-69** · #252 · **Unterstand als gestaltetes Menü** im Stil von 1916.
   - **HL-72** · #255 · **Grabenkeule und Geschärfter Spaten** (Kauf).
