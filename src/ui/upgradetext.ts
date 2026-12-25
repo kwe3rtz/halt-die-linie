@@ -8,9 +8,11 @@ import { LEUCHTRAKETE_DAUER_S, type UpgradeId } from "../data/upgrades";
 import {
   faeuste,
   grabendolch,
+  grabenkeule,
   grabenspaten,
   langgewehrM98,
   pistoleP08,
+  scharfspaten,
 } from "../data/waffen";
 import { BRUESTUNG_SEGMENT_HP } from "../data/wirtschaft";
 import {
@@ -38,6 +40,8 @@ const knapp = (x: number): string => zahl(x, 2).replace(/,?0+$/, "");
 const NAHKAMPF_NAME: Readonly<Record<string, string>> = {
   [grabenspaten.id]: "Spaten",
   [grabendolch.id]: "Dolch",
+  [grabenkeule.id]: "Keule",
+  [scharfspaten.id]: "Spaten",
   [faeuste.id]: "Fäuste",
 };
 
@@ -108,8 +112,11 @@ export function upgradeWirkung(
       const p = nachher.nebenwaffe ?? pistoleP08;
       return `Taste 2: ${ganz(p.basisSchaden)} Schaden, ${p.magazin} Schuss, nachladen ${zehntel(nachher.p08NachladenS)} s, ${zehntel(p.gewichtKg)} kg`;
     }
-    case "grabendolch": {
-      const d = werte(f, id, 1, { nahkampf: grabendolch.id }).nahkampf;
+    case "grabendolch":
+    case "grabenkeule":
+    case "scharfspaten": {
+      // Upgrade- und Waffen-Id sind hier gleich.
+      const d = werte(f, id, 1, { nahkampf: id }).nahkampf;
       if (voll) {
         return `Taste 3: ${ganz(d.schaden)} Schaden alle ${knapp(d.intervall)} s, ${zehntel(d.reichweite)} m weit, ${zehntel(d.gewichtKg)} kg`;
       }

@@ -1,4 +1,4 @@
-// Upgrades (Design §11): drei Stränge, 10 Upgrades, 18 Stufen, Summe 2.000 Sold.
+// Upgrades (Design §11): drei Stränge, 12 Upgrades, 20 Stufen, Summe 2.130 Sold.
 // Alle Preise und Wirkungen je Stufe stehen hier; Logik und UI lesen nur.
 
 export type Strang = "waffe" | "stellung" | "mann";
@@ -8,6 +8,8 @@ export type UpgradeId =
   | "ladedrill"
   | "pistole"
   | "grabendolch"
+  | "grabenkeule"
+  | "scharfspaten"
   | "nahkampfdrill"
   | "bruestung"
   | "stacheldraht"
@@ -64,6 +66,24 @@ export const UPGRADES: readonly UpgradeDef[] = [
     kurz: "Grabendolch",
     imSpiel: true,
     preise: [50],
+  },
+  {
+    id: "grabenkeule",
+    strang: "waffe",
+    ast: "grabenkaempfer",
+    name: "Grabenkeule",
+    kurz: "Grabenkeule",
+    imSpiel: true,
+    preise: [70],
+  },
+  {
+    id: "scharfspaten",
+    strang: "waffe",
+    ast: "grabenkaempfer",
+    name: "Geschärfter Spaten",
+    kurz: "Geschärfter Spaten",
+    imSpiel: true,
+    preise: [60],
   },
   {
     id: "nahkampfdrill",

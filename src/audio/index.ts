@@ -14,18 +14,14 @@
 // Stummschaltbar (Taste `T`), getrennte Effekt- und Umgebungslautstärke.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
-import {
-  grabendolch,
-  grabenspaten,
-  langgewehrM98,
-  pistoleP08,
-} from "../data/waffen";
+import { grabendolch, langgewehrM98, pistoleP08 } from "../data/waffen";
 import { TON_TASTE } from "../input";
 import type { SimState, SimEreignis } from "../sim";
 import {
   dateiKlaenge,
   erzeugeDateiPuffer,
   fastLeer,
+  istSchlagwaffe,
   klangKontext,
   type DateiGruppe,
 } from "./dateien";
@@ -917,7 +913,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         if (!echt && k)
           spieleKlang(
             ac,
-            kontext.nahkampf === grabenspaten.id ? "wucht" : k.klang,
+            istSchlagwaffe(kontext.nahkampf) ? "wucht" : k.klang,
             k.waffe,
           );
         for (const zusatz of dateien.slice(1))

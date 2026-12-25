@@ -225,7 +225,7 @@ export function createRenderer(
 
   const modelle = baueWaffen(scene, camera, GROUP_VIEWMODEL);
   const huelsen = erzeugeHuelsen(scene, level.boxes);
-  const { spaten: spatenDreh, dolch: dolchDreh, faust: faustDreh } = modelle;
+  const { schlagwaffen, dolch: dolchDreh, faust: faustDreh } = modelle;
   const laufwippen = new Laufwippen();
   let schussSeit = -Infinity;
   let schussWaffe = "";
@@ -238,9 +238,11 @@ export function createRenderer(
   // Grabenspaten (HL-04): Stiel und Blatt an einem Drehpunkt unten links vor
   // der Kamera. Ausgeblendet, solange er nicht in der Hand ist (HL-12); bei
   // `schlag` schwingt er durchs Bild (`spatenSchwung`), das Gewehr taucht
-  // dabei nach unten weg.
-  spatenDreh.position.set(-0.12, -0.5, 0.55);
-  spatenDreh.setEnabled(false);
+  // dabei nach unten weg. Keule und Geschärfter Spaten (HL-72) ebenso.
+  for (const dreh of schlagwaffen.values()) {
+    dreh.position.set(-0.12, -0.5, 0.55);
+    dreh.setEnabled(false);
+  }
   let schlagSeit = -Infinity;
 
   // Grabendolch (HL-12): kurze dunkle Klinge mit Griff am selben Drehpunkt
@@ -1282,17 +1284,16 @@ export function createRenderer(
 
     // Spatenschwung: von unten links schräg nach vorn durchs Bild.
     const schwung = spatenSchwung(now - schlagSeit);
-    spatenDreh.setEnabled(
-      schwung > 0 || (nahHand && nahId === grabenspaten.id),
-    );
-    spatenDreh.position.x = -0.12 + wippen.x * (1 - schwung);
-    spatenDreh.position.y =
-      -0.5 + 0.3 * schwung - zieh + wippen.y * (1 - schwung);
-    spatenDreh.rotation.set(
-      0.9 - 1.6 * schwung,
-      0,
-      0.7 - 1.3 * schwung + wippen.roll * (1 - schwung),
-    );
+    for (const [id, dreh] of schlagwaffen) {
+      dreh.setEnabled(nahId === id && (schwung > 0 || nahHand));
+      dreh.position.x = -0.12 + wippen.x * (1 - schwung);
+      dreh.position.y = -0.5 + 0.3 * schwung - zieh + wippen.y * (1 - schwung);
+      dreh.rotation.set(
+        0.9 - 1.6 * schwung,
+        0,
+        0.7 - 1.3 * schwung + wippen.roll * (1 - schwung),
+      );
+    }
 
     // Dolchstich: gerade nach vorn.
     const stich = dolchStich(now - stichSeit);

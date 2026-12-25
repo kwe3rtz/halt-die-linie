@@ -17,6 +17,7 @@ import {
 } from "./enemies";
 import type { NavGraph } from "./sektor";
 import { schlurfer } from "../data/gegner";
+import type { NahkampfDef } from "../data/schema";
 import {
   advanceNahkampf,
   createNahkampfState,
@@ -26,9 +27,11 @@ import {
 import {
   faeuste,
   grabendolch,
+  grabenkeule,
   grabenspaten,
   NAHKAMPF_KEGEL_GRAD,
   pistoleP08,
+  scharfspaten,
   WUCHT_DAUER_S,
 } from "../data/waffen";
 import { nahkampfDef, startAusruestung } from "./fortschritt";
@@ -591,5 +594,65 @@ describe("Nahkampf nur über Platz 3, sonst Fäuste (HL-43)", () => {
       if (arten(leer.getState().ereignisse).includes("schlag")) ticks.push(i);
     }
     expect(ticks).toEqual([0, 36]);
+  });
+});
+
+describe("Grabenkeule und Geschärfter Spaten (HL-72)", () => {
+  /** Ticks mit Schlag bei gehaltener Taste. */
+  function schlagTicks(def: NahkampfDef, n: number): number[] {
+    const s = sim([], ebene, { nahkampf: def });
+    const ticks: number[] = [];
+    for (let i = 0; i < n; i += 1) {
+      s.tick(SCHLAG, DT);
+      if (arten(s.getState().ereignisse).includes("schlag")) ticks.push(i);
+    }
+    return ticks;
+  }
+
+  it("Takt: Keule alle 1,1 s, Geschärfter Spaten alle 0,6 s", () => {
+    expect(schlagTicks(grabenkeule, 70)).toEqual([0, 66]);
+    expect(schlagTicks(scharfspaten, 80)).toEqual([0, 36, 72]);
+  });
+
+  it.each([grabenkeule, scharfspaten])("$name: Reichweite und Schaden", (d) => {
+    const nah = sim([{ defId: "brocken", z: d.reichweite - 0.1 }], ebene, {
+      nahkampf: d,
+    });
+    nah.tick(SCHLAG, DT);
+    expect(nah.getState().enemies[0]?.hp).toBe(180 - d.schaden);
+    const fern = sim([{ defId: "brocken", z: d.reichweite + 0.1 }], ebene, {
+      nahkampf: d,
+    });
+    fern.tick(SCHLAG, DT);
+    expect(arten(fern.getState().ereignisse)).toEqual(["schlag"]);
+  });
+
+  it("Keule erschlägt einen Schlurfer mit einem Schlag, der Geschärfte Spaten mit zwei", () => {
+    const keule = sim([{ defId: "schlurfer", z: 1.2 }], ebene, {
+      nahkampf: grabenkeule,
+    });
+    keule.tick(SCHLAG, DT);
+    expect(arten(keule.getState().ereignisse)).toContain("kill");
+    const scharf = sim([{ defId: "schlurfer", z: 1.2 }], ebene, {
+      nahkampf: scharfspaten,
+    });
+    scharf.tick(SCHLAG, DT);
+    expect(arten(scharf.getState().ereignisse)).not.toContain("kill");
+    expect(scharfspaten.schaden * 2).toBeGreaterThanOrEqual(schlurfer.hp);
+  });
+
+  it("Wucht: Keule stößt weiter als der Spaten, der Geschärfte Spaten kaum", () => {
+    const weg = (def: NahkampfDef): number => {
+      const s = sim([{ defId: "brocken", z: 1.2 }], ebene, { nahkampf: def });
+      const vorher = abstand(s, 1);
+      s.tick(SCHLAG, DT);
+      expect(arten(s.getState().ereignisse)).toContain("wucht");
+      for (let i = 0; i < 12; i += 1) s.tick(command(), DT);
+      return abstand(s, 1) - vorher;
+    };
+    expect(weg(grabenkeule)).toBeCloseTo(2, 0);
+    expect(weg(grabenkeule)).toBeGreaterThan(weg(grabenspaten));
+    expect(weg(scharfspaten)).toBeGreaterThan(0);
+    expect(weg(scharfspaten)).toBeLessThan(0.7);
   });
 });

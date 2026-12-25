@@ -2,7 +2,7 @@
 // denselben Funktionen, die Spiel und Korridor-Test nutzen (§16.4, Weg A).
 import { REFERENZ_KOENNEN } from "../src/data/rechenmodell";
 import { UPGRADES } from "../src/data/upgrades";
-import { langgewehrM98 } from "../src/data/waffen";
+import { langgewehrM98, nahkampfwaffen } from "../src/data/waffen";
 import {
   etappenTabelle,
   leistung,
@@ -70,7 +70,13 @@ const m98 = {
   langwaffe: { art: "gekauft" as const, id: langgewehrM98.id },
 };
 // Wie der Referenzspieler: Er trägt, was er kauft.
-const uSchuetze = { ...voll, grabendolch: 0, nahkampfdrill: 0 };
+const uSchuetze = {
+  ...voll,
+  grabendolch: 0,
+  grabenkeule: 0,
+  scharfspaten: 0,
+  nahkampfdrill: 0,
+};
 const uGraben = { ...voll, spitzgeschoss: 0, ladedrill: 0 };
 const spielweisen = [
   [
@@ -90,6 +96,25 @@ for (const [name, k] of spielweisen) {
   const n = tiefsteHaltbareEtappe(k, koennen);
   const sw = spielweiseText(leistung(k, Math.max(1, n), koennen).spielweise);
   console.log(`  ${name}: Etappe ${n} (gerechnet als ${sw})`);
+}
+
+console.log("\nTiefste haltbare Etappe je Nahkampfwaffe (Vollausbau, HL-72):");
+for (const w of nahkampfwaffen) {
+  const tiefe = (langwaffe: typeof m98.langwaffe | null): number =>
+    tiefsteHaltbareEtappe(
+      kampfwerte(
+        { upgrades: voll },
+        {
+          ...traegtGekauftes(voll, m98),
+          langwaffe,
+          nahkampf: { art: "gekauft", id: w.id },
+        },
+      ),
+      koennen,
+    );
+  console.log(
+    `  ${w.name}: ${tiefe(m98.langwaffe)} mit M98, ${tiefe(null)} ohne`,
+  );
 }
 
 const summe = UPGRADES.reduce(

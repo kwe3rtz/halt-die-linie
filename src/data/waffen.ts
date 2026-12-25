@@ -265,6 +265,36 @@ export const grabendolch: NahkampfDef = {
 };
 
 /**
+ * Grabenkeule (HL-72, WAFFEN.md „Nahkampf“): langsam und wuchtig. Erschlägt
+ * einen Schlurfer der ersten Etappe mit einem Schlag und stößt Überlebende
+ * weiter weg als der Spaten. Dafür kürzer, schwerer und träger. Werte [C].
+ */
+export const grabenkeule: NahkampfDef = {
+  id: "grabenkeule",
+  name: "Grabenkeule",
+  schaden: 110,
+  intervall: 1.1,
+  reichweite: 1.9,
+  wucht: { rueckstoss: 2, betaeubung: 0.6 },
+  gewichtKg: 1.8,
+};
+
+/**
+ * Geschärfter Spaten (HL-72, WAFFEN.md „Nahkampf“): schneidet statt zu stoßen.
+ * Schneller als der Grabenspaten und weiter als der Dolch, schiebt aber kaum
+ * und betäubt nicht. Werte [C].
+ */
+export const scharfspaten: NahkampfDef = {
+  id: "scharfspaten",
+  name: "Geschärfter Spaten",
+  schaden: 65,
+  intervall: 0.6,
+  reichweite: 2,
+  wucht: { rueckstoss: 0.5, betaeubung: 0 },
+  gewichtKg: 1.4,
+};
+
+/**
  * Fäuste (HL-43, [C]): Taste 3 ohne Nahkampfwaffe im Platz. Ein Schlag pro
  * 0,6 s, 1,2 m Reichweite, stößt einen überlebenden Gegner 0,5 m zurück (ohne
  * Betäubung, Setzung); kein Gewicht. Nicht kaufbar und kein Platz-Inhalt,
@@ -284,6 +314,8 @@ export const faeuste: NahkampfDef = {
 export const nahkampfwaffen: readonly NahkampfDef[] = [
   grabenspaten,
   grabendolch,
+  grabenkeule,
+  scharfspaten,
 ];
 
 /** Anzeigename einer Schuss- oder Nahkampfwaffe; unbekannte Id → die Id. */

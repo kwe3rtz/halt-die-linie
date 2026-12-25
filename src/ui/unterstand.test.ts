@@ -6,6 +6,7 @@ import {
   createUnterstand,
   hinweisText,
   unterstandTexte,
+  type AusruestungsZeile,
   type UnterstandTexte,
 } from "./unterstand";
 
@@ -65,9 +66,9 @@ describe("unterstandTexte", () => {
     });
   });
 
-  it("unterstandTexte zeigt 10 Upgrades in drei Strängen", () => {
+  it("unterstandTexte zeigt 12 Upgrades in drei Strängen", () => {
     const t = unterstandTexte(fortschritt({ sold: 60 }), []);
-    expect(t.upgrades).toHaveLength(10);
+    expect(t.upgrades).toHaveLength(12);
     expect(new Set(t.upgrades.map((z) => z.strang))).toEqual(
       new Set(["Waffe", "Stellung", "Mann"]),
     );
@@ -279,6 +280,43 @@ describe("unterstandTexte", () => {
       knopf: { text: "Spaten nehmen", ziel: "grabenspaten" },
       zweiterKnopf: { text: "ablegen", ziel: null },
     });
+  });
+
+  it("nahkampf reihum: jede gekaufte Waffe ist erreichbar (HL-72)", () => {
+    const upgrades = { grabendolch: 1, grabenkeule: 1, scharfspaten: 1 };
+    const knoepfe: string[] = [];
+    let id: string | null = "grabenspaten";
+    for (let i = 0; i < 4; i += 1) {
+      const zeile: AusruestungsZeile | undefined = unterstandTexte(
+        fortschritt({
+          upgrades,
+          ausruestung: {
+            ...neuerFortschritt().ausruestung,
+            nahkampf: { art: "gekauft", id: id ?? "" },
+          },
+        }),
+        [],
+      ).ausruestung[2];
+      expect(zeile?.zweiterKnopf).toEqual({ text: "ablegen", ziel: null });
+      knoepfe.push(zeile?.knopf?.text ?? "");
+      id = zeile?.knopf?.ziel ?? null;
+    }
+    expect(knoepfe).toEqual([
+      "Dolch nehmen",
+      "Keule nehmen",
+      "Scharfen Spaten nehmen",
+      "Spaten nehmen",
+    ]);
+    // Fäuste, nur die Keule gekauft: zurück zum Spaten oder zur Keule.
+    const faust = unterstandTexte(
+      fortschritt({
+        upgrades: { grabenkeule: 1 },
+        ausruestung: { ...neuerFortschritt().ausruestung, nahkampf: null },
+      }),
+      [],
+    ).ausruestung[2];
+    expect(faust?.knopf?.ziel).toBe("grabenspaten");
+    expect(faust?.zweiterKnopf?.ziel).toBe("grabenkeule");
   });
 
   it("grabenkämpfer im unterstand: Gewicht 2,5 kg · Tempo 1,03", () => {
@@ -784,6 +822,6 @@ describe("createUnterstand", () => {
       (n) => n.textContent,
     );
     expect(aeste).toEqual(["Schütze", "Grabenkämpfer"]);
-    expect(document.querySelectorAll("button[data-upgrade]")).toHaveLength(10);
+    expect(document.querySelectorAll("button[data-upgrade]")).toHaveLength(12);
   });
 });

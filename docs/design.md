@@ -166,7 +166,7 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 - **Gewicht** **[M]** (bremst, damit die Spielweisen sich unterscheiden):
   - Tempo-Faktor = `clamp(1,10 − 0,03 × Gewicht in kg, 0,80, 1,10)`. Er gilt für Gehen und Sprint. **[C]**
   - Der Ausdauerverbrauch steigt um 4 % pro kg über 3 kg. **[C]**
-  - Gewichte: M98 4,1 kg · P08 0,9 kg · Grabenspaten 1,4 kg · Grabendolch 0,3 kg · Stahlhelm 1,3 kg. **[C]**
+  - Gewichte: M98 4,1 kg · P08 0,9 kg · Grabenspaten 1,4 kg · Grabendolch 0,3 kg · Grabenkeule 1,8 kg · Geschärfter Spaten 1,4 kg · Stahlhelm 1,3 kg. **[C]**
   - Beispiele: Start (M98 und Spaten) 5,5 kg ergibt 0,94. Schütze voll (M98, P08, Dolch, Helm) 6,6 kg ergibt 0,90. Grabenkämpfer (P08, Dolch, Helm) 2,5 kg ergibt 1,03.
   - Der schnellste Läufer (bis 4,5 m/s) holt einen gehenden Schützen (4,05 m/s) ein, einen sprintenden aber nicht. Das ist gewollt, denn Gewicht hat einen Preis. **[C]**
   - **Hand-Faktor** (HL-41, Wunsch 18.12.2026) **[M]**: Was man in der Hand hat, bremst zusätzlich. Er wird mit dem Tempo-Faktor malgenommen und gilt für Gehen und Sprint, ein Waffenwechsel wirkt sofort. Nahkampfwaffe (auch die Fäuste bei leerem Platz) ×1,08 · P08 ×1,00 · Langwaffe ×0,92. **[C]** Beispiel Start (5,5 kg): mit Spaten 1,01, mit M98 0,86. Zahlen in `src/data/mann.ts` (`HAND_TEMPO`).
@@ -174,18 +174,20 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 
 ## 8. Waffen
 
-| Waffe                                          | Platz      | Schaden | Takt                              | Magazin / Nachladen    | Reserve | Besonderes                                                                                                               |
-| ---------------------------------------------- | ---------- | ------- | --------------------------------- | ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
-| **Langgewehr M98** (Start)                     | Langwaffe  | 85      | 50 Schuss/min inkl. Kammerstängel | 5 / Ladestreifen 1,6 s | 45      | sehr präzise; bewusst langsam als Lernkurve **[M]**                                                                      |
-| **Pistole P08** (Kauf)                         | Nebenwaffe | 34      | Halbauto, höchstens 3 Schuss/s    | 8 / Magazin 1,6 s      | 48      | schnell ziehen                                                                                                           |
-| **Tankgewehr M1918** (Testwaffe `?tankgewehr`) | Langwaffe  | 200     | 1 Schuss, dann nachladen          | 1 / einzeln 4 s        | 20      | Durchschlagskraft 300: durch zwei Rümpfe zum dritten Toten (höchstens 3); 15,9 kg, starker Rückstoß; Kauf später **[C]** |
-| **Grabenspaten** (Start)                       | Nahkampf   | 70      | 1 Schlag / 0,8 s, 2,2 m           | –                      | –       | **Wucht:** stößt den Gegner 1,5 m zurück und betäubt ihn kurz (0,4 s) **[M]**/**[C]**                                    |
-| **Grabendolch** (Kauf)                         | Nahkampf   | 45      | 1 Stich / 0,4 s, 1,4 m            | –                      | –       | schnell, leicht                                                                                                          |
-| **Fäuste** (Platz leer)                        | Nahkampf   | 15      | 1 Schlag / 0,6 s, 1,2 m           | –                      | –       | stößt den Gegner 0,5 m zurück, ohne Betäubung; kein Gewicht (HL-43) **[C]**                                              |
+| Waffe                                          | Platz      | Schaden | Takt                              | Magazin / Nachladen    | Reserve | Besonderes                                                                                                                      |
+| ---------------------------------------------- | ---------- | ------- | --------------------------------- | ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Langgewehr M98** (Start)                     | Langwaffe  | 85      | 50 Schuss/min inkl. Kammerstängel | 5 / Ladestreifen 1,6 s | 45      | sehr präzise; bewusst langsam als Lernkurve **[M]**                                                                             |
+| **Pistole P08** (Kauf)                         | Nebenwaffe | 34      | Halbauto, höchstens 3 Schuss/s    | 8 / Magazin 1,6 s      | 48      | schnell ziehen                                                                                                                  |
+| **Tankgewehr M1918** (Testwaffe `?tankgewehr`) | Langwaffe  | 200     | 1 Schuss, dann nachladen          | 1 / einzeln 4 s        | 20      | Durchschlagskraft 300: durch zwei Rümpfe zum dritten Toten (höchstens 3); 15,9 kg, starker Rückstoß; Kauf später **[C]**        |
+| **Grabenspaten** (Start)                       | Nahkampf   | 70      | 1 Schlag / 0,8 s, 2,2 m           | –                      | –       | **Wucht:** stößt den Gegner 1,5 m zurück und betäubt ihn kurz (0,4 s) **[M]**/**[C]**                                           |
+| **Grabendolch** (Kauf)                         | Nahkampf   | 45      | 1 Stich / 0,4 s, 1,4 m            | –                      | –       | schnell, leicht                                                                                                                 |
+| **Grabenkeule** (Kauf)                         | Nahkampf   | 110     | 1 Schlag / 1,1 s, 1,9 m           | –                      | –       | langsam und wuchtig: erschlägt einen Schlurfer in Etappe 1 mit einem Schlag, stößt 2 m zurück und betäubt 0,6 s (HL-72) **[C]** |
+| **Geschärfter Spaten** (Kauf)                  | Nahkampf   | 65      | 1 Schlag / 0,6 s, 2,0 m           | –                      | –       | schnell mit Reichweite, stößt nur 0,5 m zurück, ohne Betäubung (HL-72) **[C]**                                                  |
+| **Fäuste** (Platz leer)                        | Nahkampf   | 15      | 1 Schlag / 0,6 s, 1,2 m           | –                      | –       | stößt den Gegner 0,5 m zurück, ohne Betäubung; kein Gewicht (HL-43) **[C]**                                                     |
 
 - Werte des M98 wie in `data/waffen.ts`. Andere Zahlen sind Startwerte. **[C]**
 - Die Sturm-MP 18 bleibt als Testwaffe nur im Debug-Pfad. Als Wandwaffe kommt sie in Version 2. **[C]**
-- **Streng drei Plätze** **[M]** (Wunsch 22.12.2026, HL-60): Taste 1 = Langwaffe, Taste 2 = Nebenwaffe (Pistole), Taste 3 = Nahkampf (Dolch, Spaten oder Fäuste). Auf Taste 2 liegt nur die P08, auch mit Dolch im Gepäck: Der Rechtsklick zielt über Kimme und Korn wie beim M98, es gibt keinen Stich und keinen Dolch in der linken Hand.
+- **Streng drei Plätze** **[M]** (Wunsch 22.12.2026, HL-60): Taste 1 = Langwaffe, Taste 2 = Nebenwaffe (Pistole), Taste 3 = Nahkampf (Dolch, Keule, Spaten oder Fäuste). Auf Taste 2 liegt nur die P08, auch mit Dolch im Gepäck: Der Rechtsklick zielt über Kimme und Korn wie beim M98, es gibt keinen Stich und keinen Dolch in der linken Hand.
 - **Nahkampf nur über Platz 3** **[M]** (Wunsch 18.12.2026, HL-43): Mit M98 oder P08 in der Hand gibt es keinen Nahkampf; die Taste V entfällt, und Rechtsklick mit Schusswaffe zielt (HL-39). Auf Taste 3 nimmt man Spaten oder Dolch und schlägt mit Links- oder Rechtsklick. Ist der Nahkampf-Platz leer, boxt man mit den Fäusten. Die frühere Ausnahme für P08 mit Dolch entfällt mit HL-60. **[C]** Gestartet wird mit dem Spaten im Platz.
 - **Hardcore-Nachladen** **[M]** (Gespräch 14.12.2026): Das M98 lädt mit **5er-Ladestreifen**. Wer nachlädt, solange noch Patronen im Gewehr sind, verliert sie (sie müssen erst heraus). Pistole und MP: Das alte Magazin fällt weg, samt den Patronen darin. Die Reserve zählt in Ladestreifen bzw. Magazinen. **[C]** Der Verlust fällt am Ende des Nachlade-Blocks an (Patronen heraus, Streifen bzw. Magazin hinein); wer vorher abbricht (Sprint, Klick), verliert nichts. Dauer unverändert (M98-Streifen 1,6 s, P08-Magazin 1,6 s, MP 2,2 s). Die Anzeige zeigt Kugeln im Magazin · Kugeln gesamt · Streifen bzw. Magazine („5 · 50 · 9 Streifen“, „8 · 56 · 6 Magazine“; seit HL-28). Das Rechenmodell nimmt an, dass der Durchschnittsspieler mit 5 % Rest im Magazin nachlädt und ihn verliert.
 - **Magazine fallen lassen** **[M]** (Gespräch 14.12.2026, ergänzt das Hardcore-Nachladen): Beim Nachladen fällt der Ladestreifen, das Magazin oder die Trommel zu Boden, samt den Kugeln darin. Leere fallen genauso. Ein Magazin mit Rest ist nicht verloren: Man hebt es auf und kann es wieder benutzen. Das HUD zeigt Kugeln im Magazin, Kugeln gesamt und Magazine gesamt. **[C]** Setzungen (HL-28): Die Reserve besteht aus vollen und angebrochenen Magazinen; Nachladen nimmt das vollste. Das alte Magazin fällt am Ende des Nachlade-Blocks (wer vorher abbricht, lässt nichts fallen) 0,7 m vor den Spieler und liegt bis zum Ende der Etappe. Mit E hebt man es innerhalb 1,8 m auf (geht dem Depot vor); leere Magazine liegen nur da und lassen sich nicht aufheben. Das Depot füllt auf volle Magazine auf. „Kugeln gesamt“ zählt Magazin plus Reserve. Einzeln ladende Waffen (Tankgewehr) lassen nichts fallen, ihre Anzeige zeigt nur „Kugeln im Gewehr · gesamt“.
@@ -258,7 +260,7 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 
 ## 11. Upgrades
 
-Drei Stränge (**Waffe**, **Stellung**, **Mann**). Version 1 hat 10 Upgrades mit 18 Stufen. **[M]** (Stränge, Umfang 8–10, Inhalte aus Frage 5) / **[C]** (Stufen, Werte, Preise)
+Drei Stränge (**Waffe**, **Stellung**, **Mann**). Version 1 hat 12 Upgrades mit 20 Stufen (bis HL-72: 10 mit 18). **[M]** (Stränge, Umfang 8–10, Inhalte aus Frage 5) / **[C]** (Stufen, Werte, Preise)
 
 | Upgrade                 | Strang                | Stufen | Wirkung je Stufe                                                                                   | Preise (Sold)  |
 | ----------------------- | --------------------- | ------ | -------------------------------------------------------------------------------------------------- | -------------- |
@@ -266,6 +268,8 @@ Drei Stränge (**Waffe**, **Stellung**, **Mann**). Version 1 hat 10 Upgrades mit
 | **Ladedrill**           | Waffe · Schütze       | 2      | M98 +12 % Takt, −20 % Nachladezeit                                                                 | 90 · 190       |
 | **Pistole P08**         | Waffe · Grabenkämpfer | 1      | schaltet die P08 frei                                                                              | 40             |
 | **Grabendolch**         | Waffe · Grabenkämpfer | 1      | schaltet den Dolch frei                                                                            | 50             |
+| **Grabenkeule**         | Waffe · Grabenkämpfer | 1      | schaltet die Keule frei (HL-72)                                                                    | 70             |
+| **Geschärfter Spaten**  | Waffe · Grabenkämpfer | 1      | schaltet den Geschärften Spaten frei (HL-72)                                                       | 60             |
 | **Nahkampfdrill**       | Waffe · Grabenkämpfer | 2      | Nahkampf +20 % Schaden und +15 % Tempo, P08 −20 % Nachladezeit                                     | 90 · 200       |
 | **Brüstung verstärken** | Stellung              | 3      | Brüstung +30 % Haltepunkte                                                                         | 40 · 110 · 200 |
 | **Stacheldraht**        | Stellung              | 2      | Draht vor der Brüstung (4 m tief): Gegner −40 % / −55 % Tempo, 8 / 12 Schaden/s (Spieltest 15.12.) | 80 · 170       |
@@ -273,7 +277,7 @@ Drei Stränge (**Waffe**, **Stellung**, **Mann**). Version 1 hat 10 Upgrades mit
 | **Stahlhelm**           | Mann                  | 1      | −25 % erlittener Schaden                                                                           | 100            |
 | **Ausdauer**            | Mann                  | 2      | +40 % Dauer für Sprint und ruhiges Zielen (HL-65), Erholung −20 %, weniger Schwanken (HL-46)       | 50 · 120       |
 
-Summe aller Preise: **2.000 Sold**.
+Summe aller Preise: **2.130 Sold**. Grabenkeule und Geschärfter Spaten (130 Sold, HL-72) sind eine Wahl statt des Dolchs, keine weitere Stufe: Der Referenzspieler (16.2) kauft sie nicht. **[C]**
 
 - Upgrades gelten für den **Waffentyp**, also auch für eine gefundene P08. **[C]**
 - **Wirkung im Unterstand** **[M]** (HL-64, 22.12.2026): Unter jedem Upgrade steht in einer Zeile, was die nächste Stufe bringt, als „vorher → nachher“ („M98: 50 → 56 Schuss je Minute, nachladen 1,6 → 1,3 s“), auf der Höchststufe die aktuelle Wirkung. Die Zahlen rechnet `src/ui/upgradetext.ts` aus `kampfwerte`/`simOptionen`, nie von Hand. **[C]** Der Nahkampfdrill nennt die Waffe im Nahkampf-Platz, Ausdauer rechnet mit dem getragenen Gewicht (Start 5,5 s Sprint statt 6 s), M98 und P08 zählen auch abgelegt. Der Dolch vergleicht vor dem Kauf mit dem Spaten.
@@ -401,7 +405,7 @@ Dauer T(n)     = 75 s + max(G(n) × 2,5 s, Gegner-HP / L)
 
 Nicht haltbar → keine Dauer.
 
-Annahmen für einen Durchschnittsspieler (Können 1,0): Trefferquote M98 70 % mit 25 % Kopftreffern, P08 60 % mit 20 % Kopftreffern, Nahkampf 85 %. Weil Nahkampf den Spieler aussetzt, fließt der Spaten nur zu 55 %, der Dolch nur zu 60 % und die Fäuste (schwächste Nahkampfwaffe, HL-43) nur zu 50 % in die Rechnung ein. Geometrie, Gewicht und Laufwege bildet das Modell nicht ab. Dafür gibt es die Spieltests.
+Annahmen für einen Durchschnittsspieler (Können 1,0): Trefferquote M98 70 % mit 25 % Kopftreffern, P08 60 % mit 20 % Kopftreffern, Nahkampf 85 %. Weil Nahkampf den Spieler aussetzt, fließen Spaten, Keule und Geschärfter Spaten nur zu 55 %, der Dolch nur zu 60 % und die Fäuste (schwächste Nahkampfwaffe, HL-43) nur zu 50 % in die Rechnung ein. Geometrie, Gewicht und Laufwege bildet das Modell nicht ab. Dafür gibt es die Spieltests.
 
 **Referenzspieler:** Er rückt vor, solange die nächste Etappe bequem haltbar ist. Eine knappe Etappe wagt er noch, dort fällt er mit 25 % Wahrscheinlichkeit. Danach kehrt er um und kauft in fester Reihenfolge (P08 → Brüstung I → Spitzgeschoss I → Dolch → Helm → Ausdauer I → Draht I → Spitzgeschoss II → …). Gerechnet wird mit Erwartungswerten, deshalb ist das Ergebnis deterministisch.
 
@@ -492,7 +496,7 @@ Die Sortierung wurde am 8. Dezember freigegeben. **[M]**
 ## 19. Fertig, wenn … (Abnahme Version 1)
 
 1. Ein neuer Gast kommt ohne Erklärung vom Unterstand in den Einsatz und zurück.
-2. Alle 10 Upgrades (18 Stufen) lassen sich kaufen und wirken spürbar. Funde lassen sich finden, heimbringen, instand setzen und verkaufen.
+2. Alle 12 Upgrades (20 Stufen) lassen sich kaufen und wirken spürbar. Funde lassen sich finden, heimbringen, instand setzen und verkaufen.
 3. Beide Spielweisen sind spielbar und fühlen sich verschieden an. Maximilian bestätigt das im Spieltest.
 4. Der Rechenmodell-Test ist grün (Abschnitt 16.4).
 5. 60 Bilder pro Sekunde auf dem Referenz-Laptop bei 30 Gegnern.

@@ -16,8 +16,11 @@ import { UPGRADES, type Strang, type UpgradeId } from "../data/upgrades";
 import {
   grabendolch,
   faeuste,
+  grabenkeule,
   grabenspaten,
+  nahkampfwaffen,
   pistoleP08,
+  scharfspaten,
   standardWaffe,
 } from "../data/waffen";
 import {
@@ -72,7 +75,7 @@ export interface AusruestungsZeile {
   zweiterKnopf?: { text: string; ziel: string | null } | null;
   /**
    * „ablegen“/„mitnehmen“ (Langwaffe; Nebenwaffe nur mit gekaufter P08),
-   * „Dolch nehmen“/„Spaten nehmen“ (Nahkampf, nur mit gekauftem Dolch),
+   * „Dolch nehmen“, „Keule nehmen“ … (Nahkampf: die nächste gekaufte Waffe),
    * „absetzen“/„aufsetzen“ (Kopf, nur gekauft), sonst `null`. `ziel` ist
    * die Id für den Platz, `null` leert ihn.
    */
@@ -185,27 +188,41 @@ export function lagerZeilen(f: Readonly<Fortschritt>): LagerZeile[] {
 /** Die vier Plätze in fester Reihenfolge (§9). */
 type Knopf = { text: string; ziel: string | null };
 
-/** Knöpfe der Nahkampf-Zeile (HL-12, HL-16, HL-43). */
+/** Knopftexte zum Anlegen, in der Reihenfolge von `nahkampfwaffen`. */
+const NAHKAMPF_NEHMEN: Readonly<Record<string, string>> = {
+  [grabenspaten.id]: "Spaten nehmen",
+  [grabendolch.id]: "Dolch nehmen",
+  [grabenkeule.id]: "Keule nehmen",
+  [scharfspaten.id]: "Scharfen Spaten nehmen",
+};
+
+/**
+ * Knöpfe der Nahkampf-Zeile (HL-12, HL-16, HL-43). Der erste Knopf nimmt die
+ * nächste freigeschaltete Waffe, reihum (HL-72); mit nur Spaten und Dolch
+ * wechselt er also zwischen beiden.
+ */
 function nahkampfKnoepfe(
   fund: boolean,
   nahId: string,
-  dolchGekauft: boolean,
+  frei: readonly string[],
   fundAblegen: Knopf | null,
 ): { knopf: Knopf | null; zweiterKnopf: Knopf | null } {
-  const spaten: Knopf = { text: "Spaten nehmen", ziel: grabenspaten.id };
-  const dolch: Knopf = { text: "Dolch nehmen", ziel: grabendolch.id };
   if (fund) {
     return { knopf: fundAblegen, zweiterKnopf: null };
   }
+  const nimm = (id: string | undefined): Knopf | null =>
+    id === undefined
+      ? null
+      : { text: NAHKAMPF_NEHMEN[id] ?? "nehmen", ziel: id };
   if (nahId === faeuste.id) {
-    return { knopf: spaten, zweiterKnopf: dolchGekauft ? dolch : null };
+    return { knopf: nimm(frei[0]), zweiterKnopf: nimm(frei[1]) };
   }
   const weg: Knopf = { text: "ablegen", ziel: null };
-  if (!dolchGekauft) {
+  if (frei.length < 2) {
     return { knopf: weg, zweiterKnopf: null };
   }
   return {
-    knopf: nahId === grabendolch.id ? spaten : dolch,
+    knopf: nimm(frei[(frei.indexOf(nahId) + 1) % frei.length]),
     zweiterKnopf: weg,
   };
 }
@@ -247,12 +264,12 @@ export function ausruestungsZeilen(
       titel: "Nahkampf",
       inhalt: inhalt(nah, a.nahkampf),
       // Leer gilt als Fäuste (`nahkampfDef`, HL-43); ein Fund wird abgelegt.
-      // Spaten und Dolch lassen sich immer ablegen (→ Fäuste), von den
-      // Fäusten führen „Spaten nehmen“ und (gekauft) „Dolch nehmen“ zurück.
+      // Gekauftes lässt sich immer ablegen (→ Fäuste), von den Fäusten
+      // führen „Spaten nehmen“ und die erste gekaufte Waffe zurück.
       ...nahkampfKnoepfe(
         a.nahkampf?.art === "fund",
         nah.id,
-        freigeschaltet(f, grabendolch.id),
+        nahkampfwaffen.map((w) => w.id).filter((id) => freigeschaltet(f, id)),
         ablegen(f),
       ),
     },
@@ -280,6 +297,8 @@ const KURZNAME: Readonly<Record<string, string>> = {
   "pistole-p08": "P08",
   grabenspaten: "Spaten",
   grabendolch: "Dolch",
+  grabenkeule: "Keule",
+  scharfspaten: "Spaten",
 };
 
 /**

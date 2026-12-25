@@ -6,10 +6,12 @@ import type { NahkampfDef, WeaponDef } from "./schema";
 import type { UpgradeId } from "./upgrades";
 import {
   grabendolch,
+  grabenkeule,
   grabenspaten,
   langgewehrM98,
   nahkampfwaffen,
   pistoleP08,
+  scharfspaten,
   schusswaffen,
   sturmMp18,
   tankgewehrM1918,
@@ -113,6 +115,8 @@ export const FREI_DURCH: Readonly<Record<string, UpgradeId | null>> = {
   [grabenspaten.id]: null,
   [pistoleP08.id]: "pistole",
   [grabendolch.id]: "grabendolch",
+  [grabenkeule.id]: "grabenkeule",
+  [scharfspaten.id]: "scharfspaten",
   [stahlhelm.id]: "stahlhelm",
 };
 
