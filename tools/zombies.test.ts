@@ -9,6 +9,7 @@ import {
   ZOMBIE_ARTEN,
 } from "./zombie-modelle";
 import { ZOMBIE_ANIMATIONEN } from "../src/render/zombie-animation";
+import { zombieDauer } from "../src/sim/zombie-pose";
 
 const { breite, hoehe, rgba } = farbTafelPixel();
 const png = pngAusRgba(breite, hoehe, rgba);
@@ -74,4 +75,22 @@ describe("Zombie-Modelle (HL-07)", () => {
       "x/schlurfer.glb: fehlt in CREDITS.md",
     ]);
   });
+});
+
+describe("HL-55b: Zeitraster der GLB-Animationen", () => {
+  it.each(ZOMBIE_ARTEN)(
+    "%s: alle Clips in Sim-Dauer, mindestens 30 Stützstellen je Sekunde",
+    (art) => {
+      const { json } = liesGlb(baueZombie(art, png));
+      for (const anim of ZOMBIE_ANIMATIONEN) {
+        const clip = json.animations.find(
+          (a: { name: string }) => a.name === anim,
+        );
+        const zeit = json.accessors[clip.samplers[0].input];
+        const dauer = zombieDauer(art, anim);
+        expect(zeit.max[0]).toBeCloseTo(dauer, 5);
+        expect(zeit.count - 1).toBeGreaterThanOrEqual(Math.ceil(dauer * 30));
+      }
+    },
+  );
 });

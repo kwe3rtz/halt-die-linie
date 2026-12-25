@@ -56,7 +56,7 @@ import {
   type SterbeArt,
   type ZombieInstanz,
 } from "./zombies";
-import { sterbeArt, sterbeBlick } from "./zombie-animation";
+import { SterbeUebergang, sterbeArt, sterbeBlick } from "./zombie-animation";
 import { artVon, bildRollen, bildStand, bildVersatz } from "../sim/koerperbild";
 import { ZIEHEN_S } from "../data/mann";
 import { Laufwippen } from "./spielerarme";
@@ -323,6 +323,8 @@ export function createRenderer(
     richtung: Vec3 | null;
     /** Erster Frame mit `zustand: "tot"` (Umfallen), sonst null. */
     totSeit: number | null;
+    sterbeUebergang: SterbeUebergang | null;
+    hatBild: boolean;
     /**
      * Gewürfelte Fallrichtung und -geschwindigkeit (Spieltest 10.12.): meist
      * weg vom Schützen, manchmal seitlich oder nach vorn. Beim Kill gesetzt.
@@ -438,6 +440,8 @@ export function createRenderer(
       fall: null,
       sterben: "sterben",
       totSeit: null,
+      sterbeUebergang: null,
+      hatBild: false,
     };
   };
 
@@ -486,6 +490,7 @@ export function createRenderer(
         v.kipp.rotation.set(0, bild.dreh, bildRollen(bild));
         v.modell.stelle(bildStand(artVon(e.defId), bild));
         v.blick = bild.dreh;
+        v.hatBild = true;
         v.liegt =
           (bild.anim === "kriechen" || bild.anim === "kriechSchlag") &&
           bild.blende >= 1;
@@ -497,21 +502,44 @@ export function createRenderer(
         }
       } else if (tot && e.kriecht && v.liegt) {
         // HL-34: Ein toter Kriecher liegt schon – er bleibt, wie er war. Stirbt
-        // er noch im Sturz, fällt er wie jeder andere.
+        // er noch im Sturz, fällt er wie jeder andere. Die Sim trägt
+        // die Leiche weiter (z. B. beim Fall von einer Traverse).
+        v.kipp.position.y = e.pos.y;
       } else {
         const zuck = zucken(now - v.zuckSeit);
-        v.kipp.position.set(
-          e.pos.x + richtung.x * zuck,
-          e.pos.y,
-          e.pos.z + richtung.z * zuck,
-        );
         // Sterbe-Animation (HL-13): rücklings zeigt der Rücken in die
-        // gewürfelte Fallrichtung, nach vorn und beim Zusammensacken das Gesicht.
+        // gewürfelte Fallrichtung, nach vorn das Gesicht.
         const kippNach = v.fall?.richtung ?? richtung;
         const blick = v.fall ? sterbeBlick(v.sterben, kippNach) : v.blick;
-        v.kipp.rotation.set(0, blick, 0);
+        const ziel = {
+          ort: {
+            x: e.pos.x + richtung.x * zuck,
+            y: e.pos.y,
+            z: e.pos.z + richtung.z * zuck,
+          },
+          dreh: blick,
+          rollen: 0,
+        };
+        if (tot && v.totSeit === now && v.hatBild && !v.sterbeUebergang) {
+          v.sterbeUebergang = new SterbeUebergang(
+            {
+              ort: {
+                x: v.kipp.position.x,
+                y: v.kipp.position.y,
+                z: v.kipp.position.z,
+              },
+              dreh: v.kipp.rotation.y,
+              rollen: v.kipp.rotation.z,
+            },
+            ziel,
+            now,
+          );
+        }
+        const lage = v.sterbeUebergang?.bild(ziel, now) ?? ziel;
+        v.kipp.position.set(lage.ort.x, lage.ort.y, lage.ort.z);
+        v.kipp.rotation.set(0, lage.dreh, lage.rollen);
         const anim = animationFuer(e, v.sterben);
-        v.modell.spiele(anim, tot ? (v.fall?.tempo ?? 1) : 1);
+        v.modell.spiele(anim, tot ? (v.fall?.tempo ?? 1) : 1, now);
       }
 
       v.barBg.setEnabled(!tot);
