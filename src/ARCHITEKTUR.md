@@ -68,7 +68,9 @@ und liegt eine z-Ebene unter dem Pause-Menü, das er über „Einstellungen“ (
 `speichern`, `dauerhaft`) mit der lokalen Umsetzung `createLokalerSpeicher`
 (`localStorage`, Schlüssel `hdl-spielstand`, Sicherung bei unlesbarem Stand,
 Rückfall auf den Arbeitsspeicher). Der Inhalt (`Fortschritt`) und seine
-Buchungen und Migration liegen rein in `src/sim/fortschritt.ts`.
+Buchungen und Migration liegen rein in `src/sim/fortschritt.ts`. Neue Felder
+dürfen in alten Ständen fehlen (`sammlung`, HL-74: Daten `src/data/sammlung.ts`,
+Buchung `src/sim/sammlung.ts`, Seite `src/ui/sammlung.ts`).
 `src/spielablauf.ts` (ohne DOM) setzt die Speicherpunkte (Unterstand, Start
 eines Einsatzes, jeder Stopp, Tod, Einstellungen) und die Abbruch-Regel beim
 Neuladen um; `src/app.ts` ruft ihn je Frame (`beobachte`) und an den Knöpfen.

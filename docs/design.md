@@ -245,6 +245,13 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 - **Ausrüstung** **[C]:** P08, Grabendolch und Stahlhelm liegen im Verhältnis 15 : 10 : 15.
 - **Munition** **[M]** (HL-53) / **[C]** (Mengen): 2 Ladestreifen (10 Schuss) fürs M98, dazu 1 Magazin (8 Schuss), wenn eine P08 getragen wird; andere Schusswaffen etwa ein Fünftel ihrer Reserve in ganzen Magazinen. Sie geht auch über das Maximum hinaus in die Reserve, braucht keinen Platz im Brotbeutel und lässt sich auch bei vollem Brotbeutel nehmen. Wer keine Schusswaffe trägt, findet dort eine Wertsache.
 - **Seltener Fund** **[M]** (HL-53) / **[C]** (Werte): 5 % aller Wertsachen sind eine „Goldene Taschenuhr“ mit dreifachem Wert, etwa eine in 11 Etappen. Keine Farbstufen.
+- **Sammelstücke** **[M]** (Entscheidung 25.12.2026, HL-74) / **[C]** (Liste, Werte): 10 % aller Wertsachen sind eines von 12 Sammelstücken, etwa eines in 6 Etappen. Jedes liegt nur an einer Art von Fundstelle:
+  - Gefallener: Erkennungsmarke, Soldbuch, Mundharmonika, Taschenkompass, Koppelschloss, Vergilbte Fotografie
+  - Tornister: Liederbuch, Skatblatt, Tabakdose, Bemalte Feldpostkarte
+  - Kiste: Verzierte Granathülse, Fliegerpfeil
+
+  Sie bringen Sold wie jede andere Wertsache, auch doppelte. Wer eines heimbringt, hat es dauerhaft in der Sammlung (eigene Seite im Unterstand, Unbekanntes zeigt nur den Fundort). Wer vorher fällt, verliert es.
+
 - **Verkaufsübersicht [M]** (HL-36): Nach der Heimkehr zeigt der Unterstand unter der Summe jede verkaufte Wertsache mit Name und Sold in einer eigenen Zeile. Ohne Wertsachen und beim Tod entfällt die Liste.
 - **Wertsachen später mehr wert** **[M]** (Idee #75, 15.12.2026) / **[C]** (Steigerung, HL-31): Etappe 1 zahlt 5–10 % des Grundsolds, jede weitere Etappe +1 Prozentpunkt, höchstens +10 (Etappe 5: 9–14 %, ab Etappe 11: 15–20 %). Eine Wertsache aus Etappe 8 bringt so im Schnitt 28 statt 14 Sold.
 - **Quellen:** Es gibt 3 Fundstellen pro Etappe. Ein Brocken lässt mit 5 % Chance zusätzlich etwas fallen, verteilt wie bei einem Gefallenen. **[C]**

@@ -37,6 +37,7 @@ import {
   type LagerEintrag,
 } from "../sim";
 import type { StartHinweis } from "../spielablauf";
+import { createSammlung, sammlungTexte, type SammlungTexte } from "./sammlung";
 import { ensureBildschirmStyle, rekordText, type Bildschirm } from "./stopp";
 import { upgradeWirkung, zahl } from "./upgradetext";
 
@@ -97,6 +98,8 @@ export interface UnterstandTexte {
   /** „Gewicht 5,5 kg · Tempo 0,94“ */
   gewicht: string;
   hinweise: string[];
+  /** HL-74: Knopf und Seite „Sammlung“ (`sammlung.ts`). */
+  sammlung: SammlungTexte;
   upgrades: UpgradeZeile[];
 }
 
@@ -319,6 +322,9 @@ export function hinweisText(h: StartHinweis): string {
       return [
         text,
         ...h.einzelwerte.map((w) => w.name + " · " + w.sold + " Sold"),
+        ...(h.neueStuecke === undefined
+          ? []
+          : [`Neu in der Sammlung: ${h.neueStuecke.join(", ")}`]),
       ].join("\n");
     }
     case "defekt":
@@ -340,6 +346,7 @@ export function unterstandTexte(
     lager: lagerZeilen(f),
     gewicht: gewichtText(f),
     hinweise: hinweise.map(hinweisText),
+    sammlung: sammlungTexte(f.sammlung),
     upgrades: upgradeZeilen(f),
   };
 }
@@ -732,7 +739,7 @@ export function createUnterstand(
   };
 
   const leiste = el("div", "hdl-bildschirm__knoepfe");
-  const knopf = (text: string, haupt: boolean, onKlick: () => void): void => {
+  const knopf = (text: string, haupt: boolean, onKlick: () => void) => {
     const k = el(
       "button",
       haupt
@@ -745,16 +752,33 @@ export function createUnterstand(
       onKlick();
     });
     leiste.append(k);
+    return k;
   };
   knopf("Einstellungen", false, () => aktionen.onEinstellungen());
+  // HL-74: eigene Seite über der Tafel; solange sie offen ist, ruht diese.
+  let sammlungDaten: SammlungTexte | null = null;
+  const sammlungKnopf = knopf("Sammlung", false, () => {
+    if (sammlungDaten !== null) {
+      root.inert = true;
+      sammlung.zeigen(sammlungDaten);
+    }
+  });
   knopf("In den Graben", true, () => aktionen.onInDenGraben());
 
   panel.append(kopfZeile, spalten, leiste);
   root.append(panel);
   parent.appendChild(root);
+  const sammlung = createSammlung(parent, {
+    onZurueck: () => {
+      root.inert = false;
+      sammlungKnopf.focus();
+    },
+  });
 
   return {
     zeigen: (t) => {
+      sammlungDaten = t.sammlung;
+      sammlungKnopf.textContent = t.sammlung.knopf;
       titel.textContent = t.titel;
       kopf.textContent = t.kopf;
       const folge = t.ausruestung.map((z) => z.platz).join("|");
@@ -823,10 +847,13 @@ export function createUnterstand(
       if (aktiv instanceof HTMLElement && root.contains(aktiv)) {
         aktiv.blur();
       }
+      sammlung.verbergen();
+      root.inert = false;
       root.hidden = true;
     },
     offen: () => !root.hidden,
     dispose: () => {
+      sammlung.dispose();
       root.remove();
     },
   };
