@@ -478,6 +478,11 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+/* Zweiter Knopf (HL-43, HL-71): unter dem ersten, rechtsbündig. */
+.hdl-unterstand__platz > button + button {
+  grid-column: 2 / -1;
+  justify-self: end;
+}
 .hdl-unterstand__platz-titel { opacity: 0.7; font-size: 12px; }
 .hdl-unterstand__gewicht {
   margin-top: 6px;

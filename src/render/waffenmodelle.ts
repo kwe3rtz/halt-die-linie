@@ -184,7 +184,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   trommel.position.set(0, -0.002, 0);
   revolverForm(szene, revolver, revolverHeft, trommel, farben, KORN_REVOLVER);
   const hahn = knoten("Hahnachse", revolver);
-  hahn.position.set(0, 0.012, -0.112);
+  hahn.position.set(0, 0.002, -0.112);
   hahnForm(szene, hahn, farben);
   dolchForm(szene, dolch, farben);
   spatenForm(szene, spaten, farben);

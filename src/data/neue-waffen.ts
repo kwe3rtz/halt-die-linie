@@ -6,8 +6,8 @@ import type { WeaponDef } from "./schema";
 
 /**
  * Enfeld-Kurzgewehr Mk III (Schütze): 10 Schuss aus zwei Ladestreifen und ein
- * schnellerer Verschluss, dafür weniger Schaden und ein langes Nachladen. Ist
- * Platz für einen ganzen Streifen, lädt es ohne Verlust nach (`weapon.ts`).
+ * schnellerer Verschluss, dafür weniger Schaden und ein langes Nachladen.
+ * Wer zu früh nachlädt, verliert auch hier den Rest (§8, bis zu 9 Patronen).
  */
 export const enfeldMk3: WeaponDef = {
   id: "enfeld-mk3",
@@ -54,12 +54,12 @@ export const karabinerM98: WeaponDef = {
   name: "Karabiner M98",
   category: "karabiner",
   feuerModus: "repetierer",
-  basisSchaden: 76,
+  basisSchaden: 80,
   durchschlag: 80,
   durchschlagZiele: 2,
   kadenz: 54,
   magazin: 5,
-  reserve: 40,
+  reserve: 45,
   nachladeArt: "ladestreifen",
   handling: {
     reichweiteOptimal: 35,

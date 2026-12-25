@@ -155,35 +155,15 @@ describe("Enfeld: zwei Ladestreifen (HL-71)", () => {
     expect(s.reserve).toBe(40);
   });
 
-  it("ab fünf freien Plätzen passt ein Streifen dazu, ohne Verlust", () => {
-    const s = stand(5);
-    expect(lade(s, enfeldMk3)).toEqual([0]);
-    expect(s.imLauf).toBe(10);
-    expect(s.reserve).toBe(45);
-
-    const drei = stand(3);
-    lade(drei, enfeldMk3);
-    expect(drei.imLauf).toBe(8);
-    expect(drei.reserve).toBe(45);
-    expect(drei.teilMagazine).toEqual([]);
-  });
-
-  it("sonst müssen die Patronen heraus, höchstens fünf je Streifen", () => {
+  it("Hardcore-Nachladen (§8): der Rest fällt, höchstens fünf je Streifen", () => {
     const s = stand(8);
     expect(lade(s, enfeldMk3)).toEqual([5, 3]);
     expect(s.imLauf).toBe(10);
     expect(s.reserve).toBe(40);
-  });
 
-  it("nach dem ersten Streifen unterbrochen: der zweite geht ohne Verlust", () => {
-    const s = stand(0);
-    reload(s, enfeldMk3);
-    advanceWeapon(s, enfeldMk3, 1.6);
-    expect(s.imLauf).toBe(5);
-    s.reloading = false;
-    lade(s, enfeldMk3);
-    expect(s.imLauf).toBe(10);
-    expect(s.reserve).toBe(40);
+    const drei = stand(3);
+    expect(lade(drei, enfeldMk3)).toEqual([3]);
+    expect(drei.reserve).toBe(40);
   });
 
   it("M98 unverändert: der Rest fällt, auch der leere Streifen", () => {

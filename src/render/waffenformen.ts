@@ -959,7 +959,7 @@ export function revolverForm(
       ],
       0.5,
     )
-    .mesh(s, "Griffschalen", heft, f.griff);
+    .mesh(s, "Griffschalen", heft, f.holz);
   buegel(s, p, f.dunkel, -0.062, -0.026, 0.028, 0.034);
   bogen(
     s,
@@ -984,5 +984,5 @@ export function hahnForm(s: Szene, p: Node, f: Farben) {
       [0.03, 0.008, 0.002, 0.02],
       [0.034, 0.007, 0.006, 0.02],
     ])
-    .mesh(s, "Hahn", p, f.kante);
+    .mesh(s, "Hahn", p, f.dunkel);
 }

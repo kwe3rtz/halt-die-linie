@@ -455,22 +455,12 @@ export function reload(state: WeaponState, def: WeaponDef): boolean {
   return true;
 }
 
-/** Ist im Gewehr Platz für eine ganze Packung? (HL-71: Enfeld, 10 Schuss) */
-function streifenPasst(state: WeaponState, def: WeaponDef): boolean {
-  return def.magazin - state.imLauf >= packungGroesse(def);
-}
-
 /**
- * HL-28: Das alte Magazin fällt samt Rest zu Boden, auch ein leeres. HL-71:
- * Passt ein ganzer Streifen zu den Patronen im Gewehr (Enfeld ab 5 freien
- * Plätzen), muss nichts heraus und nur der leere Streifen fällt; sonst fallen
- * die Patronen in Packungen, nie mehr als fünf an einem Streifen.
+ * HL-28: Das alte Magazin fällt samt Rest zu Boden, auch ein leeres. Ein
+ * Ladestreifen hält höchstens fünf: Was mehr im Gewehr war (Enfeld, HL-71),
+ * fällt als zweiter Streifen.
  */
 function wirfAltesAb(state: WeaponState, def: WeaponDef): void {
-  if (state.imLauf > 0 && streifenPasst(state, def)) {
-    state.abwurf.push(0);
-    return;
-  }
   const pack = packungGroesse(def);
   let rest = state.imLauf;
   do {
@@ -526,7 +516,6 @@ export function advanceWeapon(
     const weiter =
       istUnterbrechbar(def.nachladeArt) &&
       state.imLauf < def.magazin &&
-      (def.magazin <= packungGroesse(def) || streifenPasst(state, def)) &&
       state.reserve > 0;
     if (weiter) {
       state.reloadRest += nachladeBlockS(def) * state.nachladeFaktor;
