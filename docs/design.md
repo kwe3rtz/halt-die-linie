@@ -36,9 +36,13 @@ Version 1 ist ein **Einzelspieler-Spiel, das man von vorn bis hinten spielen kan
 - Koop und Mehrspieler (Version 2). **[M]**
 - Mehrere verschiedene Abschnitte, feindliche Soldaten, Gas und Gasmaske, Grabenpanzer, Wandwaffen, Skins. **[M]**/**[C]**
 - Handy, Tablet, Gamepad. **[M]**
-- Begehbarer Unterstand: In Version 1 ist er ein Menü-Bildschirm. **[M]**
+- Begehbarer Unterstand: In Version 1 ist er ein Menü-Bildschirm. **[M]** Ab HL-58 (Entscheidung 25.12.2026): zuerst ein im Stil des Ersten Weltkriegs gestaltetes Menü (Papier, Stempel, Karten), danach ein Raum im Hintergrund (Waffengestell, Tisch, Kiste) hinter dem Menü; begehbar bleibt er später. Konzeptbilder durch Codex.
 - Ranglisten mit anderen Spielern. **[C]**
 - Ideen aus Konzept v0.3: Zermürbungs-Uhr, Home-Line, Lagekarte, Kompass, Klassen, Nationen. **[M]**
+
+**Skins und Soldat** **[M]** (HL-56, Entscheidung 25.12.2026): Zuerst nur das Konzept, kein Code, Bau nach Version 1. Offen bleiben, was man anpassen kann (Uniform, Helm, Gesicht, Abzeichen), woher Skins kommen (Rekord, Sold, Sammelstücke) und ob man den Soldaten sieht (Ich-Perspektive zeigt nur Hände und Ärmel; sichtbar erst im umgebauten Unterstand oder im Koop). Skins bleiben eine Belohnung (Abschnitt 22).
+
+**Umfang von HL-59 (Perks, Waffen, Gegenstände, Sammelstücke)** **[M]** (Entscheidung 25.12.2026): In Version 1 kommen neue Waffen, Nahkampfwaffen, Perks und Sammelstücke, je Gruppe ein eigenes Paket. Aufsätze, Munitionsarten und Gegenstände (Verbrauchsgüter) kommen später. Grundlage: `WAFFEN.md` und `BACKLOG.md`.
 
 **Anti-Ziele** (Version 1 ist gescheitert, auch wenn alles technisch läuft, wenn …)
 
