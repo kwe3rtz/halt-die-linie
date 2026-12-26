@@ -4,7 +4,18 @@
  * gemeinsam nutzen.
  */
 import type { EnemyView } from "../sim";
-import { ZUCKEN_S, type ZombieAnimation } from "../sim/zombie-pose";
+import {
+  gelenkStand,
+  mischeStand,
+  zombieDauer,
+  ZOMBIE_SCHLEIFE,
+  ZUCKEN_S,
+  type GelenkStand,
+  type ZombieAnimation,
+  type ZombieArt,
+} from "../sim/zombie-pose";
+import { lebendAnimation, UEBERBLENDUNG_S } from "../sim/koerperbild";
+import type { Vec3 } from "../sim/math";
 
 export {
   tempoFaktor,
@@ -29,24 +40,110 @@ const STERBE_ARTEN: ReadonlySet<ZombieAnimation> = new Set<ZombieAnimation>([
   "sterbenKopf",
 ]);
 
-/** Arten, die im Anmarsch rennen statt gehen. */
-const RENNER: ReadonlySet<string> = new Set(["laeufer"]);
-
 export function animationFuer(
   view: EnemyView,
   sterben: SterbeArt = "sterben",
 ): ZombieAnimation {
-  switch (view.zustand) {
-    case "tot":
-      return sterben;
-    case "klettern":
-      return "klettern";
-    case "an_bruestung":
-    case "angriff":
-      return "schlagen";
-    case "anmarsch":
-    case "im_graben":
-      return RENNER.has(view.defId) ? "rennen" : "gehen";
+  return view.zustand === "tot"
+    ? sterben
+    : (lebendAnimation(view.defId, view.zustand, view.kriecht) ?? "gehen");
+}
+
+/** Weiche zeitbasierte Überblendung, dieselbe Dauer wie der normale Wechsel. */
+function blendGewicht(ms: number): number {
+  const t = Math.max(0, Math.min(1, ms / (UEBERBLENDUNG_S * 1000)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Nur für tote Figuren und den Notfall ohne Körperbild. Lebende Posen
+ * werden unverändert übernommen, damit Modell und Trefferkörper deckungsgleich bleiben.
+ * Ein nicht wiederholter Clip bleibt am Ende liegen, ohne weitere Gelenkarbeit. */
+export class ZombieBewegung {
+  private letzterStand: GelenkStand | null = null;
+  private von: GelenkStand | null = null;
+  private anim: ZombieAnimation | null = null;
+  private start = 0;
+  private letzteZeit = 0;
+  private zeitS = 0;
+  private fertig = false;
+
+  constructor(private readonly art: ZombieArt) {}
+
+  stelle(stand: GelenkStand): void {
+    this.letzterStand = stand;
+    this.anim = null;
+  }
+
+  spiele(
+    anim: ZombieAnimation,
+    tempo: number,
+    nowMs: number,
+  ): GelenkStand | null {
+    if (anim !== this.anim) {
+      this.von = this.letzterStand;
+      this.anim = anim;
+      this.start = this.letzteZeit = nowMs;
+      this.zeitS = 0;
+      this.fertig = false;
+    }
+    if (this.fertig) return null;
+    this.zeitS += (Math.max(0, nowMs - this.letzteZeit) * tempo) / 1000;
+    this.letzteZeit = nowMs;
+    const dauer = zombieDauer(this.art, anim);
+    const ziel = gelenkStand(this.art, anim, this.zeitS);
+    const w = blendGewicht(nowMs - this.start);
+    const stand =
+      this.von && w === 0
+        ? this.von
+        : this.von && w < 1
+          ? mischeStand(this.von, ziel, w)
+          : ziel;
+    if (w >= 1) this.von = null;
+    this.fertig = !ZOMBIE_SCHLEIFE[anim] && this.zeitS >= dauer && w >= 1;
+    this.letzterStand = stand;
+    return stand;
+  }
+}
+
+interface WurzelBild {
+  ort: Vec3;
+  dreh: number;
+  rollen: number;
+}
+
+/** Beim Sterben nicht zur gewürfelten Fallrichtung springen. Nur den
+ * anfänglichen Versatz abbauen; die echte Fallbahn aus der Sim läuft weiter. */
+export class SterbeUebergang {
+  private readonly versatz: Vec3;
+  private readonly winkel: number;
+  constructor(
+    private readonly von: WurzelBild,
+    ziel: WurzelBild,
+    private readonly start: number,
+  ) {
+    this.versatz = {
+      x: von.ort.x - ziel.ort.x,
+      y: von.ort.y - ziel.ort.y,
+      z: von.ort.z - ziel.ort.z,
+    };
+    const delta = von.dreh - ziel.dreh;
+    this.winkel = Math.atan2(Math.sin(delta), Math.cos(delta));
+  }
+
+  bild(ziel: WurzelBild, nowMs: number): WurzelBild {
+    const w = blendGewicht(nowMs - this.start);
+    if (w === 0) return this.von;
+    if (w === 1) return ziel;
+    const alt = 1 - w;
+    return {
+      ort: {
+        x: ziel.ort.x + this.versatz.x * alt,
+        y: ziel.ort.y + this.versatz.y * alt,
+        z: ziel.ort.z + this.versatz.z * alt,
+      },
+      dreh: ziel.dreh + this.winkel * alt,
+      rollen: ziel.rollen + (this.von.rollen - ziel.rollen) * alt,
+    };
   }
 }
 
