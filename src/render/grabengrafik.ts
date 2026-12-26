@@ -83,7 +83,7 @@ export function baueTexturBox(
 }
 
 /** Reproduzierbare optische Variation, ohne Einfluss auf den Sim-Zufall. */
-function muster(x: number, y: number, z: number): number {
+export function muster(x: number, y: number, z: number): number {
   const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
   return v - Math.floor(v);
 }
@@ -316,12 +316,8 @@ export function baueLaufrost(
 }
 
 /** Runde Stoffkissen, etwas kantiger als eine Kugel. Die alte Oberkante bleibt. */
-function baueSack(name: string, size: Vec3, scene: Scene): Mesh {
-  const mesh = MeshBuilder.CreateSphere(
-    name,
-    { segments: 6, diameter: 2 },
-    scene,
-  );
+function baueSack(name: string, size: Vec3, scene: Scene, segments = 6): Mesh {
+  const mesh = MeshBuilder.CreateSphere(name, { segments, diameter: 2 }, scene);
   const p = mesh.getVerticesData(VertexBuffer.PositionKind)!;
   const n: number[] = [];
   const rund = (v: number, mass: number) =>
@@ -365,8 +361,12 @@ export function baueSackReihe(name: string, size: Vec3, scene: Scene): Mesh {
   return gruppe;
 }
 
-/** Mehrere zusammengedrückte, versetzte Lagen unter derselben Oberkante.
- * Ein schaltbares Mesh je Brüstungsblock wie bisher. */
+/** Länge eines Sacks im Verband (m). */
+const SACK_LAENGE = 0.52;
+
+/** Drei Lagen im Verband (HL-51): Jeder Sack der mittleren Lage liegt über der
+ * Fuge der beiden darunter, die unteren stehen weiter vor. Unter derselben
+ * Oberkante, ein schaltbares Mesh je Brüstungsblock wie bisher. */
 export function baueSackStapel(
   name: string,
   size: Vec3,
@@ -377,35 +377,36 @@ export function baueSackStapel(
   const quer = laengs === "x" ? "z" : "x";
   const saecke: Mesh[] = [];
   const hoehe = size.y * 0.62;
+  const ganze = Math.max(1, Math.round(size[laengs] / SACK_LAENGE));
+  const teilung = size[laengs] / ganze;
   for (let lage = 0; lage < 3; lage++) {
-    const anzahl = Math.max(
-      1,
-      Math.round(size[laengs] / (lage === 1 ? 0.64 : 0.45)),
+    // Mittlere Lage um einen halben Sack versetzt, an den Enden halbe Säcke.
+    const versetzt = lage === 1 && ganze > 1;
+    const fugen = Array.from(
+      { length: ganze + (versetzt ? 2 : 1) },
+      (_, i) =>
+        -size[laengs] / 2 +
+        teilung * Math.max(0, Math.min(ganze, versetzt ? i - 0.5 : i)),
     );
-    let links = -size[laengs] / 2;
-    for (let i = 0; i < anzahl; i++) {
+    for (let i = 0; i + 1 < fugen.length; i++) {
       const w = muster(saat, lage, i);
-      const rechts =
-        i === anzahl - 1
-          ? size[laengs] / 2
-          : -size[laengs] / 2 +
-            ((i + 1) * size[laengs]) / anzahl +
-            (w - 0.5) * 0.13;
-      const laenge = rechts - links;
-      const h = hoehe * (0.84 + 0.16 * w);
+      const links = fugen[i]!;
+      const rechts = fugen[i + 1]!;
+      const h = hoehe * (0.86 + 0.14 * w);
       const sack = baueSack(
         name + "_" + lage + "_" + i,
         {
           ...size,
-          [laengs]: laenge * 0.98,
+          [laengs]: (rechts - links) * 0.99,
           [quer]: size[quer] * (0.93 + lage * 0.14),
           y: h,
         },
         scene,
+        4,
       );
       sack.position[laengs] = (links + rechts) / 2;
       sack.position[quer] = (w - 0.5) * 0.055;
-      sack.position.y = size.y / 2 - h / 2 - lage * hoehe * 0.9 - w * 0.015;
+      sack.position.y = size.y / 2 - h / 2 - lage * hoehe * 0.86 - w * 0.015;
       faerbeMesh(sack, 0.69 + w * 0.31);
       // Verschiedene UV-Positionen, nicht jeder Sack hat den gleichen Fleck.
       const uv = sack.getVerticesData(VertexBuffer.UVKind)!;
@@ -413,9 +414,58 @@ export function baueSackStapel(
         uv[j] = uv[j]! + w * (j % 2 === 0 ? 0.7 : 0.3);
       sack.setVerticesData(VertexBuffer.UVKind, uv);
       saecke.push(sack);
-      links = rechts;
     }
   }
+  const mesh = Mesh.MergeMeshes(saecke, true, true)!;
+  mesh.name = name;
+  mesh.isPickable = false;
+  return mesh;
+}
+
+/** Heruntergerissene Säcke eines Brüstungsblocks (HL-51), Ursprung an der
+ * Innenkante der Brustwehr in Kronenhöhe: zwei liegen innen auf dem Feuertritt,
+ * einer ist nach draußen gerutscht. `feld` zeigt zur Feindseite (±1 auf z). */
+export function baueSackTruemmer(
+  name: string,
+  opt: {
+    breite: number;
+    /** Höhe über dem Feuertritt bzw. über dem Feld, Dicke der Brustwehr. */
+    innenTief: number;
+    aussenTief: number;
+    dicke: number;
+    feld: number;
+  },
+  scene: Scene,
+  saat: number,
+): Mesh {
+  const { breite, innenTief, aussenTief, dicke, feld } = opt;
+  const hoehe = 0.19;
+  const saecke = [0, 1, 2].map((i) => {
+    const w = muster(saat, 7.3, i);
+    const sack = baueSack(
+      `${name}_${i}`,
+      { x: 0.5, y: hoehe, z: 0.32 },
+      scene,
+      4,
+    );
+    const innen = i < 2;
+    // Der zweite liegt mal daneben, mal halb auf dem ersten.
+    const auf = i === 1 && w > 0.4 ? 1 : 0;
+    sack.position.set(
+      breite *
+        (innen ? (i - 0.5) * (auf ? 0.3 : 0.6) + (w - 0.5) * 0.45 : w - 0.5),
+      -(innen ? innenTief : aussenTief) + hoehe * (0.44 + auf * 0.72),
+      feld * (innen ? -0.21 : dicke + 0.24 + w * 0.2),
+    );
+    // Innen fast längs an der Wand, dort steht der Spieler; draußen kreuz und quer.
+    sack.rotation.set(
+      0,
+      (w - 0.5) * (innen ? 1.1 : 2.4),
+      auf ? 0.3 : (w - 0.5) * 0.24,
+    );
+    faerbeMesh(sack, 0.55 + w * 0.3);
+    return sack;
+  });
   const mesh = Mesh.MergeMeshes(saecke, true, true)!;
   mesh.name = name;
   mesh.isPickable = false;

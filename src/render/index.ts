@@ -69,10 +69,17 @@ import {
   grabendolch,
   grabenspaten,
 } from "../data/waffen";
+import { baueFlechtwerk, baueWellblech } from "./verbau";
 import { lagenAnzahl, sichtbareLagen } from "./sandsack-lagen";
-import { PARAPET_OBERKANTE } from "../data/module";
+import {
+  BRUSTWEHR_OBERKANTE,
+  FEUERTRITT_OBERKANTE,
+  OBERFLAECHE,
+  PARAPET_OBERKANTE,
+} from "../data/module";
 import {
   baueSackStapel,
+  baueSackTruemmer,
   baueErdwand,
   baueLaufrost,
   baueDraht,
@@ -597,6 +604,7 @@ export function createRenderer(
     holz: [0.3, 0.23, 0.15],
     sandsack: [0.46, 0.44, 0.34],
     wellblech: [0.27, 0.29, 0.31],
+    flechtwerk: [0.34, 0.27, 0.18],
     laufrost: [0.22, 0.19, 0.14],
     beton: [0.32, 0.33, 0.35],
   };
@@ -611,7 +619,8 @@ export function createRenderer(
 
   texturiere(oberflaecheMat.get("holz")!, "bretter", [1, 0.98, 0.92]);
   texturiere(oberflaecheMat.get("sandsack")!, "sandsack", [1.2, 1.17, 1.06]);
-  texturiere(oberflaecheMat.get("wellblech")!, "wellblech", [0.92, 0.94, 0.96]);
+  texturiere(oberflaecheMat.get("wellblech")!, "wellblech", [0.74, 0.7, 0.7]);
+  texturiere(oberflaecheMat.get("flechtwerk")!, "pfahl", [1.35, 1.12, 0.86]);
   texturiere(oberflaecheMat.get("laufrost")!, "bretter", [0.95, 0.93, 0.86]);
   const balkenMat = flachMat("balken", 0.3, 0.23, 0.15);
   texturiere(balkenMat, "balken", [1.04, 1, 0.94]);
@@ -719,6 +728,20 @@ export function createRenderer(
     let mesh: Mesh;
     if (box.oberflaeche === "sandsack" && box.nurRender) {
       mesh = baueSackStapel(`level_${i}`, box.size, scene, i);
+    } else if (box.oberflaeche === "flechtwerk") {
+      // In den Graben zeigt die Seite, hinter der keine Erde liegt (HL-51).
+      const quer = box.size.x >= box.size.z ? "z" : "x";
+      const probe = { ...box.center };
+      probe[quer] += 0.15;
+      mesh = baueFlechtwerk(
+        `flechtwerk_${i}`,
+        box.size,
+        box.center,
+        andereErde(box)(probe) ? -1 : 1,
+        scene,
+      );
+    } else if (box.oberflaeche === "wellblech") {
+      mesh = baueWellblech(`wellblech_${i}`, box.size, box.center, scene);
     } else if (box.oberflaeche === "laufrost") {
       const schlamm = baueTexturBox(
         `schlamm_${i}`,
@@ -776,11 +799,9 @@ export function createRenderer(
         ? istStrebe(box)
           ? 0.8
           : 1.2
-        : box.oberflaeche === "wellblech"
-          ? 0.9
-          : zone === "niemandsland" || mat === umlandMat
-            ? 3.5
-            : 2;
+        : zone === "niemandsland" || mat === umlandMat
+          ? 3.5
+          : 2;
       mesh = baueTexturBox(
         `level_${i}`,
         box.size,
@@ -845,6 +866,11 @@ export function createRenderer(
     breite: number;
     z: number;
     bloecke: Mesh[];
+    /** Je Block die heruntergerissenen Säcke: da, wenn der Block fehlt (HL-51). */
+    truemmer: Mesh[];
+    /** Feindseite auf z (±1) und Dicke der Brustwehr. */
+    feld: number;
+    dicke: number;
     kegel: Mesh;
     /** Zuletzt gezeigter Stand — nur bei Änderung umschalten. */
     hp: number;
@@ -886,6 +912,9 @@ export function createRenderer(
         breite: Math.abs(innen.b.x - innen.a.x),
         z: innen.a.z + wandwaerts * 0.1,
         bloecke: [],
+        truemmer: [],
+        feld: wandwaerts,
+        dicke: Math.abs(n.kroneAussen.a.z - innen.a.z),
         kegel,
         hp: NaN,
         offen: false,
@@ -895,10 +924,11 @@ export function createRenderer(
 
   /** Legt die Block-Reihe eines Segments (neu) an: `anzahl` gleich breite Blöcke. */
   const baueBloecke = (v: SegmentVisual, anzahl: number): void => {
-    for (const m of v.bloecke) {
+    for (const m of [...v.bloecke, ...v.truemmer]) {
       m.dispose();
     }
     v.bloecke = [];
+    v.truemmer = [];
     const teilung = anzahl > 0 ? v.breite / anzahl : v.breite;
     for (let i = 0; i < anzahl; i += 1) {
       const m = baueSackStapel(
@@ -920,6 +950,27 @@ export function createRenderer(
       m.isPickable = false;
       m.renderingGroupId = GROUP_WORLD;
       v.bloecke.push(m);
+      const t = baueSackTruemmer(
+        `truemmer_${v.id}_${i}`,
+        {
+          breite: teilung,
+          innenTief: BRUSTWEHR_OBERKANTE - FEUERTRITT_OBERKANTE,
+          aussenTief: BRUSTWEHR_OBERKANTE - OBERFLAECHE,
+          dicke: v.dicke,
+          feld: v.feld,
+        },
+        scene,
+        v.x0 + i,
+      );
+      t.position.set(
+        m.position.x,
+        BRUSTWEHR_OBERKANTE,
+        v.z - v.feld * 0.1, // Innenkante
+      );
+      t.material = sackMat;
+      t.renderingGroupId = GROUP_WORLD;
+      t.setEnabled(false);
+      v.truemmer.push(t);
     }
     v.hp = NaN; // Sichtbarkeit neu setzen
   };
@@ -944,6 +995,7 @@ export function createRenderer(
       v.offen = sg.offen;
       const sichtbar = sichtbareLagen(anzahl, sg.hp);
       v.bloecke.forEach((m, j) => m.setEnabled(sichtbar[j] === true));
+      v.truemmer.forEach((m, j) => m.setEnabled(sichtbar[j] !== true));
       v.kegel.setEnabled(sg.offen);
     });
   };
@@ -1449,7 +1501,7 @@ export function createRenderer(
       enemyBarBgMat.dispose();
       // Sandsack-Material gehört der Palette (`oberflaecheMat`, unten).
       for (const v of segmentVisuals) {
-        for (const m of v.bloecke) {
+        for (const m of [...v.bloecke, ...v.truemmer]) {
           m.dispose();
         }
         v.kegel.dispose();

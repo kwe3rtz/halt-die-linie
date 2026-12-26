@@ -232,9 +232,14 @@ export function modul(
 // Kollider — man blieb beim Entlanglaufen an jeder Pfostenkante hängen.
 
 /** Wie weit ein Stützpfosten vor der Basiswand-Fläche steht (reine Optik). */
-const PFOSTEN_VOR = 0.07;
+const PFOSTEN_VOR = { bohlen: 0.08, flechtwerk: 0.15, wellblech: 0.15 };
 /** Wie weit ein Bohlen-Kurs vor der Basiswand-Fläche steht (reine Optik). */
-const BOHLE_VOR = 0.025;
+const BOHLE_VOR = 0.05;
+/** Abstand der Bohlen von Mitte zu Mitte: dazwischen eine Fuge Erde. */
+const BOHLE_TEILUNG = 0.3;
+/** Flechtwerk und Wellblech: Vorderkante vor der Wand und Dicke der Platte. */
+const PLATTE_VOR = 0.12;
+const PLATTE_DICKE = 0.06;
 
 /** Box aus Mittelpunkt + Größe mit Oberflächen-Material. */
 function obx(
@@ -327,100 +332,135 @@ function segAchsen(seg: WandSegment): SegAchsen {
   };
 }
 
+/** Womit eine Grabenwand verbaut ist (HL-51). */
+export type Verbau = "bohlen" | "flechtwerk" | "wellblech";
+
 /**
  * Verkleidung eines Grabenwand-Segments — **Formdetail-Geometrie** (KONZEPT.md
- * §3): senkrechte Stützpfosten alle ~1,2 m + waagerechte Bohlen-Kurse, beide
- * ein Stück vor der Basiswand-Fläche. Alles `nurRender` (AP6-01d): der
- * Kollider ist die Basiswand dahinter, hier hängt niemand mehr an einer Kante.
+ * §3, HL-51): entweder waagerechte Bohlen mit Fugen, durch die Erde quillt,
+ * oder eine Platte aus Flechtwerk bzw. Wellblech, dazu senkrechte Stützpfosten
+ * davor. Alles `nurRender` (AP6-01d): der Kollider ist die Basiswand dahinter,
+ * hier hängt niemand mehr an einer Kante.
  * `opt.vonY` hebt den Ansatz an (z. B. über den Feuertritt, damit die Pfosten
- * die Bank nicht verstellen), `opt.material` schaltet auf ein anderes
- * Verbau-Material um (z. B. Beton).
+ * die Bank nicht verstellen), `opt.material` macht Pfosten und Bohlen aus Beton.
  */
 export function verkleidung(
   seg: WandSegment,
   opt: {
     vonY?: number;
     pfostenAbstand?: number;
+    art?: Verbau;
+    /** So weit unter der Krone hört eine Platte auf (Platz für Säcke). */
+    kroneFrei?: number | undefined;
     material?: Extract<Oberflaeche, "holz" | "beton">;
   } = {},
 ): LevelBox[] {
   const { entlangX, min, max, laenge, face, nq } = segAchsen(seg);
   const vonY = opt.vonY ?? seg.sohle;
-  const abstand = opt.pfostenAbstand ?? 1.2;
+  const art = opt.art ?? "bohlen";
   const mat = opt.material ?? "holz";
+  const abstand = opt.pfostenAbstand ?? (art === "bohlen" ? 1.2 : 1.7);
   const hoehe = seg.krone - vonY;
   if (hoehe <= 0 || laenge <= 0) {
     return [];
   }
-  const midY = (vonY + seg.krone) / 2;
   const out: LevelBox[] = [];
+  /** Ein Stück: Mitte entlang der Wand, Höhe, Vorderkante vor der Wand. */
+  const stueck = (
+    p: number,
+    y: number,
+    vor: number,
+    l: number,
+    h: number,
+    dicke: number,
+    stoff: Oberflaeche,
+  ): void => {
+    const q = face + nq * (vor - dicke / 2);
+    out.push(
+      entlangX
+        ? detail(p, y, q, l, h, dicke, stoff)
+        : detail(q, y, p, dicke, h, l, stoff),
+    );
+  };
 
-  // Stützpfosten 0,15 × H × 0,15, Vorderkante `PFOSTEN_VOR` vor der Wandfläche.
-  // Sie sitzen in Feldmitte statt auf den Segmentgrenzen — sonst stehen an
-  // jeder Wandstück-Naht (Bresche, Grabenmündung) zwei Pfosten deckungsgleich
-  // ineinander (Z-Fighting im gemergten Mesh).
+  // Stützpfosten in Feldmitte statt auf den Segmentgrenzen — sonst stehen an
+  // jeder Wandstück-Naht zwei Pfosten deckungsgleich ineinander (Z-Fighting im
+  // gemergten Mesh).
+  const midY = (vonY + seg.krone) / 2;
   const n = Math.max(1, Math.round(laenge / abstand));
   for (let i = 0; i < n; i += 1) {
     const p = min + ((i + 0.5) / n) * laenge;
-    const q = face + nq * (PFOSTEN_VOR - 0.075);
-    out.push(
-      entlangX
-        ? detail(p, midY, q, 0.15, hoehe, 0.15, mat)
-        : detail(q, midY, p, 0.15, hoehe, 0.15, mat),
-    );
+    stueck(p, midY, PFOSTEN_VOR[art], 0.15, hoehe, 0.15, mat);
   }
-  // Bohlen-Kurse: waagerechte Leisten 0,20 hoch über die ganze Länge.
   const mid = (min + max) / 2;
-  for (const relY of [0.4, 1.1, 1.8, 2.5]) {
-    const y = vonY + relY;
-    if (y + 0.1 >= seg.krone) {
-      continue;
-    }
-    const q = face + nq * (BOHLE_VOR - 0.03);
-    out.push(
-      entlangX
-        ? detail(mid, y, q, laenge, 0.2, 0.06, mat)
-        : detail(q, y, mid, 0.06, 0.2, laenge, mat),
-    );
+  if (art !== "bohlen") {
+    // Eine Platte bis knapp unter die Krone; die Form baut der Renderer.
+    const h = hoehe - (opt.kroneFrei ?? 0.06);
+    stueck(mid, vonY + h / 2, PLATTE_VOR, laenge, h, PLATTE_DICKE, art);
+    return out;
+  }
+  for (let y = vonY + 0.16; y + 0.1 < seg.krone; y += BOHLE_TEILUNG) {
+    stueck(mid, y, BOHLE_VOR, laenge, 0.22, 0.06, mat);
   }
   return out;
 }
 
+/** Längstes Stück Sandsack-Krone in einem Mesh (m). */
+const KRONE_STUECK = 2.2;
+
 /**
- * Sandsack-Krone auf einem Segment — Reihe Klötze (0,50 × 0,35 × 0,45) mit
- * kleinen Lücken (die „Kimme"), Oberkante = `oberkante`. Hellster Ton im Sektor
- * → dient der Orientierung (Horizontlinie). Reines Render-Detail: die Säcke
- * sitzen auf der Basiswand-Krone, die selbst schon > `STEP_HEIGHT` ist.
+ * Sandsack-Krone auf einem Segment, Oberkante = `oberkante`: durchgehend von
+ * Ende zu Ende, in Stücken von höchstens `KRONE_STUECK`. Die einzelnen Säcke
+ * samt Versatz der Lagen legt der Renderer (`baueSackStapel`). Hellster Ton im
+ * Sektor → dient der Orientierung (Horizontlinie). Reines Render-Detail: die
+ * Säcke sitzen auf der Basiswand-Krone, die selbst schon > `STEP_HEIGHT` ist.
  */
 export function sandsackKrone(
   seg: WandSegment,
-  opt: { oberkante?: number; luecke?: number } = {},
+  opt: { oberkante?: number } = {},
 ): LevelBox[] {
-  const { entlangX, min, max, laenge, face, nq } = segAchsen(seg);
-  const oberkante = opt.oberkante ?? PARAPET_OBERKANTE;
-  const luecke = opt.luecke ?? 0.15;
-  const sack = 0.5;
+  const { entlangX, min, laenge, face, nq } = segAchsen(seg);
   const hoehe = 0.35;
-  const cy = oberkante - hoehe / 2;
+  const cy = (opt.oberkante ?? PARAPET_OBERKANTE) - hoehe / 2;
   // Überwiegend auf der Wand, nur eine kleine Lippe ragt in den Graben.
   const q = face - nq * 0.1;
-  const teilung = sack + luecke;
-  const anzahl = Math.max(1, Math.floor(laenge / teilung));
-  const rest = laenge - anzahl * teilung + luecke;
-  const start = min + rest / 2;
-  const out: LevelBox[] = [];
-  for (let i = 0; i < anzahl; i += 1) {
-    const c = start + sack / 2 + i * teilung;
-    if (c > max) {
-      break;
-    }
-    out.push(
-      entlangX
-        ? detail(c, cy, q, sack, hoehe, 0.45, "sandsack")
-        : detail(q, cy, c, 0.45, hoehe, sack, "sandsack"),
-    );
-  }
-  return out;
+  const anzahl = Math.max(1, Math.ceil(laenge / KRONE_STUECK));
+  const l = laenge / anzahl;
+  return Array.from({ length: anzahl }, (_, i) => {
+    const c = min + (i + 0.5) * l;
+    return entlangX
+      ? detail(c, cy, q, l, hoehe, 0.45, "sandsack")
+      : detail(q, cy, c, 0.45, hoehe, l, "sandsack");
+  });
+}
+
+/**
+ * Stützrahmen quer über einen Gang (HL-51): zwei Pfosten an den Wänden, oben ein
+ * Balken, der auf beiden Wänden aufliegt. Er bleibt auch beim Springen über den
+ * Augen. Nur Optik wie der übrige Verbau.
+ */
+export function stuetzrahmen(opt: {
+  /** Achse, die der Balken überspannt. */
+  quer: "x" | "z";
+  /** Die beiden Wandflächen auf dieser Achse. */
+  von: number;
+  bis: number;
+  /** Ort auf der anderen Achse. */
+  laengs: number;
+}): LevelBox[] {
+  const { quer, von, bis, laengs } = opt;
+  const d = 0.17;
+  const oben = PARADOS_OBERKANTE - 0.02; // Unterkante des Balkens
+  const teil = (q: number, y: number, sq: number, sy: number) =>
+    quer === "x"
+      ? detail(q, y, laengs, sq, sy, d, "holz")
+      : detail(laengs, y, q, d, sy, sq, "holz");
+  const h = oben - GRABEN_SOHLE;
+  return [
+    teil(von + 0.06, GRABEN_SOHLE + h / 2, d, h),
+    teil(bis - 0.06, GRABEN_SOHLE + h / 2, d, h),
+    teil((von + bis) / 2, oben + d / 2, bis - von + 0.3, d),
+  ];
 }
 
 /**

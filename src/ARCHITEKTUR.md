@@ -213,7 +213,8 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   Druck. `SimState.bruestung` = `{ id, hp, maxHp, offen }[]`. Über den
   Segmenten fehlt die statische Sandsack-Krone (`grabenWand({ kroneAus })`);
   dort zeichnet der Renderer je Lage einen Sandsack-Block (abgetragen von der
-  Mitte nach außen, offen mit Erdkegel davor), das HUD zeigt vier Balken.
+  Mitte nach außen, offen mit Erdkegel davor; statt eines fehlenden Blocks
+  liegen seine Säcke am Boden, `baueSackTruemmer`, HL-51), das HUD zeigt vier Balken.
 - **Begehbarkeits-Test** `src/sim/navgraph-begehbarkeit.test.ts`: jede Kante des
   Sektor-Graphen wird in beide Richtungen mit einer Gegner-Kapsel begangen —
   Ist-Zustand und „alles offen" (alle Kanten offen). Knoten in einem festen
@@ -485,7 +486,7 @@ eine isolierte `?probe`-Dev-Szene (mit HL-02 entfernt). AP6-01d rollt den Look a
 und macht den globalen Schnitt (Golden-Rebaseline).
 
 - **`LevelBox.oberflaeche?: Oberflaeche`** (`src/sim/collision.ts`) — reine
-  Renderer-Durchreiche (`erde`/`holz`/`sandsack`/`wellblech`/`laufrost`/`beton`),
+  Renderer-Durchreiche (`erde`/`holz`/`sandsack`/`wellblech`/`flechtwerk`/`laufrost`/`beton`),
   die Sim/Kollision liest es nie. Ungesetzt bzw. `erde` = heutiges Verhalten.
 - **`src/render/index.ts`:** `Map<Oberflaeche, StandardMaterial>` (flache
   Nacht-Farben, `specularColor` 0). `boxMaterial` prüft `box.oberflaeche` zuerst,
@@ -495,8 +496,11 @@ und macht den globalen Schnitt (Golden-Rebaseline).
 - **`src/data/module.ts` — neue Helfer (lokale Kennwerte `SOHLE_TIEF` −2,7 /
   `BRUSTWEHR_TIEF` 0,58 / `PARAPET_KRONE_TIEF` 0,70 / `FEUERTRITT_TIEF` −0,90 /
   `PARADOS_KRONE_TIEF` 0,30):**
-  - `verkleidung(segment)` → Holz-Stützpfosten (~1,2 m) + vier Bohlen-Kurse als
-    Formdetail; `sandsackKrone(segment)` → Klötze mit Lücken auf der Krone;
+  - `verkleidung(segment, { art })` → Stützpfosten + Bohlen oder (HL-51) eine
+    Platte `flechtwerk`/`wellblech`, deren Form `src/render/verbau.ts` baut;
+    `sandsackKrone(segment)` → durchgehende Krone, die Säcke im Verband legt
+    `baueSackStapel`; `stuetzrahmen(...)` → zwei Pfosten und Balken quer über
+    einen Gang. Welche Wand was bekommt: `verbauArt` in `src/data/graben.ts`;
     `laufrost(bereich)` → dünne Deckplatte über der Sohle.
   - `feuertrittTief(...)` → vier flache Stufen (je < `STEP_HEIGHT`) von der
     tiefen Sohle zur Bank −0,90; Auge auf der Bank ≈ Kronenhöhe.

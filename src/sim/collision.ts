@@ -15,7 +15,13 @@ import type { Vec3 } from "./math";
  * Echte Texturen sind ein späterer Schritt (KONZEPT.md §9.10).
  */
 export type Oberflaeche =
-  "erde" | "holz" | "sandsack" | "wellblech" | "laufrost" | "beton";
+  | "erde"
+  | "holz"
+  | "sandsack"
+  | "wellblech"
+  | "flechtwerk"
+  | "laufrost"
+  | "beton";
 
 /** Ein Level-Baustein als reine Daten — kein Babylon-Typ. */
 export interface LevelBox {
