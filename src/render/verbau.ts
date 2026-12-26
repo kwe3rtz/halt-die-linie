@@ -106,7 +106,7 @@ export function baueFlechtwerk(
 /** Breite einer Wellblechtafel (m). */
 const TAFEL = 0.95;
 
-/** Wellblechtafeln nebeneinander, jede anders tief, hoch und leicht schief. */
+/** Wellblechtafeln nebeneinander, jede anders hoch, leicht schief und verdreht. */
 export function baueWellblech(
   name: string,
   size: Vec3,
@@ -130,12 +130,14 @@ export function baueWellblech(
     for (let k = 0; k < uv.length; k++) uv[k] = uv[k]! + w * 5;
     tafel.setVerticesData(VertexBuffer.UVKind, uv);
     faerbeMesh(tafel, 0.6 + w * 0.4);
-    const tief = (i % 2 === 0 ? 1 : -1) * 0.012;
     tafel.position.set(
-      entlangX ? l : tief,
+      entlangX ? l : 0,
       (hoehe - size.y) / 2,
-      entlangX ? tief : l,
+      entlangX ? 0 : l,
     );
+    // Wie Schindeln leicht verdreht: Am Stoß liegt immer dieselbe Kante vorn,
+    // auch zur ersten Tafel des nächsten Wandfelds. Sonst flimmert es dort.
+    tafel.rotation.y = 0.022;
     if (entlangX) tafel.rotation.z = (w - 0.5) * 0.03;
     else tafel.rotation.x = (w - 0.5) * 0.03;
     return tafel;

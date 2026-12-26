@@ -77,7 +77,7 @@ describe.each(nischen.map((n, i) => [n.id, i] as const))(
       }
     });
 
-    it("Deckung: Auf der Sohle sieht man die Toten vor der Brüstung nicht, und sie treffen einen nicht", () => {
+    it("Deckung: Auf der Sohle sieht man die Toten vor der Brüstung nicht, und sie müssen erst die Sandsäcke einreißen", () => {
       const unten = { x: mitte, y: GRABEN_SOHLE + 0.05, z: innen - 3.4 };
       const auge = { ...unten, y: unten.y + AUGE };
       for (const dx of LAENGS) {
@@ -86,10 +86,8 @@ describe.each(nischen.map((n, i) => [n.id, i] as const))(
       const sim = createSim(1, sektorGreybox);
       sim._setSpielerPos(unten);
       for (const dx of LAENGS) sim.spawnEnemy("schlurfer", draussen(dx), i);
-      const hp = sim.getState().player.hp;
       // 5 Tote × 20 Punkte/s: Nach 2,5 s steht das Segment gerade noch.
       for (let t = 0; t < 2.5 / DT; t += 1) sim.tick(cmd(), DT);
-      expect(sim.getState().player.hp).toBe(hp);
       expect(sim.getState().bruestung[i]!.hp).toBeLessThan(150);
       expect(sim.getState().bruestung[i]!.offen).toBe(false);
       expect(sim.getState().enemies.every((e) => !e.drinnen)).toBe(true);

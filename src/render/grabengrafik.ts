@@ -440,8 +440,21 @@ export function baueSackTruemmer(
 ): Mesh {
   const { breite, innenTief, aussenTief, dicke, feld } = opt;
   const hoehe = 0.19;
-  const saecke = [0, 1, 2].map((i) => {
-    const w = muster(saat, 7.3, i);
+  const lage = (i: number) => muster(saat, 7.3, i);
+  // Der zweite liegt neben dem ersten oder lehnt schräg an ihm: das eine Ende
+  // auf dem Sack, das andere am Boden.
+  const seite = lage(3) > 0.5 ? 1 : -1;
+  const lehnt = lage(1) > 0.4;
+  const ersterX = -seite * breite * (0.12 + 0.12 * lage(0));
+  const orte = [
+    { x: ersterX, hoch: 0.44, kipp: (lage(0) - 0.5) * 0.12 },
+    lehnt
+      ? { x: ersterX + seite * 0.33, hoch: 0.7, kipp: -seite * 0.34 }
+      : { x: ersterX + seite * 0.56, hoch: 0.44, kipp: 0 },
+    { x: breite * (lage(2) - 0.5), hoch: 0.44, kipp: (lage(2) - 0.5) * 0.24 },
+  ];
+  const saecke = orte.map(({ x, hoch, kipp }, i) => {
+    const w = lage(i);
     const sack = baueSack(
       `${name}_${i}`,
       { x: 0.5, y: hoehe, z: 0.32 },
@@ -449,20 +462,13 @@ export function baueSackTruemmer(
       4,
     );
     const innen = i < 2;
-    // Der zweite liegt mal daneben, mal halb auf dem ersten.
-    const auf = i === 1 && w > 0.4 ? 1 : 0;
     sack.position.set(
-      breite *
-        (innen ? (i - 0.5) * (auf ? 0.3 : 0.6) + (w - 0.5) * 0.45 : w - 0.5),
-      -(innen ? innenTief : aussenTief) + hoehe * (0.44 + auf * 0.72),
-      feld * (innen ? -0.21 : dicke + 0.24 + w * 0.2),
+      x,
+      -(innen ? innenTief : aussenTief) + hoehe * hoch,
+      feld * (innen ? -0.21 : dicke + 0.27 + w * 0.2),
     );
     // Innen fast längs an der Wand, dort steht der Spieler; draußen kreuz und quer.
-    sack.rotation.set(
-      0,
-      (w - 0.5) * (innen ? 1.1 : 2.4),
-      auf ? 0.3 : (w - 0.5) * 0.24,
-    );
+    sack.rotation.set(0, (w - 0.5) * (innen ? 0.6 : 2.4), kipp);
     faerbeMesh(sack, 0.55 + w * 0.3);
     return sack;
   });
