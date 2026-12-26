@@ -16,6 +16,7 @@ import {
   feuertrittTief,
   laufrost,
   sandsackKrone,
+  stuetzrahmen,
   verkleidung,
   zerlegeFlaeche,
   BRUSTWEHR_OBERKANTE,
@@ -25,6 +26,7 @@ import {
   PARADOS_OBERKANTE,
   PARAPET_OBERKANTE,
   type Rechteck,
+  type Verbau,
   type WandSegment,
 } from "./module";
 
@@ -48,6 +50,8 @@ interface Nische {
   bruestungX: number;
   /** Innenwand am Segment (= `maxZ` des Stücks, in dem es liegt). */
   bruestungZ: number;
+  /** Verbau der Brustwehr (HL-51): Daran erkennt man, wo man steht. */
+  verbau: Verbau;
 }
 
 export const NISCHEN_FORM: readonly Nische[] = [
@@ -59,6 +63,7 @@ export const NISCHEN_FORM: readonly Nische[] = [
     ],
     bruestungX: -20.9,
     bruestungZ: 24.4,
+    verbau: "flechtwerk",
   },
   {
     knoten: "front-w",
@@ -68,6 +73,7 @@ export const NISCHEN_FORM: readonly Nische[] = [
     ],
     bruestungX: -5.5,
     bruestungZ: 25.2,
+    verbau: "bohlen",
   },
   {
     knoten: "front-front",
@@ -77,6 +83,7 @@ export const NISCHEN_FORM: readonly Nische[] = [
     ],
     bruestungX: 7.8,
     bruestungZ: 23.6,
+    verbau: "wellblech",
   },
   {
     knoten: "front-e",
@@ -86,6 +93,7 @@ export const NISCHEN_FORM: readonly Nische[] = [
     ],
     bruestungX: 21.5,
     bruestungZ: 24.8,
+    verbau: "flechtwerk",
   },
 ];
 
@@ -272,13 +280,89 @@ function ohneBruestung(
   return aus.filter(([a, b]) => b - a >= 0.5);
 }
 
+/** Längstes Wandstück mit demselben Verbau außerhalb der Nischen (m). */
+const VERBAU_FELD = 4.5;
+
+/**
+ * Verbau eines Wandfelds (HL-51): In den Nischen trägt die Brustwehr den der
+ * Nische, die Flanken der Traversen Bohlen (bei Bohlen: Wellblech). Sonst
+ * wechselt er von Feld zu Feld, wie man eben Material bekam.
+ */
+function verbauArt(w: WandSegment, feld: number): Verbau {
+  const x = (w.a.x + w.b.x) / 2;
+  const z = (w.a.z + w.b.z) / 2;
+  const innen = { x: x + w.normale.x * 0.01, z: z + w.normale.z * 0.01 };
+  const nische = NISCHEN_FORM.find((n) =>
+    n.stuecke.some((s) => drin(s, innen.x, innen.z)),
+  );
+  if (nische && w.normale.z < 0) return nische.verbau;
+  if (nische && w.normale.x !== 0) {
+    return nische.verbau === "bohlen" ? "wellblech" : "bohlen";
+  }
+  const reihe: readonly Verbau[] = ["bohlen", "flechtwerk", "wellblech"];
+  return reihe[(feld + Math.abs(Math.round(w.a.z))) % reihe.length]!;
+}
+
+/** Teilt eine Wand in gleich lange Felder von höchstens `VERBAU_FELD`. */
+function wandFelder<T extends WandSegment>(w: T): T[] {
+  const laenge = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
+  const n = Math.max(1, Math.ceil(laenge / VERBAU_FELD));
+  const punkt = (t: number) => ({
+    x: w.a.x + (w.b.x - w.a.x) * t,
+    z: w.a.z + (w.b.z - w.a.z) * t,
+  });
+  return Array.from({ length: n }, (_, i) => ({
+    ...w,
+    a: punkt(i / n),
+    b: punkt((i + 1) / n),
+  }));
+}
+
+/** Abstand der Stützrahmen in den schmalen Gängen und zu deren Enden (m). */
+const RAHMEN_ABSTAND = 3;
+const RAHMEN_RAND = 0.9;
+
+/**
+ * Stützrahmen in allen schmalen Gängen (HL-51), nur wo beide Pfosten vor Erde
+ * stehen: nie in einer Einmündung und nie an den Kletterstellen der Traversen.
+ */
+function rahmen(): LevelBox[] {
+  return [...HINTERER_GRABEN, ...VERBINDUNGEN].flatMap((r) => {
+    const laengsX = r.maxX - r.minX >= r.maxZ - r.minZ;
+    const [von, bis] = laengsX ? [r.minX, r.maxX] : [r.minZ, r.maxZ];
+    const [q0, q1] = laengsX ? [r.minZ, r.maxZ] : [r.minX, r.maxX];
+    const frei = bis - von - 2 * RAHMEN_RAND;
+    if (frei < 0) return [];
+    const n = Math.floor(frei / RAHMEN_ABSTAND) + 1;
+    const erde = (q: number, l: number) =>
+      !(laengsX ? offen(l, q) : offen(q, l));
+    return Array.from({ length: n }, (_, i) =>
+      n === 1 ? (von + bis) / 2 : von + RAHMEN_RAND + (i / (n - 1)) * frei,
+    )
+      .filter((l) =>
+        [-0.5, 0, 0.5].every(
+          (d) => erde(q0 - 0.1, l + d) && erde(q1 + 0.1, l + d),
+        ),
+      )
+      .flatMap((laengs) =>
+        stuetzrahmen({ quer: laengsX ? "z" : "x", von: q0, bis: q1, laengs }),
+      );
+  });
+}
+
 /**
  * Verbau und Sandsäcke an allen Grabenwänden (`nurRender`). Über den vier
  * Brüstungs-Segmenten fehlen die Säcke: Dort setzt der Renderer die Lagen.
  */
 function verbau(rand: Rechteck): LevelBox[] {
   return waende(rand).flatMap((w) => {
-    const aus = verkleidung(w, { vonY: w.vonY });
+    const saecke =
+      w.krone === BRUSTWEHR_OBERKANTE ||
+      (w.krone === PARADOS_OBERKANTE && w.normale.z > 0);
+    const kroneFrei = saecke ? 0.36 : undefined;
+    const aus = wandFelder(w).flatMap((feld, i) =>
+      verkleidung(feld, { vonY: w.vonY, art: verbauArt(feld, i), kroneFrei }),
+    );
     if (w.krone === BRUSTWEHR_OBERKANTE) {
       const teile: [number, number][] =
         w.normale.z !== 0
@@ -291,7 +375,7 @@ function verbau(rand: Rechteck): LevelBox[] {
             : w;
         aus.push(...sandsackKrone(seg, { oberkante: PARAPET_OBERKANTE }));
       }
-    } else if (w.krone === PARADOS_OBERKANTE && w.normale.z > 0) {
+    } else if (saecke) {
       aus.push(...sandsackKrone(w, { oberkante: PARADOS_OBERKANTE }));
     }
     return aus;
@@ -351,7 +435,13 @@ export function baueGraben(rand: Rechteck, unten: number): LevelBox[] {
     },
     size: { x: r.maxX - r.minX, y: top - unten, z: r.maxZ - r.minZ },
   }));
-  return [...erde, ...feuertritt(), ...sohlenRost(), ...verbau(rand)];
+  return [
+    ...erde,
+    ...feuertritt(),
+    ...sohlenRost(),
+    ...verbau(rand),
+    ...rahmen(),
+  ];
 }
 
 /** Alle Erdflächen hinter dem Graben (Parados, Feld dahinter): nicht betretbar. */

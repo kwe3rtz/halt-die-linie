@@ -108,6 +108,7 @@ describe("Standort (HL-66)", () => {
     expect(s.yaw).toBeCloseTo(-Math.PI / 2, 6);
     expect(s.z).toBeCloseTo(abschnitt.feldtelefon.z, 6);
     expect(s.x).toBeLessThan(12.6);
-    expect(s.x).toBeGreaterThan(12.48);
+    // Der Verbau steht seit HL-51 bis 15 cm vor (Pfosten vor Blech/Flechtwerk).
+    expect(s.x).toBeGreaterThan(12.4);
   });
 });
