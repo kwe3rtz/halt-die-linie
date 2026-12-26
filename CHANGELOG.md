@@ -6,6 +6,10 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-51** · #265 · **Verbau im Graben:** Bohlen, Flechtwerk und Wellblech an
+  den Wänden, Stützrahmen in den Gängen, Sandsäcke im Verband. Jede Nische sieht
+  anders aus. Reißen die Toten Säcke herunter, liegen sie am Boden, bis man
+  flickt. Auf `main` am 26.12.2026.
 - **Bündel 12** · #260 · Auf `main` am 25.12.2026:
   - **HL-54** · #244 · **Hände und Arme** an den Waffen in Ich-Sicht (Codex).
   - **HL-69** · #252 · **Unterstand als gestaltetes Menü** im Stil von 1916.
