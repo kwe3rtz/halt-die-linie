@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { frameZeit, pruefeMesswerte } from "./messwerte";
+import { besteFrameZeit, frameZeit, pruefeMesswerte } from "./messwerte";
 
 describe("FPS- und Smoke-Test: Messwerte auswerten", () => {
   it("rechnet die echte mittlere Frame-Zeit (nicht den Mittelwert von FPS)", () => {
@@ -39,5 +39,23 @@ describe("FPS- und Smoke-Test: Messwerte auswerten", () => {
     expect(pruefeMesswerte({ ...basis, richtwertMs: 0 })).toHaveLength(1);
     expect(pruefeMesswerte({ ...basis, heap10: 0 })).toHaveLength(1);
     expect(pruefeMesswerte({ ...basis, heap60: Infinity })).toHaveLength(1);
+  });
+});
+
+describe("FPS-Test: mehrere Messfenster", () => {
+  it("wertet das beste Fenster, damit ein Ausreißer des Runners nicht zählt", () => {
+    const fenster = [
+      { dauerMs: 20_000, intervalle: 27 },
+      { dauerMs: 10_000, intervalle: 30 },
+      { dauerMs: 10_000, intervalle: 25 },
+    ];
+    expect(besteFrameZeit(fenster)).toBeCloseTo(10_000 / 30, 5);
+  });
+
+  it("verwirft eine leere Liste und ungültige Fenster", () => {
+    expect(() => besteFrameZeit([])).toThrow("Frame");
+    expect(() => besteFrameZeit([{ dauerMs: 10_000, intervalle: 0 }])).toThrow(
+      "Frame",
+    );
   });
 });

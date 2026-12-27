@@ -7,6 +7,7 @@ import { ruheStand, vergleiche } from "./silhouette";
 import { baueZombie, farbTafelPixel, ZOMBIE_ARTEN } from "./zombie-modelle";
 import {
   gelenkStand,
+  mischeStand,
   zombieDauer,
   type ZombieAnimation,
   type ZombieArt,
@@ -33,6 +34,24 @@ describe("Trefferkörper decken die Modelle (HL-44)", () => {
         // sichtbare Fläche kleiner, darum gilt rundum die Grenze von 6 %.
         ...(["schlagen", "klettern", "kriechen"] as const).map(
           (a) => [a, stand55(art, a, 0.5)] as const,
+        ),
+        ...(
+          [
+            ["gehen", "klettern"],
+            ["klettern", lauf],
+            [lauf, "schlagen"],
+            ["schlagen", "kriechen"],
+          ] as const
+        ).map(
+          ([von, nach]) =>
+            [
+              `${von} → ${nach}`,
+              mischeStand(
+                stand55(art, von, 0.8),
+                stand55(art, nach, 0.15),
+                0.5,
+              ),
+            ] as const,
         ),
       ] as const;
       for (const [name, stand] of staende) {

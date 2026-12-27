@@ -13,6 +13,23 @@ export function frameZeit(dauerMs: number, intervalle: number): number {
   return dauerMs / intervalle;
 }
 
+/** Ein Messfenster: echte Dauer und Anzahl der Bilder darin. */
+export interface Fenster {
+  dauerMs: number;
+  intervalle: number;
+}
+
+/** Beste (kleinste) Zeit pro Bild über mehrere Fenster. Auf geteilten Runnern
+ * schwankt die Software-Grafik stark (370 bis 680 ms, siehe #261); ein
+ * Ausreißer soll nicht als Regression zählen, ein dauerhaft langsames Spiel
+ * schon, denn dann sind alle Fenster langsam. */
+export function besteFrameZeit(fenster: Fenster[]): number {
+  if (fenster.length === 0) {
+    throw new Error("Keine gültige Frame-Messung (kein Messfenster).");
+  }
+  return Math.min(...fenster.map((f) => frameZeit(f.dauerMs, f.intervalle)));
+}
+
 export interface Messwerte {
   frameMs: number;
   richtwertMs: number;
