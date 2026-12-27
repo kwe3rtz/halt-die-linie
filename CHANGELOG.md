@@ -6,6 +6,12 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Bündel 13** · #264 · Auf `main` am 27.12.2026:
+  - **HL-55b** · #263 · **Tote mit runderen Gelenken** und weichem Übergang
+    beim Sterben statt Sprung (Codex).
+  - **Fix #261** · #262 · Der Bildzeit-Test (FPS) nimmt das beste von drei
+    Messfenstern; nur Technik, am Spiel ändert sich nichts.
+
 - **HL-51** · #265 · **Verbau im Graben:** Bohlen, Flechtwerk und Wellblech an
   den Wänden, Stützrahmen in den Gängen, Sandsäcke im Verband. Jede Nische sieht
   anders aus. Reißen die Toten Säcke herunter, liegen sie am Boden, bis man
