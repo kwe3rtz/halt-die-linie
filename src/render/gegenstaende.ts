@@ -56,6 +56,13 @@ export const HELLIGKEIT = {
 const LEER_TON = 0.62;
 export type Schein = keyof typeof HELLIGKEIT;
 
+/** Oberflächen mit eigenem Bild; der Rest bekommt den feinen Abrieb. */
+const BILD: Partial<Record<Oberflaechenart, string>> = {
+  holz: "pfahl",
+  stoff: "tuch",
+  fell: "fell",
+};
+
 /** Je Oberfläche und Schein genau ein Material, erst bei Bedarf angelegt. */
 export function erzeugeGegenstandMaterial(scene: Scene) {
   const mats = new Map<string, StandardMaterial>();
@@ -68,12 +75,13 @@ export function erzeugeGegenstandMaterial(scene: Scene) {
     if (art === "glut" || art === "glas") return null;
     let t = texturen.get(art);
     if (!t) {
-      if (art === "holz") {
-        const bild = new Texture("assets/texturen/pfahl.webp", scene);
+      const datei = BILD[art];
+      if (datei) {
+        const bild = new Texture(`assets/texturen/${datei}.webp`, scene);
         bild.anisotropicFilteringLevel = 4;
         t = bild;
       } else {
-        // Feiner Abrieb wie am Waffenstahl, für Tuch und Metall gemeinsam.
+        // Feiner Abrieb wie am Waffenstahl, für Glattes und Metall gemeinsam.
         t =
           texturen.get(art === "tuch" ? "metall" : "tuch") ??
           waffenOberflaeche(scene, "stahl");

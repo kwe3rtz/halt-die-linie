@@ -4,6 +4,7 @@ import {
   Color3,
   MeshBuilder,
   StandardMaterial,
+  Texture,
   TransformNode,
   Vector3,
   type Scene,
@@ -96,6 +97,15 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   // HL-43: Fäuste – Haut und feldgrauer Ärmel, einfache Formen.
   const haut = material("Haut", "#C89A7A", 0.04);
   const tuch = material("Feldgrau", "#5E6250", 0.02);
+  // HL-67: grober Wollstoff. Das Bild ist im Mittel 0,785 hell, die Farbe
+  // gleicht das aus.
+  const gewebe = new Texture("assets/texturen/tuch.webp", scene);
+  gewebe.uScale = 1;
+  gewebe.vScale = 2;
+  gewebe.anisotropicFilteringLevel = 4;
+  tuch.diffuseTexture = gewebe;
+  tuch.diffuseColor.scaleInPlace(1 / 0.785);
+  tuch.emissiveColor.scaleInPlace(1 / 0.785);
   type Punkt = [number, number, number];
   function teil(m: Mesh, p: Node, mat: StandardMaterial, ort: Punkt) {
     m.parent = p;
