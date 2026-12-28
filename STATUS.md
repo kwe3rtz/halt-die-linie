@@ -1,6 +1,6 @@
 # Halt die Linie – Status
 
-**Stand:** 26. Dezember 2026 · **HL-51 (#265) auf `main`**; **Bündel 12 (#260) auf `main`**; HL-68 (#243) auf `main`.
+**Stand:** 28. Dezember 2026 · **Zentrale (#270) und Regeln (#210) auf `main`**; **HL-51 (#265) auf `main`**; **Bündel 12 (#260) auf `main`**; HL-68 (#243) auf `main`.
 
 Ein Blick für Menschen und frische Claude-Sitzungen. Ablauf in `WORKFLOW.md`,
 Spec in `docs/design.md`, Plan in
@@ -10,6 +10,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
+- **Zentrale #270 auf `main`** (28.12., von Maximilian freigegeben): Tickets steuern, Ideen reinkippen, Ampel. **Regeln #210 auf `main`**, von Maximilian gemergt; Codex arbeitet im Chat alle freigegebenen Aufgaben nacheinander ab. Codex-PRs #266, #267, #269 warten auf Prüfung. Browser-/FPS-Check in PRs am 28.12. rot (#210, #266, #270), Ursache offen.
 - **Bündel 13 auf `main`** (27.12., #264, von Maximilian freigegeben): FPS-Test nimmt das beste von drei Messfenstern (#262, Fix #261), HL-55b Tote mit runderen Gelenken und weichem Sterben (#263, Codex). Offen für Codex: HL-67 (#241), HL-70 (#247), #253.
 - **HL-51 auf `main`** (26.12., #265, von S4MW freigegeben): Verbau aus Bohlen, Flechtwerk und Wellblech, Säcke im Verband, Durchbruch sichtbar. FPS-Check im PR rot (#261); direkter Vergleich mit 30 Toten: gleich schnell wie vorher.
 - **Bündel 12 auf `main`** (25.12., #260, von Maximilian freigegeben und gemergt): HL-54 (#244), HL-69 Unterstand-Menü (#252), HL-72 Nahkampf (#255), HL-71 neue Waffen (#258), HL-73 Perks (#259), HL-74 Sammelstücke (#254), HL-56 Doku (#245). Offen: 12 Upgrades statt „8–10“ im Design; FPS-Check rot (#261). Codex-Aufträge #247, #253, #256, #257.
@@ -28,7 +29,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** Zweige `claude/compassionate-sagan-1akkn7`, `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck`, `zentrale-zeitplan`, `hl-138-sperren`, `hl-137-artillerie`, `buendel-5` bis `buendel-8`, `hl-46-zielen-schwanken`, `zentrale-buendel-feedback`, `codex/171-magazin-flug`, `codex/173-geraeusche`, `codex/206-waffenmodelle`, `fix-182-zeitmess-test`, `hl-60-waffenplaetze`, `fix-173-ton-nachbesserung`, `fix-spiellogik`, `claude/wizardly-hopper-4tr9lk` auf GitHub löschen (Seite „Branches“).
 - **Offene Fragen an Maximilian:** –. Bestandsaufnahme zur Abnahme steht in #32.
-- **Zu tun für Maximilian:** Regel-PR #210 mergen, danach Prompt der Codex-Automation ersetzen. Die FPS-Lastprobe auf dem Mac ist erledigt (120 FPS, siehe #190), offen ist der Büro-Laptop. Nicht dringend: neuer ElevenLabs-Zugang.
+- **Zu tun für Maximilian:** Prompt der Codex-Automation ersetzen (`docs/KI-PROMPTS.md`), `docs/KI-KONTEXT.md` neu in ChatGPT und Gemini einfügen, Token in der Zentrale hinterlegen. Zweige `regeln-ki-zusammenarbeit`, `zentrale-steuern-ampel`, `zentrale-aktionen` löschen. Die FPS-Lastprobe auf dem Mac ist erledigt (120 FPS, siehe #190), offen ist der Büro-Laptop. Nicht dringend: neuer ElevenLabs-Zugang.
 - **Zum Testen (Maximilian):** –
 - **Als Nächstes:** Claude für @kwe3rtz: nichts Eigenes frei; die Texturen aus #241 einbauen, sobald Codex sie liefert. HL-51 ist fertig, damit kann HL-52 (#192, Codex) starten, sobald es `bereit` ist.
 

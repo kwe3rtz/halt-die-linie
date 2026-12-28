@@ -6,6 +6,10 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Zentrale** · #270 · **Tickets steuern, Ideen reinkippen, Ampel:** Freigeben,
+  Codex anstoßen, Zurückstellen, Bearbeiten und Ablehnen direkt in der Zentrale;
+  Dringendes ist rot. Nur Technik, am Spiel ändert sich nichts. Auf `main` am
+  28.12.2026.
 - **Bündel 13** · #264 · Auf `main` am 27.12.2026:
   - **HL-55b** · #263 · **Tote mit runderen Gelenken** und weichem Übergang
     beim Sterben statt Sprung (Codex).
