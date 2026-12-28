@@ -82,6 +82,7 @@ import {
   baueSackTruemmer,
   baueErdwand,
   baueLaufrost,
+  baueSchlamm,
   baueDraht,
   faerbeMesh,
   baueTexturBox,
@@ -771,15 +772,8 @@ export function createRenderer(
     } else if (box.oberflaeche === "wellblech") {
       mesh = baueWellblech(`wellblech_${i}`, box.size, box.center, scene);
     } else if (box.oberflaeche === "laufrost") {
-      const schlamm = baueTexturBox(
-        `schlamm_${i}`,
-        { ...box.size, y: 0.02 },
-        1.8,
-        scene,
-        "erde",
-        box.center,
-      );
-      schlamm.position.set(box.center.x, box.center.y - 0.035, box.center.z);
+      const schlamm = baueSchlamm(`schlamm_${i}`, box.size, box.center, scene);
+      schlamm.position.set(box.center.x, box.center.y, box.center.z);
       statischDazu(schlamm, groundMat, box);
       mesh = baueLaufrost(`rost_${i}`, box.size, box.center, scene);
     } else if (

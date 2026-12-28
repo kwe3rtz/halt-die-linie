@@ -4,6 +4,7 @@ import {
   baueSackReihe,
   baueSackStapel,
   baueErdwand,
+  baueSchlamm,
   laufrostBretter,
   baueLaufrost,
   baueDraht,
@@ -113,6 +114,41 @@ it("Laufroste bestehen aus versetzten Brettern mit echten Fugen und leicht unebe
   expect(a.reduce((sum, b) => sum + b.size.x * b.size.z, 0)).toBeLessThan(
     size.x * size.z * 0.91,
   );
+});
+
+it("Schlammboden besitzt flache Mulden und nasse Stellen, bleibt bündig und günstig", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const size = { x: 8, y: 0.04, z: 3 };
+  const mitte = { x: 2, y: -2.68, z: 18 };
+  const mesh = baueSchlamm("schlamm", size, mitte, scene);
+  const wieder = baueSchlamm("wieder", size, mitte, scene);
+  const p = mesh.getVerticesData(VertexBuffer.PositionKind)!;
+  const farben = mesh.getVerticesData(VertexBuffer.ColorKind)!;
+  expect(p).toEqual(wieder.getVerticesData(VertexBuffer.PositionKind));
+  expect(mesh.isPickable).toBe(false);
+  expect(mesh.getTotalIndices() / 3).toBeLessThan(400);
+  const hoehen: number[] = [];
+  for (let i = 0; i < p.length; i += 3) {
+    const [x, y, z] = [p[i]!, p[i + 1]!, p[i + 2]!];
+    expect(Math.abs(x)).toBeLessThanOrEqual(size.x / 2 + 0.00001);
+    expect(Math.abs(z)).toBeLessThanOrEqual(size.z / 2 + 0.00001);
+    expect(y).toBeGreaterThan(-size.y / 2);
+    expect(y).toBeLessThan(0.038);
+    if (
+      Math.abs(x) > size.x / 2 - 0.00001 ||
+      Math.abs(z) > size.z / 2 - 0.00001
+    )
+      expect(y).toBeCloseTo(-size.y / 2 + 0.006);
+    hoehen.push(y);
+  }
+  expect(Math.max(...hoehen) - Math.min(...hoehen)).toBeGreaterThan(0.025);
+  const toene = Array.from(farben).filter((_, i) => i % 4 === 0);
+  expect(Math.max(...toene) - Math.min(...toene)).toBeGreaterThan(0.25);
+  const normalen = mesh.getVerticesData(VertexBuffer.NormalKind)!;
+  expect(normalen[1]).toBeGreaterThan(0.9);
+  scene.dispose();
+  engine.dispose();
 });
 
 it("gestaffelte Sandsacklagen behalten die Oberkante und bilden eine tiefere Brüstung", () => {

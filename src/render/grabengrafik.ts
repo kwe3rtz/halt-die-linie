@@ -166,9 +166,17 @@ export function baueErdwand(
               };
               daneben[a] += richtung * 0.05;
               if (a !== "y" && erde(daneben)) continue;
+              // An freiliegenden Wänden läuft Erde am Fuß unregelmäßig
+              // aus. Die Kollider und der freie Laufweg bleiben unverändert.
+              const fuss =
+                a === "y"
+                  ? 0
+                  : Math.max(0, 1 - (welt.y - (mitte.y - halb.y)) / 0.85);
               const faktor = a === "y" ? 0.045 : 0.07;
+              const boeschung = fuss * (0.025 + 0.025 * gross);
               const tiefe = a === "y" && richtung < 0 ? 0 : faktor;
-              p[a] += richtung * tiefe * (gross * 0.7 + klein * 0.3);
+              p[a] +=
+                richtung * (tiefe * (gross * 0.7 + klein * 0.3) + boeschung);
             }
           }
           positionen.push(p.x, p.y, p.z);
@@ -217,6 +225,73 @@ export function baueErdwand(
   return mesh;
 }
 
+/** Sanfte, ortsfeste Bodenwellen: größere Dellen statt Zufall pro Frame. */
+function bodenWelle(x: number, z: number): number {
+  return (
+    0.55 * Math.sin(x * 1.4 + z * 0.89) +
+    0.3 * Math.cos(x * 2.73 - z * 1.92) +
+    0.15 * Math.sin(x * 4.1 + z * 3.8)
+  );
+}
+
+/** Sichtbare Schlammschicht unter dem Laufrost. Nur eine dünne, statische
+ * Oberfläche über der unveränderten Sohle; die Ränder schließen bündig an.
+ * Tiefere Stellen bekommen dunkleren nassen Erdton. Keine Einzelobjekte
+ * für Pfützen und keine zusätzliche Materialgruppe. */
+export function baueSchlamm(
+  name: string,
+  size: Vec3,
+  mitte: Vec3,
+  scene: Scene,
+): Mesh {
+  const nx = Math.max(2, Math.min(64, Math.ceil(size.x / 0.6)));
+  const nz = Math.max(2, Math.min(64, Math.ceil(size.z / 0.6)));
+  const positionen: number[] = [];
+  const uvs: number[] = [];
+  const farben: number[] = [];
+  const indizes: number[] = [];
+  for (let j = 0; j <= nz; j++) {
+    for (let i = 0; i <= nx; i++) {
+      const x = (i / nx - 0.5) * size.x;
+      const z = (j / nz - 0.5) * size.z;
+      const wx = x + mitte.x;
+      const wz = z + mitte.z;
+      const welle = bodenWelle(wx, wz);
+      const rand = Math.min(
+        1,
+        (size.x / 2 - Math.abs(x)) / 0.6,
+        (size.z / 2 - Math.abs(z)) / 0.6,
+      );
+      const relief = (0.025 + 0.024 * welle) * rand;
+      positionen.push(x, -size.y / 2 + 0.006 + relief, z);
+      uvs.push((wx + welle * 0.17) / 1.8, (wz + welle * 0.13) / 1.8);
+      const ton = 0.73 + 0.24 * welle + 0.05 * muster(wx, mitte.y, wz);
+      farben.push(ton, ton * 0.96, ton * 0.89, 1);
+    }
+  }
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const a = j * (nx + 1) + i;
+      const b = a + 1;
+      const c = a + nx + 1;
+      const d = c + 1;
+      indizes.push(a, b, c, b, d, c);
+    }
+  }
+  const mesh = new Mesh(name, scene);
+  const data = new VertexData();
+  const normalen: number[] = [];
+  VertexData.ComputeNormals(positionen, indizes, normalen);
+  data.positions = positionen;
+  data.indices = indizes;
+  data.normals = normalen;
+  data.uvs = uvs;
+  data.colors = farben;
+  data.applyToMesh(mesh);
+  mesh.isPickable = false;
+  return mesh;
+}
+
 /** Einzelne Bohlen quer zur Laufrichtung. Kurze Abschnitte, wechselnde
  * Fugen, einige fehlende Stücke, Höhen nur optisch wenige Zentimeter. */
 export function laufrostBretter(size: Vec3, mitte: Vec3): LevelBox[] {
@@ -245,13 +320,16 @@ export function laufrostBretter(size: Vec3, mitte: Vec3): LevelBox[] {
       const d = raster * (0.76 + zufall(i + 15) * 0.18);
       const center = {
         x: 0,
-        y: (zufall(i + 30) - 0.5) * 0.045,
+        y: 0,
         z: 0,
         [lang]: -laenge / 2 + raster * (r + 0.5),
         [quer]: (links + rechts) / 2,
       };
+      center.y =
+        bodenWelle(mitte.x + center.x, mitte.z + center.z) * 0.019 +
+        (zufall(i + 30) - 0.5) * 0.022;
       const mass = { x: 0, y: 0.055, z: 0, [lang]: d, [quer]: b };
-      if (zufall(i + 45) > 0.032 || reihen < 5)
+      if (zufall(i + 45) > 0.055 || reihen < 5)
         out.push({ center, size: mass });
       links = rechts;
     }
@@ -306,8 +384,8 @@ export function baueLaufrost(
     faerbeMesh(mesh, 0.66 + zufall * 0.34);
     mesh.position.set(b.center.x, b.center.y, b.center.z);
     // Ein paar Bretter stehen leicht schief oder liegen tiefer im Schlamm.
-    mesh.rotation.x = (zufall - 0.5) * 0.022;
-    mesh.rotation.z = (muster(b.center.x, 3.1, b.center.z) - 0.5) * 0.022;
+    mesh.rotation.x = (zufall - 0.5) * 0.037;
+    mesh.rotation.z = (muster(b.center.x, 3.1, b.center.z) - 0.5) * 0.037;
     return mesh;
   });
   const mesh = Mesh.MergeMeshes(bretter, true, true)!;
