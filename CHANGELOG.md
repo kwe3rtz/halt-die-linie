@@ -6,6 +6,76 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Bündel 13** · #264 · Auf `main` am 27.12.2026:
+  - **HL-55b** · #263 · **Tote mit runderen Gelenken** und weichem Übergang
+    beim Sterben statt Sprung (Codex).
+  - **Fix #261** · #262 · Der Bildzeit-Test (FPS) nimmt das beste von drei
+    Messfenstern; nur Technik, am Spiel ändert sich nichts.
+
+- **HL-51** · #265 · **Verbau im Graben:** Bohlen, Flechtwerk und Wellblech an
+  den Wänden, Stützrahmen in den Gängen, Sandsäcke im Verband. Jede Nische sieht
+  anders aus. Reißen die Toten Säcke herunter, liegen sie am Boden, bis man
+  flickt. Auf `main` am 26.12.2026.
+- **Bündel 12** · #260 · Auf `main` am 25.12.2026:
+  - **HL-54** · #244 · **Hände und Arme** an den Waffen in Ich-Sicht (Codex).
+  - **HL-69** · #252 · **Unterstand als gestaltetes Menü** im Stil von 1916.
+  - **HL-72** · #255 · **Grabenkeule und Geschärfter Spaten** (Kauf).
+  - **HL-71** · #258 · **Enfeld, Karabiner M98 und Webbley** als Wahlwaffen.
+  - **HL-73** · #259 · **Perks:** Bandelier, Ruhiger Atem, Schnelllader.
+  - **HL-74** · #254 · **12 Sammelstücke** mit eigener Seite „Sammlung“.
+  - **HL-56** · #245 · nur Doku (Skins nur Konzept).
+- **HL-68** · #243 · **Zweiter Graben** hinter der Linie, mit drei Verbindungen und zwei Rundwegen. Kiste und Feldtelefon liegen hinten, Holzschilder weisen den Weg. Die Toten schneiden den Weg ab (höchstens drei zugleich). Auf `main` am 24.12.2026.
+- **Bündel 11** · #240 · Auf `main` am 23.12.2026:
+  - **HL-65** · #238 · **Umschalt beim Zielen:** ruhig und näher heran, kostet
+    Ausdauer wie der Sprint. F entfällt.
+  - **HL-66** · #239 · **Gegenstände mit eigener Form:** Feldtelefon, Laternen,
+    Kisten, Fundstellen, Requisiten, Sperre und Magazine.
+  - **HL-57** · #237 · **Korn und Kimme schmaler**, das Ziel dahinter ist frei.
+- **Bündel 10** · #234 · Auf `main` am 23.12.2026:
+  - **HL-50** · #233 · **Verwinkelter Graben.** Sechs Knicke, verschieden tiefe
+    Nischen, höchstens 25 m Sicht. Die Toten klettern auf die Traversen und
+    folgen auch ins Vorfeld.
+  - **HL-57** · #232 · **Helleres Korn** bei M98 und P08.
+  - **HL-62** · #231 · **Zentrale:** Ideentext aus einem KI-Chat einfügen und in
+    die Felder übernehmen.
+- **Bündel 9** · #230 · Auf `main` am 23.12.2026:
+  - **HL-63** · #226 · **Steuerung im Spiel.** Übersicht im Menü und in der
+    Pause, dazu kurze Hinweise beim ersten Einsatz.
+  - **HL-64** · #227 · **Upgrades sagen, was sie bringen**, mit Zahlen vorher
+    und nachher.
+  - **Gegner** · #223/#224 · Tote treffen nur noch bis 2,2 m Höhe; Traversen und
+    Ruinen sind oben gesperrt. Wer im Vorfeld gesehen wird, wird direkt
+    angegriffen.
+  - **Fehler** · #228/#229 · Das Cheat-Menü verschwindet nach dem Schließen, und
+    jeder Einsatz beginnt mit Blick auf die Brüstung.
+- **HL-55a** · #225 · Auf `main` am 22.12.2026 · **Die Toten bewegen sich
+  neu.** Schon am Gang erkennt man die Art: Der Schlurfer hinkt, der Läufer
+  hetzt vorgebeugt, der Brocken wankt und stampft. Auch Schlagen, Klettern,
+  Kriechen und Umfallen sind neu, die Füße rutschen kaum noch.
+- **HL-53** · #211 · Auf `main` am 22.12.2026 · **Der Fundort verrät den
+  Inhalt.** Gefallene haben eher Wertsachen, Kisten eher Munition, Tornister
+  eher Ausrüstung. Gefundene Munition geht sofort in die Reserve, selten liegt
+  eine Goldene Taschenuhr (dreifacher Wert) da. Die Munitionskiste füllt nur
+  noch einmal pro Welle auf.
+- **Bündel 8** · #222 · Auf `main` am 22.12.2026:
+  - **HL-61** · #213 · **Neue Waffenmodelle.** M98, P08, Dolch und Spaten nach
+    den Bauvorlagen.
+  - **HL-45** · #185 · **Magazine und Ladestreifen fliegen raus** und bleiben
+    liegen, wo sie landen.
+  - **HL-47** · #200/#220 · **Echte Geräusche.** Luftzug beim Schlag ins Leere,
+    Warnton bei der letzten Patrone, Atmen beim Luftanhalten.
+  - **HL-60** · #215 · **Drei feste Waffenplätze.** Taste 2 ist nur die Pistole,
+    der Rechtsklick zielt immer.
+  - **Fehler** · #221 · Kein unerreichbarer Platz mehr hinter dem Graben, der
+    letzte Tote bleibt nicht mehr hängen, die Munitionskiste nimmt keine Kugeln
+    weg, der erste Einsatz ist nach dem Neuladen nicht mehr immer derselbe.
+  - **Prüftechnik** · #214 · Der Zeitmess-Test vergleicht jetzt relativ.
+- **Bündel 7** · #212 · Auf `main` am 22.12.2026:
+  - **HL-46** · #187 · **Zielen als Handwerk.** Beim Zielen schwankt die Waffe
+    weich (das M98 ×1,5 stärker als die P08), Umschalt hält die Luft an (höchstens
+    4 s, kostet Ausdauer, danach kurzes Nachzittern), F schaut genauer hin
+    (Zusatz-Zoom, kostet Ausdauer).
+  - **Zentrale** · #205 · **„Nicht ok“ am Bündel mit eigenem Feld je Paket.**
 - **#137** · #189 · Auf `main` am 21.12.2026 · **Artilleriefeuer.** Am
   Feldtelefon im Laufgang fordert man mit E einmal pro Etappe für 150 Einsatz-Sold
   Artillerie an. Nach 4 s schlagen 6 Granaten im Vorfeld ein, wo die meisten

@@ -2,7 +2,7 @@
 // Helfer: kein NavMesh, kein A*-über-Gitter — nur BFS über einen handgepflegten
 // Knoten-/Kantengraphen. Gehört zur headless Sim (goldene Regel).
 import type { Vec3 } from "./math";
-import type { NavGraph } from "./sektor";
+import type { NavGraph, NavKnoten } from "./sektor";
 
 /**
  * Kürzester Pfad (wenigste Kanten) von `vonId` nach `zielId` über die **offenen**
@@ -73,13 +73,79 @@ export function kuerzesterPfad(
 }
 
 /**
+ * Kürzester Weg nach Metern (x/z) über die offenen Kanten (HL-68): Mit zwei
+ * Gräben gibt es Rundwege, da zählt die Strecke, nicht die Zahl der Kanten.
+ * `gesperrt`: Knoten, durch die er nicht darf (Start und Ziel ausgenommen).
+ * Ohne Weg: leerer Pfad, Länge unendlich. Bei Gleichstand gewinnt die kleinere
+ * Id (deterministisch).
+ */
+export function kuerzesterWeg(
+  graph: NavGraph,
+  vonId: string,
+  zielId: string,
+  gesperrt?: ReadonlySet<string>,
+): { pfad: string[]; laenge: number } {
+  const pos = new Map(graph.knoten.map((k) => [k.id, k.pos]));
+  const nachbarn = new Map<string, string[]>();
+  const verbinde = (a: string, b: string): void => {
+    const l = nachbarn.get(a);
+    if (l) l.push(b);
+    else nachbarn.set(a, [b]);
+  };
+  for (const k of graph.kanten) {
+    if (!k.offen) continue;
+    verbinde(k.von, k.nach);
+    verbinde(k.nach, k.von);
+  }
+  const weg = new Map<string, number>([[vonId, 0]]);
+  const vor = new Map<string, string>();
+  const fertig = new Set<string>();
+  for (;;) {
+    let hier = "";
+    let d = Infinity;
+    for (const [id, w] of weg) {
+      if (!fertig.has(id) && (w < d || (w === d && id < hier))) {
+        hier = id;
+        d = w;
+      }
+    }
+    if (hier === "") return { pfad: [], laenge: Infinity };
+    if (hier === zielId) break;
+    fertig.add(hier);
+    const a = pos.get(hier);
+    for (const n of nachbarn.get(hier) ?? []) {
+      const b = pos.get(n);
+      if (!a || !b || fertig.has(n)) continue;
+      if (n !== zielId && gesperrt?.has(n)) continue;
+      const w = d + Math.hypot(a.x - b.x, a.z - b.z);
+      if (w < (weg.get(n) ?? Infinity)) {
+        weg.set(n, w);
+        vor.set(n, hier);
+      }
+    }
+  }
+  const pfad = [zielId];
+  for (let id = zielId; id !== vonId;) {
+    id = vor.get(id)!;
+    pfad.push(id);
+  }
+  return { pfad: pfad.reverse(), laenge: weg.get(zielId)! };
+}
+
+/**
  * Id des Graph-Knotens, der `pos` am nächsten liegt (X/Z-Abstand). Bei
  * Gleichstand gewinnt die lexikographisch kleinere Id (deterministisch).
+ * `erlaubt` schränkt die Auswahl ein; passt keiner, zählen alle.
  */
-export function naechsterKnoten(graph: NavGraph, pos: Vec3): string {
+export function naechsterKnoten(
+  graph: NavGraph,
+  pos: Vec3,
+  erlaubt?: (k: NavKnoten) => boolean,
+): string {
   let best = "";
   let bestD = Infinity;
   for (const k of graph.knoten) {
+    if (erlaubt && !erlaubt(k)) continue;
     const dx = k.pos.x - pos.x;
     const dz = k.pos.z - pos.z;
     const d = dx * dx + dz * dz;
@@ -88,7 +154,7 @@ export function naechsterKnoten(graph: NavGraph, pos: Vec3): string {
       best = k.id;
     }
   }
-  return best;
+  return best === "" && erlaubt ? naechsterKnoten(graph, pos) : best;
 }
 
 /**

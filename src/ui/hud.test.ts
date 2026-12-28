@@ -102,7 +102,7 @@ describe("hud", () => {
     expect(Number(cs.zIndex)).toBeLessThan(2147483647); // Debug-Overlay liegt drüber
   });
 
-  it("zeigt HP, Munition, Welle und Sold", () => {
+  it("zeigt LP, Munition, Welle und Sold", () => {
     hud.update({
       ...base,
       hp: 60,
@@ -110,6 +110,7 @@ describe("hud", () => {
       wave: { ...base.wave, welle: 2 },
     });
     expect(q(".hdl-hud__hp")?.textContent).toContain("60 / 100");
+    expect(q(".hdl-hud__hp")?.textContent).toContain("LP");
     expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 · 50 · 9 Streifen");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Etappe 1");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Welle 2/4");
@@ -315,6 +316,17 @@ describe("hud", () => {
 
     hud.update({ ...base, depotInReichweite: null });
     expect(line()?.hidden).toBe(true);
+  });
+
+  it("Munitionskiste (HL-53): leer bis zur nächsten Welle, Munition schon voll", () => {
+    const text = () => q(".hdl-hud__depot")?.textContent;
+    const an = { ...base, depotInReichweite: "front" };
+    hud.update({ ...an, munitionskiste: "bereit" });
+    expect(text()).toContain("E · Munition auffüllen");
+    hud.update({ ...an, munitionskiste: "leer" });
+    expect(text()).toBe("Leer bis zur nächsten Welle");
+    hud.update({ ...an, munitionskiste: "reserveVoll" });
+    expect(text()).toBe("Munition ist schon voll");
   });
 
   it("Tod-Overlay ohne Respawn-Countdown (HL-05), aus, solange lebendig", () => {
@@ -755,5 +767,31 @@ describe("Artilleriefeuer in der HUD (#137)", () => {
     expect(artillerieZeile({ ...a, laeuft: true, bisEinschlag: 0.3 })).toBe(
       "Artillerie schlägt ein",
     );
+  });
+});
+
+describe("hud — Hinweis beim ersten Einsatz (HL-63)", () => {
+  it("zeigt Taste und Text, wechselt und verschwindet", () => {
+    const hud = createHud();
+    const panel = document.querySelector<HTMLElement>(".hdl-hud__hinweis")!;
+    hud.update(base);
+    expect(panel.hidden).toBe(true);
+    hud.update({
+      ...base,
+      hinweis: [
+        { taste: "Rechtsklick", text: "Zielen" },
+        { taste: "Linksklick", text: "Schießen" },
+      ],
+    });
+    expect(panel.hidden).toBe(false);
+    expect(Array.from(panel.children, (c) => c.textContent)).toEqual([
+      "RechtsklickZielen",
+      "LinksklickSchießen",
+    ]);
+    hud.update({ ...base, hinweis: [{ taste: "R", text: "Nachladen" }] });
+    expect(panel.textContent).toBe("RNachladen");
+    hud.update({ ...base, hinweis: null });
+    expect(panel.hidden).toBe(true);
+    hud.dispose();
   });
 });

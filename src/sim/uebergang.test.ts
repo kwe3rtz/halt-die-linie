@@ -207,24 +207,13 @@ describe("Übergang durch den Verbindungsgraben (HL-08)", () => {
     expect(sim.getState().abschnitt).toBe(vorher.abschnitt);
   });
 
-  it("nachzügler überleben den Übergang; festgefahrene werden entfernt, dann bricht die Welle", () => {
+  it("nachzügler überleben den Übergang und klettern dem Spieler ins Vorfeld nach, dann bricht die Welle", () => {
     const sim = imStopp();
+    sim._setUnverwundbar(true);
     sim.vorruecken();
-    // Außer Reichweite im Niemandsland versteckt.
+    // Im Niemandsland: Bis HL-50 war er dort unerreichbar, und die Nachzügler
+    // steckten im Graben fest, bis der Watchdog sie entfernte.
     sim._setSpielerPos({ x: 0, y: 0, z: 40 });
-    const letzte = new Map<number, { x: number; z: number }>();
-    const pruefe = (s: Readonly<SimState>): void => {
-      for (const e of nachzuegler(s)) {
-        expect(e.drinnen, `Nachzügler ${e.id}`).toBe(true);
-        const vorher = letzte.get(e.id);
-        if (vorher) {
-          expect(abstandXZ(e.pos, vorher), `Nachzügler ${e.id}`).toBeLessThan(
-            1,
-          );
-        }
-        letzte.set(e.id, { x: e.pos.x, z: e.pos.z });
-      }
-    };
 
     let ticks = 0;
     let s = sim.getState();
@@ -232,45 +221,37 @@ describe("Übergang durch den Verbindungsgraben (HL-08)", () => {
       sim.tick(RUHE, DT);
       ticks += 1;
       s = sim.getState();
-      pruefe(s);
     }
     expect(s.einsatz.phase).toBe("etappe");
     expect(ticks * DT).toBeGreaterThanOrEqual(20);
     expect(ticks * DT).toBeLessThanOrEqual(30 + DT);
     const beimWechsel = nachzuegler(s);
     expect(beimWechsel.length).toBeGreaterThanOrEqual(3);
-    for (const e of beimWechsel) {
-      expect(e.zustand).not.toBe("tot");
-      expect(e.drinnen).toBe(true);
-    }
+    for (const e of beimWechsel) expect(e.zustand).not.toBe("tot");
     expect(s.wave.verbleibend).toBe(30);
-    // Die Nachzügler zählt das HUD-Feld getrennt (Fix nach der Prüfung).
+    // Die Nachzügler zählt das HUD-Feld getrennt, auch wenn sie draußen sind.
     expect(s.wave.nachzuegler).toBe(beimWechsel.length);
 
-    // Etappe 2: jeden Wellen-Gegner sofort töten, die Nachzügler leben lassen.
-    // Der Spieler steht unerreichbar im Niemandsland: die Nachzügler kommen
-    // nicht weiter, der Watchdog plant sie neu und entfernt sie dann (nie nach
-    // draußen versetzt, Fix nach der Abschlussprüfung — vorher hing die Etappe
-    // hier für immer). Solange einer lebt, bricht die Welle nicht.
-    let wellenEnde = false;
+    // Etappe 2: jeden Wellen-Gegner sofort töten, einen Nachzügler erst, wenn
+    // er den Spieler erreicht hat. Solange einer lebt, bricht die Welle nicht.
+    const angekommen = new Set<number>();
     for (let i = 0; i < 300 * 60 && s.einsatz.phase === "etappe"; i += 1) {
       for (const e of s.enemies) {
-        if (!e.nachzuegler && e.zustand !== "tot") {
-          sim._schadeGegner(e.id, 1e6);
+        if (e.zustand === "tot") continue;
+        if (e.nachzuegler) {
+          if (abstandXZ(e.pos, s.player.pos) > 1.7) continue;
+          expect(e.drinnen).toBe(false);
+          angekommen.add(e.id);
         }
+        sim._schadeGegner(e.id, 1e6);
       }
       sim.tick(RUHE, DT);
       s = sim.getState();
-      pruefe(s);
-      const lebend = nachzuegler(s).filter((e) => e.zustand !== "tot");
       if (s.wave.phase === "gebrochen") {
-        expect(lebend).toEqual([]);
+        expect(s.wave.nachzuegler).toBe(0);
       }
-      if (s.wave.welle === 4 && s.wave.verbleibend === 0) wellenEnde = true;
     }
-    expect(wellenEnde).toBe(true);
-    expect(s.player.tot).toBe(false);
-    expect(nachzuegler(s).filter((e) => e.zustand !== "tot")).toEqual([]);
+    expect(angekommen.size).toBe(beimWechsel.length);
     expect(s.einsatz.phase).toBe("stopp");
   });
 });

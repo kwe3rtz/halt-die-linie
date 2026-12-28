@@ -10,6 +10,9 @@ export const SCHUSS_LAERM_M: Readonly<Record<string, number>> = {
   "langgewehr-m98": 40,
   "pistole-p08": 25,
   "sturm-mp-18": 30,
+  "enfeld-mk3": 40,
+  "karabiner-m98": 40,
+  "webbley-mk6": 30,
 };
 /** Für Waffen ohne eigenen Eintrag. **[C]** */
 export const SCHUSS_LAERM_STANDARD_M = 30;
@@ -36,6 +39,18 @@ export const GERUCH_M = 2.5;
  * bekannten Stelle, bevor er wieder streift. **[C]**
  */
 export const GEDAECHTNIS_S = 5;
+/**
+ * Wer so lange (s) vergeblich durch den Graben streift, sucht als Nächstes dort,
+ * wo der Spieler ist (HL-50): Im verwinkelten Graben liefen die Letzten sonst
+ * minutenlang an einem stillen Spieler vorbei. **[C]**
+ */
+export const STREIF_GEDULD_S = 40;
+/**
+ * Steht der Spieler dabei oben auf einer Traverse oder im Vorfeld, folgt er
+ * dieser Spur so lange (s), statt sie nach dem Gedächtnis zu verlieren: Das
+ * reicht einmal quer durchs Niemandsland. **[C]**
+ */
+export const STREIF_SPUR_S = 45;
 /** Sinne werden je Etappe um diesen Anteil schärfer (härter, §6). **[C]** */
 export const SINNE_JE_ETAPPE = 0.08;
 
@@ -54,6 +69,20 @@ export const DRUCK_UNBEWACHT = 1;
 export const DRUCK_SCHADEN = 2;
 /** Segmente bis so weit (m, seitlich) vor einem Spawnplatz zählen. **[C]** */
 export const SCHUBS_NAH_M = 12;
+
+// --- Den Weg abschneiden (HL-68, src/sim/abschneiden.ts) -------------------------
+
+/**
+ * Von so vielen Toten, die den Spieler im Graben jagen, geht einer außen herum
+ * und kommt ihm über den anderen Rundweg entgegen … **[C]**
+ */
+export const ABSCHNEIDEN_JE = 3;
+/** … aber nie mehr als so viele zugleich. **[C]** */
+export const ABSCHNEIDEN_MAX = 3;
+/** Längster Umweg (m), den dafür einer geht: fast ein ganzer Rundweg. **[C]** */
+export const ABSCHNEIDEN_WEG_M = 70;
+/** So lange (s) verliert er dabei die Spur nicht. **[C]** */
+export const ABSCHNEIDEN_SPUR_S = 30;
 
 // --- Gedränge (src/sim/enemies.ts) --------------------------------------------
 

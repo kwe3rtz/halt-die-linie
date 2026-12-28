@@ -11,6 +11,7 @@ import {
 } from "./zeitplan";
 import {
   abschnitt,
+  buendelNichtOk,
   buendelPrs,
   rueckmeldung,
   type Rueckmeldung,
@@ -25,6 +26,9 @@ import {
   prompt,
   REPO,
   ticketAnfrage,
+  ideentextLesen,
+  ideenBeschreibung,
+  type IdeenFelder,
   vorschauUrl,
   vorWieLange,
   type Daten,
@@ -623,23 +627,46 @@ function aktionsFeld(k: Karte): HTMLElement[] {
   box.append(text);
 
   // Bündel: einzelne PRs rausnehmen
-  const raus: HTMLInputElement[] = [];
+  // Bündel: Feedback je enthaltenem PR – geht bei „Nicht ok“ direkt an den PR.
+  const jePr: { nr: number; codex: boolean; feld: HTMLTextAreaElement }[] = [];
   if (k.phase === "buendel") {
-    const prs = buendelPrs(k.text);
-    if (prs.length) {
-      const liste = el("div", "aktion__raus");
-      liste.append(el("span", "leise", "Bei „Nicht ok“ rausnehmen:"));
-      for (const nr of prs) {
-        const label = el("label");
-        const cb = el("input");
-        cb.type = "checkbox";
-        cb.value = String(nr);
-        raus.push(cb);
-        label.append(cb, document.createTextNode(` #${nr}`));
-        liste.append(label);
+    const inhalt =
+      aktuell?.spalten.pruefung.filter((x) => x.imBuendel === k.nummer) ?? [];
+    const nummern = new Set([
+      ...buendelPrs(k.text),
+      ...inhalt.map((x) => x.nummer),
+    ]);
+    if (nummern.size) {
+      const liste = el("div", "aktion__jepr");
+      liste.append(
+        el(
+          "span",
+          "leise",
+          "Feedback je Paket (leer = passt). Geht bei „Nicht ok“ direkt an den Bearbeiter:",
+        ),
+      );
+      for (const nr of [...nummern].sort((a, b) => a - b)) {
+        const karteNr = inhalt.find((x) => x.nummer === nr);
+        const codexPr = karteNr?.zustaendig.wer === "codex";
+        const zeile = el("label", "aktion__pr");
+        zeile.append(
+          el(
+            "span",
+            "",
+            `#${nr} ${karteNr?.titel ?? ""} – ${codexPr ? "Codex" : (karteNr?.zustaendig.text ?? "Claude")}`,
+          ),
+        );
+        const feld = el("textarea");
+        feld.rows = 2;
+        feld.placeholder = "Was passt hier nicht?";
+        zeile.append(feld);
+        liste.append(zeile);
+        jePr.push({ nr, codex: codexPr, feld });
       }
       box.append(liste);
     }
+    text.placeholder =
+      "Allgemein / neue Wünsche, die zu keinem Paket gehören (Claude macht Tickets daraus)";
   }
 
   // Bündel bearbeitet immer Claude, auch wenn Codex-PRs drinstecken.
@@ -664,11 +691,55 @@ function aktionsFeld(k: Karte): HTMLElement[] {
       reihe.querySelectorAll("button").forEach((b) => (b.disabled = true));
       meldung.textContent = "Sende …";
       try {
+        if (k.phase === "buendel" && art === "nein") {
+          const b = buendelNichtOk({
+            buendel: k.nummer,
+            allgemein: text.value,
+            prs: jePr.map((p) => ({
+              nr: p.nr,
+              codex: p.codex,
+              text: p.feld.value,
+            })),
+            name: login === MAXIMILIAN ? "Maximilian" : `@${login ?? "?"}`,
+          });
+          if (!b.prs.length && !text.value.trim()) {
+            meldung.textContent = "Bitte schreib dazu, was nicht passt.";
+            reihe
+              .querySelectorAll("button")
+              .forEach((x) => (x.disabled = false));
+            return;
+          }
+          for (const p of b.prs) {
+            await gh(`/issues/${p.nr}/comments`, {
+              method: "POST",
+              body: JSON.stringify({ body: p.body }),
+            });
+            await labelAendern(p.nr, p.labelHinzu, p.labelWeg);
+          }
+          await gh(`/issues/${k.nummer}/comments`, {
+            method: "POST",
+            body: JSON.stringify({ body: b.buendel.body }),
+          });
+          await labelAendern(
+            k.nummer,
+            b.buendel.labelHinzu,
+            b.buendel.labelWeg,
+          );
+          const anCodex = b.prs.some((p) => p.body.startsWith("@codex"));
+          meldung.textContent =
+            `Gesendet${b.prs.length ? ` an ${b.prs.map((p) => `#${p.nr}`).join(", ")}` : ""}` +
+            `${anCodex ? " – Codex ist angestoßen" : ""}. Claude kümmert sich im nächsten Lauf um den Rest und schließt das Bündel.`;
+          setTimeout(() => void laden(), 1500);
+          return;
+        }
+        const notizen = jePr
+          .filter((p) => p.feld.value.trim())
+          .map((p) => `#${p.nr}: ${p.feld.value.trim()}`)
+          .join("\n");
         const r = rueckmeldung(art, {
-          text: text.value,
+          text: [text.value.trim(), notizen].filter(Boolean).join("\n"),
           nachbessern: nach.checked,
           codex,
-          neinZu: raus.filter((c) => c.checked).map((c) => Number(c.value)),
           name: login === MAXIMILIAN ? "Maximilian" : `@${login ?? "?"}`,
         });
         if (art === "kommentar" && !text.value.trim() && !nach.checked) {
@@ -799,6 +870,37 @@ async function pruefeToken(): Promise<void> {
   }
 }
 
+// HL-62: Nur bei Ideen die zusätzlichen Felder anzeigen. Beim Wechsel der
+// Art bleiben Eingaben erhalten; beim Anlegen werden nur passende Felder benutzt.
+function ticketArtAnzeigen() {
+  const idee = $<HTMLSelectElement>("t-art").value === "idee";
+  $("t-idee-import").hidden = !idee;
+  $("t-idee-felder").hidden = !idee;
+  $("t-text-label").textContent = idee
+    ? "Was soll sich im Spiel ändern?"
+    : "Kurzbeschreibung";
+}
+
+function ideenFelderLesen(): IdeenFelder {
+  return {
+    titel: $<HTMLInputElement>("t-titel").value,
+    aenderung: $<HTMLTextAreaElement>("t-text").value,
+    zahlen: $<HTMLTextAreaElement>("t-zahlen").value,
+    fertig: $<HTMLTextAreaElement>("t-fertig").value,
+    abhaengig: $<HTMLTextAreaElement>("t-abhaengig").value,
+    besprochen: $<HTMLTextAreaElement>("t-besprochen").value,
+  };
+}
+
+function ideenFelderFuellen(idee: IdeenFelder) {
+  $<HTMLInputElement>("t-titel").value = idee.titel;
+  $<HTMLTextAreaElement>("t-text").value = idee.aenderung;
+  $<HTMLTextAreaElement>("t-zahlen").value = idee.zahlen;
+  $<HTMLTextAreaElement>("t-fertig").value = idee.fertig;
+  $<HTMLTextAreaElement>("t-abhaengig").value = idee.abhaengig;
+  $<HTMLTextAreaElement>("t-besprochen").value = idee.besprochen;
+}
+
 function verbinde() {
   $<HTMLAnchorElement>("live").href = `${PAGES}/`;
   $("neu-laden").addEventListener("click", () => {
@@ -851,12 +953,27 @@ function verbinde() {
     void pruefeToken().then(laden);
   });
 
+  $("t-art").addEventListener("change", ticketArtAnzeigen);
+  ticketArtAnzeigen();
+  $("t-uebernehmen").addEventListener("click", () => {
+    const text = $<HTMLTextAreaElement>("t-ideentext").value;
+    if (!text.trim()) {
+      $("t-meldung").textContent = "Bitte zuerst einen Ideentext einfügen.";
+      return;
+    }
+    ideenFelderFuellen(ideentextLesen(text));
+    $("t-meldung").textContent =
+      "Text übernommen. Bitte Felder prüfen und ggf. ändern.";
+  });
+
   $("ticket-form").addEventListener("submit", (e) => {
     e.preventDefault();
     void (async () => {
       const meldung = $("t-meldung");
-      const titel = $<HTMLInputElement>("t-titel").value;
-      if (!titel.trim()) return;
+      const art = $<HTMLSelectElement>("t-art").value as TicketArt;
+      const felder = ideenFelderLesen();
+      const an = $<HTMLSelectElement>("t-an").value as Empfaenger;
+      if (!felder.titel.trim()) return;
       meldung.textContent = "Lege an …";
       try {
         const msTitel = $<HTMLSelectElement>("t-meilenstein").value;
@@ -868,10 +985,10 @@ function verbinde() {
           meilenstein = ms.find((m) => m.title === msTitel)?.number ?? null;
         }
         const anfrage = ticketAnfrage(
-          $<HTMLSelectElement>("t-art").value as TicketArt,
-          $<HTMLSelectElement>("t-an").value as Empfaenger,
-          titel,
-          $<HTMLTextAreaElement>("t-text").value,
+          art,
+          an,
+          felder.titel,
+          art === "idee" ? ideenBeschreibung(felder) : felder.aenderung,
           login ?? "unbekannt",
           meilenstein,
         );
@@ -891,6 +1008,7 @@ function verbinde() {
           link(`#${neu.number}`, neu.html_url),
         );
         $<HTMLFormElement>("ticket-form").reset();
+        ticketArtAnzeigen();
         void laden();
       } catch (fehler) {
         meldung.textContent =

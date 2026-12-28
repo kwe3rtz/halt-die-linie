@@ -211,7 +211,7 @@ export function prIssues(pr: GhPull): number[] {
 }
 
 const istBuendel = (pr: GhPull) =>
-  /^buendel/i.test(pr.head.ref) || /^Bündel\b/i.test(pr.title);
+  /^buendel-\d+$/i.test(pr.head.ref) || /^Bündel\s+\d+\b/i.test(pr.title);
 const istDependabot = (pr: GhPull) => pr.user?.login === "dependabot[bot]";
 
 /** Neuester offener Bündel-PR, sonst neuester PR mit `zum-testen`. */
@@ -250,9 +250,9 @@ export function beantwortet(
   });
 }
 
-/** Wer prüft Codex-PRs (Regel von Maximilian seit 16.12.2026). */
-export const PRUEFER_CODEX = "Claude von @S4MW";
 const CLAUDE_MAX = "Claude (Maximilian)";
+/** Wer prüft Codex-PRs (HL-62, Entscheidung von Maximilian am 22.12.2026). */
+export const PRUEFER_CODEX = CLAUDE_MAX;
 
 function basisKarte(): Omit<
   Karte,
@@ -534,10 +534,7 @@ export function lage(d: Daten, jetzt: number): Lage {
         i.assignees.some((a) => a.login === login) &&
         i.labels.some((l) => ["bereit", "in-arbeit", "bug"].includes(l.name)),
     );
-    const prueft =
-      login === "S4MW" &&
-      prKarten.some((k) => k.verantwortlich === PRUEFER_CODEX);
-    if (!hatArbeit && !prueft) leerlauf.push(`@${login}`);
+    if (!hatArbeit) leerlauf.push(`@${login}`);
   }
   const codexArbeit = alle.some(
     (k) =>
@@ -908,6 +905,110 @@ export type Empfaenger = "verwalter" | "claude" | "codex" | "s4mw";
 export const CODEX_AUFTRAG =
   "@codex Bitte setze dieses Issue gemäß WORKFLOW.md und TECHNIK.md um und öffne einen PR.";
 
+/** Gemeinsames Ideenformat für ChatGPT, Claude und Gemini (HL-62). */
+export interface IdeenFelder {
+  titel: string;
+  aenderung: string;
+  zahlen: string;
+  fertig: string;
+  abhaengig: string;
+  besprochen: string;
+}
+
+const IDEEN_KOEPFE: readonly [keyof IdeenFelder, RegExp][] = [
+  ["titel", /^Titel(?:\s*:\s*(.*))?$/i],
+  [
+    "aenderung",
+    /^Was soll sich (?:im Spiel )?ändern(?:\s*(?:\?:?|:)\s*(.*))?$/i,
+  ],
+  [
+    "zahlen",
+    /^Zahlen und Begriffe(?: \(wenn du welche hast\))?(?:\s*:\s*(.*))?$/i,
+  ],
+  ["fertig", /^Woran merkt man, dass es fertig ist(?:\s*(?:\?:?|:)\s*(.*))?$/i],
+  ["abhaengig", /^Hängt ab von(?: \(optional\))?(?:\s*:\s*(.*))?$/i],
+  ["besprochen", /^Besprochen mit(?:\s*:\s*(.*))?$/i],
+];
+
+/** Lesbar lassen, aber GitHub-Erwähnungen / KI-Aufrufe verhindern.
+ * Auch später manuell in die Ideenfelder geschriebene Namen sind geschützt.
+ */
+const ohneErwaehnungen = (text: string) =>
+  text.replace(/@(?=[\p{L}\p{N}_-])/gu, "＠");
+
+/** Überschriften auch aus formatierten Chats lesen; keine KI oder Netzabfrage.
+ * Freitext vor den Überschriften oder unter fremden Überschriften bleibt bei
+ * der Änderung. Die Inhalte der bekannten Felder behalten ihre Zeilenumbrüche.
+ */
+export function ideentextLesen(text: string): IdeenFelder {
+  const zeilen: Record<keyof IdeenFelder, string[]> = {
+    titel: [],
+    aenderung: [],
+    zahlen: [],
+    fertig: [],
+    abhaengig: [],
+    besprochen: [],
+  };
+  let feld: keyof IdeenFelder = "aenderung";
+  for (const zeile of text.replace(/\r\n?/g, "\n").split("\n")) {
+    const roh = zeile.trim();
+    // Äußere Text-/Markdown-Codeblockmarken aus der kopierten Chat-Antwort.
+    if (/^(?:`{3,}|~{3,})(?:\s*(?:text|txt|markdown|md))?$/i.test(roh))
+      continue;
+    const kopf = roh
+      .replace(/^#{1,6}\s+/, "")
+      .replace(/^(\*\*|__)(.*?)\1/, "$2")
+      .trim();
+    const erkannt = IDEEN_KOEPFE.map(([name, muster]) => ({
+      name,
+      treffer: muster.exec(kopf),
+    })).find((x) => x.treffer);
+    if (erkannt?.treffer) {
+      feld = erkannt.name;
+      if (erkannt.treffer[1]) zeilen[feld].push(erkannt.treffer[1].trim());
+      continue;
+    }
+    // Als Markdown gekennzeichnete unbekannte Abschnitte nicht dem zuletzt
+    // erkannten Zahlen-, Prüf- oder Abhängigkeitsfeld unterschieben.
+    if (
+      /^#{1,6}\s+/.test(roh) ||
+      /^(\*\*|__)\S.*?\1\s*:?$/.test(roh) ||
+      /^(\*\*|__).*?:\1/.test(roh)
+    ) {
+      feld = "aenderung";
+    }
+    zeilen[feld].push(zeile);
+  }
+  const titelteile = zeilen.titel.join("\n").trim().split("\n");
+  const titel = ohneErwaehnungen(titelteile.shift()?.trim() ?? "");
+  if (titelteile.length) zeilen.aenderung.push("", ...titelteile);
+  return {
+    titel,
+    aenderung: ohneErwaehnungen(zeilen.aenderung.join("\n").trim()),
+    zahlen: ohneErwaehnungen(zeilen.zahlen.join("\n").trim()),
+    fertig: ohneErwaehnungen(zeilen.fertig.join("\n").trim()),
+    abhaengig: ohneErwaehnungen(zeilen.abhaengig.join("\n").trim()),
+    besprochen: ohneErwaehnungen(zeilen.besprochen.join("\n").trim()),
+  };
+}
+
+/** Aus den (ggf. nach dem Import bearbeiteten) Feldern einen Issue-Text bauen. */
+export function ideenBeschreibung(idee: IdeenFelder): string {
+  const abschnitte: string[] = [];
+  const abschnitt = (kopf: string, text: string) => {
+    if (text.trim()) abschnitte.push(`## ${kopf}\n\n${text.trim()}`);
+  };
+  abschnitt("Was soll sich im Spiel ändern?", idee.aenderung);
+  abschnitt("Zahlen und Begriffe", idee.zahlen);
+  abschnitt("Woran merkt man, dass es fertig ist?", idee.fertig);
+  const abhaengig = idee.abhaengig.trim().replace(/\s*\n\s*/g, " ");
+  if (abhaengig && !/^[„“"']?nichts bekannt[.!]?[„“"']?$/i.test(abhaengig)) {
+    abschnitte.push(`**Abhängig von:** ${abhaengig}`);
+  }
+  abschnitt("Besprochen mit", idee.besprochen);
+  return abschnitte.join("\n\n");
+}
+
 /** Baut das neue Issue: Art (Idee/Aufgabe/Bug) + An wen + Meilenstein-Nummer. */
 export function ticketAnfrage(
   art: TicketArt,
@@ -931,20 +1032,22 @@ export function ticketAnfrage(
   if (art === "bug") labels.push("bug");
   let assignees: string[] | undefined;
   let kommentar: string | null = null;
-  if (an === "codex") {
-    labels.push("bereit", "codex");
-    assignees = [MAXIMILIAN];
-    kommentar = CODEX_AUFTRAG;
-  } else if (an === "verwalter") {
-    if (art === "idee") labels.push("idee");
-  } else {
+  if (an !== "verwalter") {
     assignees = [an === "s4mw" ? "S4MW" : MAXIMILIAN];
-    labels.push(art === "idee" ? "idee" : "bereit");
+  }
+  if (art === "idee") {
+    labels.push("idee");
+  } else if (an !== "verwalter") {
+    labels.push("bereit");
+    if (an === "codex") {
+      labels.push("codex");
+      kommentar = CODEX_AUFTRAG;
+    }
   }
   return {
     issue: {
-      title: titel.trim(),
-      body,
+      title: art === "idee" ? ohneErwaehnungen(titel.trim()) : titel.trim(),
+      body: art === "idee" ? ohneErwaehnungen(body) : body,
       labels,
       ...(assignees ? { assignees } : {}),
       ...(meilenstein !== null ? { milestone: meilenstein } : {}),
@@ -1023,5 +1126,50 @@ export function rueckmeldung(
     body: `${anCodex}${kern || auftrag}${nachbessern && anCodex ? "\n\nBitte im selben PR umsetzen und das Label `nacharbeiten` danach entfernen." : ""}${fuss}`,
     labelHinzu: nachbessern ? ["nacharbeiten"] : [],
     labelWeg: nachbessern ? ["freigegeben"] : [],
+  };
+}
+
+export interface BuendelPrRueckmeldung {
+  nr: number;
+  codex: boolean;
+  text: string;
+}
+
+/**
+ * „Nicht ok“ an einem Bündel: Feedback je PR geht direkt an den PR (Kommentar,
+ * `nacharbeiten`, bei Codex mit `@codex`), das Bündel bekommt eine Übersicht
+ * plus den allgemeinen Teil (neue Wünsche macht Claude zu Issues).
+ */
+export function buendelNichtOk(opt: {
+  buendel: number;
+  allgemein: string;
+  prs: BuendelPrRueckmeldung[];
+  name?: string;
+}): {
+  buendel: { body: string; labelHinzu: string[]; labelWeg: string[] };
+  prs: { nr: number; body: string; labelHinzu: string[]; labelWeg: string[] }[];
+} {
+  const name = opt.name ?? "Maximilian";
+  const fuss = `\n\n(${name} über die Zentrale)`;
+  const mitText = opt.prs.filter((p) => p.text.trim());
+  const prs = mitText.map((p) => ({
+    nr: p.nr,
+    body:
+      `${p.codex ? "@codex " : ""}Rückmeldung aus dem Test von Bündel #${opt.buendel}:\n\n${p.text.trim()}` +
+      `\n\nBitte im selben PR umsetzen und das Label \`nacharbeiten\` danach entfernen.${fuss}`,
+    labelHinzu: ["nacharbeiten"],
+    labelWeg: ["geprueft", "freigegeben"],
+  }));
+  const liste = mitText.length
+    ? ` – Rückmeldung direkt an ${mitText.map((p) => `#${p.nr}`).join(", ")}`
+    : "";
+  const allgemein = opt.allgemein.trim();
+  return {
+    buendel: {
+      body: `nicht ok${liste}${allgemein ? `\n\nAllgemein / neue Wünsche:\n${allgemein}` : ""}${fuss}`,
+      labelHinzu: ["nacharbeiten"],
+      labelWeg: ["freigegeben"],
+    },
+    prs,
   };
 }

@@ -86,6 +86,44 @@ export interface SpineRoute {
   punkte: Vec3[];
 }
 
+/** Eine Stelle, an der Tote aus dem Graben auf eine Traverse klettern (HL-50). */
+export interface KletterStelle {
+  /** Nav-Knoten im Graben, von dem aus er sie anläuft. */
+  knoten: string;
+  /** Am Fuß der Wand, auf der Sohle. */
+  unten: Vec3;
+  /** Oben auf der Traverse, ein Stück hinter der Kante. */
+  oben: Vec3;
+}
+
+/** Eine begehbare Traverse samt der Brustwehr-Krone vor ihr (HL-50). */
+export interface TraverseDef {
+  flaeche: { minX: number; maxX: number; minZ: number; maxZ: number };
+  /** Oberkante. */
+  oben: number;
+  stellen: readonly KletterStelle[];
+  /** Auf dem Feld vor ihr: Dort geht es von oben ins Vorfeld. */
+  feld: Vec3;
+}
+
+/** Feldseitige Außenkante der Brustwehr zwischen `minX` und `maxX` (HL-50). */
+export interface Vorderkante {
+  minX: number;
+  maxX: number;
+  z: number;
+}
+
+/** Holzschild an einer Grabenwand (HL-68). Nur Darstellung. */
+export interface SchildDef {
+  text: string;
+  /** Wohin der Pfeil zeigt, vom Betrachter aus. */
+  pfeil: "links" | "rechts";
+  /** Punkt auf der Sohle dicht vor der Wand, an der es hängt. */
+  pos: Vec3;
+  /** Mehrere übereinander: 0 = oben. */
+  reihe: number;
+}
+
 /** Semantische Metadaten neben der reinen Geometrie eines `LevelData`. */
 export interface SektorMeta {
   zonen: ZonenEintrag[];
@@ -96,6 +134,10 @@ export interface SektorMeta {
   frontLinie: FrontLinie;
   /** Die Feuernischen mit ihrem Brüstungs-Segment (= `abschnitt.nischen`). */
   nischen: readonly NischeDef[];
+  /** Begehbare Traversen (HL-50). Fehlt: Niemand klettert hinauf. */
+  traversen?: readonly TraverseDef[];
+  /** Ab hier beginnt das Vorfeld, West → Ost (HL-50). */
+  vorderkante?: readonly Vorderkante[];
   /** Feind-Spawn-/Anmarsch-Punkte auf der Feindseite (verdeckt, KONZEPT.md §3). */
   feindAnmarsch: Vec3[];
   /** Großes Orientierungs-Landmark im Niemandsland (Beobachtungsturm-Ruine). */
@@ -106,6 +148,10 @@ export interface SektorMeta {
    * statischen Strahler + ein emissives Mesh — keine dynamischen Lichter.
    */
   lichter: Vec3[];
+  /** Südlich davon liegt der hintere Graben (HL-68). Nur Darstellung. */
+  hinterGrabenBisZ?: number;
+  /** Wegweiser im Graben (HL-68). Fehlt: keine. */
+  schilder?: readonly SchildDef[];
   /** Leit-„Spines" (AP4-05) — seit AP5-05 nicht mehr gezeichnet, hier `[]`. */
   spineRouten: SpineRoute[];
   /** Spieler-Startpunkte an der Frontlinie. */
@@ -164,7 +210,7 @@ export interface NischeDef {
  * Boxen und Nav-Graph hinaus gebraucht werden. Reine Daten.
  */
 export interface AbschnittDef {
-  /** Die 4 Feuernischen von West nach Ost (x = −21, −7, 7, 21). */
+  /** Die 4 Feuernischen von West nach Ost. */
   nischen: readonly NischeDef[];
   /** Feind-Spawnpunkte, außer Sicht am Rand des Niemandslands. */
   spawnPunkte: readonly Vec3[];
@@ -183,7 +229,7 @@ export interface AbschnittDef {
    * Nischen-Enden, ≥ 8 m vom Stummel-Südende.
    */
   nachzueglerPunkte: readonly Vec3[];
-  /** Nav-Knoten an der Stummel-Mündung — erstes Ziel der Nachzügler ("rl-b"). */
+  /** Nav-Knoten an der Stummel-Mündung — erstes Ziel der Nachzügler ("h-4"). */
   uebergangKnoten: string;
 }
 

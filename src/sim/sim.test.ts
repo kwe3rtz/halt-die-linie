@@ -624,9 +624,20 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // Nachkommastellen geprüft), Welle und Nachschub gleich; die übrigen
     // Rng-Ströme sind unverschoben. Gegenprobe: der Determinismus-Doppellauf
     // oben (Seed 40404) ist grün, Anker 1 (Testwelt ohne Sektor) unverändert.
+    //
+    // HL-50 (Neubaseline, begründet): gebrochener Graben. **Positionsabhängig**:
+    // Der Spieler startet hinten in der dritten Nische (x 7,8 statt 7) und
+    // läuft gegen andere Wände. Die drei Toten kommen am selben Platz mit
+    // denselben Würfen heraus: Nischen, Zielknoten, Zustände, Welle, Segmente
+    // und ihre Positionen sind unverändert.
+    //
+    // HL-68 (Neubaseline, begründet): Die mittlere Verbindung nach hinten ist
+    // 2,2 m breit und beginnt bei x 1,2 (der Stummel davor bei x 1).
+    // **Positionsabhängig**: Der Spieler lehnt an ihrer Westwand (1,2 + 0,35).
+    // Alles andere ist unverändert.
     expect(s.tick).toBe(600);
-    expect(s.player.pos.x).toBeCloseTo(0.6891, 3);
-    expect(s.player.pos.z).toBeCloseTo(17.3631, 3);
+    expect(s.player.pos.x).toBeCloseTo(1.55, 3);
+    expect(s.player.pos.z).toBeCloseTo(15.0058, 3);
     expect(s.wave.welle).toBe(1);
     expect(s.wave.verbleibend).toBe(24); // ganze Etappe: 3 lebend + 21 ausstehend
     // HL-08: nur umbenannt, Verhalten gleich (`nachschub` → Einsatz-Sold,
@@ -1177,11 +1188,12 @@ describe("Waffenwechsel (HL-12)", () => {
     return ticks;
   }
 
-  it("HL-23: sofortiger Stich im Sprint beim Wechsel auf 2, danach Schuss ohne Handwechsel", () => {
+  it("HL-23 (Schalter an): sofortiger Stich im Sprint beim Wechsel auf 2, danach Schuss ohne Handwechsel", () => {
     const sim = gelandet(
       createSim(1, testWorld, {
         nebenwaffe: pistoleP08,
         nahkampf: grabendolch,
+        pistoleMitDolch: true,
       }),
     );
     const cmd = mitWechsel(

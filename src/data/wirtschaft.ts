@@ -91,8 +91,6 @@ export const MODELL_NAHKAMPF_ANTEIL = 0.1;
 
 /** Fundstellen (Wertsachen) je Etappe. */
 export const FUNDSTELLEN_JE_ETAPPE = 3;
-/** Modellannahme: Anteil der Fundstellen, den der Spieler leert. */
-export const MODELL_WERTSACHEN_ANTEIL = 0.6;
 /** Dauer des Übergangs in Sekunden. */
 export const UEBERGANG_DAUER_S = { min: 20, max: 30 } as const;
 /** Anzahl Nachzügler im Übergang. */

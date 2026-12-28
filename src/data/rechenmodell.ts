@@ -1,5 +1,6 @@
 // Annahmen des Rechenmodells (design.md §16.2, Kalibrier-Entwurf). Grob mit
 // Absicht; nach jedem Spieltest wird Können kalibriert, nicht das Modell.
+import { enfeldMk3, karabinerM98, webbleyMk6 } from "./neue-waffen";
 import type { UpgradeId } from "./upgrades";
 import { langgewehrM98, pistoleP08 } from "./waffen";
 
@@ -24,6 +25,10 @@ export interface ModellSchuss {
 export const MODELL_SCHUSS: Readonly<Record<string, ModellSchuss>> = {
   [langgewehrM98.id]: { treffer: 0.7, kopf: 0.25 },
   [pistoleP08.id]: { treffer: 0.6, kopf: 0.2 },
+  // HL-71 (Setzung): Streuung und Reichweite kosten etwas Treffer.
+  [enfeldMk3.id]: { treffer: 0.69, kopf: 0.24 },
+  [karabinerM98.id]: { treffer: 0.67, kopf: 0.23 },
+  [webbleyMk6.id]: { treffer: 0.58, kopf: 0.2 },
 };
 
 /** Trefferquote im Nahkampf. */
@@ -61,7 +66,11 @@ export const MAX_EINSAETZE = 60;
 /** Können des Durchschnittsspielers (Stopp-Hinweis, Korridor). */
 export const REFERENZ_KOENNEN = 1;
 
-/** Kaufreihenfolge des Referenzspielers (18 Käufe, §16.2). */
+/**
+ * Kaufreihenfolge des Referenzspielers (18 Käufe, §16.2). Grabenkeule und
+ * Geschärfter Spaten (HL-72) fehlen mit Absicht: Sie sind eine Wahl statt des
+ * Dolchs, keine weitere Stufe, und nur eine Nahkampfwaffe passt in den Platz.
+ */
 export const REFERENZ_REIHENFOLGE: readonly UpgradeId[] = [
   "pistole",
   "bruestung",

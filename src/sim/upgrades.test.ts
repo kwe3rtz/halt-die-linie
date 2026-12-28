@@ -5,9 +5,11 @@ import { NAHKAMPF_RISIKO } from "../data/rechenmodell";
 import {
   faeuste,
   grabendolch,
+  grabenkeule,
   grabenspaten,
   langgewehrM98,
   pistoleP08,
+  scharfspaten,
   standardWaffe,
   sturmMp18,
 } from "../data/waffen";
@@ -36,11 +38,14 @@ function mitSold(
 }
 
 describe("Upgrade-Daten", () => {
-  it("upgrades: 10 Stück, 18 Stufen, Summe aller Preise 2.000", () => {
-    expect(UPGRADES).toHaveLength(10);
-    expect(UPGRADES.reduce((s, u) => s + u.preise.length, 0)).toBe(18);
-    expect(UPGRADES.flatMap((u) => u.preise).reduce((s, p) => s + p, 0)).toBe(
-      2000,
+  // HL-71: Wahlwaffen zählen nicht zum Ausbau.
+  const ausbau = UPGRADES.filter((u) => !u.wahl);
+
+  it("upgrades: 12 Stück, 20 Stufen, Summe aller Preise 2.130", () => {
+    expect(ausbau).toHaveLength(12);
+    expect(ausbau.reduce((s, u) => s + u.preise.length, 0)).toBe(20);
+    expect(ausbau.flatMap((u) => u.preise).reduce((s, p) => s + p, 0)).toBe(
+      2130,
     );
   });
 
@@ -54,6 +59,8 @@ describe("Upgrade-Daten", () => {
     expect(upgradeDef("ladedrill").preise).toEqual([90, 190]);
     expect(upgradeDef("pistole").preise).toEqual([40]);
     expect(upgradeDef("grabendolch").preise).toEqual([50]);
+    expect(upgradeDef("grabenkeule").preise).toEqual([70]);
+    expect(upgradeDef("scharfspaten").preise).toEqual([60]);
     expect(upgradeDef("nahkampfdrill").preise).toEqual([90, 200]);
     expect(upgradeDef("stacheldraht").preise).toEqual([80, 170]);
     expect(upgradeDef("leuchtraketen").preise).toEqual([80]);
@@ -110,7 +117,8 @@ describe("kaufe", () => {
     expect(stufen({ ladedrill: 1 }).ladedrill).toBe(1);
     expect(stufen({}).stahlhelm).toBe(0);
     const v = vollausbau();
-    expect(Object.values(v).reduce((s, n) => s + n, 0)).toBe(18);
+    // 20 Stufen und die drei Wahlwaffen (HL-71).
+    expect(Object.values(v).reduce((s, n) => s + n, 0)).toBe(23);
     expect(v.spitzgeschoss).toBe(3);
   });
 });
@@ -309,6 +317,26 @@ describe("Kampfwerte (HL-10)", () => {
     expect(voll.ausdauer.verbrauchFaktor).toBeCloseTo(1.152, 9);
     expect(voll.erlittenFaktor).toBeCloseTo(0.75, 9);
   });
+
+  it.each([grabenkeule, scharfspaten])(
+    "$name (HL-72): kaufen, ersetzt den Spaten, nicht den Dolch, mit Drill",
+    (def) => {
+      const id = def.id as "grabenkeule" | "scharfspaten";
+      const k = kaufe(mitSold(100, { nahkampfdrill: 1 }), id);
+      if (!k.ok) throw new Error("Kauf fehlgeschlagen");
+      expect(k.f.ausruestung.nahkampf).toEqual({ art: "gekauft", id });
+      expect(ruesteGekauftesAus(M98_DOLCH, id)).toBe(M98_DOLCH);
+      const w = simOptionen(kampfwerte(k.f, k.f.ausruestung)).nahkampf;
+      expect(w.id).toBe(id);
+      expect(w.schaden).toBeCloseTo(def.schaden * 1.2, 6);
+      expect(w.intervall).toBeCloseTo(def.intervall / 1.15, 9);
+      expect(w.wucht).toEqual(def.wucht);
+      // Ohne Kauf zählt der Spaten.
+      expect(kampfwerte({ upgrades: {} }, k.f.ausruestung).nahkampf.def).toBe(
+        grabenspaten,
+      );
+    },
+  );
 
   it("simOptionen: Startstand → M98 unverändert, Faktoren 1", () => {
     const o = simOptionen(kampfwerte(neuerFortschritt(), M98));

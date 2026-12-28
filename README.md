@@ -57,7 +57,7 @@ npm run lint
 npm run format:check # npm run format zum Autoformatieren
 npm run test
 npm run test:coverage
-npm run playtest     # Balance-Bot: 500 Einsätze je Profil ohne Browser (--json, --etappen N, --alle)
+npm run playtest     # Balance-Bot: 500 Einsätze je Profil ohne Browser (--json, --etappen N, --waffe id, --alle)
 ```
 
 CI (`.github/workflows/ci.yml`) fährt bei jedem Push/PR dieselben Schritte.

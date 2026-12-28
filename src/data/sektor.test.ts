@@ -29,8 +29,20 @@ import {
   REQUISIT_ARTEN,
   sektorGreybox,
 } from "./sektor";
+import {
+  DURCHGAENGE,
+  HINTERER_GRABEN,
+  NISCHEN_FORM,
+  OFFEN,
+  STUMMEL,
+  TRAVERSEN,
+  VERBINDUNGEN,
+} from "./graben";
+import { NACHT } from "../render/nachtlicht";
 import { grabenspaten } from "./waffen";
 import { abstandZurLinie } from "../sim/bruestung";
+import { imVorfeld } from "../sim/artillerie";
+import { sperrenPlatz } from "../sim/sperre";
 import { DEPOT_REICHWEITE } from "../sim/sektor";
 
 const DT = 1 / 60;
@@ -41,6 +53,14 @@ const TEMPO = 4.5; // WALK_SPEED
 
 const world: CollisionWorld = createCollisionWorld(sektorGreybox);
 const { meta } = sektorGreybox;
+
+function imRechteck(
+  r: { minX: number; maxX: number; minZ: number; maxZ: number },
+  x: number,
+  z: number,
+): boolean {
+  return x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ;
+}
 
 interface Lauf {
   pos: Vec3;
@@ -128,6 +148,170 @@ function punktImKollider(p: Vec3): boolean {
   );
 }
 
+/** Läuft den Graben-Knoten nach von `von` nach `nach` (um die Traversen). */
+function wandere(von: Vec3, nach: Vec3): Lauf {
+  const g = meta.navGraph;
+  const imGraben = (k: { zone: string }) => k.zone === "frontlinie";
+  const pfad = kuerzesterPfad(
+    g,
+    naechsterKnoten(g, von, imGraben),
+    naechsterKnoten(g, nach, imGraben),
+  );
+  let pos: Vec3 = { ...von, y: GRABEN_SOHLE + 0.3 };
+  for (const id of pfad) {
+    pos = laufe(pos, g.knoten.find((k) => k.id === id)!.pos).pos;
+  }
+  return laufe(pos, nach);
+}
+
+describe("Gebrochener Graben (HL-50)", () => {
+  it("man sieht im Graben nirgends weiter als 25 m (früher 63)", () => {
+    // Augen und Ziele auf einem Raster über alle offenen Flächen.
+    const y = GRABEN_SOHLE + PLAYER_EYE;
+    const punkte: Vec3[] = [];
+    for (let x = -31.5; x <= 31.5; x += 1) {
+      for (let z = 2.6; z <= 25; z += 0.8) {
+        const p = { x, y, z };
+        if (OFFEN.some((r) => imRechteck(r, x, z)) && !punktImKollider(p)) {
+          punkte.push(p);
+        }
+      }
+    }
+    expect(punkte.length).toBeGreaterThan(300);
+    let weiteste = 0;
+    for (const a of punkte) {
+      for (const b of punkte) {
+        const d = Math.hypot(a.x - b.x, a.z - b.z);
+        if (d > weiteste && sichtlinie(world, a, b)) weiteste = d;
+      }
+    }
+    expect(weiteste).toBeLessThan(25);
+    expect(weiteste).toBeGreaterThan(15);
+  });
+
+  it("jede offene Stelle hängt zusammen: vom Start zu Fuß in jede Fläche", () => {
+    const start = meta.spielerSpawn[0]!;
+    for (const r of OFFEN) {
+      const ziel = {
+        x: (r.minX + r.maxX) / 2,
+        y: 0,
+        z: Math.min((r.minZ + r.maxZ) / 2, r.minZ + 2),
+      };
+      const l = wandere(start, ziel);
+      expect(
+        Math.hypot(l.pos.x - ziel.x, l.pos.z - ziel.z),
+        `Fläche bei ${ziel.x}/${ziel.z}`,
+      ).toBeLessThan(0.5);
+    }
+  });
+
+  it("Nischen springen verschieden weit vor, Traversen sind verschieden dick", () => {
+    const vor = NISCHEN_FORM.map((n) => n.bruestungZ);
+    expect(new Set(vor).size).toBe(4);
+    const dick = TRAVERSEN.map((t) => Number((t.maxX - t.minX).toFixed(2)));
+    expect(new Set(dick).size).toBe(3);
+  });
+
+  it("quer über den Feuertritt steigt man nie mehr als eine Stufe", () => {
+    for (const n of NISCHEN_FORM) {
+      const von = n.stuecke[0]!;
+      const bis = n.stuecke.at(-1)!;
+      for (const zurueck of [0.45, 0.9, 1.5, 2.1]) {
+        const z = Math.min(von.maxZ, bis.maxZ) - zurueck;
+        const start = falle(von.minX + 0.5, 0.2, z);
+        const l = laufe(start, { x: bis.maxX - 0.5, z });
+        expect(l.maxDy, `${n.knoten} z ${z}`).toBeLessThanOrEqual(
+          STEP_HEIGHT + 1e-6,
+        );
+        expect(l.fortschritt, `${n.knoten} z ${z}`).toBeGreaterThan(0.95);
+      }
+    }
+  });
+});
+
+describe("Zweiter Graben (HL-68)", () => {
+  const imGraben = (k: { zone: string }) => k.zone === "frontlinie";
+
+  it("zwei Rundwege: Fällt eine Verbindung aus, bleibt alles erreichbar", () => {
+    expect(VERBINDUNGEN.length).toBe(3);
+    const g = meta.navGraph;
+    const ids = g.knoten.filter(imGraben).map((k) => k.id);
+    for (const zu of ["va", "vb", "vc"]) {
+      const ohne: NavGraph = {
+        knoten: g.knoten,
+        kanten: g.kanten.filter((k) => k.von !== zu && k.nach !== zu),
+      };
+      for (const id of ids) {
+        if (id === zu) continue;
+        expect(
+          kuerzesterPfad(ohne, "front-front", id).length,
+          `${id} ohne ${zu}`,
+        ).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("überall im Graben ist der nächste Nav-Knoten frei zu sehen", () => {
+    // Sonst liefe ein Toter zu einem Knoten hinter der Mauer.
+    const verdeckt: string[] = [];
+    let geprueft = 0;
+    for (const r of [...HINTERER_GRABEN, ...VERBINDUNGEN, STUMMEL]) {
+      for (let x = r.minX + 0.4; x < r.maxX - 0.3; x += 0.5) {
+        for (let z = r.minZ + 0.4; z < r.maxZ - 0.3; z += 0.5) {
+          const p = { x, y: GRABEN_SOHLE + 0.3, z };
+          const id = naechsterKnoten(meta.navGraph, p, imGraben);
+          const k = meta.navGraph.knoten.find((n) => n.id === id)!;
+          geprueft += 1;
+          if (!sichtlinie(world, p, { ...k.pos, y: p.y })) {
+            verdeckt.push(`${x.toFixed(1)}/${z.toFixed(1)} → ${id}`);
+          }
+        }
+      }
+    }
+    expect(geprueft).toBeGreaterThan(300);
+    expect(verdeckt).toEqual([]);
+  });
+
+  it("in jedem hinteren Gang lässt sich eine Sperre bauen, die ihn schließt", () => {
+    for (const r of [...HINTERER_GRABEN.slice(0, 4), ...VERBINDUNGEN]) {
+      const laengs = r.maxX - r.minX > r.maxZ - r.minZ;
+      const fuss = {
+        // Neben den Einmündungen in der Mitte.
+        x: laengs ? r.minX + 0.35 * (r.maxX - r.minX) : (r.minX + r.maxX) / 2,
+        y: GRABEN_SOHLE + 0.04,
+        z: laengs ? (r.minZ + r.maxZ) / 2 : r.minZ + 0.8,
+      };
+      const p = sperrenPlatz(fuss, laengs ? Math.PI / 2 : 0, world);
+      expect(p.ok, `${fuss.x}/${fuss.z}`).toBe(true);
+      const breite = laengs ? p.box.maxZ - p.box.minZ : p.box.maxX - p.box.minX;
+      expect(breite).toBeCloseTo(2.2, 1);
+    }
+  });
+
+  it("Artillerie schlägt nie in den hinteren Graben", () => {
+    const weit = { x: 0, y: 0, z: 200 };
+    for (const r of [...HINTERER_GRABEN, ...VERBINDUNGEN, STUMMEL]) {
+      for (const x of [r.minX, r.maxX]) {
+        for (const z of [r.minZ, r.maxZ]) {
+          expect(imVorfeld({ x, y: 0, z }, abschnitt.nischen, weit)).toBe(
+            false,
+          );
+        }
+      }
+    }
+  });
+
+  it("Kiste und Telefon liegen hinten, die Startplätze vorn an der Brüstung", () => {
+    const hinten = (p: Vec3) =>
+      HINTERER_GRABEN.some((r) => imRechteck(r, p.x, p.z));
+    expect(hinten(abschnitt.munitionskiste)).toBe(true);
+    expect(hinten(abschnitt.feldtelefon)).toBe(true);
+    for (const s of meta.spielerSpawn) expect(s.z).toBeGreaterThan(17.4);
+    // Suchen lohnt sich auch hinten.
+    expect(abschnitt.fundKandidaten.filter(hinten).length).toBeGreaterThan(3);
+  });
+});
+
 describe("Grabenabschnitt (HL-02)", () => {
   it("abschnitt hat 4 Nischen mit je einem Kletterpunkt", () => {
     expect(abschnitt.nischen.length).toBe(4);
@@ -136,7 +320,9 @@ describe("Grabenabschnitt (HL-02)", () => {
     const mitten = abschnitt.nischen.map(
       (n) => (n.bruestungsLinie.a.x + n.bruestungsLinie.b.x) / 2,
     );
-    expect(mitten).toEqual([-21, -7, 7, 21]);
+    expect(mitten.map((x) => Number(x.toFixed(2)))).toEqual([
+      -20.9, -5.5, 7.8, 21.5,
+    ]);
     for (const n of abschnitt.nischen) {
       const { a, b } = n.bruestungsLinie;
       // Die Brüstungslinie läuft an der Brustwehr entlang (quer zum Graben).
@@ -187,7 +373,7 @@ describe("Grabenabschnitt (HL-02)", () => {
         p: {
           x: (n.bruestungsLinie.a.x + n.bruestungsLinie.b.x) / 2 + dx,
           y: FEUERTRITT_OBERKANTE + PLAYER_EYE,
-          z: 24.2 - R, // Kapsel an der Brustwehr-Innenfläche
+          z: n.bruestungsLinie.a.z - R, // Kapsel an der Brustwehr-Innenfläche
         },
       })),
     ),
@@ -251,13 +437,22 @@ describe("Grabenabschnitt (HL-02)", () => {
     }
   });
 
-  it("feldtelefon (#137) hängt im laufgang und ist begehbar erreichbar", () => {
-    const t = abschnitt.feldtelefon;
-    expect(t.z).toBeGreaterThan(17.0);
-    expect(t.z).toBeLessThan(19.4);
-    expect(punktImKollider({ ...t, y: t.y + 0.05 })).toBe(false);
+  it("Spieler startet vor einer Nische, nicht mit Blick auf eine Traverse", () => {
     for (const s of meta.spielerSpawn) {
-      const r = laufe({ ...s, y: GRABEN_SOHLE + 0.3 }, t);
+      const nische = abschnitt.nischen.some(
+        (n) => Math.abs(n.kletterPunkt.x - s.x) < 1,
+      );
+      expect(nische, `Start bei x ${s.x}`).toBe(true);
+    }
+  });
+
+  it("feldtelefon (#137) hängt hinten an einer Wand und ist begehbar erreichbar", () => {
+    const t = abschnitt.feldtelefon;
+    expect(punktImKollider({ ...t, y: t.y + 0.05 })).toBe(false);
+    // Dahinter ist wirklich eine Wand, an der es hängt.
+    expect(punktImKollider({ x: t.x + 0.35, y: t.y + 1.1, z: t.z })).toBe(true);
+    for (const s of meta.spielerSpawn) {
+      const r = wandere(s, t);
       expect(
         Math.hypot(r.pos.x - t.x, r.pos.z - t.z),
         `von (${s.x}, ${s.z})`,
@@ -265,18 +460,15 @@ describe("Grabenabschnitt (HL-02)", () => {
     }
   });
 
-  it("munitionskiste liegt im laufgang und ist begehbar erreichbar", () => {
+  it("munitionskiste liegt hinten im graben und ist begehbar erreichbar", () => {
     const k = abschnitt.munitionskiste;
     expect(k).toEqual(meta.frontLinie.depot);
-    // Im Laufgang: zwischen Parados-Innenfläche (z 17,0) und Nischen (z 19,4),
-    // knapp über der Sohle, in keinem Kollider.
-    expect(k.z).toBeGreaterThan(17.0);
-    expect(k.z).toBeLessThan(19.4);
+    // Knapp über der Sohle, in keinem Kollider.
     expect(k.y).toBeCloseTo(GRABEN_SOHLE + 0.2, 6);
     expect(punktImKollider({ ...k, y: k.y + 0.05 })).toBe(false);
     // Von jedem Spieler-Spawn aus zu Fuß erreichbar.
     for (const s of meta.spielerSpawn) {
-      const r = laufe({ ...s, y: GRABEN_SOHLE + 0.3 }, k);
+      const r = wandere(s, k);
       expect(
         Math.hypot(r.pos.x - k.x, r.pos.z - k.z),
         `von (${s.x}, ${s.z})`,
@@ -293,12 +485,12 @@ describe("Grabenabschnitt (HL-02)", () => {
     }
   });
 
-  it("uebergangStrecke ist ein begehbarer, abgeschlossener Grabenstummel hinter dem Parados", () => {
+  it("uebergangStrecke ist ein begehbarer, abgeschlossener Grabenstummel hinter dem hinteren Graben", () => {
     const s = abschnitt.uebergangStrecke;
     expect(s.length).toBeGreaterThanOrEqual(2);
-    // Beginnt im Laufgang, führt nach Süden hinter den Parados (z < 15,6).
-    expect(s[0]!.z).toBeGreaterThan(17.0);
-    expect(s.at(-1)!.z).toBeLessThan(15.6);
+    // Beginnt im hinteren Graben, führt nach hinten hinaus (HL-68).
+    expect(imRechteck(HINTERER_GRABEN[1]!, s[0]!.x, s[0]!.z)).toBe(true);
+    expect(s.at(-1)!.z).toBeLessThan(HINTERER_GRABEN[1]!.minZ - 3);
     // Die ganze Strecke ist zu Fuß begehbar, ohne Sprung und ohne Absturz.
     let pos: Vec3 = { ...s[0]!, y: GRABEN_SOHLE + 0.3 };
     for (const ziel of s.slice(1)) {
@@ -322,8 +514,6 @@ describe("Grabenabschnitt (HL-02)", () => {
       const wo = `Nachzügler (${p.x}, ${p.y}, ${p.z})`;
       // Im Graben: knapp über der Sohle, zwischen Parados und Feuertritt.
       expect(p.y, wo).toBeCloseTo(GRABEN_SOHLE + 0.2, 6);
-      expect(p.z, wo).toBeGreaterThan(17.0);
-      expect(p.z, wo).toBeLessThan(21.8);
       expect(punktImKollider({ ...p, y: p.y + 0.05 }), wo).toBe(false);
       const gelandet = falle(p.x, p.y + 1, p.z);
       expect(Math.hypot(gelandet.x - p.x, gelandet.z - p.z), wo).toBeLessThan(
@@ -383,10 +573,152 @@ describe("Grabenabschnitt (HL-02)", () => {
     expect(REQUISIT_ARTEN.length).toBe(4);
   });
 
-  it("kein Hinterland mehr: kein Nav-Knoten hinter dem Parados, keine Rückwege", () => {
+  it("jeder Nav-Knoten im Graben liegt auf offener Sohle, einer auch im Stummel", () => {
     for (const k of meta.navGraph.knoten) {
-      expect(k.pos.z, k.id).toBeGreaterThan(17.0);
+      if (k.zone === "frontlinie") {
+        expect(
+          OFFEN.some((r) => imRechteck(r, k.pos.x, k.pos.z)),
+          k.id,
+        ).toBe(true);
+      }
       expect(k.id, k.id).not.toMatch(/^(home|vg|parados|hb|hrl)-/);
+    }
+  });
+});
+
+/** Sprint (leichteste Ausrüstung, Nahkampf in der Hand), springt am Boden. */
+function springe(von: Vec3, zu: { x: number; z: number }, s: number): Vec3[] {
+  // Alle Plätze, auf denen er dabei steht.
+  const spur: Vec3[] = [];
+  let pos = { ...von };
+  let vel: Vec3 = { x: 0, y: 0, z: 0 };
+  let boden = false;
+  for (let i = 0; i < s * 60; i += 1) {
+    const dx = zu.x - pos.x;
+    const dz = zu.z - pos.z;
+    const l = Math.hypot(dx, dz);
+    if (boden && l < 0.3) break;
+    vel = { x: (dx / l) * 8.5, y: boden ? 7.2 : vel.y, z: (dz / l) * 8.5 };
+    const m = moveCapsule(world, pos, vel, R, H, DT);
+    ({ pos, vel, onGround: boden } = m);
+    if (boden) spur.push(pos);
+  }
+  return spur;
+}
+
+describe("Keine Plätze, die kein Toter erreicht", () => {
+  it("über den Parados kommt man nicht, auch nicht aus der Luft", () => {
+    for (const x of [-22, -14, -6, 0, 9, 15, 24]) {
+      const d = DURCHGAENGE.find((r) => x > r.minX && x < r.maxX);
+      const wand = d ? d.minZ : 17.4;
+      let pos: Vec3 = { x, y: 1.5, z: wand + 1.2 };
+      let vel: Vec3 = { x: 0, y: 7.2, z: 0 };
+      for (let i = 0; i < 20; i += 1) {
+        ({ pos, vel } = moveCapsule(world, pos, { ...vel, z: -8.5 }, R, H, DT));
+      }
+      expect(pos.z, `x ${x}`).toBeGreaterThanOrEqual(wand);
+    }
+  });
+
+  it("auf jede Traverse kommt man vom Feuertritt hinauf, und die Toten haben Stellen zum Nachklettern (HL-50)", () => {
+    const g = meta.navGraph;
+    expect(meta.traversen?.length).toBe(3);
+    for (const [i, t] of meta.traversen!.entries()) {
+      const f = TRAVERSEN[i]!;
+      const x = (f.minX + f.maxX) / 2;
+      const spur = springe(
+        {
+          x: f.minX - 1,
+          y: FEUERTRITT_OBERKANTE,
+          z: NISCHEN_FORM[i]!.stuecke.at(-1)!.maxZ - 0.4,
+        },
+        { x, z: f.maxZ - 2 },
+        3,
+      );
+      const oben = spur.at(-1)!;
+      expect(imRechteck(f, oben.x, oben.z), `Traverse ${i}`).toBe(true);
+      expect(oben.y).toBeCloseTo(t.oben, 6);
+      expect(t.stellen.length).toBe(4);
+      for (const s of t.stellen) {
+        // Unten frei und vom Knoten aus zu Fuß erreichbar, oben fester Stand.
+        const k = g.knoten.find((n) => n.id === s.knoten)!;
+        const l = laufe({ ...k.pos, y: GRABEN_SOHLE + 0.3 }, s.unten, 6);
+        expect(
+          Math.hypot(l.pos.x - s.unten.x, l.pos.z - s.unten.z),
+          `${s.knoten} Traverse ${i}`,
+        ).toBeLessThan(0.45);
+        const stand = falle(s.oben.x, s.oben.y + 0.1, s.oben.z, 1);
+        expect(stand.y).toBeCloseTo(t.oben, 6);
+        expect(imRechteck(f, stand.x, stand.z)).toBe(true);
+      }
+      // Vorn ins Feld: Dort ist Platz.
+      expect(steckt({ ...t.feld, y: 0.02 })).toBe(false);
+    }
+  });
+
+  it("auf die Erdinseln und hinter den hinteren Graben kommt man nicht (HL-68)", () => {
+    // Springend aus jedem hinteren Stück gegen alle vier Wände.
+    for (const r of [...HINTERER_GRABEN, ...VERBINDUNGEN, STUMMEL]) {
+      const mitte = { x: (r.minX + r.maxX) / 2, z: (r.minZ + r.maxZ) / 2 };
+      for (const [dx, dz] of [
+        [20, 0],
+        [-20, 0],
+        [0, 20],
+        [0, -20],
+      ] as const) {
+        const spur = springe(
+          { ...mitte, y: GRABEN_SOHLE + 0.1 },
+          { x: mitte.x + dx, z: mitte.z + dz },
+          3,
+        );
+        for (const p of spur) {
+          // Nach vorn durch die Nische hinaus darf man.
+          if (p.z > 17.4) break;
+          expect(
+            OFFEN.some((o) => imRechteck(o, p.x, p.z)),
+            `${p.x.toFixed(1)}/${p.z.toFixed(1)}`,
+          ).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("die Ruinen im Niemandsland lassen sich nicht ersteigen (#217)", () => {
+    for (const [x, z] of [
+      [-25, 36],
+      [26, 36],
+      [-25, 51],
+      [26, 51],
+      [7, 50],
+      [-2, 33.5], // Mauerrest, über den Trümmerhaufen (0 · 33) daneben
+    ] as const) {
+      const von =
+        x === -2 ? { x: 1.5, y: 0.5, z: 33 } : { x, y: 0.1, z: z - 6 };
+      const spur = springe(von, { x, z }, 3);
+      expect(Math.max(...spur.map((s) => s.y)), `${x}/${z}`).toBeLessThan(1);
+    }
+  });
+
+  it("aus jeder Nische springt man ins Vorfeld und wieder zurück", () => {
+    for (const { bruestungX: x, bruestungZ: z } of NISCHEN_FORM) {
+      const raus = springe({ x, y: -0.8, z: z - 0.4 }, { x, z: z + 5 }, 4);
+      const vorn = raus.at(-1)!;
+      expect(vorn.z, `hinaus ${x}`).toBeGreaterThan(z + 3);
+      const zurueck = springe(vorn, { x, z: z - 3.6 }, 4);
+      const drin = zurueck.at(-1)!;
+      expect(drin.z, `zurück ${x}`).toBeLessThan(z);
+    }
+  });
+
+  it("die Kartengrenze reicht bis auf die Grabensohle: Der Laufgang endet dort", () => {
+    // Sonst liefe man unter ihr hindurch aus der Karte und außen herum.
+    for (const x of [-60, 60]) {
+      const lauf = laufe(
+        { x: Math.sign(x) * 27, y: -2.5, z: 18.2 },
+        { x, z: 18.2 },
+        5,
+      );
+      expect(Math.abs(lauf.pos.x)).toBeLessThan(32);
     }
   });
 });
@@ -400,13 +732,9 @@ describe("Graben-Look — Tiefe & Feuertritt (AP6-01d)", () => {
   });
 
   it("über den Feuertritt steigt die Kapsel ohne Sprung auf Kimmen-Höhe", () => {
-    // Aus der zweiten Feuernische (z 20,6) nach Norden gegen die Brustwehr.
-    // x −4: klar neben der Traverse (x 0).
-    const r = laufe(
-      { x: -4, y: GRABEN_SOHLE + 0.3, z: 20.6 },
-      { x: -4, z: 24 },
-    );
-    expect(r.pos.z).toBeGreaterThan(23); // an der Wand angekommen
+    // Aus der zweiten Feuernische nach Norden gegen die Brustwehr (z 25,2).
+    const r = laufe({ x: -4, y: GRABEN_SOHLE + 0.3, z: 21 }, { x: -4, z: 25 });
+    expect(r.pos.z).toBeGreaterThan(24); // an der Wand angekommen
     expect(r.pos.y).toBeCloseTo(FEUERTRITT_OBERKANTE, 1); // auf der Bank
     expect(r.maxDy).toBeLessThanOrEqual(STEP_HEIGHT + 1e-6);
     // Auge auf der Bank ≈ Sandsack-Kronenhöhe → über die Kimme schießbar.
@@ -416,9 +744,12 @@ describe("Graben-Look — Tiefe & Feuertritt (AP6-01d)", () => {
   });
 
   it("die Parapet-Krone ist keine Lauffläche — vom Niemandsland aus nicht begehbar", () => {
-    const r = laufe({ x: -14, y: 0.1, z: 30 }, { x: -14, z: 18 });
-    expect(r.pos.z).toBeGreaterThan(25.4); // vor der Brustwehr gestoppt
-    expect(r.maxY).toBeLessThan(0.3); // nie hinaufgestiegen
+    // Vor jeder Nische, jeder Traverse und an den Kanten dazwischen.
+    for (let x = -31; x <= 31; x += 1) {
+      const r = laufe({ x, y: 0.1, z: 29 }, { x, z: 18 }, 8);
+      expect(r.pos.z, `x ${x}`).toBeGreaterThan(23.6); // davor gestoppt
+      expect(r.maxY, `x ${x}`).toBeLessThan(0.3); // nie hinaufgestiegen
+    }
     expect(BRUSTWEHR_OBERKANTE - OBERFLAECHE).toBeGreaterThan(STEP_HEIGHT);
   });
 });
@@ -435,19 +766,19 @@ describe("Verkleidung kollidiert nicht (AP6-01d, Spieltest-Korrektur 1)", () => 
   it("an der verkleideten Brustwehr entlanglaufen: kein Hängenbleiben, keine Stufe", () => {
     // Dicht an der Wand (Kapselrand 1 cm davor) quer durch die zweite
     // Feuernische — vor AP6-01d hing man hier an jeder Pfostenkante.
-    const start: Vec3 = { x: -11, y: GRABEN_SOHLE + 0.3, z: 21.8 - R - 0.01 };
-    const r = laufe(start, { x: -3, z: start.z });
-    expect(r.pos.x).toBeGreaterThan(-3.5); // durchgelaufen
+    const start: Vec3 = { x: -9, y: FEUERTRITT_OBERKANTE, z: 25.2 - R - 0.01 };
+    const r = laufe(start, { x: -2, z: start.z });
+    expect(r.pos.x).toBeGreaterThan(-2.5); // durchgelaufen
     expect(r.fortschritt).toBeGreaterThan(0.98); // fast jeder Tick bringt Weg
     expect(r.maxDy).toBeLessThan(0.05); // keine Mikro-Stufe (Kamera-Zittern)
   });
 
   it("am Parados entlanglaufen: kein Hängenbleiben, keine Stufe", () => {
-    // Kapselrand 1 cm vor der Parados-Innenfläche (z 17,0), von West nach Ost
-    // über die Mündung des Grabenstummels hinweg.
-    const start: Vec3 = { x: -12, y: GRABEN_SOHLE + 0.3, z: 17.0 + R + 0.01 };
-    const r = laufe(start, { x: 12, z: start.z });
-    expect(r.pos.x).toBeGreaterThan(11.5);
+    // Kapselrand 1 cm vor der Rückwand des mittleren Durchgangs (z 15), von West
+    // nach Ost über die Mündung des Stummels hinweg.
+    const start: Vec3 = { x: -4, y: GRABEN_SOHLE + 0.3, z: 15 + R + 0.01 };
+    const r = laufe(start, { x: 6, z: start.z });
+    expect(r.pos.x).toBeGreaterThan(5.5);
     expect(r.fortschritt).toBeGreaterThan(0.98);
     expect(r.maxDy).toBeLessThan(0.05);
   });
@@ -523,24 +854,28 @@ describe("Nacht-Lichter (AP6-01d)", () => {
   });
 
   it("die Lichter bleiben beim Abschnitt: Kiste, Nischen, Vorfeld", () => {
-    // Hinterland, Verbindungsgräben, Home-Line und Unterstände sind weg —
-    // also auch ihre Lichter (nichts südlich des Laufgangs).
     for (const l of meta.lichter) {
-      expect(l.z, `Licht (${l.x}, ${l.z})`).toBeGreaterThan(17.0);
+      expect(l.z, `Licht (${l.x}, ${l.z})`).toBeGreaterThan(STUMMEL.maxZ);
     }
+    // Mehr Laternen beleuchtet kein Material (Himmel, Mond, Mündungslicht und
+    // Leuchtrakete brauchen auch einen Platz).
+    expect(meta.lichter.length).toBeLessThanOrEqual(
+      NACHT.lichterJeMaterial - 4,
+    );
   });
 });
 
 describe("Brüstung je Nische (HL-06)", () => {
-  /** Innenkante der Brustwehr (Kollider-Ebene). */
-  const INNENKANTE = 24.2;
-
   it("vier Nischen: bruestungsLinie auf der Innenkante in Kronenhöhe, angriffsLinie und landePunkt frei von Kollidern (Kapsel passt), vor-/grabenKnoten existieren", () => {
     expect(abschnitt.nischen.length).toBe(4);
     expect(meta.nischen).toBe(abschnitt.nischen);
     const ids = new Set(meta.navGraph.knoten.map((k) => k.id));
-    for (const n of abschnitt.nischen) {
+    for (const [i, n] of abschnitt.nischen.entries()) {
       const { a, b } = n.bruestungsLinie;
+      // Die Innenkante liegt da, wo das Nischen-Stück am Segment endet.
+      const INNENKANTE = NISCHEN_FORM[i]!.stuecke.find(
+        (s) => s.minX <= a.x && s.maxX >= b.x,
+      )!.maxZ;
       expect(a.z, n.id).toBeCloseTo(INNENKANTE, 6);
       expect(b.z, n.id).toBeCloseTo(INNENKANTE, 6);
       expect(a.y, n.id).toBeCloseTo(BRUSTWEHR_OBERKANTE, 6);
@@ -608,21 +943,19 @@ describe("Brüstung je Nische (HL-06)", () => {
 
   it("keine getaggten Boxen mehr, Brustwehr ohne Lücke", () => {
     expect(sektorGreybox.boxes.filter((b) => b.tag !== undefined)).toEqual([]);
-    // Brustwehr (Kronenhöhe knapp darunter) und Feuertritt-Bank laufen von
-    // Kartengrenze zu Kartengrenze durch.
-    for (let x = -31.5; x <= 31.5; x += 0.25) {
-      expect(
-        punktImKollider({ x, y: 0.3, z: INNENKANTE + 0.6 }),
-        `x ${x}`,
-      ).toBe(true);
-      expect(
-        punktImKollider({
-          x,
-          y: FEUERTRITT_OBERKANTE - 0.05,
-          z: INNENKANTE - 0.3,
-        }),
-        `Feuertritt x ${x}`,
-      ).toBe(true);
+    // Vor jedem Nischen-Stück und jeder Traverse steht die Brustwehr, in jedem
+    // Stück liegt davor die Feuertritt-Bank.
+    const stuecke = NISCHEN_FORM.flatMap((n) => n.stuecke);
+    for (const r of [...stuecke, ...TRAVERSEN]) {
+      for (let x = r.minX + 0.1; x < Math.min(r.maxX, 31.9); x += 0.25) {
+        const z = r.maxZ;
+        expect(punktImKollider({ x, y: 0.5, z: z + 0.6 }), `x ${x}`).toBe(true);
+        if (!stuecke.includes(r)) continue;
+        expect(
+          punktImKollider({ x, y: FEUERTRITT_OBERKANTE - 0.05, z: z - 0.3 }),
+          `Feuertritt x ${x}`,
+        ).toBe(true);
+      }
     }
   });
 });

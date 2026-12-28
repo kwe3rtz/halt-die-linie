@@ -180,7 +180,7 @@ describe("Wellen-Eskalation — Labyrinth-Durchsatz einer großen Welle", () => 
 });
 
 describe("Etappe 1 headless mit idealisiertem Schützen (Seed 1, HL-05)", () => {
-  // Der Schütze startet am Spawn (Seed 1 wie `main.ts`, Laufgang x −7), steigt
+  // Der Schütze startet am Spawn (Seed 1, hinten in seiner Nische), steigt
   // im Aufbau auf den Feuertritt der Nische davor (HL-06: die Toten kommen
   // nicht mehr in den Graben, sie stehen vor der Brüstung) und bleibt dort.
   // Er zielt auf den nächsten Gegner mit Sichtlinie und feuert alle 1,6 s
@@ -192,6 +192,11 @@ describe("Etappe 1 headless mit idealisiertem Schützen (Seed 1, HL-05)", () => 
     const sim = createSim(1, sektorGreybox, { waves: true });
     const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
     // Er zielt auf den Körper, den er sieht: einen Kriecher (HL-34) tiefer.
+    // Er steht vor der Nische seines Startplatzes.
+    const start = sim.getState().player.pos.x;
+    const standZ = sektorGreybox.meta.nischen.find(
+      (n) => Math.abs(n.kletterPunkt.x - start) < 1,
+    )!.bruestungsLinie.a.z;
     const zielHoehe = (e: { kriecht: boolean }) => (e.kriecht ? 0.3 : 1);
 
     const gesehen = new Map<number, { tot: boolean; zuletzt: number }>();
@@ -226,7 +231,7 @@ describe("Etappe 1 headless mit idealisiertem Schützen (Seed 1, HL-05)", () => 
       if (tick === 120) {
         // Auf der Feuertritt-Bank (−0,80) an der Brustwehr angekommen.
         expect(s.player.pos.y).toBeCloseTo(-0.8, 1);
-        expect(s.player.pos.z).toBeGreaterThan(23.5);
+        expect(s.player.pos.z).toBeGreaterThan(standZ - 0.7);
       }
 
       const eye = {

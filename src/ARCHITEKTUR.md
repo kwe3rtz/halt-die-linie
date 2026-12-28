@@ -60,7 +60,10 @@ Bildschirme (HL-08/HL-09): Stopp, Gefallen und der Unterstand
 offen, steht der Loop ohne Pointer-Lock und Esc öffnet kein Pause-Menü
 (`verbindePause`, `bildschirmOffen`). Der Unterstand ist der Startbildschirm
 und liegt eine z-Ebene unter dem Pause-Menü, das er über „Einstellungen“ (Knopf
-„Zurück“) öffnet.
+„Zurück“) öffnet. Seit HL-69 ist er als Papiere von 1916 gestaltet: Texte und
+DOM in `unterstand.ts`, Marken und Zustände rein in `unterstand-optik.ts`, Farben
+und CSS in `unterstand-stil.ts`. Die Umrisse der Ausrüstung
+(`.hdl-unterstand__bild`) sind Platzhalter für Bilder von Codex.
 
 ## Spielstand
 
@@ -68,7 +71,9 @@ und liegt eine z-Ebene unter dem Pause-Menü, das er über „Einstellungen“ (
 `speichern`, `dauerhaft`) mit der lokalen Umsetzung `createLokalerSpeicher`
 (`localStorage`, Schlüssel `hdl-spielstand`, Sicherung bei unlesbarem Stand,
 Rückfall auf den Arbeitsspeicher). Der Inhalt (`Fortschritt`) und seine
-Buchungen und Migration liegen rein in `src/sim/fortschritt.ts`.
+Buchungen und Migration liegen rein in `src/sim/fortschritt.ts`. Neue Felder
+dürfen in alten Ständen fehlen (`sammlung`, HL-74: Daten `src/data/sammlung.ts`,
+Buchung `src/sim/sammlung.ts`, Seite `src/ui/sammlung.ts`).
 `src/spielablauf.ts` (ohne DOM) setzt die Speicherpunkte (Unterstand, Start
 eines Einsatzes, jeder Stopp, Tod, Einstellungen) und die Abbruch-Regel beim
 Neuladen um; `src/app.ts` ruft ihn je Frame (`beobachte`) und an den Knöpfen.
@@ -136,6 +141,16 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   VG-Netz und Home-Line sind weg. Dazu `abschnitt: AbschnittDef` (Nischen mit
   Brüstungslinie + Kletterpunkt, Spawnpunkte, Fund-/Requisiten-Kandidaten,
   Munitionskiste, `uebergangStrecke`). EINE Quelle für Render + Sim.
+- `src/data/graben.ts` — die Form des gebrochenen Grabens (HL-50): offene
+  Flächen, Nischen-Stücke, Brüstungen. Erde, Feuertritt, Laufrost, Verbau, die
+  Sperre hinter dem Parados, die Nav-Knoten im Graben und die Kletterstellen der
+  Traversen sind daraus abgeleitet. Seit HL-68 mit dem hinteren Graben und den
+  drei Verbindungen (`h-…`, `va`/`vb`/`vc`).
+- `src/sim/abschneiden.ts` — wer von den Jagenden außen herum geht und auf
+  welchem Weg (HL-68); rein, `enemies.ts` fragt es beim Planen ab.
+- `src/render/schilder.ts` — Wegweiser im Graben (`meta.schilder`, HL-68).
+- `src/sim/traverse.ts` — wo jemand steht (Graben, Vorfeld, Traverse) und welche
+  Kletterstelle ein Toter nimmt (HL-50); das Klettern selbst macht `enemies.ts`.
 - `src/sim/sektor.ts` — Typen (`ZonenId`, `SektorMeta`, `NischeDef`,
   `AbschnittDef`,
   `SektorData extends LevelData`, `FrontLinie`, `NavGraph`, `SpineRoute` …) +
@@ -143,7 +158,8 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   Kein Babylon, keine Logik — `SektorMeta.spineRouten` (AP4-05) ist ein reines
   Datenfeld, Werte in `src/data/sektor.ts`, nur der Renderer liest es.
 - `src/sim/navgraph.ts` (AP4-02) — `kuerzesterPfad` (BFS über offene Kanten,
-  deterministisch), `naechsterKnoten`, `imSichtkegel`. Der `SektorMeta.navGraph`
+  deterministisch), `kuerzesterWeg` (nach Metern, im Graben, HL-68),
+  `naechsterKnoten`, `imSichtkegel`. Der `SektorMeta.navGraph`
   ist handgepflegt in `src/data/sektor.ts`. `updateEnemies` bekommt einen
   optionalen `nav`-Kontext: damit folgen Gegner Wegpunkten (Anmarsch →
   Niemandsland → Front, nach Durchbruch → `frontLinie.grabenZiel` im Laufgang,
@@ -197,7 +213,8 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   Druck. `SimState.bruestung` = `{ id, hp, maxHp, offen }[]`. Über den
   Segmenten fehlt die statische Sandsack-Krone (`grabenWand({ kroneAus })`);
   dort zeichnet der Renderer je Lage einen Sandsack-Block (abgetragen von der
-  Mitte nach außen, offen mit Erdkegel davor), das HUD zeigt vier Balken.
+  Mitte nach außen, offen mit Erdkegel davor; statt eines fehlenden Blocks
+  liegen seine Säcke am Boden, `baueSackTruemmer`, HL-51), das HUD zeigt vier Balken.
 - **Begehbarkeits-Test** `src/sim/navgraph-begehbarkeit.test.ts`: jede Kante des
   Sektor-Graphen wird in beide Richtungen mit einer Gegner-Kapsel begangen —
   Ist-Zustand und „alles offen" (alle Kanten offen). Knoten in einem festen
@@ -252,8 +269,9 @@ opt)` → `LevelBox[]`. Typen: `grabengerade`, `grabenknick`, `parapet` (Wand +
   Front nutzbar (einzige Munitionsquelle, Rückeroberung geparkt; die Brüstung
   kommt in HL-06). Im Tod kein Auffüllen (der Respawn
   füllt ohnehin). Renderer: Kiste je Depot, ohne Kollision. Testeingang
-  `_setReserve`. Keine Kosten/Budgets — die Nachschub-Ökonomie (§9.6) bleibt
-  ein eigenes Paket.
+  `_setReserve`. **Seit HL-53:** einmal je Welle (`player.munitionskiste`:
+  `bereit`/`leer`/`reserveVoll`), `welleStart` macht die Kiste wieder voll;
+  dazu Munition aus Fundstellen (`munitionsFund()` in `src/sim/funde.ts`).
 - **AP5-03 Kartengrenze öffnen.** Die vier `kartengrenze`-Kollider bleiben
   (Bewegungssperre, 6 m hoch gegen Sprung + Stufe), sind aber
   `LevelBox.unsichtbar`: der Renderer baut kein Mesh, `raycast`/`sichtlinie`
@@ -468,7 +486,7 @@ eine isolierte `?probe`-Dev-Szene (mit HL-02 entfernt). AP6-01d rollt den Look a
 und macht den globalen Schnitt (Golden-Rebaseline).
 
 - **`LevelBox.oberflaeche?: Oberflaeche`** (`src/sim/collision.ts`) — reine
-  Renderer-Durchreiche (`erde`/`holz`/`sandsack`/`wellblech`/`laufrost`/`beton`),
+  Renderer-Durchreiche (`erde`/`holz`/`sandsack`/`wellblech`/`flechtwerk`/`laufrost`/`beton`),
   die Sim/Kollision liest es nie. Ungesetzt bzw. `erde` = heutiges Verhalten.
 - **`src/render/index.ts`:** `Map<Oberflaeche, StandardMaterial>` (flache
   Nacht-Farben, `specularColor` 0). `boxMaterial` prüft `box.oberflaeche` zuerst,
@@ -478,8 +496,11 @@ und macht den globalen Schnitt (Golden-Rebaseline).
 - **`src/data/module.ts` — neue Helfer (lokale Kennwerte `SOHLE_TIEF` −2,7 /
   `BRUSTWEHR_TIEF` 0,58 / `PARAPET_KRONE_TIEF` 0,70 / `FEUERTRITT_TIEF` −0,90 /
   `PARADOS_KRONE_TIEF` 0,30):**
-  - `verkleidung(segment)` → Holz-Stützpfosten (~1,2 m) + vier Bohlen-Kurse als
-    Formdetail; `sandsackKrone(segment)` → Klötze mit Lücken auf der Krone;
+  - `verkleidung(segment, { art })` → Stützpfosten + Bohlen oder (HL-51) eine
+    Platte `flechtwerk`/`wellblech`, deren Form `src/render/verbau.ts` baut;
+    `sandsackKrone(segment)` → durchgehende Krone, die Säcke im Verband legt
+    `baueSackStapel`; `stuetzrahmen(...)` → zwei Pfosten und Balken quer über
+    einen Gang. Welche Wand was bekommt: `verbauArt` in `src/data/graben.ts`;
     `laufrost(bereich)` → dünne Deckplatte über der Sohle.
   - `feuertrittTief(...)` → vier flache Stufen (je < `STEP_HEIGHT`) von der
     tiefen Sohle zur Bank −0,90; Auge auf der Bank ≈ Kronenhöhe.

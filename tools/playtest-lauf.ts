@@ -2,7 +2,9 @@
 // Die Bots sehen nur den Zustand der Sim (`getState`) und handeln nur über
 // `InputCommand`, genau wie ein Mensch an Maus und Tastatur. Kein Zugriff auf
 // die `_`-Testeingänge. Alles deterministisch: feste Saat → gleiche Zahlen.
+import { PLATZ_IDS } from "../src/data/mann";
 import { abschnitt, sektorGreybox } from "../src/data/sektor";
+import { createCollisionWorld, sichtlinie } from "../src/sim/collision";
 import { neuerFortschritt } from "../src/sim/fortschritt";
 import {
   createSim,
@@ -11,6 +13,8 @@ import {
   type Sim,
   type SimState,
 } from "../src/sim/index";
+import { kuerzesterPfad, naechsterKnoten } from "../src/sim/navgraph";
+import type { NavGraph } from "../src/sim/sektor";
 import { kampfwerte, simOptionen } from "../src/sim/upgrades";
 
 /** Bots spielen im halben Takt (30 Hz): halb so viel Rechenzeit, für Balance genau genug. */
@@ -30,7 +34,7 @@ export const MAX_SEKUNDEN = 3600;
 /** Standard-Obergrenze der Etappen je Einsatz (danach heimkehren am Stopp). */
 export const STANDARD_MAX_ETAPPEN = 2;
 
-export type ProfilId = "schuetze" | "nahkaempfer" | "gemischt";
+export type ProfilId = "schuetze" | "nahkaempfer" | "gemischt" | "laeufer";
 
 export interface Profil {
   id: ProfilId;
@@ -154,14 +158,78 @@ function naechster(
   return best;
 }
 
-const NISCHEN_X: readonly number[] = abschnitt.nischen.map(
-  (n) => n.kletterPunkt.x,
-);
-/** Standplatz an der Brüstung (auf der Feuertritt-Stufe, Segment der Nische). */
-const STAND_Z = 23.8;
-/** Laufgang im Graben: hier verläuft der Weg zwischen den Nischen. */
-const LAUFGANG_Z = 18.2;
+/** Ab diesem Abstand zur Brustwehr steht man auf dem Feuertritt. */
+const AN_DER_WAND = 0.4;
+/** Der Bot hält die dritte Nische: Standplatz auf dem Feuertritt am Segment. */
+const STAND = standAn(2);
 const DEPOT = abschnitt.munitionskiste;
+
+function standAn(i: number): { x: number; z: number } {
+  const n = abschnitt.nischen[i]!;
+  return { x: n.kletterPunkt.x, z: n.bruestungsLinie.a.z - AN_DER_WAND };
+}
+
+const WELT = createCollisionWorld(sektorGreybox);
+const NETZ: NavGraph = (() => {
+  const g = sektorGreybox.meta.navGraph;
+  const knoten = g.knoten.filter((k) => k.zone === "frontlinie");
+  const ids = new Set(knoten.map((k) => k.id));
+  return {
+    knoten,
+    kanten: g.kanten.filter((k) => ids.has(k.von) && ids.has(k.nach)),
+  };
+})();
+
+/** Kommt man geradeaus hin (Knie- und Schulterbreite, ohne Traverse dazwischen)? */
+function direkt(
+  von: { x: number; y: number; z: number },
+  nach: { x: number; z: number },
+): boolean {
+  const l = Math.hypot(nach.x - von.x, nach.z - von.z);
+  if (l < 0.5) return true;
+  const q = {
+    x: (-(nach.z - von.z) / l) * 0.35,
+    z: ((nach.x - von.x) / l) * 0.35,
+  };
+  // Knapp über dem Feuertritt gemessen: Stufen zählen nicht als Wand.
+  const y = -0.7;
+  return [-1, 1].every((s) =>
+    sichtlinie(
+      WELT,
+      { x: von.x + s * q.x, y, z: von.z + s * q.z },
+      { x: nach.x + s * q.x, y, z: nach.z + s * q.z },
+    ),
+  );
+}
+
+/**
+ * Weg durch den Graben: geradeaus, wenn frei, sonst über die Nav-Knoten um die
+ * Traversen herum (wie ein Mensch, der den Graben kennt). Gibt die Luftlinie
+ * zurück.
+ */
+function geheWeg(
+  cmd: InputCommand,
+  s: Readonly<SimState>,
+  x: number,
+  z: number,
+): number {
+  const p = s.player.pos;
+  const luft = Math.hypot(x - p.x, z - p.z);
+  if (direkt(p, { x, z })) {
+    gehe(cmd, s, x, z);
+    return luft;
+  }
+  const pfad = kuerzesterPfad(
+    NETZ,
+    naechsterKnoten(NETZ, p),
+    naechsterKnoten(NETZ, { x, y: p.y, z }),
+  ).map((id) => NETZ.knoten.find((k) => k.id === id)!.pos);
+  // Der am weitesten vorn liegende Knoten, der frei erreichbar ist.
+  const ziel = [...pfad].reverse().find((k) => direkt(p, k)) ??
+    pfad[0] ?? { x, z };
+  gehe(cmd, s, ziel.x, ziel.z);
+  return luft;
+}
 
 /**
  * Vorsichtiger Schütze: stellt sich an die Brüstung der mittleren Nische,
@@ -202,9 +270,9 @@ function entscheideSchuetze(
 
     // Munition holen, wenn alles verschossen ist und niemand im Graben ist.
     if (w !== null && gesamt <= 0 && !naheDrinnen) {
-      const d = gehe(cmd, s, DEPOT.x, LAUFGANG_Z);
+      const d = geheWeg(cmd, s, DEPOT.x, DEPOT.z);
       // Blick in Laufrichtung.
-      ziele(cmd, s, { x: DEPOT.x, y: p.pos.y + AUGE, z: LAUFGANG_Z });
+      ziele(cmd, s, { x: DEPOT.x, y: p.pos.y + AUGE, z: DEPOT.z });
       if (p.depotInReichweite !== null && tick % 2 === 0) {
         cmd.buttons.interact = true;
       } else if (d < 0.5 && p.depotInReichweite === null) {
@@ -215,19 +283,11 @@ function entscheideSchuetze(
       return cmd;
     }
 
-    // Stellung beziehen: x der mittleren Nische, z auf der Feuertritt-Stufe.
-    const standX = NISCHEN_X[2] ?? 7;
-    const dStand = Math.hypot(p.pos.x - standX, p.pos.z - STAND_Z);
+    // Stellung beziehen: am Segment, auf der Feuertritt-Bank.
+    const dStand = Math.hypot(p.pos.x - STAND.x, p.pos.z - STAND.z);
     if (dStand > 0.35 && naheDrinnen === false) {
-      // Erst im Laufgang auf x, dann nach vorn.
-      if (Math.abs(p.pos.x - standX) > 0.6 && p.pos.z > LAUFGANG_Z + 1.5) {
-        gehe(cmd, s, p.pos.x, LAUFGANG_Z);
-      } else if (Math.abs(p.pos.x - standX) > 0.6) {
-        gehe(cmd, s, standX, LAUFGANG_Z);
-      } else {
-        gehe(cmd, s, standX, STAND_Z);
-      }
-      ziele(cmd, s, { x: standX, y: p.pos.y + AUGE, z: 40 });
+      geheWeg(cmd, s, STAND.x, STAND.z);
+      ziele(cmd, s, { x: STAND.x, y: p.pos.y + AUGE, z: 40 });
       return cmd;
     }
 
@@ -280,12 +340,7 @@ export function neuerNahkaempfer(): Bot {
       const nah = naechster(s, (e) => e.zustand !== "anmarsch");
       if (nah === null) {
         // Warten an der Brüstung der mittleren Nische.
-        const standX = NISCHEN_X[2] ?? 7;
-        if (p.pos.z < LAUFGANG_Z + 2 && Math.abs(p.pos.x - standX) > 0.6) {
-          gehe(cmd, s, standX, LAUFGANG_Z);
-        } else {
-          gehe(cmd, s, standX, STAND_Z);
-        }
+        geheWeg(cmd, s, STAND.x, STAND.z);
         if (p.flicken !== null && !p.flicken.unterDruck) {
           cmd.buttons.interact = true;
         }
@@ -294,16 +349,9 @@ export function neuerNahkaempfer(): Bot {
       // Ziel im Graben: direkt hin. Draußen: an die Brüstung vor ihm.
       const imGraben = nah.zustand === "im_graben";
       const zielX = nah.pos.x;
-      const zielZ = imGraben ? nah.pos.z : Math.min(nah.pos.z, STAND_Z);
-      // Zwischen den Traversen läuft man im Laufgang: erst dorthin, dann x.
-      const naeher = Math.abs(p.pos.x - zielX) > 3;
-      if (naeher && p.pos.z > LAUFGANG_Z + 2) {
-        gehe(cmd, s, p.pos.x, LAUFGANG_Z);
-      } else if (naeher) {
-        gehe(cmd, s, zielX, LAUFGANG_Z);
-      } else {
-        gehe(cmd, s, zielX, zielZ);
-      }
+      const wand = standAn(Math.max(0, nah.nische)).z;
+      const zielZ = imGraben ? nah.pos.z : Math.min(nah.pos.z, wand);
+      geheWeg(cmd, s, zielX, zielZ);
       const fehler = ziele(cmd, s, {
         x: nah.pos.x,
         y: nah.pos.y + 1.0,
@@ -336,6 +384,141 @@ export function neuerGemischter(): Bot {
   };
 }
 
+/**
+ * Die Runde des Läufers (HL-68): der westliche Rundweg über Durchgänge, vordere
+ * Nischen und den hinteren Graben, an der Munitionskiste vorbei. Fehlen die
+ * hinteren Knoten, pendelt er im vorderen Graben.
+ */
+const RUNDE = [
+  "rl-b",
+  "rl-b-w",
+  "rl-b-w0",
+  "rl-2",
+  "rl-a-o0",
+  "rl-a-o",
+  "rl-a",
+  "rl-a-w",
+  "rl-a-w0",
+  "rl-1",
+  "va-0",
+  "va-n",
+  "va",
+  "h-1",
+  "h-1m",
+  "h-2",
+  "h-3",
+  "h-4",
+  "h-5",
+  "h-6",
+  "vb",
+].flatMap((id) => NETZ.knoten.filter((k) => k.id === id).map((k) => k.pos));
+/** Auf so weit (m) dreht er sich im Laufen um und schießt. */
+const LAEUFER_SCHUSS_M = 16;
+/** So nah vor ihm: Er kehrt um und läuft die Runde andersherum. */
+const LAEUFER_KEHRT_M = 6;
+const LAEUFER_NACHFUELLEN = 10;
+
+/**
+ * Läufer (HL-68): läuft ununterbrochen im Kreis, dreht sich dabei nach den
+ * Verfolgern um und schießt. Versperrt ihm einer den Weg, kehrt er um. Prüft, ob
+ * das Im-Kreis-Laufen ein sicherer Trick ist.
+ */
+export function neuerLaeufer(): Bot {
+  let ziel = 0;
+  let richtung = 1;
+  let gekehrt = 0;
+  let feuerPrev = false;
+  const n = RUNDE.length;
+  const istKreis = NETZ.knoten.some((k) => k.id === "vb");
+  return {
+    entscheide(s) {
+      const cmd = leer();
+      const p = s.player;
+      if (p.tot) return cmd;
+      gekehrt = Math.max(0, gekehrt - DT);
+      const weiter = (): void => {
+        if (!istKreis && (ziel + richtung < 0 || ziel + richtung >= n)) {
+          richtung = -richtung;
+        }
+        ziel = (ziel + richtung + n) % n;
+      };
+      let w = RUNDE[ziel]!;
+      if (Math.hypot(w.x - p.pos.x, w.z - p.pos.z) < 0.7) {
+        weiter();
+        w = RUNDE[ziel]!;
+      }
+      const sieht = (e: EnemyView): boolean =>
+        sichtlinie(
+          WELT,
+          { x: p.pos.x, y: p.pos.y + AUGE, z: p.pos.z },
+          { x: e.pos.x, y: e.pos.y + ZIEL_HOEHE, z: e.pos.z },
+        );
+      const voraus = (e: EnemyView): boolean =>
+        (e.pos.x - p.pos.x) * (w.x - p.pos.x) +
+          (e.pos.z - p.pos.z) * (w.z - p.pos.z) >
+        0;
+      const nah = naechster(s, (e) =>
+        e.zustand === "im_graben" || e.zustand === "angriff"
+          ? abstand(s, e) < LAEUFER_SCHUSS_M && sieht(e)
+          : false,
+      );
+      if (
+        nah !== null &&
+        gekehrt === 0 &&
+        abstand(s, nah) < LAEUFER_KEHRT_M &&
+        voraus(nah)
+      ) {
+        richtung = -richtung;
+        gekehrt = 2;
+        weiter();
+        w = RUNDE[ziel]!;
+      }
+      geheWeg(cmd, s, w.x, w.z);
+      const waffe = p.weapon;
+      if (
+        waffe !== null &&
+        waffe.kugelnGesamt <= LAEUFER_NACHFUELLEN &&
+        p.depotInReichweite !== null
+      ) {
+        cmd.buttons.interact = true;
+      }
+      if (waffe !== null && nah !== null && waffe.imLauf > 0) {
+        const fehler = ziele(cmd, s, {
+          x: nah.pos.x,
+          y: nah.pos.y + ZIEL_HOEHE,
+          z: nah.pos.z,
+        });
+        cmd.buttons.fire = fehler < 0.03 && !waffe.reloading && !feuerPrev;
+      } else {
+        ziele(cmd, s, { x: w.x, y: p.pos.y + AUGE, z: w.z });
+        if (
+          waffe !== null &&
+          waffe.imLauf === 0 &&
+          waffe.reserve > 0 &&
+          !waffe.reloading
+        ) {
+          cmd.buttons.reload = true;
+        }
+      }
+      // Wer ihm den Weg versperrt und schon zuschlägt, bekommt den Spaten; ist
+      // einer dicht dran, rennt er, solange die Ausdauer reicht.
+      const dran = nah !== null ? abstand(s, nah) : Infinity;
+      const spaten = nah !== null && dran < 2.1 && voraus(nah);
+      cmd.wechsel = spaten ? "nahkampf" : "langwaffe";
+      if (spaten) {
+        cmd.buttons.fire = false;
+        cmd.buttons.nahkampf = true;
+      } else if (dran < 4) {
+        cmd.buttons.sprint = true;
+        cmd.buttons.fire = false;
+        ziele(cmd, s, { x: w.x, y: p.pos.y + AUGE, z: w.z });
+      }
+      feuerPrev = cmd.buttons.fire;
+      return cmd;
+    },
+  };
+}
+
 export const PROFILE: readonly Profil[] = [
   {
     id: "schuetze",
@@ -355,6 +538,13 @@ export const PROFILE: readonly Profil[] = [
     waffen: "start",
     optional: true,
     neuerBot: neuerGemischter,
+  },
+  {
+    id: "laeufer",
+    name: "Läufer im Kreis",
+    waffen: "start",
+    optional: true,
+    neuerBot: neuerLaeufer,
   },
 ];
 
@@ -382,6 +572,8 @@ export interface EinsatzErgebnis {
 
 export interface LaufOptionen {
   maxEtappen: number;
+  /** HL-71: andere Langwaffe als das M98 (Def-Id, `--waffe`). */
+  langwaffe?: string | undefined;
 }
 
 /** Spielt einen Einsatz mit Saat `saat` bis Tod, Etappen-Grenze oder Zeitgrenze. */
@@ -391,7 +583,14 @@ export function spieleEinsatz(
   opt: LaufOptionen,
 ): EinsatzErgebnis {
   const f = neuerFortschritt();
-  const o = simOptionen(kampfwerte(f, f.ausruestung));
+  const ausruestung = { ...f.ausruestung };
+  if (opt.langwaffe !== undefined) {
+    if (!PLATZ_IDS.langwaffe.includes(opt.langwaffe)) {
+      throw new Error(`Unbekannte Langwaffe: ${opt.langwaffe}`);
+    }
+    ausruestung.langwaffe = { art: "gekauft", id: opt.langwaffe };
+  }
+  const o = simOptionen(kampfwerte(f, ausruestung));
   const sim: Sim = createSim(saat, sektorGreybox, {
     waves: true,
     ...o,

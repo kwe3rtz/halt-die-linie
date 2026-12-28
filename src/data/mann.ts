@@ -1,15 +1,19 @@
 // Der Mann (HL-11, design.md §7): Gehen, Sprint, Ausdauer, Gewicht und
 // Tempo-Faktor, dazu der Stahlhelm und die vier Ausrüstungsplätze (§9).
 // Logik und UI lesen nur; alle Zahlen stehen hier.
-import type { FundArt } from "./funde";
+import type { AusruestungsArt } from "./funde";
+import { enfeldMk3, karabinerM98, webbleyMk6 } from "./neue-waffen";
 import type { NahkampfDef, WeaponDef } from "./schema";
 import type { UpgradeId } from "./upgrades";
 import {
   grabendolch,
+  grabenkeule,
   grabenspaten,
   langgewehrM98,
   nahkampfwaffen,
+  nebenwaffen,
   pistoleP08,
+  scharfspaten,
   schusswaffen,
   sturmMp18,
   tankgewehrM1918,
@@ -92,7 +96,7 @@ export interface PlatzDefs {
 /** Was in welchen Platz darf; `PLATZ_IDS` und die `…Def`-Abfragen lesen hier. */
 export const PLATZ_DEFS: Readonly<PlatzDefs> = {
   langwaffe: schusswaffen,
-  nebenwaffe: [pistoleP08],
+  nebenwaffe: nebenwaffen,
   nahkampf: nahkampfwaffen,
   kopf: [stahlhelm],
 };
@@ -112,13 +116,30 @@ export const FREI_DURCH: Readonly<Record<string, UpgradeId | null>> = {
   [tankgewehrM1918.id]: null,
   [grabenspaten.id]: null,
   [pistoleP08.id]: "pistole",
+  [enfeldMk3.id]: "enfeld",
+  [karabinerM98.id]: "karabiner",
+  [webbleyMk6.id]: "webbley",
   [grabendolch.id]: "grabendolch",
+  [grabenkeule.id]: "grabenkeule",
+  [scharfspaten.id]: "scharfspaten",
   [stahlhelm.id]: "stahlhelm",
+};
+
+/**
+ * HL-71: Waffen, die eine andere im selben Platz ersetzen. Der Kauf legt sie
+ * gleich in den Platz (`kaufe`), das Rechenmodell bleibt bei M98 und P08.
+ */
+export const WAHLWAFFEN: Readonly<
+  Partial<Record<UpgradeId, { platz: Hand; id: string }>>
+> = {
+  enfeld: { platz: "langwaffe", id: enfeldMk3.id },
+  karabiner: { platz: "langwaffe", id: karabinerM98.id },
+  webbley: { platz: "nebenwaffe", id: webbleyMk6.id },
 };
 
 /** Gefundene Ausrüstung (HL-16, §10): in welchen Platz sie gehört und als was. */
 export const FUND_AUSRUESTUNG: Readonly<
-  Record<Exclude<FundArt, "wertsache">, { platz: Platz; id: string }>
+  Record<AusruestungsArt, { platz: Platz; id: string }>
 > = {
   pistole: { platz: "nebenwaffe", id: pistoleP08.id },
   grabendolch: { platz: "nahkampf", id: grabendolch.id },

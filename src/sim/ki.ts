@@ -19,6 +19,7 @@ import {
   SCHLURF_PAUSE_MAX_S,
   SCHLURF_PAUSE_MIN_S,
   SCHLURF_TEMPO,
+  STREIF_SPUR_S,
 } from "../data/wahrnehmung";
 
 /**
@@ -33,15 +34,19 @@ export type KiZustand = "schlurfen" | "aufmerksam" | "jagen" | "belagern";
 export interface KiKontext {
   wahrnehmung: WahrnehmungsKontext;
   nischen: readonly NischeDef[];
+  /**
+   * Steht jemand an `p` im Vorfeld (HL-50)? Dort geht ein Jagender der Spur bis
+   * ans Ende nach, statt sie hinter der nächsten Ruine zu verlieren.
+   */
+  imFeld?: (p: Vec3) => boolean;
   /** Zufallszahl 0..1 aus dem Strom der Sim. */
   zufall: () => number;
 }
 
-/** Draußen und frei beweglich: weder im Graben noch Nachzügler noch tot. */
+/** Draußen und frei beweglich: weder im Graben noch tot. */
 export function draussen(e: EnemyEntity): boolean {
   return (
     !e.drinnen &&
-    !e.nachzuegler &&
     (e.zustand === "anmarsch" ||
       e.zustand === "an_bruestung" ||
       e.zustand === "angriff")
@@ -138,6 +143,9 @@ export function denkeDraussen(
       }
       if (spuertIhn || e.ki !== "jagen") {
         merke(e, b.ort);
+        if (spuertIhn && k.imFeld?.(b.ort)) {
+          e.gedaechtnis = Math.max(e.gedaechtnis, STREIF_SPUR_S);
+        }
         // HL-49: Nur wer nah am Geräusch ist, geht zum Grabenteil dort; wer
         // es von weit her hört, wird zügig, behält aber seinen Weg.
         if (
@@ -155,6 +163,13 @@ export function denkeDraussen(
       e.ki = spuertIhn || e.ki === "jagen" ? "jagen" : "aufmerksam";
     } else if (e.ki !== "schlurfen") {
       e.gedaechtnis = Math.max(0, e.gedaechtnis - dt);
+      if (
+        e.faehrte &&
+        k.imFeld?.(e.faehrte) &&
+        Math.hypot(e.faehrte.x - e.pos.x, e.faehrte.z - e.pos.z) < 1
+      ) {
+        e.gedaechtnis = 0; // angekommen, niemand mehr da
+      }
       if (e.gedaechtnis === 0 || !spielerLebt) {
         e.ki = "schlurfen";
         e.faehrte = null;

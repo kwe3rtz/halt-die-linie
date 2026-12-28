@@ -9,13 +9,14 @@ import {
   type CollisionWorld,
   type LevelData,
 } from "./collision";
+import { grabenspaten, standardWaffe } from "../data/waffen";
 import {
-  grabendolch,
-  grabenspaten,
-  pistoleP08,
-  standardWaffe,
-} from "../data/waffen";
-import { GEHEN_M_S, SPRINT_M_S, ZIEHEN_S, type Hand } from "../data/mann";
+  GEHEN_M_S,
+  SPRINT_DAUER_S,
+  SPRINT_M_S,
+  ZIEHEN_S,
+  type Hand,
+} from "../data/mann";
 import { startHand, waehleHand, type Wechsel } from "./hand";
 import { naechsteNische, type KiKontext, type KiZustand } from "./ki";
 import {
@@ -23,10 +24,18 @@ import {
   createZielState,
   streueRichtung,
   streuWinkel,
+  istDolchLinks,
+  willZielen,
   zielenMoeglich,
   zielTempo,
   type ZielModus,
 } from "./zielen";
+import {
+  advanceSchwanken,
+  createSchwankenState,
+  LANGWAFFE_FAKTOR,
+  schwankenDaempfung,
+} from "./schwanken";
 import {
   advanceAusdauer,
   ausdauerWerte,
@@ -95,7 +104,12 @@ import {
   wuerfleVeteran,
 } from "./veteran";
 import { naechsterKnoten as naechsterNavKnoten } from "./navgraph";
-import { SCHLEICH_TEMPO } from "../data/wahrnehmung";
+import {
+  SCHLEICH_TEMPO,
+  STREIF_GEDULD_S,
+  STREIF_SPUR_S,
+} from "../data/wahrnehmung";
+import { ortVon, type TraversenKontext } from "./traverse";
 import { LEUCHTRAKETE_DAUER_S, LEUCHTRAKETE_VORAUS_M } from "../data/upgrades";
 import {
   KEIN_DRAHT,
@@ -183,7 +197,9 @@ import { gegnerDefs } from "../data/gegner";
 import type { FundstellenArt } from "../data/funde";
 import {
   brockenFund,
+  fundText,
   legeFundstellen,
+  munitionsFund,
   pluenderSchritt,
   type Fund,
   type PluenderStatus,
@@ -279,6 +295,9 @@ export {
   vollausbau,
 } from "./upgrades";
 export type { Kampfwerte, UpgradeStufen } from "./upgrades";
+// Perks (HL-73).
+export { kaufePerk, legePerkAb, legePerkAn, perkPlaetze } from "./perks";
+export type { PerkStand } from "./perks";
 export { gewicht, tempoFaktor, tempoMitHand } from "./gewicht";
 export { ausdauerWerte } from "./ausdauer";
 export type { AusdauerState, AusdauerWerte } from "./ausdauer";
@@ -313,6 +332,12 @@ export interface SimState {
      * ohne Sektor-Meta.
      */
     depotInReichweite: string | null;
+    /**
+     * HL-53: Stand der Munitionskiste, unabhängig von der Reichweite. `leer`:
+     * in dieser Welle schon benutzt. `reserveVoll`: Es gibt gerade nichts
+     * aufzufüllen, E verbraucht die Füllung dann nicht.
+     */
+    munitionskiste: "bereit" | "leer" | "reserveVoll";
     /**
      * HL-28: Das nächste aufhebbare Magazin in Reichweite (nur mit Kugeln und
      * nur für eine getragene Waffe) — `E` hebt es auf. Sonst `null`.
@@ -355,6 +380,16 @@ export interface SimState {
     /** Zielen über Kimme und Korn (HL-39): 0 = Hüfte, 1 = voll. */
     zielen: number;
     /**
+     * HL-46: Versatz des Zielpunkts durch das Schwanken (rad, wie `yaw` und
+     * `pitch`). Die Darstellung dreht die Kamera darum; der Schuss geht genau
+     * dorthin. 0 ohne Schwanken.
+     */
+    schwanken: { yaw: number; pitch: number };
+    /** HL-65: Zielt gerade ruhig, mit angehaltener Luft (für das Geräusch). */
+    luftAnhalten: boolean;
+    /** HL-65: Zusatz-Zoom beim ruhigen Zielen, 0…1. */
+    genau: number;
+    /**
      * HL-44: Größter Abweichungswinkel des nächsten Schusses (rad), damit das
      * Fadenkreuz ihn zeigen kann. 0 ohne Streuung oder ohne Schusswaffe.
      */
@@ -366,6 +401,11 @@ export interface SimState {
      * Nahkampf. Der Nahkampf ist immer belegt.
      */
     haende: readonly { hand: Hand; defId: string }[];
+    /**
+     * HL-23: P08 rechts, Dolch links, der Rechtsklick sticht. Nur mit
+     * `SimOptions.pistoleMitDolch`, sonst immer `false` (HL-60).
+     */
+    dolchLinks: boolean;
   };
   /** Gegner, eingefroren nach außen (wie `player`). */
   enemies: readonly EnemyView[];
@@ -552,10 +592,15 @@ export interface InputCommand {
     fire: boolean;
     /**
      * Rechte Maustaste (HL-39): mit Schusswaffe in der Hand Zielen, mit dem
-     * Nahkampf in der Hand (oder P08 mit Dolch) ein Schlag.
+     * Nahkampf in der Hand (oder dem Dolch links, `dolchLinks`) ein Schlag.
      */
     aim: boolean;
     sprint: boolean;
+    /**
+     * Ruhig zielen (HL-65, Standard Umschalt): beim Zielen kein Schwanken und
+     * näher heran, kostet Ausdauer wie der Sprint. Fehlt = nein.
+     */
+    luftAnhalten?: boolean;
     /** Schleichen (HL-25): langsam und fast lautlos. Fehlt = nein. */
     schleichen?: boolean;
     interact: boolean;
@@ -568,8 +613,8 @@ export interface InputCommand {
     sperre?: boolean;
     /**
      * Rechte Maustaste (HL-04): Schlag mit der Waffe im Nahkampf-Platz, aber
-     * nur mit dem Nahkampf in der Hand oder P08 mit Dolch (HL-43); gehalten =
-     * Schlag, sobald sie bereit ist.
+     * nur mit dem Nahkampf in der Hand (HL-43) oder dem Dolch links
+     * (`dolchLinks`); gehalten = Schlag, sobald sie bereit ist.
      */
     nahkampf: boolean;
   };
@@ -795,6 +840,19 @@ export interface SimOptions {
    * schaltet sie an.
    */
   streuung?: boolean;
+  /**
+   * HL-46: Der Zielpunkt schwankt beim Zielen, ruhig zielen (HL-65) wirkt.
+   * Standard aus (Tests opten ein); das Spiel schaltet es an.
+   */
+  schwanken?: boolean;
+  /** HL-73 (Ruhiger Atem): Faktor auf das Schwanken der Langwaffe. Standard 1. */
+  schwankenFaktor?: number;
+  /**
+   * HL-23: Taste 2 nimmt mit P08 und Dolch beides, der Rechtsklick sticht.
+   * Standard aus (HL-60: streng drei Plätze, der Rechtsklick zielt); gedacht
+   * für einen späteren kaufbaren Perk (#199).
+   */
+  pistoleMitDolch?: boolean;
 }
 
 export function createSim(
@@ -835,11 +893,22 @@ export function createSim(
   let zielModus: ZielModus = options.zielModus ?? "halten";
   const streuRng = createRng((seed ^ 0x39393939) >>> 0);
   const mitStreuung = options.streuung === true;
+  // HL-46: Schwanken mit eigenem Zufallsstrom.
+  const schwanken = createSchwankenState();
+  const schwankenRng = createRng((seed ^ 0x46464646) >>> 0);
+  const mitSchwanken = options.schwanken === true;
+  const schwankenFaktor = options.schwankenFaktor ?? 1;
+  // HL-23 hinter dem Schalter (HL-60).
+  const pistoleMitDolch = options.pistoleMitDolch === true;
   // Restzeit des Ziehens nach einem Wechsel: so lange kein Zielen.
   let ziehRest = 0;
   // Ein gehaltener Rechtsklick, der gezielt hat, schlägt nach einem Wechsel
   // auf den Nahkampf erst nach dem Loslassen.
   let rechtsGesperrt = false;
+  // HL-65: Umschalt war beim Beginn des Nachladens noch vom ruhigen Zielen
+  // gehalten: kein Sprint (er bräche das Nachladen ab), bis geladen oder die
+  // Taste los ist.
+  let sprintNachLaden = false;
 
   let tickCount = 0;
   let firePrev = false;
@@ -848,6 +917,8 @@ export function createSim(
   // Ereignisse des zuletzt gelaufenen Ticks (HL-03), eingefroren.
   let ereignisse: readonly SimEreignis[] = Object.freeze([]);
   let depotInReichweite: string | null = null;
+  // HL-53: Die Kiste füllt einmal je Welle auf; jede neue Welle macht sie voll.
+  let kisteVoll = true;
   let magazinInReichweite: {
     id: number;
     waffe: string;
@@ -893,6 +964,15 @@ export function createSim(
     nebenDef === null
       ? null
       : createWeaponState(nebenDef, options.nebenNachladeFaktor ?? 1);
+  /** Die getragenen Schusswaffen samt Def. */
+  const schusswaffen = (): { state: WeaponState; def: WeaponDef }[] => [
+    ...(lang !== null && langDef !== null
+      ? [{ state: lang, def: langDef }]
+      : []),
+    ...(neben !== null && nebenDef !== null
+      ? [{ state: neben, def: nebenDef }]
+      : []),
+  ];
   // Die belegten Hände (HL-12), Reihenfolge Lang → Neben → Nahkampf; der
   // Nahkampf ist immer belegt.
   const baueHaende = (): readonly { hand: Hand; defId: string }[] =>
@@ -921,6 +1001,8 @@ export function createSim(
     }
     return null;
   };
+  const dolchIstLinks = (): boolean =>
+    istDolchLinks(pistoleMitDolch, hand, aktiv()?.def.id, nahDef.id);
   const nahkampf: NahkampfState = createNahkampfState();
   const combat: PlayerCombat = createPlayerCombat();
   // Ausdauer gehört zur Sim und beginnt jeden Einsatz voll (HL-11).
@@ -1031,6 +1113,7 @@ export function createSim(
       einsatzState.etappe,
       abschnittWurf.nummer,
       fundeRng,
+      schusswaffen().length > 0,
     );
   }
   let pluendern: PluenderStatus | null = null;
@@ -1039,7 +1122,11 @@ export function createSim(
     if (e.def.id !== "brocken") {
       return;
     }
-    const fund = brockenFund(fundeRng, einsatzState.etappe);
+    const fund = brockenFund(
+      fundeRng,
+      einsatzState.etappe,
+      schusswaffen().length > 0,
+    );
     if (fund !== null) {
       einsatzState.fundstellen.push({
         id: `b${e.id}`,
@@ -1050,6 +1137,14 @@ export function createSim(
       });
     }
   };
+  // HL-50: Wege auf die Traversen und ins Vorfeld.
+  const traversenWege: TraversenKontext | undefined =
+    sektorMeta?.traversen && sektorMeta.vorderkante
+      ? {
+          traversen: sektorMeta.traversen,
+          vorderkante: sektorMeta.vorderkante,
+        }
+      : undefined;
   const navKontext: NavKontext | undefined =
     navGraph && frontMeta
       ? {
@@ -1058,7 +1153,7 @@ export function createSim(
           // Klettern, Task 3): der Knoten in der Nische.
           zielFuer: (e) => {
             // Nachzügler (HL-08): zur Stummel-Mündung, von dort zum Spieler.
-            if (e.nachzuegler) {
+            if (e.nachzuegler && e.drinnen) {
               return abschnittDef?.uebergangKnoten ?? "";
             }
             const n = nischen[e.nische];
@@ -1069,6 +1164,7 @@ export function createSim(
           },
           // Verdeckter Reloc-Knoten für den Watchdog.
           reinfKnoten: frontMeta.reinfKnoten,
+          traversen: traversenWege,
           // Kein `onDespawn` (HL-05, Setzung): ein vom Watchdog entfernter
           // Gegner zählt als erledigt (kein Sold, kein Nachspawn) —
           // sonst hinge die Etappe an einem kaputten Spawnpunkt fest.
@@ -1090,7 +1186,24 @@ export function createSim(
             return sinnesFaktor(einsatzState.etappe);
           },
           neuesStreifZiel: (e) => {
-            const hier = naechsterNavKnoten(navGraph, e.pos);
+            const imGraben = (k: { id: string }) => grabenKnoten.includes(k.id);
+            const hier = naechsterNavKnoten(navGraph, e.pos, imGraben);
+            // HL-50: Nach langem Streifen sucht er beim Spieler weiter.
+            if (e.streifZeit >= STREIF_GEDULD_S) {
+              e.streifZeit = 0;
+              // Oben auf einer Traverse oder draußen: Er wittert ihn dort und
+              // klettert nach.
+              if (
+                traversenWege &&
+                ortVon(player.pos, traversenWege) !== "graben"
+              ) {
+                e.faehrte = { ...player.pos };
+                e.gedaechtnis = STREIF_SPUR_S;
+                return hier;
+              }
+              const dort = naechsterNavKnoten(navGraph, player.pos, imGraben);
+              if (dort !== hier) return dort;
+            }
             // Weder der nächste noch der gerade erreichte Knoten.
             const andere = grabenKnoten.filter(
               (id) => id !== hier && id !== e.ziel,
@@ -1102,7 +1215,14 @@ export function createSim(
   // HL-40: Zombie-KI draußen – nur mit Sinnen und Nischen (Sektor).
   const kiKontext: KiKontext | undefined =
     wahrnehmung && nischen.length > 0
-      ? { wahrnehmung, nischen, zufall: () => kiRng.next() }
+      ? {
+          wahrnehmung,
+          nischen,
+          zufall: () => kiRng.next(),
+          ...(traversenWege
+            ? { imFeld: (p: Vec3) => ortVon(p, traversenWege) === "feld" }
+            : {}),
+        }
       : undefined;
 
   const setKanteOffen = (von: string, nach: string, offen: boolean): void => {
@@ -1203,6 +1323,7 @@ export function createSim(
         einsatzState.etappe + 1,
         abschnittWurf.nummer,
         fundeRng,
+        schusswaffen().length > 0,
       );
     }
     const ende = abschnittDef?.uebergangStrecke.at(-1);
@@ -1214,6 +1335,16 @@ export function createSim(
       player.pitch = 0;
     }
     vorgemerkt.push({ art: "uebergangStart", etappe: einsatzState.etappe + 1 });
+  };
+
+  /** Stand der Munitionskiste (HL-53). */
+  const kistenStand = (): SimState["player"]["munitionskiste"] => {
+    if (!kisteVoll) {
+      return "leer";
+    }
+    return schusswaffen().some((w) => w.state.reserve < w.def.reserve)
+      ? "bereit"
+      : "reserveVoll";
   };
 
   const step = (cmd: InputCommand, dt: number): void => {
@@ -1272,18 +1403,36 @@ export function createSim(
     // Schleichen (HL-25) geht vor dem Sprint: langsam und fast lautlos.
     const bewegtSich = cmd.move.x !== 0 || cmd.move.y !== 0;
     schleicht = alive && cmd.buttons.schleichen === true;
+    // HL-65: Zielen geht vor dem Sprint, auch mit gehaltener Sprinttaste.
+    const vorher = aktiv();
+    if (!cmd.buttons.sprint || vorher?.state.reloading !== true) {
+      sprintNachLaden = false;
+    }
+    const zielWunsch = willZielen(ziel, {
+      taste: cmd.buttons.aim,
+      modus: zielModus,
+      moeglich: zielenMoeglich(hand, vorher?.def.id, dolchIstLinks()),
+    });
     const sprintet = advanceAusdauer(
       ausdauer,
       ausdauerTakt,
-      alive && cmd.buttons.sprint && !schleicht && bewegtSich,
+      alive &&
+        cmd.buttons.sprint &&
+        !schleicht &&
+        bewegtSich &&
+        !zielWunsch &&
+        !sprintNachLaden,
       dt,
+      schwanken.luft,
     );
     // HL-39: Beim Zielen geht man langsamer (Anteil vom letzten Tick).
     const speed =
       (sprintet ? SPRINT_SPEED : WALK_SPEED * zielTempo(ziel.anteil)) *
       (schleicht ? SCHLEICH_TEMPO : 1) *
       tempoFaktor *
-      (handTempo?.[hand] ?? 1);
+      (handTempo === undefined
+        ? 1
+        : (aktiv()?.def.handTempo ?? handTempo[hand]));
     player.vel.x = wishX * speed;
     player.vel.z = wishZ * speed;
 
@@ -1320,11 +1469,14 @@ export function createSim(
     // Hand. Mit dem Nahkampf in der Hand (HL-12) entfällt der
     // Schusswaffen-Block. Die Timer laufen vor dem Wechsel, damit das Ziehen
     // volle `ZIEHEN_S` dauert.
-    if (lang !== null && langDef !== null) {
-      advanceWeapon(lang, langDef, dt);
-    }
-    if (neben !== null && nebenDef !== null) {
-      advanceWeapon(neben, nebenDef, dt);
+    for (const { state, def } of schusswaffen()) {
+      const vorher = state.reloadRest;
+      advanceWeapon(state, def, dt);
+      // HL-71: Jeder weitere Block (zweiter Streifen, nächste Patrone) meldet
+      // sich wieder, damit man ihn hört.
+      if (state.reloading && state.reloadRest > vorher) {
+        neu({ art: "nachladen", waffe: def.id, dauerS: state.reloadRest });
+      }
     }
     advanceNahkampf(nahkampf, dt);
     // HL-28: Abgeworfene Magazine liegen vor den Füßen (leicht versetzt, damit
@@ -1364,9 +1516,9 @@ export function createSim(
           brichNachladenAb(alt.state);
         }
         hand = neueHand;
-        const ziehen = ZIEHEN_S[hand];
-        ziehRest = ziehen;
         const neuInHand = aktiv();
+        const ziehen = neuInHand?.def.ziehenS ?? ZIEHEN_S[hand];
+        ziehRest = ziehen;
         if (neuInHand !== null) {
           neuInHand.state.cooldown = Math.max(neuInHand.state.cooldown, ziehen);
         } else {
@@ -1381,9 +1533,11 @@ export function createSim(
     }
 
     const inHand = aktiv();
-    // HL-39: Rechtsklick zielt mit einer Schusswaffe in der Hand (außer P08
-    // mit Dolch); sonst schlägt er (siehe Nahkampf unten).
-    const kannZielen = alive && zielenMoeglich(hand, inHand?.def.id, nahDef.id);
+    // HL-39: Rechtsklick zielt mit einer Schusswaffe in der Hand; mit dem
+    // Nahkampf in der Hand oder dem Dolch links schlägt er (siehe unten).
+    const dolchLinks = dolchIstLinks();
+    const kannZielen =
+      alive && zielenMoeglich(hand, inHand?.def.id, dolchLinks);
     if (!cmd.buttons.aim) {
       rechtsGesperrt = false;
     } else if (kannZielen) {
@@ -1400,7 +1554,12 @@ export function createSim(
         brichNachladenAb(weapon);
       }
       if (!sprintet && cmd.buttons.reload && reload(weapon, weaponDef)) {
-        neu({ art: "nachladen", waffe: weaponDef.id });
+        sprintNachLaden = ziel.zielt && cmd.buttons.sprint;
+        neu({
+          art: "nachladen",
+          waffe: weaponDef.id,
+          dauerS: weapon.reloadRest,
+        });
       }
       advanceZielen(
         ziel,
@@ -1421,7 +1580,30 @@ export function createSim(
       };
       // HL-39: Jeder Schuss streut, beim Zielen ×0,4. Gewürfelt wird nur,
       // solange der Abzug gedrückt ist.
-      const blick = dirFromYawPitch(player.yaw, player.pitch);
+      if (mitSchwanken) {
+        advanceSchwanken(
+          schwanken,
+          {
+            zielt: ziel.zielt,
+            zielAnteil: ziel.anteil,
+            luftTaste: cmd.buttons.luftAnhalten === true,
+            sprintet,
+            gewichtKg: weaponDef.gewichtKg,
+            waffenFaktor:
+              weaponDef.category === "pistole" ? 1 : LANGWAFFE_FAKTOR,
+            daempfung:
+              schwankenDaempfung(ausdauerTakt.sprintS, SPRINT_DAUER_S) *
+              (hand === "langwaffe" ? schwankenFaktor : 1),
+            ausdauer,
+          },
+          dt,
+          schwankenRng,
+        );
+      }
+      const blick = dirFromYawPitch(
+        player.yaw + schwanken.yaw,
+        player.pitch + schwanken.pitch,
+      );
       // HL-48: Veteranen merken, wer sie gezielt im Visier hat. Wer jetzt
       // ausweichen darf, ist für diesen Schuss kein Ziel; geht der Schuss
       // wirklich los, weicht er aus.
@@ -1575,25 +1757,37 @@ export function createSim(
         },
         dt,
       );
+      if (mitSchwanken) {
+        advanceSchwanken(
+          schwanken,
+          {
+            zielt: false,
+            zielAnteil: 0,
+            luftTaste: false,
+            sprintet,
+            gewichtKg: 0,
+            daempfung: 1,
+            ausdauer,
+          },
+          dt,
+          schwankenRng,
+        );
+      }
     }
     // Flanke nie über den Tod hinweg aufstauen.
     firePrev = cmd.buttons.fire;
 
     // Nahkampf (HL-04; HL-12 Spaten oder Dolch; HL-43 sonst Fäuste): nur mit
-    // dem Nahkampf in der Hand (Links- oder Rechtsklick). Einzige Ausnahme ist
-    // P08 mit Dolch (HL-23): Rechtsklick sticht. Mit Schusswaffe in der Hand
-    // zielt der Rechtsklick (HL-39). Nicht, während die Waffe in der Hand
-    // nachlädt (Spieltest 10.12.). Ein Rechtsklick, der gezielt hat, schlägt
-    // nach einem Wechsel erst nach dem Loslassen.
-    const p08MitDolch =
-      hand === "nebenwaffe" &&
-      nebenDef?.id === pistoleP08.id &&
-      nahDef.id === grabendolch.id;
+    // dem Nahkampf in der Hand (Links- oder Rechtsklick). Mit Schusswaffe in
+    // der Hand zielt der Rechtsklick (HL-39); nur mit eingeschalteter Kombi
+    // P08 + Dolch (HL-23, `pistoleMitDolch`) sticht er. Nicht, während die
+    // Waffe in der Hand nachlädt (Spieltest 10.12.). Ein Rechtsklick, der
+    // gezielt hat, schlägt nach einem Wechsel erst nach dem Loslassen.
     const rechtsSchlag =
       cmd.buttons.nahkampf || (cmd.buttons.aim && !rechtsGesperrt);
     const schlagWunsch =
       (hand === "nahkampf" && (cmd.buttons.fire || rechtsSchlag)) ||
-      (p08MitDolch && rechtsSchlag);
+      (dolchLinks && rechtsSchlag);
     if (
       alive &&
       schlage(
@@ -1753,6 +1947,7 @@ export function createSim(
         }
         if (damageEnemy(e, draht.schadenProS * dt, tickCount, false)) {
           schreibeKillGut(einsatzState, "koerper");
+          beiKill(e);
           neu({
             art: "kill",
             gegnerId: e.id,
@@ -1779,6 +1974,7 @@ export function createSim(
       for (const t of granatenSchaden(enemies, einschlag.pos)) {
         if (damageEnemy(t.gegner, t.menge, tickCount)) {
           schreibeKillGut(einsatzState, "koerper");
+          beiKill(t.gegner);
           neu({
             art: "kill",
             gegnerId: t.gegner.id,
@@ -1820,7 +2016,7 @@ export function createSim(
       pos: e.pos,
       zustand: e.zustand,
       nische:
-        e.zustand === "an_bruestung" || e.zustand === "klettern"
+        e.zustand === "an_bruestung" || (e.zustand === "klettern" && !e.drinnen)
           ? e.nische
           : -1,
     }));
@@ -1862,10 +2058,23 @@ export function createSim(
           }
         : null;
     if (beute.gefunden !== null) {
+      const { fund } = beute.gefunden;
+      // HL-74: Ein Sammelstück meldet sich als solches.
+      let name = fund.sammelstueck === undefined ? fund.name : fundText(fund);
+      if (fund.art === "munition") {
+        // HL-53: sofort in die Reserve, auch über das Maximum hinaus.
+        name = schusswaffen()
+          .map(({ state, def }) => {
+            const schuss = munitionsFund(def);
+            state.reserve += schuss;
+            return `${schuss} Schuss ${def.name}`;
+          })
+          .join(" und ");
+      }
       neu({
         art: "fund",
-        fundArt: beute.gefunden.fund.art,
-        name: beute.gefunden.fund.name,
+        fundArt: fund.art,
+        name,
         pos: beute.gefunden.pos,
       });
     }
@@ -1897,7 +2106,12 @@ export function createSim(
               wellenGegner.add(id);
             }
           },
-          melde: neu,
+          melde: (e) => {
+            if (e.art === "welleStart") {
+              kisteVoll = true;
+            }
+            neu(e);
+          },
         },
         dt,
       );
@@ -1905,7 +2119,7 @@ export function createSim(
 
     // Munitionsdepot in Reichweite (AP5-02)? Nur lebendig — nach den Gegner-
     // Treffern dieses Ticks geprüft, damit HUD-Hinweis und Tod nie zusammen
-    // stehen. Die Kiste ist die einzige Munitionsquelle.
+    // stehen.
     // Ohne jede Schusswaffe gibt es nichts aufzufüllen (HL-11, HL-12).
     depotInReichweite =
       combat.tot || (lang === null && neben === null)
@@ -1950,17 +2164,24 @@ export function createSim(
         magazineAmBoden = magazineAmBoden.filter((m) => m.id !== ziel.id);
         magazinInReichweite = null;
       }
-    } else if (interactFlanke && depotInReichweite !== null) {
+    } else if (
+      interactFlanke &&
+      depotInReichweite !== null &&
+      // HL-53: Plündern geht vor, sonst wäre die Füllung der Welle nebenbei weg.
+      (pluendern === null || pluendern.voll)
+    ) {
       // Munition auffüllen (AP5-02): volle Reserve jeder getragenen
-      // Schusswaffe (HL-12), keine Kosten — die Nachschub-Ökonomie
-      // (KONZEPT.md §9.6) kommt als eigenes Paket. Ein laufendes Nachladen
-      // läuft weiter und liest die Reserve beim nächsten Block; das Magazin
-      // bleibt, wie es ist.
-      if (lang !== null && langDef !== null) {
-        fuelleReserve(lang, langDef);
-      }
-      if (neben !== null && nebenDef !== null) {
-        fuelleReserve(neben, nebenDef);
+      // Schusswaffe (HL-12), keine Kosten, einmal je Welle (HL-53). Ist
+      // nichts aufzufüllen, bleibt die Kiste voll; gefundene Munition über dem
+      // Maximum bleibt erhalten. Ein laufendes Nachladen läuft weiter und
+      // liest die Reserve beim nächsten Block; das Magazin bleibt.
+      if (kistenStand() === "bereit") {
+        for (const w of schusswaffen()) {
+          if (w.state.reserve < w.def.reserve) {
+            fuelleReserve(w.state, w.def);
+          }
+        }
+        kisteVoll = false;
       }
     } else if (interactFlanke && telefonInReichweite) {
       // #137: Artillerie anfordern, bezahlt aus dem Einsatz-Sold.
@@ -2029,6 +2250,7 @@ export function createSim(
         tot: combat.tot,
         respawnRest: combat.respawnRest,
         depotInReichweite,
+        munitionskiste: kistenStand(),
         magazinInReichweite:
           magazinInReichweite === null
             ? null
@@ -2062,6 +2284,12 @@ export function createSim(
         }),
         schleicht,
         zielen: ziel.anteil,
+        schwanken: Object.freeze({
+          yaw: schwanken.yaw,
+          pitch: schwanken.pitch,
+        }),
+        luftAnhalten: schwanken.luft,
+        genau: schwanken.genau,
         streuung: (() => {
           const w = aktiv();
           return mitStreuung && !combat.tot && w
@@ -2070,6 +2298,7 @@ export function createSim(
         })(),
         hand,
         haende,
+        dolchLinks: dolchIstLinks(),
       }),
       enemies: Object.freeze(
         enemies.map((e) =>

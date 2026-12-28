@@ -16,6 +16,7 @@ export type InputAction =
   | "moveRight"
   | "sprint"
   | "schleichen"
+  | "luftAnhalten"
   | "interact"
   | "ability"
   | "jump"
@@ -37,6 +38,9 @@ export const defaultBindings: KeyBindings = {
   sprint: "ShiftLeft",
   // Schleichen (HL-25): langsam und fast lautlos.
   schleichen: "KeyC",
+  // Ruhig zielen (HL-65): teilt sich Umschalt mit dem Sprint. Beim Zielen gilt
+  // nur ruhig zielen, sonst nur der Sprint; das entscheidet die Sim.
+  luftAnhalten: "ShiftLeft",
   interact: "KeyE",
   ability: "KeyQ",
   jump: "Space",
@@ -50,6 +54,9 @@ export const defaultBindings: KeyBindings = {
   waffe2: "Digit2",
   waffe3: "Digit3",
 };
+
+/** Ton an/aus (`KeyboardEvent.code`); liest `src/audio`, nicht die Sim. */
+export const TON_TASTE = "KeyT";
 
 /** Zifferntasten in Vorrang-Reihenfolge: bei mehreren gewinnt die kleinste. */
 const WAFFEN_TASTEN: ReadonlyArray<[InputAction, Hand]> = [
@@ -68,7 +75,7 @@ const RAD_SPERRE_MS = 180;
 /**
  * Maustasten sind fest verdrahtet (nicht per `code` umbelegbar):
  * linke Taste = feuern, rechte Taste = `aim` (HL-39). Ob der Rechtsklick
- * zielt oder schlägt (Nahkampf in der Hand oder P08 mit Dolch, HL-43),
+ * zielt (Schusswaffe in der Hand) oder schlägt (Nahkampf in der Hand, HL-43),
  * entscheidet die Sim; Halten oder Umschalten ebenso.
  */
 const MOUSE_BUTTON_FIRE = 0;
@@ -275,6 +282,7 @@ export function createInput(target: HTMLElement): Input {
             seitPollGedrueckt.has(MOUSE_BUTTON_RECHTS),
           sprint: pressedKeys.has(bindings.sprint),
           schleichen: pressedKeys.has(bindings.schleichen),
+          luftAnhalten: pressedKeys.has(bindings.luftAnhalten),
           interact: pressedKeys.has(bindings.interact),
           ability: pressedKeys.has(bindings.ability),
           jump: pressedKeys.has(bindings.jump),

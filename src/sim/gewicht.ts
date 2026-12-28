@@ -8,6 +8,7 @@ import {
   TEMPO_MIN,
   type Hand,
 } from "../data/mann";
+import type { WeaponDef } from "../data/schema";
 import {
   kopfDef,
   langwaffeDef,
@@ -24,9 +25,16 @@ export function tempoFaktor(gewichtKg: number): number {
   );
 }
 
-/** Tempo mit `hand` in der Hand: Gewichts-Faktor × Hand-Faktor (HL-41). */
-export function tempoMitHand(gewichtKg: number, hand: Hand): number {
-  return tempoFaktor(gewichtKg) * HAND_TEMPO[hand];
+/**
+ * Tempo mit `hand` in der Hand: Gewichts-Faktor × Hand-Faktor (HL-41). Eine
+ * Waffe mit eigenem `handTempo` (Karabiner, HL-71) geht vor.
+ */
+export function tempoMitHand(
+  gewichtKg: number,
+  hand: Hand,
+  waffe: Pick<WeaponDef, "handTempo"> | null = null,
+): number {
+  return tempoFaktor(gewichtKg) * (waffe?.handTempo ?? HAND_TEMPO[hand]);
 }
 
 /**

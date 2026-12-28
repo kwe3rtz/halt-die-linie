@@ -5,6 +5,7 @@
 // Die Babylon-Seite (Licht, Splitter) liegt in `effekte-szene.ts`.
 import type { RueckstossGefuehl } from "../data/schema";
 import type { Hand } from "../data/mann";
+import { webbleyMk6 } from "../data/neue-waffen";
 import {
   alleSchusswaffen,
   grabendolch,
@@ -238,6 +239,7 @@ const VIEWMODEL_LANG: ViewmodelMass = {
 };
 const VIEWMODEL_JE_WAFFE: ReadonlyMap<string, ViewmodelMass> = new Map([
   [pistoleP08.id, { breite: 0.03, hoehe: 0.06, tiefe: 0.16, x: 0.15, z: 0.6 }],
+  [webbleyMk6.id, { breite: 0.03, hoehe: 0.06, tiefe: 0.18, x: 0.15, z: 0.6 }],
 ]);
 
 /** Viewmodel-Maße zur Def-Id der Schusswaffe in der Hand; unbekannt → M98. */
@@ -381,22 +383,25 @@ export function kippRichtung(
   return { x: 0, y: 0, z: 1 };
 }
 
-/** HL-23: Die linke Hand kann schon beim Ziehen der P08 zustechen. */
+/**
+ * Lage von Dolch und Schusswaffe im Bild. Der Dolch ist nur zu sehen, wenn er
+ * in der Hand ist (HL-60), oder links neben der P08 (`dolchLinks` aus der Sim,
+ * HL-23); dort kann er schon beim Ziehen der P08 zustechen.
+ */
 export function handhaltung(
   hand: Hand,
-  waffenId: string | undefined,
   nahId: string,
+  dolchLinks: boolean,
   stich: number,
   zieh: number,
   schwung = 0,
 ) {
-  const dolch = nahId === grabendolch.id;
-  const beide = dolch && hand === "nebenwaffe" && waffenId === pistoleP08.id;
   const senkungBeimSchlag = 0.14;
   return {
-    dolchSichtbar: stich > 0 || beide || (hand === "nahkampf" && dolch),
-    dolchSenkung: beide ? 0 : zieh,
+    dolchSichtbar:
+      dolchLinks || (hand === "nahkampf" && nahId === grabendolch.id),
+    dolchSenkung: dolchLinks ? 0 : zieh,
     schusswaffenSenkung:
-      zieh + senkungBeimSchlag * Math.max(schwung, beide ? 0 : stich),
+      zieh + senkungBeimSchlag * Math.max(schwung, dolchLinks ? 0 : stich),
   };
 }

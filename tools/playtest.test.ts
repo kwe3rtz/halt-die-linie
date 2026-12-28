@@ -47,4 +47,12 @@ describe("Balance-Bot", () => {
     expect(t).toContain("Vorsichtiger Schütze");
     expect(t).toContain("Häufigste Todesursache");
   }, 60_000);
+
+  it("HL-71: --waffe tauscht die Langwaffe", () => {
+    const mit = (langwaffe?: string) =>
+      spieleEinsatz(schuetze, 1, { maxEtappen: 1, langwaffe });
+    expect(mit("langgewehr-m98")).toEqual(mit());
+    expect(mit("enfeld-mk3")).not.toEqual(mit());
+    expect(() => mit("pistole-p08")).toThrow(/Unbekannte Langwaffe/);
+  });
 });

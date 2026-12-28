@@ -1,7 +1,13 @@
 // Sold-Rechnung (HL-08, design.md §16): Grundsold je Etappe, Kill-Sold,
 // Todes-Verlust und -Gutschrift sowie das Modell des Etappen-Solds.
 // Reine Rechnung, deterministisch; alle Zahlen in `src/data/wirtschaft.ts`.
-import { WERTSACHE_ANTEIL, WERTSACHE_ANTEIL_ZUWACHS } from "../data/funde";
+import {
+  FUND_ANTEILE,
+  FUNDSTELLEN_ARTEN,
+  SELTENER_FUND,
+  WERTSACHE_ANTEIL,
+  WERTSACHE_ANTEIL_ZUWACHS,
+} from "../data/funde";
 import {
   FUNDSTELLEN_JE_ETAPPE,
   GRUNDSOLD_BASIS,
@@ -9,7 +15,6 @@ import {
   KILL_SOLD,
   MODELL_KOPF_ANTEIL,
   MODELL_NAHKAMPF_ANTEIL,
-  MODELL_WERTSACHEN_ANTEIL,
   TOD_GUTSCHRIFT_ANTEIL,
   type KillArt,
 } from "../data/wirtschaft";
@@ -42,6 +47,19 @@ export function wertsacheAnteil(etappe: number): { min: number; max: number } {
     min: WERTSACHE_ANTEIL.min + zuwachs,
     max: WERTSACHE_ANTEIL.max + zuwachs,
   };
+}
+
+/**
+ * Wertsachen je Fundstelle im Schnitt (HL-53): alle Arten gleich häufig, der
+ * seltene Fund zählt mit seinem mehrfachen Wert.
+ */
+export function wertsachenJeFundstelle(): number {
+  const summe = FUNDSTELLEN_ARTEN.reduce(
+    (s, art) => s + FUND_ANTEILE[art].wertsache / 100,
+    0,
+  );
+  const selten = 1 + SELTENER_FUND.chance * (SELTENER_FUND.faktor - 1);
+  return (summe / FUNDSTELLEN_ARTEN.length) * selten;
 }
 
 /** Sold für einen Kill: Schuss 1, Kopfschuss 2, Nahkampf 3 (HL-22). */
@@ -87,7 +105,7 @@ export function etappenSoldModell(etappe: number): number {
   const spanne = wertsacheAnteil(etappe);
   const wertsachen =
     FUNDSTELLEN_JE_ETAPPE *
-    MODELL_WERTSACHEN_ANTEIL *
+    wertsachenJeFundstelle() *
     ((spanne.min + spanne.max) / 2) *
     s;
   return Math.round(s + kills + wertsachen);

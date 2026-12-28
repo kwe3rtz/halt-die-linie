@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createInput } from "../input";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { STANDARD_EINSTELLUNGEN } from "../data/einstellungen";
 import { createMenue } from "./einstellungen";
@@ -231,6 +232,27 @@ describe("Feedback-Fenster (#141)", () => {
       expect(listener).not.toHaveBeenCalled();
     } finally {
       window.removeEventListener("keydown", listener);
+    }
+  });
+  it("lässt das Loslassen durch, damit eine gehaltene Lauftaste nicht klemmt", () => {
+    feedback = createFeedback(document.body, {
+      ziel: "https://example.com/test",
+      kontext: () => kontext,
+      speicher: null,
+    })!;
+    const b = document.createElement("button");
+    document.body.append(b);
+    feedback.zeigen(b);
+    const input = createInput(document.createElement("canvas"));
+    try {
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+      expect(input.poll().move.y).toBe(1);
+      feld(".hdl-feedback textarea").dispatchEvent(
+        new KeyboardEvent("keyup", { code: "KeyW", bubbles: true }),
+      );
+      expect(input.poll().move.y).toBe(0);
+    } finally {
+      input.dispose();
     }
   });
 });

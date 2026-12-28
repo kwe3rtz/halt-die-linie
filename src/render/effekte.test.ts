@@ -604,31 +604,39 @@ describe("Umfallrichtung (Spieltest 10.12.)", () => {
   });
 });
 
-describe("HL-23: P08 rechts und Dolch links", () => {
-  it("hält beide im Bild, auch beim Stich während des Ziehens", () => {
-    expect(
-      handhaltung("nebenwaffe", pistoleP08.id, "grabendolch", 0, 0),
-    ).toEqual({ dolchSichtbar: true, dolchSenkung: 0, schusswaffenSenkung: 0 });
-    expect(
-      handhaltung("nebenwaffe", pistoleP08.id, "grabendolch", 1, 0.1),
-    ).toEqual({
+describe("handhaltung: drei Plätze (HL-60), Dolch links nur mit Schalter (HL-23)", () => {
+  it("Dolch links: hält beide im Bild, auch beim Stich während des Ziehens", () => {
+    expect(handhaltung("nebenwaffe", "grabendolch", true, 0, 0)).toEqual({
+      dolchSichtbar: true,
+      dolchSenkung: 0,
+      schusswaffenSenkung: 0,
+    });
+    expect(handhaltung("nebenwaffe", "grabendolch", true, 1, 0.1)).toEqual({
       dolchSichtbar: true,
       dolchSenkung: 0,
       schusswaffenSenkung: 0.1,
     });
   });
-  it("zeigt keinen Spaten als Dolch und senkt das Gewehr beim schnellen Stich", () => {
+  it("Standard: mit der P08 in der Hand nie ein Dolch im Bild", () => {
     expect(
-      handhaltung("nebenwaffe", pistoleP08.id, "grabenspaten", 0, 0)
-        .dolchSichtbar,
+      handhaltung("nebenwaffe", "grabendolch", false, 0, 0).dolchSichtbar,
     ).toBe(false);
+    // Auch nicht der Rest eines Stichs gleich nach dem Wechsel von Taste 3.
     expect(
-      handhaltung("langwaffe", langgewehrM98.id, "grabendolch", 0, 0)
-        .dolchSichtbar,
+      handhaltung("nebenwaffe", "grabendolch", false, 0.5, 0.1).dolchSichtbar,
     ).toBe(false);
+  });
+  it("Dolch in der Hand (Taste 3) ist sichtbar, der Spaten ist kein Dolch", () => {
     expect(
-      handhaltung("langwaffe", langgewehrM98.id, "grabendolch", 1, 0)
-        .schusswaffenSenkung,
-    ).toBeGreaterThan(0);
+      handhaltung("nahkampf", "grabendolch", false, 0, 0).dolchSichtbar,
+    ).toBe(true);
+    expect(
+      handhaltung("nahkampf", "grabenspaten", false, 0, 0).dolchSichtbar,
+    ).toBe(false);
+  });
+  it("mit dem Gewehr in der Hand kein Dolch im Bild, der Stich-Rest senkt es", () => {
+    const h = handhaltung("langwaffe", "grabendolch", false, 1, 0);
+    expect(h.dolchSichtbar).toBe(false);
+    expect(h.schusswaffenSenkung).toBeGreaterThan(0);
   });
 });

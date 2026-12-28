@@ -1,4 +1,5 @@
-// Upgrades (Design §11): drei Stränge, 10 Upgrades, 18 Stufen, Summe 2.000 Sold.
+// Upgrades (Design §11): drei Stränge, 12 Upgrades, 20 Stufen, Summe 2.130 Sold.
+// Dazu die Wahlwaffen (`wahl`, HL-71), die nicht zum Ausbau zählen.
 // Alle Preise und Wirkungen je Stufe stehen hier; Logik und UI lesen nur.
 
 export type Strang = "waffe" | "stellung" | "mann";
@@ -8,7 +9,12 @@ export type UpgradeId =
   | "ladedrill"
   | "pistole"
   | "grabendolch"
+  | "grabenkeule"
+  | "scharfspaten"
   | "nahkampfdrill"
+  | "enfeld"
+  | "karabiner"
+  | "webbley"
   | "bruestung"
   | "stacheldraht"
   | "leuchtraketen"
@@ -24,6 +30,11 @@ export interface UpgradeDef {
   kurz: string;
   /** Kaufbar und wirksam im Spiel; sonst „kommt bald“ (HL-11/12/14 schalten um). */
   imSpiel: boolean;
+  /**
+   * HL-71: Waffe zur Wahl statt Ausbau. Sie ersetzt eine andere im selben
+   * Platz und zählt nicht zu „alles gekauft“ im Rechenmodell.
+   */
+  wahl?: true;
   /** Preis je Stufe in Sold; Länge = Maximalstufe. */
   preise: readonly number[];
 }
@@ -48,6 +59,26 @@ export const UPGRADES: readonly UpgradeDef[] = [
     preise: [90, 190],
   },
   {
+    id: "enfeld",
+    strang: "waffe",
+    ast: "schuetze",
+    name: "Enfeld-Kurzgewehr Mk III",
+    kurz: "Enfeld",
+    imSpiel: true,
+    wahl: true,
+    preise: [110],
+  },
+  {
+    id: "karabiner",
+    strang: "waffe",
+    ast: "schuetze",
+    name: "Karabiner M98",
+    kurz: "Karabiner",
+    imSpiel: true,
+    wahl: true,
+    preise: [70],
+  },
+  {
     id: "pistole",
     strang: "waffe",
     ast: "grabenkaempfer",
@@ -66,6 +97,24 @@ export const UPGRADES: readonly UpgradeDef[] = [
     preise: [50],
   },
   {
+    id: "grabenkeule",
+    strang: "waffe",
+    ast: "grabenkaempfer",
+    name: "Grabenkeule",
+    kurz: "Grabenkeule",
+    imSpiel: true,
+    preise: [70],
+  },
+  {
+    id: "scharfspaten",
+    strang: "waffe",
+    ast: "grabenkaempfer",
+    name: "Geschärfter Spaten",
+    kurz: "Geschärfter Spaten",
+    imSpiel: true,
+    preise: [60],
+  },
+  {
     id: "nahkampfdrill",
     strang: "waffe",
     ast: "grabenkaempfer",
@@ -73,6 +122,16 @@ export const UPGRADES: readonly UpgradeDef[] = [
     kurz: "Nahkampfdrill",
     imSpiel: true,
     preise: [90, 200],
+  },
+  {
+    id: "webbley",
+    strang: "waffe",
+    ast: "grabenkaempfer",
+    name: "Webbley-Revolver Mk VI",
+    kurz: "Webbley",
+    imSpiel: true,
+    wahl: true,
+    preise: [80],
   },
   {
     id: "bruestung",
@@ -117,17 +176,17 @@ export const UPGRADES: readonly UpgradeDef[] = [
 ];
 
 // Wirkungen je Stufe (§11). Prozente als ganze Zahlen, Anteile als Bruchzahl.
-/** Spitzgeschoss: +15 % Schaden je Stufe (M98). */
+/** Spitzgeschoss: +15 % Schaden je Stufe (M98, Enfeld, Karabiner). */
 export const SPITZGESCHOSS_PROZENT = 15;
-/** Ladedrill: +12 % Takt je Stufe (M98). */
+/** Ladedrill: +12 % Takt je Stufe (M98, Enfeld, Karabiner). */
 export const LADEDRILL_TAKT_PROZENT = 12;
-/** Ladedrill: −20 % Nachladezeit je Stufe (M98). */
+/** Ladedrill: −20 % Nachladezeit je Stufe (M98, Enfeld, Karabiner). */
 export const LADEDRILL_NACHLADEN = 0.2;
 /** Nahkampfdrill: +20 % Nahkampfschaden je Stufe. */
 export const NAHKAMPFDRILL_SCHADEN = 0.2;
 /** Nahkampfdrill: +15 % Nahkampftempo je Stufe. */
 export const NAHKAMPFDRILL_TEMPO = 0.15;
-/** Nahkampfdrill: −20 % Nachladezeit der P08 je Stufe. */
+/** Nahkampfdrill: −20 % Nachladezeit der Nebenwaffe je Stufe. */
 export const NAHKAMPFDRILL_P08_NACHLADEN = 0.2;
 /** Brüstung verstärken: +30 % Haltepunkte je Stufe. */
 export const BRUESTUNG_HP_JE_STUFE = 0.3;

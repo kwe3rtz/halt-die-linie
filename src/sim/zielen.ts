@@ -1,6 +1,6 @@
 // Zielen über Kimme und Korn (HL-39). Rechtsklick mit Schusswaffe in der
-// Hand: Halten (Standard) oder Umschalten. Sprint, Nachladen und
-// Waffenwechsel beenden das Zielen. Beim Zielen sinken Streuung und
+// Hand: Halten (Standard) oder Umschalten. Nachladen und Waffenwechsel
+// beenden das Zielen; wer zielt, sprintet nicht (HL-65). Beim Zielen sinken Streuung und
 // Gehtempo; Sichtfeld, Fadenkreuz und Waffenlage macht die Darstellung aus
 // `anteil`.
 import type { Vec3 } from "./math";
@@ -42,12 +42,26 @@ export interface ZielEingabe {
   /** Rechte Maustaste gedrückt. */
   taste: boolean;
   modus: ZielModus;
-  /** Schusswaffe in der Hand, lebendig, nicht P08 mit Dolch. */
+  /** Lebendig und `zielenMoeglich`. */
   moeglich: boolean;
   /** Sprintet oder lädt nach. */
   blockiert: boolean;
   /** In diesem Tick die Waffe gewechselt. */
   wechsel: boolean;
+}
+
+/**
+ * Will in diesem Tick zielen (HL-65). Muss vor `advanceZielen` gefragt werden:
+ * Das Zielen geht dem Sprint vor, auch wenn die Sprinttaste noch gehalten ist.
+ */
+export function willZielen(
+  s: Readonly<ZielState>,
+  e: Pick<ZielEingabe, "taste" | "modus" | "moeglich">,
+): boolean {
+  if (!e.moeglich) return false;
+  if (e.modus === "halten") return e.taste;
+  const flanke = e.taste && !s.tastePrev;
+  return flanke !== s.zielt;
 }
 
 /**
@@ -79,22 +93,35 @@ export function advanceZielen(s: ZielState, e: ZielEingabe, dt: number): void {
 }
 
 /**
- * Zielen geht mit jeder Schusswaffe in der Hand, außer P08 mit Dolch
- * (HL-23): Dort sticht der Rechtsklick weiter [C].
+ * Kombi P08 rechts, Dolch links (HL-23). Seit HL-60 nur mit eingeschaltetem
+ * `schalter` (`SimOptions.pistoleMitDolch`, gedacht für einen späteren Perk).
+ * Einzige Stelle, die das entscheidet: Zielen und Schlag fragen hier, die
+ * Darstellung liest `player.dolchLinks`.
  */
-export function zielenMoeglich(
+export function istDolchLinks(
+  schalter: boolean,
   hand: Hand,
   waffenId: string | undefined,
   nahId: string,
 ): boolean {
-  if (hand === "nahkampf" || waffenId === undefined) {
-    return false;
-  }
-  const beide =
+  return (
+    schalter &&
     hand === "nebenwaffe" &&
     waffenId === pistoleP08.id &&
-    nahId === grabendolch.id;
-  return !beide;
+    nahId === grabendolch.id
+  );
+}
+
+/**
+ * Zielen geht mit jeder Schusswaffe in der Hand. Nur mit dem Dolch in der
+ * linken Hand (`istDolchLinks`) sticht der Rechtsklick stattdessen.
+ */
+export function zielenMoeglich(
+  hand: Hand,
+  waffenId: string | undefined,
+  dolchLinks: boolean,
+): boolean {
+  return hand !== "nahkampf" && waffenId !== undefined && !dolchLinks;
 }
 
 /** Größter Abweichungswinkel eines Schusses in rad, linear zur Hüfte. */

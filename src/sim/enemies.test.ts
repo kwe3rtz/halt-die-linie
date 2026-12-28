@@ -12,7 +12,8 @@ import {
   type EnemyEntity,
 } from "./enemies";
 import type { NavGraph, NischeDef } from "./sektor";
-import { schlurfer } from "../data/gegner";
+import { schlurfer, SCHLAG_HOEHE_M } from "../data/gegner";
+import { FEUERTRITT_OBERKANTE, GRABEN_SOHLE } from "../data/module";
 import { abstandZurLinie, createBruestung } from "./bruestung";
 import { BRUESTUNG_SCHADEN_PRO_S, KLETTERN_S } from "../data/wirtschaft";
 import { sektorGreybox } from "../data/sektor";
@@ -1014,5 +1015,30 @@ describe("enemies — an der Brüstung (HL-06)", () => {
     expect(e.zustand).toBe("klettern");
     // Die Bahn führt von draußen in den Graben (−z).
     expect(e.blick.z).toBeLessThan(-0.9);
+  });
+});
+
+describe("Schlag der Toten: Höhe (#217)", () => {
+  const schlaegt = (spielerY: number) => {
+    let treffer = 0;
+    const e = enemyAt(1, 0);
+    for (let i = 0; i < 60; i += 1) {
+      updateEnemies(
+        [e],
+        world,
+        { x: 0, y: spielerY, z: 0 },
+        true,
+        () => (treffer += 1),
+        DT,
+      );
+    }
+    return treffer > 0;
+  };
+
+  it("trifft vom Laufgang bis auf den Feuertritt, nicht 3 m darüber", () => {
+    expect(schlaegt(FEUERTRITT_OBERKANTE - GRABEN_SOHLE)).toBe(true);
+    expect(schlaegt(SCHLAG_HOEHE_M)).toBe(true);
+    expect(schlaegt(SCHLAG_HOEHE_M + 0.1)).toBe(false);
+    expect(schlaegt(3)).toBe(false);
   });
 });

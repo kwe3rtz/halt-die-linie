@@ -104,7 +104,7 @@ describe("Cheat „Veteran schicken“ (HL-48, Test S4MW)", () => {
     const auge = {
       x: spieler.x,
       y: FEUERTRITT_OBERKANTE + 1.6,
-      z: 24.2 - 0.35,
+      z: sektorGreybox.meta.nischen[2]!.bruestungsLinie.a.z - 0.35,
     };
     expect(
       sichtlinie(welt, auge, { x: v.pos.x, y: v.pos.y + 1.3, z: v.pos.z }),

@@ -19,7 +19,7 @@ import {
   gelenkStand,
   kapselnImModell,
   ZOMBIE_ARTEN,
-  ZOMBIE_DAUER_S,
+  zombieDauer,
   type ModellKapsel,
   type ZombieAnimation,
 } from "./zombie-pose";
@@ -39,7 +39,7 @@ function koerper(
   anim: ZombieAnimation,
   anteil: number,
 ): WeltKapsel[] {
-  const stand = gelenkStand(art, anim, anteil * ZOMBIE_DAUER_S[anim]);
+  const stand = gelenkStand(art, anim, anteil * zombieDauer(art, anim));
   return koerperInWelt(kapselnImModell(art, stand), { x: 0, y: 0, z: 0 }, 0);
 }
 

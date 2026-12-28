@@ -150,4 +150,20 @@ describe("Artilleriefeuer in der Sim (#137)", () => {
     expect(s.getState().artillerie.einschlaege).toHaveLength(0);
     expect(s.getState().artillerie.laeuft).toBe(false);
   });
+
+  it("Brocken lassen auch durch Granaten mit 5 % etwas fallen (§10)", () => {
+    const s = amTelefon();
+    s._gibEinsatzSold(ARTILLERIE_PREIS);
+    druckeE(s);
+    for (let i = 0; i < 100; i += 1) {
+      s.spawnEnemy("brocken", { x: (i % 5) * 0.5, y: 0, z: 46 }, 2);
+      const e = s.getState().enemies.at(-1)!;
+      s._schadeGegner(e.id, e.hp - 1);
+    }
+    const vorher = s.getState().fundstellen.length;
+    sekunden(s, ARTILLERIE_VORLAUF_S + 0.1);
+    const beute = s.getState().fundstellen.length - vorher;
+    expect(beute).toBeGreaterThan(0);
+    expect(beute).toBeLessThan(20);
+  });
 });

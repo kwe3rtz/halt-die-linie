@@ -15,9 +15,11 @@ import { ANGRIFF_UEBER_BRUESTUNG_M } from "../data/wirtschaft";
 const DT = 1 / 60;
 const N3 = sektorGreybox.meta.nischen[2]!;
 /** Am Feuertritt von Nische 3, direkt an der Wand (0,35 m von der Linie). */
-const AN_DER_WAND: Vec3 = { x: 7, y: -0.8, z: 23.85 };
+const N3_X = N3.kletterPunkt.x;
+const N3_Z = N3.bruestungsLinie.a.z;
+const AN_DER_WAND: Vec3 = { x: N3_X, y: -0.8, z: N3_Z - 0.35 };
 /** Vorderkante des Feuertritts: 2,05 m von der Linie — zählt nicht. */
-const VORDERKANTE: Vec3 = { x: 7, y: -1.75, z: 22.15 };
+const VORDERKANTE: Vec3 = { x: N3_X, y: -1.75, z: N3_Z - 2.05 };
 
 // HL-43: Geschlagen wird nur mit dem Nahkampf in der Hand – darum hält der
 // Spieler hier immer Taste 3 (geschossen wird in diesen Tests nicht).
@@ -36,6 +38,16 @@ function cmd(b: { interact?: boolean; nahkampf?: boolean } = {}): InputCommand {
       reload: false,
       nahkampf: b.nahkampf ?? false,
     },
+  };
+}
+
+/** Auf dem Feuertritt der Nische `i`, direkt an der Wand. */
+function anWand(i: number): Vec3 {
+  const n = sektorGreybox.meta.nischen[i]!;
+  return {
+    x: n.kletterPunkt.x,
+    y: -0.8,
+    z: n.bruestungsLinie.a.z - 0.35,
   };
 }
 
@@ -102,7 +114,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
   it("offenes Segment: Toter klettert 1,5 s und ist dabei treffbar", () => {
     const sim = sektorSim(AN_DER_WAND);
     sim._setSegmentHp(2, 0);
-    sim.spawnEnemy("schlurfer", anLinie(6), 2);
+    sim.spawnEnemy("schlurfer", anLinie(N3_X - 1), 2);
     let kletterTicks = 0;
     let danach: string | undefined;
     let maxY = -Infinity;
@@ -119,7 +131,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
         ).toBe(false);
       } else if (kletterTicks > 0) {
         danach = e.zustand;
-        expect(e.pos.z).toBeLessThan(24.2);
+        expect(e.pos.z).toBeLessThan(N3_Z);
         break;
       }
     }
@@ -131,9 +143,9 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
     // Spatenschlag während des Kletterns: Treffer, aber kein Stoß. Erst im
     // letzten Teil der Bahn liegt der Fuß des Kletterers im Höhenfenster des
     // Schlags (± NAHKAMPF_HOEHE_M um den Spieler auf der zweiten Stufe).
-    const sim2 = sektorSim({ x: 7, y: -1.75, z: 22.4 });
+    const sim2 = sektorSim({ x: N3_X, y: -1.75, z: N3_Z - 1.8 });
     sim2._setSegmentHp(2, 0);
-    sim2.spawnEnemy("schlurfer", anLinie(7), 2);
+    sim2.spawnEnemy("schlurfer", anLinie(N3_X), 2);
     let kletterTick = 0;
     let getroffen = false;
     for (let i = 0; i < 200 && !getroffen; i += 1) {
@@ -158,7 +170,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
     // Spieler bleibt im Laufgang (Spawn), weit weg.
     const sim = sektorSim();
     sim._setSegmentHp(2, 0);
-    sim.spawnEnemy("schlurfer", anLinie(6), 2);
+    sim.spawnEnemy("schlurfer", anLinie(N3_X - 1), 2);
     sim.spawnEnemy("schlurfer", anLinie(8), 2);
     let ersterLetzter = -1;
     let zweiterErster = -1;
@@ -177,7 +189,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
 
   it("spieler höchstens 1,6 m am Segment: Tote schlagen den Spieler, Segment-HP bleiben", () => {
     const sim = sektorSim(AN_DER_WAND);
-    sim.spawnEnemy("schlurfer", anLinie(7), 2);
+    sim.spawnEnemy("schlurfer", anLinie(N3_X), 2);
     for (let i = 0; i < 180; i += 1) sim.tick(cmd(), DT);
     expect(gegner(sim, 1)?.zustand).toBe("an_bruestung");
     expect(sim.getState().player.hp).toBeLessThan(100);
@@ -185,17 +197,17 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
 
     // Gegenprobe: an der Vorderkante des Feuertritts (2,05 m) nicht am Segment.
     const sim2 = sektorSim(VORDERKANTE);
-    sim2.spawnEnemy("schlurfer", anLinie(6), 2);
+    sim2.spawnEnemy("schlurfer", anLinie(N3_X - 1), 2);
     for (let i = 0; i < 180; i += 1) sim2.tick(cmd(), DT);
     expect(sim2.getState().bruestung[2]!.hp).toBeCloseTo(240, 6);
     expect(sim2.getState().player.hp).toBe(100);
   });
 
   it("über die Brüstung schlägt nur, wer den Spieler erreicht (≤ ANGRIFF_UEBER_BRUESTUNG_M); weiter weg trifft es die Sandsäcke", () => {
-    const spieler: Vec3 = { x: 7.5, y: -0.8, z: 23.85 };
+    const spieler: Vec3 = { x: N3_X + 0.5, y: -0.8, z: N3_Z - 0.35 };
     const sim = sektorSim(spieler);
-    sim.spawnEnemy("schlurfer", anLinie(7.5), 2); // 1,95 m
-    sim.spawnEnemy("schlurfer", anLinie(3.5), 2); // 4 m entlang des Segments
+    sim.spawnEnemy("schlurfer", anLinie(N3_X + 0.5), 2); // 1,95 m
+    sim.spawnEnemy("schlurfer", anLinie(N3_X - 3.4), 2); // 4 m entlang des Segments
     for (let i = 0; i < 180; i += 1) sim.tick(cmd(), DT);
     const s = sim.getState();
     const nah = gegner(sim, 1)!;
@@ -214,7 +226,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
   it("nahkampf trifft über die intakte Brüstung mit normaler Reichweite", () => {
     const schlagAus = (spieler: Vec3) => {
       const sim = sektorSim(spieler);
-      sim.spawnEnemy("schlurfer", anLinie(7), 2);
+      sim.spawnEnemy("schlurfer", anLinie(N3_X), 2);
       for (let i = 0; i < 30; i += 1) sim.tick(cmd(), DT);
       expect(gegner(sim, 1)?.zustand).toBe("an_bruestung");
       sim.tick(cmd({ nahkampf: true }), DT);
@@ -259,7 +271,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
         segment: "nische-3",
         hp: 160,
         pos: {
-          x: 7,
+          x: (N3.bruestungsLinie.a.x + N3.bruestungsLinie.b.x) / 2,
           y: N3.bruestungsLinie.a.y,
           z: N3.bruestungsLinie.a.z,
         },
@@ -274,7 +286,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
     // Unter Druck: ein Toter an Nische 3.
     const sim2 = sektorSim(AN_DER_WAND);
     sim2._setSegmentHp(2, 100);
-    sim2.spawnEnemy("schlurfer", anLinie(6), 2);
+    sim2.spawnEnemy("schlurfer", anLinie(N3_X - 1), 2);
     for (let i = 0; i < 180; i += 1) sim2.tick(E, DT);
     expect(sim2.getState().bruestung[2]!.hp).toBe(100);
     expect(sim2.getState().player.flicken).toMatchObject({
@@ -284,7 +296,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
     });
 
     // E an Segment 3 (Nische 4) flickt nicht Segment 2 (Nische 3).
-    const sim3 = sektorSim({ x: 21, y: -0.8, z: 23.85 });
+    const sim3 = sektorSim(anWand(3));
     sim3._setSegmentHp(2, 100);
     for (let i = 0; i < 180; i += 1) sim3.tick(E, DT);
     expect(sim3.getState().bruestung[2]!.hp).toBe(100);
@@ -311,7 +323,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
 
   it("spieler im vorfeld: nahe Tote greifen ihn direkt an, er ist nicht am Segment", () => {
     const sim = sektorSim({ x: 7, y: 0, z: 27.5 });
-    sim.spawnEnemy("schlurfer", anLinie(7), 2);
+    sim.spawnEnemy("schlurfer", anLinie(N3_X), 2);
     let angriff = false;
     for (let i = 0; i < 120; i += 1) {
       sim.tick(cmd({ interact: true }), DT);
@@ -327,7 +339,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
     // Spieler seitlich versetzt: an der Brüstung schaut der Tote zu ihm.
     const sim = sektorSim({ ...AN_DER_WAND, x: AN_DER_WAND.x + 2.5 });
     sim._setSegmentHp(2, 0);
-    sim.spawnEnemy("schlurfer", anLinie(6), 2);
+    sim.spawnEnemy("schlurfer", anLinie(N3_X - 1), 2);
     let geprueft = 0;
     let vorher: Vec3 | undefined;
     for (let i = 0; i < 200; i += 1) {
@@ -346,7 +358,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
   it("flicken während des Kletterns: der Kletterer landet auf dem Feuertritt, der nächste klettert nicht", () => {
     const sim = sektorSim();
     sim._setSegmentHp(2, 0);
-    sim.spawnEnemy("schlurfer", anLinie(6), 2);
+    sim.spawnEnemy("schlurfer", anLinie(N3_X - 1), 2);
     sim.spawnEnemy("schlurfer", anLinie(8), 2);
     for (let i = 0; i < 46; i += 1) sim.tick(cmd(), DT);
     expect(gegner(sim, 1)?.zustand).toBe("klettern");
@@ -375,7 +387,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
 
   it("spatenwucht an der brüstung: Toter kehrt zurück und schlägt weiter", () => {
     const sim = sektorSim(AN_DER_WAND);
-    sim.spawnEnemy("schlurfer", anLinie(7), 2);
+    sim.spawnEnemy("schlurfer", anLinie(N3_X), 2);
     for (let i = 0; i < 30; i += 1) sim.tick(cmd(), DT);
     sim.tick(cmd({ nahkampf: true }), DT);
     expect(ereignisse(sim, "wucht")).toHaveLength(1);
@@ -402,7 +414,7 @@ describe("Brüstung im Kampf (HL-06, Task 3)", () => {
 
   it("spieler tot: Tote an der Brüstung schlagen wieder die Sandsäcke, E flickt nicht", () => {
     const sim = sektorSim(AN_DER_WAND);
-    sim.spawnEnemy("schlurfer", anLinie(6), 2);
+    sim.spawnEnemy("schlurfer", anLinie(N3_X - 1), 2);
     for (let i = 0; i < 30; i += 1) sim.tick(cmd(), DT);
     expect(sim.getState().bruestung[2]!.hp).toBe(300);
     sim.applyDamage(1000);

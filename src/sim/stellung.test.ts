@@ -114,6 +114,20 @@ describe("Stacheldraht (HL-14)", () => {
     expect(st.einsatz.etappenSold).toBeGreaterThan(0);
   });
 
+  it("Brocken lassen auch im Draht mit 5 % etwas fallen (§10)", () => {
+    const s = sim({ stacheldraht: 2 });
+    for (let i = 0; i < 200; i += 1) {
+      s.spawnEnemy("brocken", IM_DRAHT, 2);
+      const e = s.getState().enemies.at(-1)!;
+      s._schadeGegner(e.id, e.hp - 0.01);
+      s.tick(cmd(), DT);
+    }
+    expect(s.getState().einsatz.einsatzSold).toBe(200);
+    const beute = s.getState().fundstellen.length;
+    expect(beute).toBeGreaterThan(2);
+    expect(beute).toBeLessThan(25);
+  });
+
   it("ohne Upgrade: kein Draht", () => {
     expect(sim({}).getState().stellung.drahtZonen).toEqual([]);
     expect(

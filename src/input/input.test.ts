@@ -172,6 +172,25 @@ describe("input layer", () => {
     expect(cmd.look.dx).toBe(0);
   });
 
+  it("Umschalt = Sprint und ruhig zielen, umbelegbar; F ist frei (HL-65)", () => {
+    let b = input.poll().buttons;
+    expect(b.luftAnhalten).toBe(false);
+    const ohne = input.poll();
+    press("KeyF");
+    expect(input.poll()).toEqual(ohne);
+    release("KeyF");
+    press("ShiftLeft");
+    b = input.poll().buttons;
+    expect(b.luftAnhalten).toBe(true);
+    expect(b.sprint).toBe(true);
+    release("ShiftLeft");
+    input.setBinding("luftAnhalten", "KeyX");
+    press("KeyX");
+    expect(input.poll().buttons.luftAnhalten).toBe(true);
+    release("KeyX");
+    input.setBinding("luftAnhalten", "ShiftLeft");
+  });
+
   it("G setzt leuchtrakete, auch kurz zwischen zwei polls (HL-14)", () => {
     expect(input.poll().buttons.leuchtrakete).toBe(false);
     press("KeyG");

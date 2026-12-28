@@ -13,20 +13,33 @@ import {
   LAGER_PLAETZE,
   VERKAUF_ANTEIL,
   ZUSTAND_BASIS,
+  AUSRUESTUNG_GEWICHTE,
   FUND_ANTEILE,
+  FUND_MUNITION_ANTEIL,
+  FUND_MUNITION_PACKUNGEN,
   FUND_NAMEN,
   FUND_ZUSTAND,
   FUNDSTELLEN_ARTEN,
   PLUENDERN_HOEHE_M,
   PLUENDERN_REICHWEITE_M,
   PLUENDERN_S,
+  SELTENER_FUND,
   WERTSACHEN_NAMEN,
+  type AusruestungsArt,
   type FundArt,
   type FundstellenArt,
 } from "../data/funde";
+import {
+  SAMMELSTUECK_CHANCE,
+  SAMMELSTUECKE,
+  type SammelstueckDef,
+  type SammelstueckId,
+} from "../data/sammlung";
+import type { WeaponDef } from "../data/schema";
 import { UPGRADES } from "../data/upgrades";
 import type { Vec3 } from "./math";
 import type { Rng } from "./rng";
+import { packungGroesse } from "./weapon";
 import { etappenGrundsold, wertsacheAnteil } from "./wirtschaft";
 
 export type { FundArt, FundstellenArt } from "../data/funde";
@@ -35,10 +48,12 @@ export interface Fund {
   art: FundArt;
   /** Anzeigename („Taschenuhr“, „P08“). */
   name: string;
-  /** Zustand 0..1 bei Ausrüstung, `null` bei Wertsachen. */
+  /** Zustand 0..1 bei Ausrüstung, sonst `null`. */
   zustand: number | null;
   /** Sold beim Heimkehren, nur bei Wertsachen; sonst `null`. */
   wertSold: number | null;
+  /** HL-74: Diese Wertsache kommt beim Heimkehren in die Sammlung. */
+  sammelstueck?: SammelstueckId;
 }
 
 export interface Fundstelle {
@@ -63,60 +78,149 @@ export interface PluenderStatus {
   art: FundstellenArt;
   /** Fortschritt 0..1. */
   anteil: number;
-  /** Brotbeutel voll: der Fund bleibt liegen. */
+  /** Brotbeutel voll: der Fund bleibt liegen (Munition passt immer, HL-53). */
   voll: boolean;
 }
 
-/**
- * Würfelt einen Fund (§10): Wertsache 60 %, P08 15 %, Grabendolch 10 %,
- * Stahlhelm 15 %. Zustand 30–70 %, Wert `wertsacheAnteil(etappe)` von
- * S(etappe) (Etappe 1: 5–10 %, HL-31: später mehr), gerundet.
- * Züge: Art, dann Wert und Name bzw. Zustand.
- */
-export function wuerfleFund(rng: Rng, etappe: number): Fund {
-  const summe = FUND_ANTEILE.reduce((s, a) => s + a.anteil, 0);
-  let wurf = rng.next() * summe;
-  let art: FundArt = FUND_ANTEILE[FUND_ANTEILE.length - 1]!.art;
-  for (const a of FUND_ANTEILE) {
-    if (wurf < a.anteil) {
-      art = a.art;
-      break;
+/** Zieht gewichtet aus `liste`: genau ein Rng-Wert. */
+function zieheGewichtet<T>(
+  liste: readonly { wert: T; gewicht: number }[],
+  rng: Rng,
+): T {
+  let wurf = rng.next() * liste.reduce((s, a) => s + a.gewicht, 0);
+  for (const a of liste) {
+    if (wurf < a.gewicht) {
+      return a.wert;
     }
-    wurf -= a.anteil;
+    wurf -= a.gewicht;
   }
-  if (art === "wertsache") {
-    const spanne = wertsacheAnteil(etappe);
-    const anteil = rng.range(spanne.min, spanne.max);
-    const wertSold = Math.round(etappenGrundsold(etappe) * anteil);
-    const name = WERTSACHEN_NAMEN[rng.int(0, WERTSACHEN_NAMEN.length - 1)]!;
-    return { art, name, zustand: null, wertSold };
+  return liste[liste.length - 1]!.wert;
+}
+
+/**
+ * HL-74: Sammelstück dieser Fundstelle oder `null`. Nutzt den Wurf für den
+ * seltenen Fund mit (Bereich gleich hinter der Goldenen Taschenuhr), damit
+ * kein weiterer Zufallswert gezogen wird und die Folge gleich bleibt.
+ */
+function sammelstueckAus(
+  wurf: number,
+  stelle: FundstellenArt,
+): SammelstueckDef | null {
+  const anteil = (wurf - SELTENER_FUND.chance) / SAMMELSTUECK_CHANCE;
+  if (anteil < 0 || anteil >= 1) {
+    return null;
   }
-  const zustand = rng.range(FUND_ZUSTAND.min, FUND_ZUSTAND.max);
-  return { art, name: FUND_NAMEN[art], zustand, wertSold: null };
+  const passend = SAMMELSTUECKE.filter((s) => s.fundort === stelle);
+  return passend[Math.floor(anteil * passend.length)] ?? null;
+}
+
+/**
+ * Würfelt den Fund einer Fundstelle (§10, HL-53): Die Art der Stelle bestimmt
+ * die Anteile (`FUND_ANTEILE`). Ohne Schusswaffe am Mann wird aus Munition
+ * eine Wertsache. Wertsachen: Wert `wertsacheAnteil(etappe)` von S(etappe),
+ * gerundet; selten die Goldene Taschenuhr mit dreifachem Wert oder ein
+ * Sammelstück zum gewöhnlichen Wert (HL-74). Ausrüstung: Zustand 30–70 %.
+ */
+export function wuerfleFund(
+  rng: Rng,
+  etappe: number,
+  stelle: FundstellenArt,
+  mitSchusswaffe: boolean,
+): Fund {
+  const anteile = FUND_ANTEILE[stelle];
+  const sorte = zieheGewichtet(
+    [
+      { wert: "wertsache" as const, gewicht: anteile.wertsache },
+      { wert: "munition" as const, gewicht: anteile.munition },
+      { wert: "ausruestung" as const, gewicht: anteile.ausruestung },
+    ],
+    rng,
+  );
+  if (sorte === "ausruestung") {
+    const art = zieheGewichtet(
+      AUSRUESTUNG_GEWICHTE.map((a) => ({ wert: a.art, gewicht: a.gewicht })),
+      rng,
+    );
+    const zustand = rng.range(FUND_ZUSTAND.min, FUND_ZUSTAND.max);
+    return { art, name: FUND_NAMEN[art], zustand, wertSold: null };
+  }
+  if (sorte === "munition" && mitSchusswaffe) {
+    return { art: "munition", name: "Munition", zustand: null, wertSold: null };
+  }
+  const spanne = wertsacheAnteil(etappe);
+  const anteil = rng.range(spanne.min, spanne.max);
+  const wert = Math.round(etappenGrundsold(etappe) * anteil);
+  const name = WERTSACHEN_NAMEN[rng.int(0, WERTSACHEN_NAMEN.length - 1)]!;
+  const wurf = rng.next();
+  if (wurf < SELTENER_FUND.chance) {
+    return {
+      art: "wertsache",
+      name: SELTENER_FUND.name,
+      zustand: null,
+      wertSold: wert * SELTENER_FUND.faktor,
+    };
+  }
+  const stueck = sammelstueckAus(wurf, stelle);
+  return stueck === null
+    ? { art: "wertsache", name, zustand: null, wertSold: wert }
+    : {
+        art: "wertsache",
+        name: stueck.name,
+        zustand: null,
+        wertSold: wert,
+        sammelstueck: stueck.id,
+      };
+}
+
+/** Schuss aus einem Munitionsfund für diese Waffe (HL-53). */
+export function munitionsFund(def: WeaponDef): number {
+  const pack = packungGroesse(def);
+  const packungen =
+    FUND_MUNITION_PACKUNGEN[def.id] ??
+    Math.max(1, Math.round((def.reserve * FUND_MUNITION_ANTEIL) / pack));
+  return packungen * pack;
 }
 
 /**
  * Belegt die gewürfelten Plätze des Abschnitts mit Fundstellen der Etappe:
- * je Platz Aussehen und Fund. Ids `f<nummer>-<i>`.
+ * je Platz Aussehen (alle Arten gleich häufig) und Fund. Ids `f<nummer>-<i>`.
  */
 export function legeFundstellen(
   plaetze: readonly Vec3[],
   etappe: number,
   nummer: number,
   rng: Rng,
+  mitSchusswaffe: boolean,
 ): Fundstelle[] {
-  return plaetze.map((p, i) => ({
-    id: `f${nummer}-${i}`,
-    art: FUNDSTELLEN_ARTEN[rng.int(0, FUNDSTELLEN_ARTEN.length - 1)]!,
-    pos: { x: p.x, y: p.y, z: p.z },
-    fund: wuerfleFund(rng, etappe),
-    zeit: 0,
-  }));
+  return plaetze.map((p, i) => {
+    const art = FUNDSTELLEN_ARTEN[rng.int(0, FUNDSTELLEN_ARTEN.length - 1)]!;
+    return {
+      id: `f${nummer}-${i}`,
+      art,
+      pos: { x: p.x, y: p.y, z: p.z },
+      fund: wuerfleFund(rng, etappe, art, mitSchusswaffe),
+      zeit: 0,
+    };
+  });
 }
 
-/** Ein gefallener Brocken lässt mit 5 % etwas fallen (§10); sonst `null`. */
-export function brockenFund(rng: Rng, etappe: number): Fund | null {
-  return rng.next() < BROCKEN_FUND_CHANCE ? wuerfleFund(rng, etappe) : null;
+/**
+ * Ein gefallener Brocken lässt mit 5 % etwas fallen (§10), verteilt wie bei
+ * einem Gefallenen (HL-53); sonst `null`.
+ */
+export function brockenFund(
+  rng: Rng,
+  etappe: number,
+  mitSchusswaffe: boolean,
+): Fund | null {
+  return rng.next() < BROCKEN_FUND_CHANCE
+    ? wuerfleFund(rng, etappe, "leiche", mitSchusswaffe)
+    : null;
+}
+
+/** Brotbeutel voll für diesen Fund? Munition braucht keinen Platz (HL-53). */
+function passtNicht(e: FundeStand, fund: Fund | null): boolean {
+  return fund?.art !== "munition" && e.brotbeutel.length >= BROTBEUTEL_PLAETZE;
 }
 
 /** Die nächste gefüllte Fundstelle in Reichweite des Spielers, sonst `null`. */
@@ -145,7 +249,8 @@ export function fundstelleInReichweite(
  * Plündert die Fundstelle `stelleId` für `dt` Sekunden (E gehalten). Mutiert
  * `e`. Voller Brotbeutel → `brotbeutel_voll`, der Fund bleibt liegen und der
  * Fortschritt steht auf 0 (Review Focus 5). Nach `PLUENDERN_S` wandert der Fund
- * in den Brotbeutel → `fertig`. Leere oder unbekannte Stelle → `fertig` ohne
+ * in den Brotbeutel → `fertig`. Munition (HL-53) kommt nie in den Brotbeutel;
+ * der Aufrufer legt sie in die Reserve. Leere oder unbekannte Stelle → `fertig` ohne
  * Änderung.
  */
 export function pluendere(
@@ -157,7 +262,7 @@ export function pluendere(
   if (!s || s.fund === null) {
     return "fertig";
   }
-  if (e.brotbeutel.length >= BROTBEUTEL_PLAETZE) {
+  if (passtNicht(e, s.fund)) {
     s.zeit = 0;
     return "brotbeutel_voll";
   }
@@ -165,7 +270,9 @@ export function pluendere(
   if (s.zeit + 1e-9 < PLUENDERN_S) {
     return "laeuft";
   }
-  e.brotbeutel.push(s.fund);
+  if (s.fund.art !== "munition") {
+    e.brotbeutel.push(s.fund);
+  }
   s.fund = null;
   s.zeit = 0;
   return "fertig";
@@ -174,7 +281,7 @@ export function pluendere(
 /**
  * Ein Tick Plündern: Stelle in Reichweite suchen, bei gehaltenem E plündern;
  * jede andere Stelle verliert ihren angefangenen Fortschritt. Liefert den
- * HUD-Stand und ggf. den eben eingesteckten Fund.
+ * HUD-Stand und ggf. den eben geplünderten Fund.
  */
 export function pluenderSchritt(
   e: FundeStand,
@@ -207,7 +314,7 @@ export function pluenderSchritt(
       stelle: stelle.id,
       art: stelle.art,
       anteil: Math.min(1, stelle.zeit / PLUENDERN_S),
-      voll: e.brotbeutel.length >= BROTBEUTEL_PLAETZE,
+      voll: passtNicht(e, stelle.fund),
     },
     gefunden: null,
   };
@@ -218,8 +325,11 @@ export function wertsachenSold(brotbeutel: readonly Fund[]): number {
   return brotbeutel.reduce((s, f) => s + (f.wertSold ?? 0), 0);
 }
 
-/** „Taschenuhr“, „P08 (55 %)“ */
+/** „Taschenuhr“, „Soldbuch (Sammelstück)“, „P08 (55 %)“ */
 export function fundText(f: Fund): string {
+  if (f.sammelstueck !== undefined) {
+    return `${f.name} (Sammelstück)`;
+  }
   return f.zustand === null
     ? f.name
     : `${f.name} (${Math.round(f.zustand * 100)} %)`;
@@ -231,7 +341,7 @@ export function fundText(f: Fund): string {
 
 /** Ein Ausrüstungs-Fund daheim im Lager oder am Mann. */
 export interface LagerEintrag {
-  art: Exclude<FundArt, "wertsache">;
+  art: AusruestungsArt;
   /** 0..1 */
   zustand: number;
 }
@@ -259,9 +369,11 @@ export function fundKaufpreis(art: LagerEintrag["art"]): number {
   return UPGRADES.find((u) => u.id === art)?.preise[0] ?? 0;
 }
 
-/** Ausrüstungs-Fund aus dem Brotbeutel als Lager-Eintrag; Wertsache → `null`. */
+/** Ausrüstungs-Fund aus dem Brotbeutel als Lager-Eintrag; sonst `null`. */
 export function alsLagerEintrag(f: Fund): LagerEintrag | null {
-  return f.art === "wertsache" ? null : { art: f.art, zustand: f.zustand ?? 0 };
+  return f.art === "wertsache" || f.art === "munition"
+    ? null
+    : { art: f.art, zustand: f.zustand ?? 0 };
 }
 
 /** Lager-Eintrag zurück in den Brotbeutel (Name aus den Daten). */

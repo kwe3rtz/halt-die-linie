@@ -7,6 +7,7 @@ import {
   todesGutschrift,
   todesVerlust,
   wertsacheAnteil,
+  wertsachenJeFundstelle,
 } from "./wirtschaft";
 
 describe("Sold-Rechnung (design.md §16.1)", () => {
@@ -27,6 +28,10 @@ describe("Sold-Rechnung (design.md §16.1)", () => {
     expect(killSold("nahkampf")).toBe(3);
   });
 
+  it("wertsachenJeFundstelle (HL-53): 58,3 % mal 1,1 für den seltenen Fund", () => {
+    expect(wertsachenJeFundstelle()).toBeCloseTo((1.75 / 3) * 1.1, 6);
+  });
+
   it("wertsacheAnteil (HL-31): 5–10 %, je Etappe +1 Punkt, höchstens +10", () => {
     expect(wertsacheAnteil(1)).toEqual({ min: 0.05, max: 0.1 });
     const e5 = wertsacheAnteil(5);
@@ -45,10 +50,10 @@ describe("Sold-Rechnung (design.md §16.1)", () => {
     expect(s).toBeLessThanOrEqual(80);
   });
 
-  it("etappen-Sold: Tabelle §16.3 (3 → 124, 4 → 152, 6 → 225; HL-31)", () => {
+  it("etappen-Sold: Tabelle §16.3 (3 → 124, 4 → 153, 6 → 227; HL-53)", () => {
     expect(etappenSoldModell(3)).toBe(124);
-    expect(etappenSoldModell(4)).toBe(152);
-    expect(etappenSoldModell(6)).toBe(225);
+    expect(etappenSoldModell(4)).toBe(153);
+    expect(etappenSoldModell(6)).toBe(227);
   });
 
   it("todesVerlust: 291 → 146, Gutschrift 145", () => {

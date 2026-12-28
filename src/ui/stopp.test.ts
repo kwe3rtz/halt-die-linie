@@ -49,7 +49,7 @@ const einsatz = (
 });
 
 describe("stoppTexte", () => {
-  it("Etappe 3 gehalten, +118, 291, LP 64 → 94, Nächste Etappe 4 · neu: Brocken · ~152 Sold, Rekord Etappe 3", () => {
+  it("Etappe 3 gehalten, +118, 291, LP 64 → 94, Nächste Etappe 4 · neu: Brocken · ~153 Sold, Rekord Etappe 3", () => {
     // Mit dem kaufbaren Vollausbau ist Etappe 4 haltbar: kein Hinweis.
     expect(stoppTexte(einsatz(), 0, STARK)).toEqual({
       titel: "Etappe 3 gehalten",
@@ -58,7 +58,7 @@ describe("stoppTexte", () => {
       lp: "LP 64 → 94 (Atempause)",
       funde: "Funde: keine · Brotbeutel 0/4",
       wertsachen: "",
-      naechste: "Nächste: Etappe 4 · neu: Brocken · ~152 Sold",
+      naechste: "Nächste: Etappe 4 · neu: Brocken · ~153 Sold",
       rekord: "Rekord: Etappe 3",
       warnung: "",
       getragen: "",

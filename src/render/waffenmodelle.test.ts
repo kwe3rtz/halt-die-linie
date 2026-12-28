@@ -1,7 +1,25 @@
 import { it, expect } from "vitest";
-import { NullEngine, Scene, TransformNode } from "@babylonjs/core";
+import {
+  Matrix,
+  NullEngine,
+  Scene,
+  StandardMaterial,
+  TransformNode,
+  Vector3,
+  VertexBuffer,
+} from "@babylonjs/core";
 import { baueWaffen, bewegung } from "./waffenmodelle";
-import { pistoleP08, langgewehrM98 } from "../data/waffen";
+import { enfeldMk3, karabinerM98, webbleyMk6 } from "../data/neue-waffen";
+import {
+  grabendolch,
+  langgewehrM98,
+  nahkampfwaffen,
+  pistoleP08,
+} from "../data/waffen";
+import { erzeugeSpielerKamera } from "./kamera";
+import { zielSichtfeld } from "./sichtfeld";
+import { createCollisionWorld } from "../sim/collision";
+import { abfall, createWeaponState, fire } from "../sim/weapon";
 it("Kammer öffnet vor dem Rücklauf, schließt und ruht wieder", () => {
   expect(bewegung(0, 0).hub).toBe(0);
   expect(bewegung(240, 0).hub).toBeGreaterThan(0);
@@ -16,7 +34,14 @@ it("vier getrennte Modelle, nur die aktive Schusswaffe sichtbar, keine Kollision
   const scene = new Scene(engine);
   const kamera = new TransformNode("kamera", scene);
   const m = baueWaffen(scene, kamera, 1);
-  for (const gruppe of [m.gewehr, m.pistole, m.dolch, m.spaten, m.faust]) {
+  for (const gruppe of [
+    m.gewehr,
+    m.pistole,
+    m.dolch,
+    m.spaten,
+    ...m.schlagwaffen.values(),
+    m.faust,
+  ]) {
     expect(gruppe.getChildMeshes().length).toBeGreaterThanOrEqual(5);
     expect(
       gruppe
@@ -36,6 +61,15 @@ it("vier getrennte Modelle, nur die aktive Schusswaffe sichtbar, keine Kollision
   expect(scene.meshes).toHaveLength(0);
   engine.dispose();
 });
+it("HL-72: jede Nahkampfwaffe hat ein eigenes Modell", () => {
+  const engine = new NullEngine();
+  const m = baueWaffen(new Scene(engine), new TransformNode("kamera", null), 1);
+  const ids = [grabendolch.id, ...m.schlagwaffen.keys()].sort();
+  expect(ids).toEqual(nahkampfwaffen.map((w) => w.id).sort());
+  expect(new Set(m.schlagwaffen.values()).size).toBe(m.schlagwaffen.size);
+  m.dispose();
+  engine.dispose();
+});
 it("zielen (HL-39): Waffe in der Bildmitte, Korn und Kimme auf der Sichtlinie", () => {
   const engine = new NullEngine();
   const scene = new Scene(engine);
@@ -43,7 +77,10 @@ it("zielen (HL-39): Waffe in der Bildmitte, Korn und Kimme auf der Sichtlinie", 
   const m = baueWaffen(scene, kamera, 1);
   for (const [id, modell] of [
     [langgewehrM98.id, m.gewehr],
+    [enfeldMk3.id, m.gewehr],
+    [karabinerM98.id, m.gewehr],
     [pistoleP08.id, m.pistole],
+    [webbleyMk6.id, m.revolver],
   ] as const) {
     m.zeige(id, 0, Infinity, 0, 0);
     expect(modell.position.x).toBeGreaterThan(0.1);
@@ -111,3 +148,247 @@ it("HL-38: der Auswurfpunkt folgt dem sichtbaren Verschluss in Weltkoordinaten",
   m.dispose();
   engine.dispose();
 });
+
+it("HL-45: Abwurf sitzt am vollständig gelösten Magazin bzw. leeren Streifen", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const kamera = new TransformNode("kamera", scene);
+  const m = baueWaffen(scene, kamera, 1);
+  m.zeige(pistoleP08.id, 0, Infinity, 0.999);
+  const magazin = scene.getMeshByName("Magazin")!;
+  magazin.computeWorldMatrix(true);
+  const unten = m.magazinAuswurfPunkt(pistoleP08.id)!;
+  expect(magazin.position.y).toBeLessThan(-0.2);
+  expect(unten.subtract(magazin.getAbsolutePosition()).length()).toBeLessThan(
+    0.005,
+  );
+  expect(m.magazinAuswurfPunkt(langgewehrM98.id)).toBeNull();
+
+  m.zeige(langgewehrM98.id, 0, Infinity, 0.999);
+  const halter = scene.getMeshByName("Halter")!;
+  halter.computeWorldMatrix(true);
+  expect(halter.isEnabled()).toBe(true);
+  expect(
+    scene.meshes.filter((x) => x.name === "Patrone" && x.isEnabled()),
+  ).toHaveLength(0);
+  const oben = m.magazinAuswurfPunkt(langgewehrM98.id)!;
+  expect(oben.subtract(halter.getAbsolutePosition()).length()).toBeLessThan(
+    0.005,
+  );
+  expect(oben.y).toBeGreaterThan(m.gewehr.position.y);
+  m.zeige(langgewehrM98.id, 0, Infinity, 0);
+  expect(halter.isEnabled()).toBe(false);
+  m.dispose();
+  engine.dispose();
+});
+
+it("HL-61: alle Waffen bleiben im Dreiecksbudget und haben eigene facettierte Formen", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const kamera = new TransformNode("kamera", scene);
+  const m = baueWaffen(scene, kamera, 1);
+  for (const [modell, namensliste, aufrufe] of [
+    [m.gewehr, ["Schaftprofil", "Abzugsbügel"], 24],
+    [m.pistole, ["Rahmenprofil", "Abzugsbügel"], 16],
+    [m.revolver, ["Rahmenprofil", "Trommel"], 16],
+    [m.dolch, ["Klinge", "Holzgriff"], 8],
+    [m.spaten, ["Blatt", "Stiel"], 7],
+    [m.schlagwaffen.get("grabenkeule")!, ["Keulenkopf", "Keulenstiel"], 7],
+    [m.schlagwaffen.get("scharfspaten")!, ["Schneide", "Blatt"], 7],
+  ] as const) {
+    const alles = modell.getChildMeshes();
+    const arme = alles.filter((mesh) => mesh.name.startsWith("Spieler"));
+    expect(arme.length).toBeLessThanOrEqual(4);
+    expect(
+      arme.reduce((n, mesh) => n + mesh.getTotalIndices() / 3, 0),
+    ).toBeLessThanOrEqual(3000);
+    const teile = alles.filter((mesh) => !mesh.name.startsWith("Spieler"));
+    const dreiecke = teile.reduce(
+      (n, mesh) => n + mesh.getTotalIndices() / 3,
+      0,
+    );
+    expect(dreiecke, modell.name).toBeLessThanOrEqual(3000);
+    expect(teile.length, modell.name).toBeLessThanOrEqual(aufrufe);
+    for (const name of namensliste) {
+      const teil = teile.find((mesh) => mesh.name === name);
+      expect(teil, name).toBeDefined();
+      expect(teil!.getTotalVertices(), name).toBeGreaterThan(24);
+    }
+    expect(teile.every((mesh) => mesh.getTotalIndices() > 0)).toBe(true);
+  }
+  m.dispose();
+  engine.dispose();
+});
+
+it("HL-71: Enfeld und Karabiner sind Varianten des Gewehrs, Webbley eigen", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const m = baueWaffen(scene, new TransformNode("kamera", scene), 1);
+  const nase = scene.getMeshByName("Enfeld-Magazin und Nase")!;
+  m.zeige(enfeldMk3.id, 0, Infinity, 0);
+  expect(m.gewehr.isEnabled()).toBe(true);
+  expect(nase.isEnabled()).toBe(true);
+  expect(m.auswurfPunkt(enfeldMk3.id)).not.toBeNull();
+  expect(m.magazinAuswurfPunkt(enfeldMk3.id)).not.toBeNull();
+  m.zeige(karabinerM98.id, 0, Infinity, 0);
+  expect(nase.isEnabled()).toBe(false);
+  expect(m.gewehr.scaling.z).toBeLessThan(1);
+  m.zeige(langgewehrM98.id, 0, Infinity, 0);
+  expect(nase.isEnabled()).toBe(false);
+  expect(m.gewehr.scaling.z).toBe(1);
+  m.zeige(webbleyMk6.id, 0, Infinity, 0);
+  expect(m.gewehr.isEnabled()).toBe(false);
+  expect(m.pistole.isEnabled()).toBe(false);
+  expect(m.revolver.isEnabled()).toBe(true);
+  // Hülsen bleiben in der Trommel, nichts fällt beim Laden.
+  expect(m.auswurfPunkt(webbleyMk6.id)).toBeNull();
+  expect(m.magazinAuswurfPunkt(webbleyMk6.id)).toBeNull();
+  m.dispose();
+  expect(scene.meshes).toHaveLength(0);
+  engine.dispose();
+});
+
+it("HL-61: Nachladeteile behalten ihre eigenen Drehpunkte und Bewegung", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const m = baueWaffen(scene, new TransformNode("kamera", scene), 1);
+  const kammer = scene.getTransformNodeByName("Kammer")!;
+  const streifen = scene.getTransformNodeByName("Ladestreifen")!;
+  const knie = scene.getTransformNodeByName("Kniegelenk")!;
+  const magazin = scene.getMeshByName("Magazin")!;
+  m.zeige(langgewehrM98.id, 0, Infinity, 0);
+  const z = kammer.position.z;
+  m.zeige(langgewehrM98.id, 0, 480, 0);
+  expect(kammer.position.z).toBeLessThan(z);
+  expect(kammer.rotation.z).toBeGreaterThan(0);
+  m.zeige(langgewehrM98.id, 0, Infinity, 0.5);
+  expect(streifen.isEnabled()).toBe(true);
+  m.zeige(pistoleP08.id, 0, Infinity, 0);
+  const y = magazin.position.y;
+  m.zeige(pistoleP08.id, 0, Infinity, 0.5);
+  expect(magazin.position.y).toBeLessThan(y);
+  expect(knie.rotation.x).toBeGreaterThan(0);
+  m.dispose();
+  engine.dispose();
+});
+
+// HL-57: Sichtprüfung der tatsächlichen Mesh-Vertices in Bildkoordinaten,
+// mit derselben Perspektive und demselben Zoom wie im Spiel.
+it.each([langgewehrM98, pistoleP08, enfeldMk3, karabinerM98, webbleyMk6])(
+  "HL-57: $name Korn lesbar, Kerbe frei und Zielachse bei jedem Sichtfeld",
+  (def) => {
+    const engine = new NullEngine({
+      renderWidth: 960,
+      renderHeight: 540,
+      textureSize: 512,
+      deterministicLockstep: false,
+      lockstepMaxSteps: 4,
+    });
+    const scene = new Scene(engine);
+    const camera = erzeugeSpielerKamera(scene, 0);
+    camera.minZ = 0.1;
+    const modelle = baueWaffen(scene, camera, 1);
+    try {
+      const modell =
+        def.id === pistoleP08.id
+          ? modelle.pistole
+          : def.id === webbleyMk6.id
+            ? modelle.revolver
+            : modelle.gewehr;
+      modelle.zeige(def.id, 0, Infinity, 0, 1);
+      const korn = modell.getChildMeshes().find((m) => m.name === "Korn")!;
+      const kimme = modell.getChildMeshes().filter((m) => m.name === "Kimme");
+      const mat = korn.material as StandardMaterial;
+      const hinten = kimme[0]!.material as StandardMaterial;
+      // Keine Leuchtfarbe; genügend eigener Kontrast im dunklen Graben,
+      // verglichen mit den bisher auffälligen Kimmenbacken.
+      expect(mat.diffuseColor.toLuminance()).toBeGreaterThan(
+        hinten.diffuseColor.toLuminance(),
+      );
+      expect(mat.emissiveColor.toLuminance()).toBeGreaterThan(
+        hinten.emissiveColor.toLuminance() * 2,
+      );
+      expect(mat.emissiveColor.toLuminance()).toBeLessThan(0.35);
+      const viewport = camera.viewport.toGlobal(960, 540);
+      const vertices = (mesh: typeof korn) => {
+        const p = mesh.getVerticesData(VertexBuffer.PositionKind)!;
+        const world = mesh.computeWorldMatrix(true);
+        return Array.from({ length: p.length / 3 }, (_, i) =>
+          Vector3.TransformCoordinates(Vector3.FromArray(p, i * 3), world),
+        );
+      };
+      const spitze = vertices(korn).filter((v) => Math.abs(v.y) < 0.00001);
+      expect(spitze.length).toBeGreaterThan(1);
+      for (const fov of [55, 66, 100]) {
+        for (const genau of [0, 1]) {
+          camera.fov = zielSichtfeld(fov, def.id, 1, genau);
+          const transform = camera
+            .getViewMatrix(true)
+            .multiply(camera.getProjectionMatrix(true));
+          const bild = (v: Vector3) =>
+            Vector3.Project(v, Matrix.Identity(), transform, viewport);
+          const oberkante = spitze.map(bild);
+          expect(oberkante.every((v) => Math.abs(v.y - 270) < 0.01)).toBe(true);
+          const links = Math.min(...oberkante.map((v) => v.x));
+          const rechts = Math.max(...oberkante.map((v) => v.x));
+          expect((links + rechts) / 2).toBeCloseTo(480, 4);
+          if (fov === 66 && genau === 0) {
+            // Schmal genug, um das Ziel dahinter zu sehen (Rückmeldung zu
+            // Bündel 10), breit genug, um es zu finden.
+            expect(rechts - links).toBeGreaterThan(2);
+            expect(rechts - links).toBeLessThan(3);
+          }
+          // Selbst mit breiterem Korn muss die Lücke in der Kimme auf beiden
+          // Seiten sichtbar bleiben. Die Backen ragen nur knapp über die Mitte.
+          const backen = kimme.map((mesh) => vertices(mesh).map(bild));
+          expect(Math.max(...backen[0]!.map((v) => v.x))).toBeLessThan(links);
+          expect(Math.min(...backen[1]!.map((v) => v.x))).toBeGreaterThan(
+            rechts,
+          );
+          expect(Math.min(...backen.flat().map((v) => v.y))).toBeGreaterThan(
+            259,
+          );
+          for (const distanz of [10, 25, 50]) {
+            const ziel = bild(new Vector3(0, 0, distanz));
+            expect(ziel.x).toBeCloseTo(480, 4);
+            expect(ziel.y).toBeCloseTo(270, 4);
+          }
+        }
+      }
+    } finally {
+      modelle.dispose();
+      engine.dispose();
+    }
+  },
+);
+
+it.each([langgewehrM98, pistoleP08, enfeldMk3, karabinerM98, webbleyMk6])(
+  "HL-57: $name trifft Testwand auf 10, 25 und 50 m ohne zusätzlichen Visier-Versatz",
+  (def) => {
+    // Reiner Test des vorhandenen Spiel-Schusses ohne Schwanken/Streuung.
+    // Das Korn zeigt die nominale Zielachse, der vorgesehene Abfall bleibt.
+    for (const distanz of [10, 25, 50]) {
+      const welt = createCollisionWorld({
+        boxes: [
+          {
+            center: { x: 0, y: 0, z: distanz + 0.5 },
+            size: { x: 4, y: 4, z: 1 },
+          },
+        ],
+        spawnPoints: [],
+      });
+      const treffer = fire(
+        createWeaponState(def),
+        welt,
+        { x: 0, y: 0, z: 0 },
+        { x: 0, y: 0, z: 1 },
+        def,
+        { gedrueckt: true, flanke: true },
+      ).treffer;
+      expect(treffer).toBeDefined();
+      expect(treffer!.punkt.x).toBeCloseTo(0, 5);
+      expect(treffer!.punkt.z).toBeCloseTo(distanz, 5);
+      expect(treffer!.punkt.y).toBeCloseTo(-abfall(def, distanz), 5);
+    }
+  },
+);

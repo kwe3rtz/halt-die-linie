@@ -106,4 +106,14 @@ describe("Zombie-KI im Abschnitt (HL-40)", () => {
     expect(e.zustand).toBe("an_bruestung");
     expect(e.ki).toBe("belagern");
   });
+
+  it("steht der Spieler selbst im Vorfeld, geht der Jagende direkt auf ihn zu (#217)", () => {
+    // Am Westrand der Karte, 12 m vor ihm mit freier Sicht. Vorher liefen sie
+    // auch hier zur nächsten Nische und an ihm vorbei.
+    const s = sim();
+    s._setSpielerPos({ x: -31, y: feld, z: 30 });
+    s.spawnEnemy("schlurfer", { x: -29.5, y: feld, z: 41 }, 0);
+    for (let i = 0; i < 9 * 60; i++) s.tick(cmd(), DT);
+    expect(s.getState().player.hp).toBeLessThan(100);
+  });
 });
