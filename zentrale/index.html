@@ -17,6 +17,9 @@
               >CHANGELOG.md</a
             >
           </nav>
+          <button id="idee-neu" class="knopf knopf--idee" type="button">
+            💡 Idee reinkippen
+          </button>
           <a
             id="live"
             class="knopf knopf--primaer"
@@ -74,6 +77,28 @@
     </header>
 
     <main>
+      <section
+        class="verbinden"
+        id="verbinden"
+        hidden
+        aria-label="Zentrale verbinden"
+      >
+        <div>
+          <strong>Du siehst nur zu.</strong>
+          Verbinde die Zentrale einmal mit GitHub, dann kannst du hier
+          freigeben, anstoßen, bearbeiten, kommentieren und ablehnen.
+        </div>
+        <button id="verbinden-knopf" class="knopf knopf--primaer" type="button">
+          Jetzt verbinden
+        </button>
+      </section>
+
+      <section
+        id="kacheln"
+        class="kacheln"
+        aria-label="Auf einen Blick"
+      ></section>
+
       <section class="radar" aria-labelledby="radar-titel">
         <h2 id="radar-titel">Was ist zu tun?</h2>
         <div class="radar__gitter">
@@ -246,16 +271,48 @@
       </form>
     </dialog>
 
+    <dialog id="idee" aria-labelledby="i-titel">
+      <form method="dialog" class="dialog">
+        <h2 id="i-titel">💡 Idee reinkippen</h2>
+        <p>
+          Einfach drauflos schreiben, die erste Zeile wird der Titel. Ideentexte
+          aus ChatGPT, Claude oder Gemini kannst du komplett einfügen. Gebaut
+          wird erst, wenn du später Ja sagst.
+        </p>
+        <textarea
+          id="i-text"
+          rows="8"
+          aria-label="Deine Idee"
+          placeholder="z. B. Ratten im Graben, die bei Lärm weglaufen"
+        ></textarea>
+        <p id="i-meldung" role="status"></p>
+        <div class="ticket__zeile">
+          <button id="i-senden" class="knopf knopf--primaer" type="button">
+            Abschicken
+          </button>
+          <button class="knopf" value="zu">Schließen</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog id="einstellungen">
       <form method="dialog" class="dialog">
         <h2>GitHub-Token (optional)</h2>
         <p>
-          Ohne Token ist die Zentrale nur zum Lesen. Mit einem eigenen
+          Ohne Token ist die Zentrale nur zum Lesen.
+          <a
+            href="https://github.com/settings/personal-access-tokens/new"
+            target="_blank"
+            rel="noopener"
+            >Token auf GitHub anlegen ↗</a
+          >
+          Mit einem eigenen
           <em>Fine-grained Token</em> (nur Repo
           <code>kwe3rtz/halt-die-linie</code>, Rechte „Issues“ und „Pull
-          requests“: Read and write) kannst du hier Ideen entscheiden und
-          Tickets anlegen. Der Token bleibt nur in diesem Browser – nur auf dem
-          eigenen Gerät speichern.
+          requests“: Read and write) kannst du hier Ideen eintragen und
+          entscheiden, Tickets anlegen, freigeben, bearbeiten und ablehnen. Der
+          Token bleibt nur in diesem Browser – nur auf dem eigenen Gerät
+          speichern.
         </p>
         <input
           id="token"

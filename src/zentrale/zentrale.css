@@ -170,9 +170,9 @@ section {
 }
 
 .radar {
-  border: 1px solid var(--gelb);
+  border: 1px solid var(--rand);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--gelb) 6%, var(--flaeche));
+  background: var(--flaeche);
   padding: 1rem;
 }
 
@@ -858,4 +858,197 @@ dialog::backdrop {
 .aktion__pr {
   display: grid;
   gap: 0.25rem;
+}
+
+/* Ampel, Kacheln und Aktionen */
+.kacheln {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.kachel {
+  --ton: var(--leise);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--ton) 55%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ton) 16%, var(--flaeche));
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kachel strong {
+  font-size: 1.9rem;
+  line-height: 1;
+  color: var(--ton);
+  font-variant-numeric: tabular-nums;
+}
+
+.kachel--rot {
+  --ton: var(--rot);
+}
+
+.kachel--gelb {
+  --ton: var(--gelb);
+}
+
+.kachel--lila {
+  --ton: var(--lila);
+}
+
+.kachel--blau {
+  --ton: var(--blau);
+}
+
+.kachel--leer {
+  --ton: var(--leise);
+  background: var(--flaeche);
+}
+
+.kachel:hover,
+.kachel[aria-pressed="true"] {
+  border-color: var(--ton);
+  box-shadow: 0 0 0 1px var(--ton);
+}
+
+.radar__feld li {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--rand);
+  border-radius: 8px;
+  background: var(--flaeche2);
+}
+
+.radar__feld li::before {
+  content: none;
+}
+
+.radar__feld li.rot {
+  border-color: var(--rot);
+  background: color-mix(in srgb, var(--rot) 16%, var(--flaeche));
+}
+
+.radar__feld li.gelb {
+  border-color: color-mix(in srgb, var(--gelb) 55%, transparent);
+  background: color-mix(in srgb, var(--gelb) 9%, var(--flaeche));
+}
+
+.radar__feld li.gut {
+  border-color: color-mix(in srgb, var(--akzent) 45%, transparent);
+}
+
+.radar__feld li .knopf--klein {
+  display: flex;
+  margin-top: 0.4rem;
+}
+
+.punkt__text {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.punkt__text:hover {
+  text-decoration: underline;
+}
+
+.karte.rot {
+  border-color: var(--rot);
+  background: color-mix(in srgb, var(--rot) 13%, var(--flaeche2));
+}
+
+.karte__kopf {
+  flex-wrap: wrap;
+}
+
+.karte__titel {
+  flex: 1 1 60%;
+}
+
+.dringend {
+  flex: 0 0 100%;
+  color: var(--rot);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.knopf--idee {
+  border-color: var(--gelb);
+  background: color-mix(in srgb, var(--gelb) 18%, var(--flaeche));
+}
+
+.verbinden:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--blau);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--blau) 12%, var(--flaeche));
+  font-size: 0.9rem;
+}
+
+.aktion {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.aktion__box--steuern {
+  border-color: var(--rand);
+  background: var(--flaeche2);
+}
+
+.bearbeiten {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.bearbeiten .knopf {
+  justify-self: start;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blau);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .kacheln {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Zeile: Text links, Kopieren rechts, Schnellknopf darunter */
+.radar__feld li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.4rem;
+  align-items: flex-start;
+}
+
+.radar__feld li > .punkt__text,
+.radar__feld li > a {
+  flex: 1 1 70%;
+}
+
+.radar__feld li .karte__prompt {
+  margin-left: auto;
 }
