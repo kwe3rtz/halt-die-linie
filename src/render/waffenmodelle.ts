@@ -209,7 +209,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   hahnForm(szene, hahn, farben);
   dolchForm(szene, dolch, farben);
   spatenForm(szene, spaten, farben);
-  // HL-72: Platzhalter, bis Codex die richtigen Formen baut.
+  // HL-72: eigene Nahkampfmodelle, gemeinsame Drehknoten wie beim Spaten.
   keulenForm(szene, keule, farben);
   scharfspatenForm(szene, scharf, farben);
   /** Alles, was geschwungen wird (gleiche Bewegung), je Waffen-Id. */
