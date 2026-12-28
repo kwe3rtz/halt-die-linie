@@ -70,6 +70,79 @@ it("HL-72: jede Nahkampfwaffe hat ein eigenes Modell", () => {
   m.dispose();
   engine.dispose();
 });
+it("HL-72: Keule und geschärfter Spaten sind zusammenhängende Modelle am alten Drehpunkt", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const kamera = new TransformNode("kamera", scene);
+  const m = baueWaffen(scene, kamera, 1);
+  const keule = m.schlagwaffen.get("grabenkeule")!;
+  const spaten = m.schlagwaffen.get("scharfspaten")!;
+  const teil = (modell: TransformNode, name: string) =>
+    modell.getChildMeshes().find((mesh) => mesh.name === name)!;
+  const punkte = (mesh: ReturnType<typeof teil>) => {
+    const p = mesh.getVerticesData(VertexBuffer.PositionKind)!;
+    return Array.from({ length: p.length / 3 }, (_, i) =>
+      Vector3.FromArray(p, i * 3),
+    );
+  };
+  const naegel = punkte(teil(keule, "Nagel"));
+  // Die Details sitzen rings um den Kopf und nicht irgendwo in der Luft.
+  for (const p of naegel) {
+    expect(p.y).toBeGreaterThan(0.45);
+    expect(p.y).toBeLessThan(0.55);
+    expect(Math.hypot(p.x, p.z)).toBeLessThan(0.08);
+    expect(Math.hypot(p.x, p.z)).toBeGreaterThan(0.035);
+  }
+  for (const achse of ["x", "z"] as const) {
+    expect(Math.max(...naegel.map((p) => p[achse]))).toBeGreaterThan(0.06);
+    expect(Math.min(...naegel.map((p) => p[achse]))).toBeLessThan(-0.06);
+  }
+  const blatt = teil(spaten, "Blatt");
+  const schneide = teil(spaten, "Schneide");
+  const schluessel = (p: Vector3) =>
+    p
+      .asArray()
+      .map((n) => n.toFixed(5))
+      .join(",");
+  const blattEcken = new Set(punkte(blatt).map(schluessel));
+  const gemeinsame = new Set(
+    punkte(schneide)
+      .map(schluessel)
+      .filter((p) => blattEcken.has(p)),
+  );
+  // Die blanke Fase schließt direkt ans Stahlblatt an statt als zweite Platte davor zu liegen.
+  expect(gemeinsame.size).toBeGreaterThan(20);
+  expect(schneide.material).not.toBe(blatt.material);
+  expect(
+    (schneide.material as StandardMaterial).diffuseColor.toLuminance(),
+  ).toBeGreaterThan(
+    (blatt.material as StandardMaterial).diffuseColor.toLuminance(),
+  );
+  for (const [modell, laenge] of [
+    [keule, 0.602],
+    [spaten, 0.652],
+  ] as const) {
+    const teile = modell
+      .getChildMeshes()
+      .filter((mesh) => !mesh.name.startsWith("Spieler"));
+    const p = teile.flatMap(punkte);
+    expect(Math.min(...p.map((v) => v.y))).toBeCloseTo(0.005, 3);
+    expect(Math.max(...p.map((v) => v.y))).toBeCloseTo(laenge, 3);
+    expect(teile.every((mesh) => mesh.parent === modell)).toBe(true);
+    // Bei einer Drehung des Waffen-Knotens bewegen sich alle Spitzen und Details mit.
+    const tip = p.reduce((a, b) => (a.y > b.y ? a : b));
+    modell.position.set(0.2, -0.3, 0.4);
+    modell.rotation.x = Math.PI / 3;
+    const welt = Vector3.TransformCoordinates(
+      tip,
+      modell.computeWorldMatrix(true),
+    );
+    expect(welt.z).toBeGreaterThan(0.9);
+  }
+  m.dispose();
+  engine.dispose();
+});
+
 it("zielen (HL-39): Waffe in der Bildmitte, Korn und Kimme auf der Sichtlinie", () => {
   const engine = new NullEngine();
   const scene = new Scene(engine);

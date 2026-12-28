@@ -113,7 +113,15 @@ class Form {
   }
 
   /** Gleiche Zahl Eckpunkte pro Ring; Kappen an beiden Enden. */
-  ringe(r: readonly Ring[], variation = 0.07) {
+  ringe(
+    r: readonly Ring[],
+    variation = 0.07,
+    abschnitt: {
+      segmente?: readonly number[];
+      anfang?: boolean;
+      ende?: boolean;
+    } = {},
+  ) {
     const n = r[0]!.length;
     let v0 = 0;
     for (let j = 0; j < r.length - 1; j++) {
@@ -123,6 +131,7 @@ class Form {
       const v1 =
         v0 + Math.hypot(...a[0]!.map((wert, i) => wert - b[0]![i]!)) / 0.4;
       for (let k = 0; k < n; k++) {
+        if (abschnitt.segmente && !abschnitt.segmente.includes(k)) continue;
         const l = (k + 1) % n;
         // Kleine, feste Farbnuancen statt zufälliger Flächen pro Frame.
         const ton = 1 - variation * (0.25 + (0.75 * ((j * 7 + k * 3) % 9)) / 8);
@@ -143,8 +152,9 @@ class Form {
     const a = r[0]!,
       b = r[r.length - 1]!;
     for (let k = 1; k < n - 1; k++) {
-      this.dreieck(a[0]!, a[k + 1]!, a[k]!, 0.88);
-      this.dreieck(b[0]!, b[k]!, b[k + 1]!, 0.95);
+      if (abschnitt.anfang !== false)
+        this.dreieck(a[0]!, a[k + 1]!, a[k]!, 0.88);
+      if (abschnitt.ende !== false) this.dreieck(b[0]!, b[k]!, b[k + 1]!, 0.95);
     }
     return this;
   }
@@ -583,7 +593,7 @@ export function dolchForm(s: Szene, p: Node, f: Farben) {
     .mesh(s, "Klinge", p, f.kante);
 }
 
-export function spatenForm(s: Szene, p: Node, f: Farben) {
+function spatenStiel(s: Szene, p: Node, f: Farben) {
   new Form()
     .rund(
       "y",
@@ -613,6 +623,10 @@ export function spatenForm(s: Szene, p: Node, f: Farben) {
       12,
     )
     .mesh(s, "Zwinge", p, f.stahl);
+}
+
+export function spatenForm(s: Szene, p: Node, f: Farben) {
+  spatenStiel(s, p, f);
   // Ein gewölbtes Stahlblatt mit runden Schultern und nahezu gerader
   // Schneide, entsprechend der Vorlage; kein aufgesetzter Zylinder.
   const blatt = [
@@ -644,6 +658,10 @@ export function spatenForm(s: Szene, p: Node, f: Farben) {
       0.16,
     )
     .mesh(s, "Blatt", p, f.stahl);
+  spatenBeschlag(s, p, f);
+}
+
+function spatenBeschlag(s: Szene, p: Node, f: Farben) {
   new Form()
     .profil(
       "y",
@@ -670,81 +688,132 @@ export function spatenForm(s: Szene, p: Node, f: Farben) {
   niete.mesh(s, "Niet", p, f.kante);
 }
 
-/** HL-72, Platzhalter: der Grabenspaten mit blank geschliffenen Kanten. */
+/** HL-72: gewölbtes Stahlblatt mit eigener, nahtlos anschließender Fase. */
 export function scharfspatenForm(s: Szene, p: Node, f: Farben) {
-  spatenForm(s, p, f);
-  // Dünne blanke Platte hinter dem gewölbten Blatt; vorn ist nur ihr Rand zu
-  // sehen, unten läuft sie spitzer zu als das stumpfe Blatt.
+  spatenStiel(s, p, f);
+  spatenBeschlag(s, p, f);
+  const blatt = [
+    [0.37, 0.019, 0.003],
+    [0.395, 0.029, 0.007],
+    [0.412, 0.075, 0.012],
+    [0.435, 0.101, 0.013],
+    [0.47, 0.105, 0.012],
+    [0.56, 0.104, 0.01],
+    [0.605, 0.094, 0.008],
+    [0.632, 0.063, 0.004],
+    [0.646, 0.032, 0.002],
+    [0.652, 0.008, 0.001],
+  ] as const;
+  const ringe = blatt.map(([y, w, t]) => {
+    const fase = Math.min(0.013, w * 0.32);
+    // Acht Eckpunkte: beide gewölbten Flächen und die dünnen Außenkanten.
+    // Blatt und Schneide nutzen dieselben Ringe, aber nie dieselben Dreiecke.
+    return profilring("y", y, [
+      [-w, -0.003],
+      [-w + fase, -0.004 - t * 0.35],
+      [0, -t - 0.006],
+      [w - fase, -0.004 - t * 0.35],
+      [w, -0.003],
+      [w - fase, -0.002 + t * 0.25],
+      [0, -t + 0.003],
+      [-w + fase, -0.002 + t * 0.25],
+    ]);
+  });
   new Form()
-    .profil(
-      "y",
-      [
-        [0.44, 0.095, -0.0145, -0.0125],
-        [0.47, 0.105, -0.0145, -0.0125],
-        [0.585, 0.104, -0.012, -0.01],
-        [0.618, 0.088, -0.009, -0.007],
-        [0.642, 0.045, -0.008, -0.006],
-        [0.652, 0.008, -0.0075, -0.0065],
-      ],
-      0.1,
-    )
+    .ringe(ringe, 0.15, { segmente: [1, 2, 5, 6], ende: false })
+    .mesh(s, "Blatt", p, f.stahl);
+  new Form()
+    .ringe(ringe, 0.1, { segmente: [0, 3, 4, 7], anfang: false })
     .mesh(s, "Schneide", p, f.kante);
 }
 
-/** HL-72, Platzhalter: gedrechselte Keule, Eisenringe und Nägel am Kopf. */
+/** HL-72: gedrechseltes Holz mit facettiertem Kopf und matten Eisenbeschlägen. */
 export function keulenForm(s: Szene, p: Node, f: Farben) {
   new Form()
     .rund("y", [
       [0.005, 0.02, 0],
-      [0.014, 0.029, 0],
+      [0.014, 0.027, 0],
       [0.034, 0.029, 0],
-      [0.05, 0.02, 0],
-      [0.2, 0.019, 0],
-      [0.34, 0.022, 0],
-      [0.4, 0.028, 0],
+      [0.05, 0.021, 0],
+      [0.064, 0.019, 0],
+      [0.077, 0.023, 0],
+      [0.093, 0.022, 0],
+      [0.126, 0.021, 0],
+      [0.165, 0.021, 0],
+      [0.188, 0.023, 0],
+      [0.203, 0.019, 0],
+      [0.29, 0.018, 0],
+      [0.34, 0.023, 0],
+      [0.376, 0.027, 0],
+      [0.4, 0.033, 0],
     ])
     .mesh(s, "Keulenstiel", p, f.holz);
+  // Der angesetzte, unregelmäßig gedrechselte Kopf geht unter dem
+  // unteren Eisenbeschlag in den Stiel über.
   new Form()
     .rund("y", [
-      [0.07, 0.022, 0],
-      [0.076, 0.025, 0],
-      [0.184, 0.025, 0],
-      [0.19, 0.021, 0],
-    ])
-    .mesh(s, "Griffwicklung", p, f.griff);
-  new Form()
-    .rund("y", [
-      [0.385, 0.026, 0],
+      [0.397, 0.031, 0],
       [0.415, 0.042, 0],
+      [0.436, 0.048, 0],
       [0.46, 0.05, 0],
-      [0.56, 0.052, 0],
-      [0.59, 0.045, 0],
+      [0.493, 0.051, 0],
+      [0.534, 0.052, 0],
+      [0.565, 0.051, 0],
+      [0.588, 0.045, 0],
       [0.602, 0.03, 0],
     ])
     .mesh(s, "Keulenkopf", p, f.holz);
   const ringe = new Form();
-  for (const y of [0.44, 0.55])
+  // Die Bänder folgen dem Profil statt mit freischwebenden Rändern davor
+  // zu liegen. Gekantetes, dunkles Eisen lässt die Holzflächen frei.
+  for (const [y, radius] of [
+    [0.398, 0.034],
+    [0.443, 0.05],
+    [0.55, 0.052],
+  ] as const)
     ringe.rund("y", [
-      [y, 0.05, 0],
-      [y + 0.003, 0.056, 0],
-      [y + 0.017, 0.056, 0],
-      [y + 0.02, 0.05, 0],
+      [y, radius, 0],
+      [y + 0.003, radius + 0.004, 0],
+      [y + 0.016, radius + 0.004, 0],
+      [y + 0.019, radius, 0],
     ]);
   ringe.mesh(s, "Eisenring", p, f.dunkel);
-  // Nägel rundum zwischen den Ringen: je zwei nach vorn/hinten und zur Seite.
+  new Form()
+    .rund("y", [
+      [0.005, 0.02, 0],
+      [0.009, 0.024, 0],
+      [0.016, 0.028, 0],
+      [0.025, 0.029, 0],
+    ])
+    .mesh(s, "Endkappe", p, f.dunkel);
+
+  // Kurze facettierte Nägel, versetzt rings um den Kopf. Die Achse jedes
+  // Profils verläuft radial vom Holz nach außen (nicht entlang des Stiels).
   const naegel = new Form();
-  for (const y of [0.485, 0.522])
-    for (const r of [-1, 1]) {
-      const spitze = [
-        [r * 0.045, 0.008, y],
-        [r * 0.055, 0.008, y],
-        [r * 0.072, 0.0015, y],
-      ] as const;
-      // Von klein nach groß, sonst zeigen die Flächen nach innen.
-      const folge = r > 0 ? spitze : [...spitze].reverse();
-      naegel.rund("x", folge, 6);
-      naegel.rund("z", folge, 6);
+  for (let reihe = 0; reihe < 2; reihe++) {
+    for (let n = 0; n < 4; n++) {
+      const winkel = (n * Math.PI) / 2 + reihe * 0.25;
+      const y = 0.48 + reihe * 0.045 + ((n % 3) - 1) * 0.005;
+      naegel.ringe(
+        [
+          [0.046, 0.006],
+          [0.057, 0.006],
+          [0.071, 0.002],
+        ].map(([abstand, r]) =>
+          Array.from({ length: 6 }, (_, j): Punkt => {
+            const w = (j * Math.PI * 2) / 6;
+            const quer = r! * Math.sin(w);
+            return [
+              abstand! * Math.cos(winkel) - quer * Math.sin(winkel),
+              y + r! * Math.cos(w),
+              abstand! * Math.sin(winkel) + quer * Math.cos(winkel),
+            ];
+          }),
+        ),
+        0.16,
+      );
     }
+  }
   naegel.mesh(s, "Nagel", p, f.kante);
 }
 
