@@ -6,6 +6,9 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-67** · #266 · **Texturen für Uniformstoff und Fell:** zwei neutralgraue,
+  kachelbare Bilder (Wolltuch, Rinderfell) zum Einfärben (Codex). Noch nicht
+  im Spiel eingebaut. Auf `main` am 28.12.2026.
 - **Zentrale** · #270 · **Tickets steuern, Ideen reinkippen, Ampel:** Freigeben,
   Codex anstoßen, Zurückstellen, Bearbeiten und Ablehnen direkt in der Zentrale;
   Dringendes ist rot. Nur Technik, am Spiel ändert sich nichts. Auf `main` am
