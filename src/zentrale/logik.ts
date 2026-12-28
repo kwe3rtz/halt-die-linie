@@ -9,6 +9,8 @@ export const BUENDEL_GROESSE = 3;
 /** Mitbauer, die immer geprüft werden, auch ohne zugewiesenes Issue. */
 export const MITBAUER_FEST = ["S4MW"];
 export const STAU_TAGE = 2;
+/** Ab so vielen Tagen ohne Bewegung wird ein Punkt rot statt gelb. */
+export const DRINGEND_TAGE = 4;
 const TAG = 86_400_000;
 
 export interface GhUser {
@@ -89,6 +91,8 @@ export interface Karte {
   blocker: Stufe | null;
   blockerText: string | null;
   wartetAufMax: boolean;
+  /** Ampel: rot = jetzt kümmern, gelb = im Auge behalten. */
+  dringend: Stufe | null;
   phase: Phase;
   /** Wer als Nächstes etwas tun muss, in Klartext. */
   verantwortlich: string;
@@ -112,6 +116,8 @@ export interface Punkt {
   stufe: "rot" | "gelb" | "gut" | "info";
   url?: string;
   prompt?: string;
+  /** Gehört zu dieser Karte (öffnet die Details in der Zentrale). */
+  nummer?: number;
 }
 export interface Lage {
   fortschritt: { fertig: number; gesamt: number; prozent: number };
@@ -271,6 +277,7 @@ function basisKarte(): Omit<
     blocker: null,
     blockerText: null,
     wartetAufMax: false,
+    dringend: null,
     phase: "geplant",
     verantwortlich: "",
     schritt: "",
@@ -334,6 +341,31 @@ function werText(z: Zustaendig): string {
   return z.text;
 }
 
+/** Regel-PRs merged Maximilian selbst (`WORKFLOW.md`, Rollen); sie sagen es im Text. */
+export const istRegelPr = (text: string) =>
+  /^\W*Regel-PR: merged Maximilian/i.test(text);
+
+const tageAlt = (k: Karte, jetzt: number) =>
+  k.datum === null ? 0 : Math.floor((jetzt - Date.parse(k.datum)) / TAG);
+
+/**
+ * Ampel einer Karte. Rot: Maximilian ist dran, ein Bug ist offen oder etwas
+ * Laufendes liegt seit DRINGEND_TAGE. Geplantes und auf Vorgänger Wartendes
+ * wird nie rot, sonst wäre alles rot.
+ */
+export function dringlichkeit(k: Karte, jetzt: number): Stufe | null {
+  if (k.phase === "fertig") return null;
+  if (k.wartetAufMax) return "rot";
+  if (k.phase === "geplant") return k.labels.includes("bug") ? "rot" : null;
+  if (k.phase === "wartet-vorgaenger") return "gelb";
+  if (k.labels.includes("bug") || k.blocker === "rot") return "rot";
+  // Steckt im Bündel: dort zählt nur das Bündel selbst.
+  if (k.phase === "im-buendel") return null;
+  const tage = tageAlt(k, jetzt);
+  if (tage >= DRINGEND_TAGE) return "rot";
+  return k.blocker === "gelb" || tage >= STAU_TAGE ? "gelb" : null;
+}
+
 /** Wertet alle Daten zur Lage aus. `jetzt` in Millisekunden (für den Stau). */
 export function lage(d: Daten, jetzt: number): Lage {
   const issues = nurIssues(d.issues);
@@ -384,6 +416,11 @@ export function lage(d: Daten, jetzt: number): Lage {
       k.phase = "baut";
       k.verantwortlich = werText(k.zustaendig);
       k.schritt = "baut noch (Entwurf)";
+    } else if (istRegelPr(k.text)) {
+      k.phase = "wartet-pruefung";
+      k.verantwortlich = "Maximilian";
+      k.schritt = "Regeln lesen, dann auf GitHub selbst mergen";
+      k.wartetAufMax = true;
     } else if (istGeprueft(p)) {
       k.phase = "geprueft";
       k.verantwortlich = CLAUDE_MAX;
@@ -494,6 +531,7 @@ export function lage(d: Daten, jetzt: number): Lage {
     reihenfolge.indexOf(a.phase) - reihenfolge.indexOf(b.phase) ||
     a.nummer - b.nummer;
   const alle = [...issueKarten, ...prKarten];
+  for (const k of alle) k.dringend = dringlichkeit(k, jetzt);
   const spalteVon = (k: Karte): "offen" | "arbeit" | "pruefung" =>
     ["entscheiden", "bereit", "wartet-vorgaenger", "geplant"].includes(k.phase)
       ? "offen"
@@ -555,8 +593,9 @@ export function lage(d: Daten, jetzt: number): Lage {
     const liste = gruppen.get(k.verantwortlich) ?? [];
     liste.push({
       text: `#${k.nummer} ${k.titel}: ${k.schritt}`,
-      stufe: k.wartetAufMax ? "gelb" : k.blocker ? "rot" : "info",
+      stufe: k.dringend ?? "info",
       url: k.url,
+      nummer: k.nummer,
       prompt: prompt(k),
     });
     gruppen.set(k.verantwortlich, liste);
@@ -606,11 +645,13 @@ export function lage(d: Daten, jetzt: number): Lage {
       text: `#${b.karte.nummer} ${b.karte.titel} wartet: ${b.grund}`,
       stufe: b.stufe,
       url: b.karte.url,
+      nummer: b.karte.nummer,
     })),
     ...altKarten.map((k) => ({
-      text: `#${k.nummer} ${k.titel}: seit über ${STAU_TAGE} Tagen keine Bewegung (${k.verantwortlich})`,
-      stufe: "gelb" as const,
+      text: `#${k.nummer} ${k.titel}: seit ${tageAlt(k, jetzt)} Tagen keine Bewegung (${k.verantwortlich})`,
+      stufe: k.dringend ?? ("gelb" as const),
       url: k.url,
+      nummer: k.nummer,
       prompt: prompt(k),
     })),
     ...dependabotPrs.map((p) => ({
@@ -663,6 +704,7 @@ export function lage(d: Daten, jetzt: number): Lage {
       text: `#${k.nummer} ${k.titel} ist bereit – kann sofort gebaut werden`,
       stufe: "gut",
       url: k.url,
+      nummer: k.nummer,
       prompt: prompt(k),
     });
   }
@@ -1171,5 +1213,102 @@ export function buendelNichtOk(opt: {
       labelWeg: ["freigegeben"],
     },
     prs,
+  };
+}
+
+// ---- Tickets steuern (nur kwe3rtz, mit Token) ----
+export type Aktion = "freigeben" | "anstossen" | "zurueckstellen" | "ablehnen";
+
+export const AKTION_TEXT: Record<Aktion, string> = {
+  freigeben: "▶ Freigeben",
+  anstossen: "⚡ Codex anstoßen",
+  zurueckstellen: "⏸ Zurückstellen",
+  ablehnen: "✗ Ablehnen",
+};
+
+/** Was Maximilian mit einem Ticket tun kann. PRs laufen über „Rückmeldung“. */
+export function ticketAktionen(k: Karte): Aktion[] {
+  if (k.art !== "issue" || k.phase === "fertig") return [];
+  // Ideen und Fragen haben eigene Antworten (Ja / Nein bzw. Text).
+  if (k.phase === "entscheiden") return ["ablehnen"];
+  const bereit = k.labels.includes("bereit");
+  const liste: Aktion[] = [];
+  if (k.phase === "geplant" && !bereit) liste.push("freigeben");
+  if (
+    k.zustaendig.wer === "codex" &&
+    bereit &&
+    (k.phase === "bereit" || k.phase === "baut")
+  )
+    liste.push("anstossen");
+  if (bereit) liste.push("zurueckstellen");
+  liste.push("ablehnen");
+  return liste;
+}
+
+export interface AktionAnfrage {
+  kommentar: string;
+  labelHinzu: string[];
+  labelWeg: string[];
+  assignees: string[];
+  schliessen: boolean;
+}
+
+/** Kommentar, Labels und Status für eine Aktion. */
+export function aktionAnfrage(
+  aktion: Aktion,
+  k: Karte,
+  notiz: string,
+): AktionAnfrage {
+  const codex = k.zustaendig.wer === "codex";
+  const zusatz = notiz.trim() ? ` – ${notiz.trim()}` : "";
+  const fuss = "\n\n(Maximilian über die Zentrale)";
+  const leer = {
+    labelHinzu: [],
+    labelWeg: [],
+    assignees: [],
+    schliessen: false,
+  };
+  switch (aktion) {
+    case "freigeben":
+      return {
+        ...leer,
+        kommentar: `${codex ? `${CODEX_AUFTRAG}\n\n` : ""}freigegeben zum Bauen${zusatz}${fuss}`,
+        labelHinzu: ["bereit"],
+        assignees: k.zustaendig.login ? [] : [MAXIMILIAN],
+      };
+    case "anstossen":
+      return { ...leer, kommentar: `${CODEX_AUFTRAG}${zusatz}${fuss}` };
+    case "zurueckstellen":
+      return {
+        ...leer,
+        kommentar: `zurückgestellt${zusatz}${fuss}`,
+        labelWeg: ["bereit"],
+      };
+    case "ablehnen":
+      return {
+        ...leer,
+        kommentar: `nein, abgelehnt${zusatz}${fuss}`,
+        labelWeg: ["bereit"],
+        schliessen: true,
+      };
+  }
+}
+
+/** Freitext → Idee. Text im Ideenformat („Titel: …“) wird wie im Schnell-Ticket gelesen. */
+export function ideeAusText(text: string): { titel: string; text: string } {
+  if (/^[#*\s]*titel\s*:/im.test(text)) {
+    const felder = ideentextLesen(text);
+    if (felder.titel.trim())
+      return { titel: felder.titel.trim(), text: ideenBeschreibung(felder) };
+  }
+  const erste =
+    text
+      .split("\n")
+      .map((z) => z.replace(/^[#*\-\s]+/, "").trim())
+      .find(Boolean) ?? "";
+  const kurz = erste.length > 80 ? `${erste.slice(0, 79).trimEnd()}…` : erste;
+  return {
+    titel: kurz && !/^idee\b/i.test(kurz) ? `Idee: ${kurz}` : kurz,
+    text: text.trim(),
   };
 }

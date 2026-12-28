@@ -51,6 +51,30 @@ Abnahmen auch „Testen & Rückmeldung →“):
 - Bei Fragen/Ideen: „Antwort senden“; zählt als beantwortet.
 - Was danach passiert und wann: `WORKFLOW.md` „Zentrale und fester Takt“.
 
+## Tickets steuern (mit Token, nur `kwe3rtz`)
+
+In den Details jedes offenen Tickets, „Freigeben“ und „Codex anstoßen“ auch
+direkt an der Zeile bzw. Karte:
+
+| Knopf             | Was auf GitHub passiert                                                                                                                        |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| ▶ Freigeben       | Label `bereit`, ohne Bearbeiter zusätzlich Zuweisung an `kwe3rtz`, Kommentar „freigegeben zum Bauen“; bei `codex`-Tickets mit `@codex`-Auftrag |
+| ⚡ Codex anstoßen | Kommentar mit `@codex`-Auftrag                                                                                                                 |
+| ⏸ Zurückstellen   | `bereit` weg, Kommentar „zurückgestellt“; Ticket bleibt offen                                                                                  |
+| ✎ Bearbeiten      | Titel und Text ändern; wurde das Ticket inzwischen geändert, wird nichts überschrieben                                                         |
+| ✗ Ablehnen        | Kommentar „nein, abgelehnt“, Ticket als „nicht geplant“ geschlossen (fragt einmal nach)                                                        |
+
+Claude lässt sich von hier nicht starten: Er holt Freigaben im nächsten Lauf
+ab, sofort geht es mit ⧉ im Claude-Chat. Regel-PRs (Text beginnt mit
+„Regel-PR: merged Maximilian“) stehen bei Maximilian, gemergt wird auf GitHub.
+
+**💡 Idee reinkippen** (Kopfleiste): Freitext, erste Zeile wird der Titel;
+Text im Ideenformat wird erkannt. Legt ein Issue nur mit `idee` an.
+
+**Ampel:** Rot = Maximilian ist dran, offener Bug oder seit 4 Tagen keine
+Bewegung. Gelb = seit 2 Tagen keine Bewegung oder wartet auf Vorgänger. Die
+Kacheln oben filtern das Brett. Regeln: `dringlichkeit` in `logik.ts`.
+
 ## Schreiben (optional, mit Token)
 
 Zahnrad → eigener GitHub-Token, bleibt nur im Browser (`localStorage`).

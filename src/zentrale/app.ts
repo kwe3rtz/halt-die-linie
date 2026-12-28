@@ -39,13 +39,28 @@ import {
   type Punkt,
   type ChangelogEintrag,
   type TicketArt,
+  type Aktion,
+  AKTION_TEXT,
+  aktionAnfrage,
+  ideeAusText,
+  istRegelPr,
+  ticketAktionen,
 } from "./logik";
 
 const API = `https://api.github.com/repos/${REPO}`;
 const TOKEN_KEY = "hdl-zentrale-token";
 const GITHUB = `https://github.com/${REPO}`;
 const CHANGELOG_URL = `https://raw.githubusercontent.com/${REPO}/main/CHANGELOG.md`;
-type Filter = "alle" | "meine" | "codex" | "s4mw" | "blocker" | "assets";
+type Filter =
+  | "dringend"
+  | "ich"
+  | "pruefung"
+  | "alle"
+  | "meine"
+  | "codex"
+  | "s4mw"
+  | "blocker"
+  | "assets";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
@@ -173,8 +188,8 @@ function link(text: string, href: string, klasse = ""): HTMLAnchorElement {
   return a;
 }
 
-function passt(k: Karte): boolean {
-  switch (filter) {
+function passt(k: Karte, f: Filter = filter): boolean {
+  switch (f) {
     case "meine":
       return (
         k.verantwortlich === "Maximilian" ||
@@ -187,6 +202,12 @@ function passt(k: Karte): boolean {
       return k.zustaendig.wer === "s4mw" || k.verantwortlich.includes("S4MW");
     case "blocker":
       return k.blocker !== null || k.wartetAufMax;
+    case "dringend":
+      return k.dringend === "rot";
+    case "ich":
+      return k.wartetAufMax;
+    case "pruefung":
+      return k.phase === "wartet-pruefung";
     case "assets":
       return k.labels.includes("codex") || k.labels.includes("chatgpt");
     default:
@@ -211,10 +232,7 @@ const datumKurz = (iso: string) =>
   });
 
 function karte(k: Karte, mitEntscheidung: boolean): HTMLElement {
-  const box = el(
-    "article",
-    `karte ${k.blocker ?? ""} ${k.wartetAufMax ? "wartet" : ""}`,
-  );
+  const box = el("article", `karte ${k.dringend ?? k.blocker ?? ""}`);
   const kopf = el("div", "karte__kopf");
   const titel = el("button", "karte__titel");
   titel.type = "button";
@@ -226,6 +244,7 @@ function karte(k: Karte, mitEntscheidung: boolean): HTMLElement {
   kopie.title = `Befehl für den Claude-Chat kopieren: „${prompt(k)}“`;
   kopie.setAttribute("aria-label", kopie.title);
   kopie.addEventListener("click", () => kopiere(prompt(k), kopie));
+  if (k.dringend === "rot") kopf.append(el("span", "dringend", "Dringend"));
   kopf.append(titel, kopie);
   box.append(kopf);
 
@@ -283,6 +302,10 @@ function karte(k: Karte, mitEntscheidung: boolean): HTMLElement {
   }
   if (k.blockerText && k.phase !== "wartet-vorgaenger")
     box.append(el("div", "karte__hinweis", `⛔ ${k.blockerText}`));
+  if (k.phase !== "fertig") {
+    const schnell = schnellKnopf(k);
+    if (schnell) box.append(schnell);
+  }
   if (mitEntscheidung && k.labels.includes("idee") && login === MAXIMILIAN) {
     box.append(entscheidKnoepfe(k));
   }
@@ -344,7 +367,7 @@ function spalte(
   const kinder: HTMLElement[] = [];
   let summe = 0;
   for (const [titel, karten] of gruppen) {
-    const sichtbar = karten.filter(passt);
+    const sichtbar = karten.filter((k) => passt(k));
     summe += sichtbar.length;
     if (titel) {
       if (!sichtbar.length) continue;
@@ -373,9 +396,105 @@ function punkte(id: string, titel: string, liste: Punkt[], leer: string) {
   $(id).replaceChildren(el("h3", "", titel), ul);
 }
 
+function alleKarten(): Karte[] {
+  const s = aktuell?.spalten;
+  return s ? [...s.offen, ...s.arbeit, ...s.pruefung] : [];
+}
+const findeKarte = (nr: number) => alleKarten().find((k) => k.nummer === nr);
+
+/** Freigeben bzw. Anstoßen direkt an der Zeile, ohne Umweg über die Details. */
+function schnellKnopf(k: Karte): HTMLElement | null {
+  if (!token() || login !== MAXIMILIAN) return null;
+  const aktion = ticketAktionen(k).find(
+    (a) => a === "freigeben" || a === "anstossen",
+  );
+  if (!aktion) return null;
+  const b = el("button", "knopf knopf--klein", AKTION_TEXT[aktion]);
+  b.type = "button";
+  b.addEventListener("click", () => {
+    b.disabled = true;
+    b.textContent = "Sende …";
+    fuehreAus(aktion, k, "").then(
+      () => {
+        b.textContent = "Erledigt ✓";
+        setTimeout(() => void laden(), 1500);
+      },
+      (fehler: unknown) => {
+        b.disabled = false;
+        b.textContent = "Ging nicht – nochmal";
+        b.title = fehler instanceof Error ? fehler.message : "Fehler";
+      },
+    );
+  });
+  return b;
+}
+
+/** Labels zuerst: Codex soll beim Aufruf schon `bereit` sehen. */
+async function fuehreAus(aktion: Aktion, k: Karte, notiz: string) {
+  const a = aktionAnfrage(aktion, k, notiz);
+  if (a.assignees.length)
+    await gh(`/issues/${k.nummer}/assignees`, {
+      method: "POST",
+      body: JSON.stringify({ assignees: a.assignees }),
+    });
+  await labelAendern(k.nummer, a.labelHinzu, a.labelWeg);
+  await gh(`/issues/${k.nummer}/comments`, {
+    method: "POST",
+    body: JSON.stringify({ body: a.kommentar }),
+  });
+  if (a.schliessen)
+    await gh(`/issues/${k.nummer}`, {
+      method: "PATCH",
+      body: JSON.stringify({ state: "closed", state_reason: "not_planned" }),
+    });
+}
+
+/** Übersicht oben; jede Kachel filtert das Brett. */
+function zeichneKacheln() {
+  const arten: [Filter, string, string][] = [
+    ["dringend", "Dringend", "rot"],
+    ["ich", "Wartet auf dich", "gelb"],
+    ["pruefung", "Wartet auf Prüfung", "lila"],
+    ["codex", "Bei Codex", "blau"],
+  ];
+  $("kacheln").replaceChildren(
+    ...arten.map(([f, text, farbe]) => {
+      const zahl = alleKarten().filter((k) => passt(k, f)).length;
+      const b = el(
+        "button",
+        `kachel kachel--${farbe} ${zahl ? "" : "kachel--leer"}`,
+      );
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(filter === f));
+      b.append(el("strong", "", String(zahl)), el("span", "", text));
+      b.addEventListener("click", () => {
+        setzeFilter(filter === f ? "alle" : f);
+        $("brett-titel").scrollIntoView({ behavior: "smooth" });
+      });
+      return b;
+    }),
+  );
+}
+
+function setzeFilter(f: Filter) {
+  filter = f;
+  for (const x of document.querySelectorAll<HTMLElement>("[data-filter]"))
+    x.setAttribute("aria-pressed", String(x.dataset.filter === f));
+  zeichne();
+}
+
 function punktLi(p: Punkt): HTMLLIElement {
   const li = el("li", p.stufe);
-  li.append(p.url ? link(p.text, p.url) : document.createTextNode(p.text));
+  const k = p.nummer === undefined ? undefined : findeKarte(p.nummer);
+  if (k) {
+    const auf = el("button", "punkt__text", p.text);
+    auf.type = "button";
+    auf.title = "Details öffnen";
+    auf.addEventListener("click", () => zeigeDetails(k));
+    li.append(auf);
+  } else {
+    li.append(p.url ? link(p.text, p.url) : document.createTextNode(p.text));
+  }
   if (p.prompt) {
     const b = el("button", "karte__prompt", "⧉");
     b.type = "button";
@@ -385,6 +504,8 @@ function punktLi(p: Punkt): HTMLLIElement {
     b.addEventListener("click", () => kopiere(befehl, b));
     li.append(b);
   }
+  const schnell = k && schnellKnopf(k);
+  if (schnell) li.append(schnell);
   return li;
 }
 
@@ -414,7 +535,10 @@ function zeichne() {
     bloecke.push(el("p", "leise", "Niemand – alles erledigt."));
   for (const a of l.aufgaben) {
     const det = el("details", "todo");
-    det.open = a.wer === "Maximilian" || l.aufgaben.length <= 3;
+    det.open =
+      a.wer === "Maximilian" ||
+      l.aufgaben.length <= 4 ||
+      a.punkte.some((p) => p.stufe === "rot");
     const sum = el("summary");
     sum.append(
       el("span", `person person--${personKlasse(a.wer)}`, a.wer),
@@ -487,6 +611,8 @@ function zeichne() {
   zeichneChangelog();
   $("ki-radar-summary").textContent = kiMarkdown(l, standText);
   $("ticket").hidden = !token();
+  $("verbinden").hidden = token() !== null && login !== null;
+  zeichneKacheln();
 }
 
 // ---- Live-Changelog ----
@@ -582,9 +708,200 @@ function zeigeDetails(k: Karte) {
   $("d-neu-kopf").hidden = !neu;
   $("d-neu").hidden = !neu;
   $("d-neu").textContent = neu;
-  $("d-aktion").replaceChildren(...aktionsFeld(k));
+  $("d-aktion").replaceChildren(...aktionsFeld(k), ...steuerFeld(k));
   $("d-text").textContent = k.text.trim() || "(keine Beschreibung)";
   dialog.showModal();
+}
+
+// ---- Ticket steuern: freigeben, anstoßen, bearbeiten, ablehnen ----
+function steuerFeld(k: Karte): HTMLElement[] {
+  if (!token() || login !== MAXIMILIAN) return [];
+  const aktionen = ticketAktionen(k);
+  if (!aktionen.length) return [];
+  const box = el("div", "aktion__box aktion__box--steuern");
+  box.append(el("h3", "", "Ticket steuern"));
+  if (k.labels.includes("idee")) box.append(entscheidKnoepfe(k));
+  const notiz = el("input");
+  notiz.placeholder = "Grund oder Hinweis (optional)";
+  notiz.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") e.preventDefault();
+  });
+  const reihe = el("div", "ticket__zeile");
+  const meldung = el("p", "leise");
+  meldung.setAttribute("role", "status");
+  const sperre = (an: boolean) =>
+    reihe.querySelectorAll("button").forEach((b) => (b.disabled = an));
+  for (const aktion of aktionen) {
+    const b = el(
+      "button",
+      `knopf ${aktion === "ablehnen" ? "knopf--warn" : aktion === "zurueckstellen" ? "" : "knopf--primaer"}`,
+      AKTION_TEXT[aktion],
+    );
+    b.type = "button";
+    let sicher = aktion !== "ablehnen";
+    b.addEventListener("click", () => {
+      if (!sicher) {
+        sicher = true;
+        b.textContent = "Wirklich ablehnen und schließen?";
+        return;
+      }
+      sperre(true);
+      meldung.textContent = "Sende …";
+      fuehreAus(aktion, k, notiz.value).then(
+        () => {
+          meldung.textContent = "Erledigt.";
+          setTimeout(() => void laden(), 1500);
+        },
+        (fehler: unknown) => {
+          meldung.textContent =
+            fehler instanceof Error ? fehler.message : "Fehler";
+          sperre(false);
+        },
+      );
+    });
+    reihe.append(b);
+  }
+  const bearbeiten = el("button", "knopf", "✎ Bearbeiten");
+  bearbeiten.type = "button";
+  bearbeiten.addEventListener("click", () => {
+    sperre(true);
+    meldung.textContent = "Lade aktuellen Text …";
+    bearbeitenFeld(k).then(
+      (feld) => {
+        meldung.textContent = "";
+        box.append(feld);
+      },
+      (fehler: unknown) => {
+        meldung.textContent =
+          fehler instanceof Error ? fehler.message : "Fehler";
+        sperre(false);
+      },
+    );
+  });
+  reihe.append(bearbeiten);
+  box.append(notiz, reihe, meldung);
+  return [box];
+}
+
+/** Titel und Text ändern. Hat sich der Text inzwischen geändert, wird nichts überschrieben. */
+async function bearbeitenFeld(k: Karte): Promise<HTMLElement> {
+  type Stand = { title: string; body: string | null };
+  const hole = async () =>
+    (await (
+      await gh(`/issues/${k.nummer}`, { cache: "no-store" })
+    ).json()) as Stand;
+  const vorher = await hole();
+  const box = el("div", "bearbeiten");
+  const titel = el("input");
+  titel.value = vorher.title;
+  titel.setAttribute("aria-label", "Titel");
+  titel.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") e.preventDefault();
+  });
+  const text = el("textarea");
+  text.rows = 12;
+  text.value = vorher.body ?? "";
+  text.setAttribute("aria-label", "Beschreibung");
+  const meldung = el("p", "leise");
+  meldung.setAttribute("role", "status");
+  const b = el("button", "knopf knopf--primaer", "Änderungen speichern");
+  b.type = "button";
+  b.addEventListener("click", () => {
+    if (!titel.value.trim()) {
+      meldung.textContent = "Der Titel darf nicht leer sein.";
+      return;
+    }
+    void (async () => {
+      b.disabled = true;
+      meldung.textContent = "Speichere …";
+      try {
+        const jetzt = await hole();
+        if (jetzt.title !== vorher.title || jetzt.body !== vorher.body) {
+          meldung.textContent =
+            "Das Ticket wurde inzwischen geändert. Nichts gespeichert – Text kopieren, Zentrale neu laden und nochmal bearbeiten.";
+          return;
+        }
+        await gh(`/issues/${k.nummer}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            title: titel.value.trim(),
+            body: text.value,
+          }),
+        });
+        meldung.textContent = "Gespeichert.";
+        setTimeout(() => void laden(), 1500);
+      } catch (fehler) {
+        meldung.textContent =
+          fehler instanceof Error ? fehler.message : "Fehler";
+        b.disabled = false;
+      }
+    })();
+  });
+  box.append(titel, text, b, meldung);
+  return box;
+}
+
+// ---- Idee reinkippen ----
+const IDEE_KEY = "hdl-zentrale-idee";
+function verbindeIdee() {
+  const dialog = $<HTMLDialogElement>("idee");
+  const feld = $<HTMLTextAreaElement>("i-text");
+  const meldung = $("i-meldung");
+  const senden = $<HTMLButtonElement>("i-senden");
+  feld.value = lies(IDEE_KEY) ?? "";
+  feld.addEventListener("input", () => schreib(IDEE_KEY, feld.value));
+  $("idee-neu").addEventListener("click", () => {
+    meldung.textContent = login
+      ? ""
+      : "Zum Abschicken fehlt noch die Verbindung. Dein Text bleibt hier gespeichert.";
+    dialog.showModal();
+    feld.focus();
+  });
+  senden.addEventListener("click", () => {
+    if (!login) {
+      dialog.close();
+      zeigeEinstellungen();
+      return;
+    }
+    const idee = ideeAusText(feld.value);
+    if (!idee.titel) {
+      meldung.textContent = "Bitte erst etwas reinschreiben.";
+      return;
+    }
+    const wer = login;
+    void (async () => {
+      senden.disabled = true;
+      meldung.textContent = "Lege an …";
+      try {
+        const { issue } = ticketAnfrage(
+          "idee",
+          "verwalter",
+          idee.titel,
+          idee.text,
+          wer,
+        );
+        const a = await gh("/issues", {
+          method: "POST",
+          body: JSON.stringify(issue),
+        });
+        const neu = (await a.json()) as { number: number };
+        feld.value = "";
+        schreib(IDEE_KEY, "");
+        meldung.textContent = `Idee #${neu.number} ist drin. Du findest sie gleich unter „Entscheidung nötig“.`;
+        setTimeout(() => void laden(), 1500);
+      } catch (fehler) {
+        meldung.textContent =
+          fehler instanceof Error ? fehler.message : "Fehler";
+      } finally {
+        senden.disabled = false;
+      }
+    })();
+  });
+}
+
+function zeigeEinstellungen() {
+  $<HTMLInputElement>("token").value = token() ?? "";
+  $<HTMLDialogElement>("einstellungen").showModal();
 }
 
 // ---- Rückmeldung geben (Passt / Nicht ok / Kommentar) ----
@@ -776,7 +1093,7 @@ function aktionsFeld(k: Karte): HTMLElement[] {
     b.addEventListener("click", () => sende(art));
     reihe.append(b);
   };
-  if (k.art === "pr" && login === MAXIMILIAN) {
+  if (k.art === "pr" && login === MAXIMILIAN && !istRegelPr(k.text)) {
     knopf("✓ Passt", "knopf--primaer", "passt");
     knopf("✗ Nicht ok", "knopf--warn", "nein");
   }
@@ -920,13 +1237,7 @@ function verbinde() {
   for (const b of document.querySelectorAll<HTMLButtonElement>(
     "[data-filter]",
   )) {
-    b.addEventListener("click", () => {
-      filter = b.dataset.filter as Filter;
-      for (const x of document.querySelectorAll("[data-filter]")) {
-        x.setAttribute("aria-pressed", String(x === b));
-      }
-      zeichne();
-    });
+    b.addEventListener("click", () => setzeFilter(b.dataset.filter as Filter));
   }
 
   $("kopiere-md").addEventListener("click", (e) => {
@@ -938,11 +1249,9 @@ function verbinde() {
       kopiere(kiJson(aktuell, standText), e.currentTarget as HTMLElement);
   });
 
-  const dialog = $<HTMLDialogElement>("einstellungen");
-  $("zahnrad").addEventListener("click", () => {
-    $<HTMLInputElement>("token").value = token() ?? "";
-    dialog.showModal();
-  });
+  verbindeIdee();
+  $("zahnrad").addEventListener("click", zeigeEinstellungen);
+  $("verbinden-knopf").addEventListener("click", zeigeEinstellungen);
   $("token-speichern").addEventListener("click", () => {
     setzeToken($<HTMLInputElement>("token").value.trim() || null);
     void pruefeToken().then(laden);
