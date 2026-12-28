@@ -10,6 +10,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
+- **HL-67 Einbau (#275) `geprueft`** (28.12.): Uniformstoff und Fell im Spiel, wartet aufs nächste Bündel. **HL-58 (#198) `bereit` für Codex:** Maximilian hat die Erdnische als Raum hinter dem Unterstand-Menü gewählt.
 - **Zentrale #270 auf `main`** (28.12., von Maximilian freigegeben): Tickets steuern, Ideen reinkippen, Ampel. **Regeln #210 auf `main`**, von Maximilian gemergt; Codex arbeitet im Chat alle freigegebenen Aufgaben nacheinander ab. HL-67 Texturen (#266) auf `main` (von Maximilian freigegeben, noch einzubauen). Bilder aus #267 und #269 geprüft und in #272 übernommen (`geprueft`, #267/#269 ohne Merge geschlossen); Maximilian wählt dort das Konzept für HL-58 (#198). Browser-/FPS-Check am 28.12. rot (420,8 ms bei Grenze 416,5 ms): bekanntes Messrauschen der Runner, siehe #261.
 - **Bündel 13 auf `main`** (27.12., #264, von Maximilian freigegeben): FPS-Test nimmt das beste von drei Messfenstern (#262, Fix #261), HL-55b Tote mit runderen Gelenken und weichem Sterben (#263, Codex). Offen für Codex: HL-67 (#241), HL-70 (#247), #253.
 - **HL-51 auf `main`** (26.12., #265, von S4MW freigegeben): Verbau aus Bohlen, Flechtwerk und Wellblech, Säcke im Verband, Durchbruch sichtbar. FPS-Check im PR rot (#261); direkter Vergleich mit 30 Toten: gleich schnell wie vorher.
