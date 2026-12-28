@@ -31,7 +31,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 - **Offene Fragen an Maximilian:** –. Bestandsaufnahme zur Abnahme steht in #32.
 - **Zu tun für Maximilian:** Prompt der Codex-Automation ersetzen (`docs/KI-PROMPTS.md`), `docs/KI-KONTEXT.md` neu in ChatGPT und Gemini einfügen, Token in der Zentrale hinterlegen. Zweige `regeln-ki-zusammenarbeit`, `zentrale-steuern-ampel`, `zentrale-aktionen` löschen. Die FPS-Lastprobe auf dem Mac ist erledigt (120 FPS, siehe #190), offen ist der Büro-Laptop. Nicht dringend: neuer ElevenLabs-Zugang.
 - **Zum Testen (Maximilian):** –
-- **Als Nächstes:** Claude für @kwe3rtz: nichts Eigenes frei; die Texturen aus #241 einbauen, sobald Codex sie liefert. HL-51 ist fertig, damit kann HL-52 (#192, Codex) starten, sobald es `bereit` ist.
+- **Als Nächstes:** Claude für @kwe3rtz: nichts Eigenes frei; die Texturen aus #241 einbauen, sobald Codex sie liefert. HL-52 (#192, Codex) ist seit 28.12. `bereit`.
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -102,7 +102,7 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
-| 2026-12-28 | Verwalter (Chat Maximilian): HL-75 (#271) neu, an S4MW. #256 und #257 `bereit` für Codex. #198 ohne `bereit`, bis die Konzeptbilder (#267) gewählt sind. #192 bleibt zurückgestellt. Davor #210 und #270 auf `main` |
+| 2026-12-28 | Verwalter (Chat Maximilian): HL-75 (#271) neu, an S4MW. #256 und #257 `bereit` für Codex. #198 ohne `bereit`, bis die Konzeptbilder (#267) gewählt sind. #192 `bereit` (Layout von Maximilian bestätigt). Davor #210 und #270 auf `main` |
 | 2026-12-27 | Chat Maximilian („Passt“): Bündel 13 (#264) gemergt (#262, #263, #207, #261 zu, Changelog) |
 | 2026-12-26 | Chat S4MW: HL-51 (#191) → PR #265 (Bohlen, Flechtwerk, Wellblech, Stützrahmen, Säcke im Verband, Trümmer beim Durchbruch; ein Review, schwebende Säcke behoben), `npm run check` grün (1845 Tests). Brüstungs-Regeln unverändert, an allen vier Nischen getestet. Von S4MW freigegeben und gemergt |
 | 2026-12-26 | Geplanter Bau-Lauf (Maximilian): keine Freigabe, keine Rückmeldung; nichts gebaut, weil alle freien `bereit`-Issues `codex` tragen oder S4MW gehören. Codex-PR #263 (HL-55b) geprüft → `geprueft` (zwei geprüfte PRs: #262, #263; Bündel ab drei) |
