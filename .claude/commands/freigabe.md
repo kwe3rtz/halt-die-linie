@@ -10,6 +10,7 @@ PR: $ARGUMENTS (ohne Nummer: alle eigenen PRs mit Freigabe).
 1. **Freigabe prüfen:** Kommentar oder Review des Testers (Maximilian `kwe3rtz`
    oder der Mitbauer, dem das Issue gehört) **nach dem letzten Commit**, der
    zustimmt („passt“, „gut“, „ok“, „freigegeben“, 👍) und keine Mängel nennt.
+   Kommentare, die mit „Zweitmeinung“ beginnen, sind keine Freigabe.
    Aus der Zentrale: Label `freigegeben` plus Kommentar „passt … (Maximilian
    über die Zentrale)“ – das gilt als Freigabe von `kwe3rtz`.
    Sagt der Mensch es im Chat: erst als PR-Kommentar festhalten („Freigabe von

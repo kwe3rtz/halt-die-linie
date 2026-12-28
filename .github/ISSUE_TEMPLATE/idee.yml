@@ -15,7 +15,7 @@ body:
     id: werte
     attributes:
       label: Zahlen und Begriffe (wenn du welche hast)
-      description: z. B. Schaden, Anzahl, Preis in Sold. Darf leer bleiben oder aus ChatGPT kommen.
+      description: z. B. Schaden, Anzahl, Preis in Sold. Mit Einheit und kurzer Begründung, sonst „offen“.
       placeholder: "2 Granaten je Etappe, Radius 4 m, 80 Schaden in der Mitte"
   - type: textarea
     id: pruefen
@@ -30,3 +30,9 @@ body:
     attributes:
       label: Hängt ab von (optional)
       placeholder: "#58"
+  - type: input
+    id: besprochen
+    attributes:
+      label: Besprochen mit (optional)
+      description: Mit welcher KI hast du die Idee ausgearbeitet, und wann?
+      placeholder: "Gemini, 22.12.2026"

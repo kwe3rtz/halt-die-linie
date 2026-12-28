@@ -77,6 +77,9 @@ geändert und keine Erinnerung fällig (Punkt 4) → **still beenden**.
    wie in `WORKFLOW.md` beschrieben (Assets per PR) oder melden.
 8. **KI-Kontext:** Hat sich die Ordnerstruktur in `src/` oder ein Spielbegriff
    geändert, `docs/KI-KONTEXT.md` nachziehen (höchstens 40 Zeilen, per PR).
+9. **Ende von ChatGPT Plus:** Ab dem 24.01.2027 einmal alle offenen
+   `codex`-Issues mit Größe auflisten und Maximilian fragen, ob er das Abo
+   verlängert (`WORKFLOW.md` Regel 15). Danach diesen Punkt per PR entfernen.
 
 ## 2. Abschluss
 

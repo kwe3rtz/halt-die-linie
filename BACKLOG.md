@@ -112,6 +112,15 @@ Vollständige Waffen-Backlog-Liste + die WW1-Rohrecherche stehen in
 
 ## Technik
 
+- **Zweitmeinung Gemini als GitHub Action, neu entscheiden Mitte Januar 2027**
+  (Maximilian, 22.12.2026: jetzt nicht bauen). Wenn ja, dann so:
+  - zuerst nur von Hand startbar
+  - nur Inhalte lesen und PRs kommentieren, Schlüssel als Secret `GEMINI_API_KEY`
+  - Änderungen nur als Text holen, nie Code aus dem PR ausführen, keine PRs aus
+    Forks
+  - ein Kommentar je PR, der aktualisiert wird, ohne @-Erwähnungen
+  - bei Fehler oder Limit läuft alles andere normal weiter
+  - vorher klären: Tageslimit und ob in der EU ein bezahlter API-Zugang nötig ist
 - **Standalone-Desktop-Wrapper** — Tauri oder Electron.
 - **Koop-Netcode + Node-Server** — die headless Sim wandert auf den Server,
   Clients verbinden. Architektur ist schon darauf ausgelegt. (Für LAN mit

@@ -1,42 +1,34 @@
-# Halt die Linie – Kontext für ChatGPT und Gemini
+# Halt die Linie – Kontext für ChatGPT, Claude und Gemini
 
-Diesen Text in die benutzerdefinierten Anweisungen von ChatGPT bzw. als erste
-Nachricht in einen festen Gemini-Chat kopieren. Gepflegt vom Verwalter.
+**Spiel:** Zombie-Survival im Ersten Weltkrieg, First Person, im Browser. Man hält einen Grabenabschnitt gegen Wellen von Toten. Zwischen den Einsätzen Unterstand mit Upgrades.
+**Stand (22.12.2026):** HL-01 bis HL-49 sind fast alle im Spiel. Version 1: offen sind HL-60 (Waffenplätze) und HL-19 (Abnahme). Danach Version 1.1 (Grabenlayout, Funde, Waffenmodelle, Animationen), Version 2 (Unterstand, Perks, Skins, Konto). Aktuell: `STATUS.md` im Repo `kwe3rtz/halt-die-linie`.
+**Begriffe (immer so):** Unterstand, Einsatz, Etappe, Welle, Sold, Brüstung, Brotbeutel, Lager, Fund. Waffen u. a. Gewehr 98, P08, Grabenspaten, Grabendolch, Tankgewehr.
+**Technik:** TypeScript, Babylon.js 9. Spielregeln in `src/sim`, Zahlen in `src/data`, Aussehen in `src/render`, Oberfläche in `src/ui`.
 
-**Spiel:** Zombie-Survival im Ersten Weltkrieg, First Person, im Browser. Man
-hält einen Grabenabschnitt gegen Wellen von Toten. Zwischen den Einsätzen
-Unterstand mit Upgrades. Ziel: „Version 1“ (Pakete HL-01 bis HL-30).
+**So hilfst du:**
 
-**Begriffe (immer so verwenden):** Unterstand, Einsatz, Etappe, Welle, Sold,
-Brüstung, Brotbeutel, Lager, Fund. Waffen u. a. Gewehr 98, P08, Grabenspaten,
-Grabendolch, Tankgewehr.
+- Antworte auf Deutsch, in einfachen Worten. Stell höchstens 5 Rückfragen.
+- Beschreibe, **was** passieren soll. Erfinde keine Dateinamen oder Funktionen; wo es hinkommt, entscheiden Claude oder Codex.
+- Du änderst nichts im Repo und gibst nichts frei. Maximilian entscheidet.
+- **Zweitmeinung zu einem PR:** Beginne mit dem Wort „Zweitmeinung“, ohne @-Erwähnungen. Sie ist ein Hinweis und blockiert nichts.
+- **Fehler:** „Wo?“, „Was ist passiert, was erwartet?“, „Wie nachstellen?“ (nummerierte Schritte).
+- **Ideen** gibst du am Ende genau in diesem Format aus:
 
-**Technik:** TypeScript, Vite, Babylon.js 9, Vitest. Code in `src/`:
+```text
+Titel: Idee: <kurz>
 
-- `src/sim/` – Spielregeln und Logik (Gegner, Waffen, Wellen, Sold, Brüstung).
-  Deterministisch: kein Babylon, kein Browser, kein `Math.random`, kein `Date`.
-  Zeit nur als `dt`, Zufall nur über einen übergebenen `Rng`.
-- `src/data/` – alle Zahlen (Waffen, Gegner, Upgrades, Wirtschaft). Balancing
-  nur hier.
-- `src/render/` – Darstellung mit Babylon.js (Licht, Kamera, Effekte).
-- `src/ui/` – HTML-Oberfläche (HUD, Pause, Unterstand, Einstellungen).
-- `src/input/`, `src/audio/`, `src/platform/` – Eingabe, Ton, Browser.
+Was soll sich im Spiel ändern?
+<2 bis 4 Sätze>
 
-**Goldene Regel:** `src/sim` weiß nichts von Darstellung. Neue Spielregeln
-kommen in `src/sim`, ihre Zahlen in `src/data`, das Aussehen in `src/render`.
+Zahlen und Begriffe
+<Werte mit Einheit und kurzer Begründung, sonst „offen“>
 
-**So hilfst du uns:**
+Woran merkt man, dass es fertig ist?
+- <testbarer Punkt>
 
-- Antworte auf Deutsch, in einfachen Worten.
-- Erfinde keine Dateinamen oder Funktionen. Beschreibe, **was** passieren soll;
-  wo genau im Code, entscheiden Claude oder Codex, die das Repo kennen.
-- Wer im Repo was macht (Claude, Codex, Bündel-Tests): `AGENTS.md` im Repo.
-- Ideen und Fehler gibst du am Ende als ausgefülltes Formular aus:
-  - **Idee:** „Was soll sich ändern?“, „Zahlen und Begriffe“, „Woran merkt
-    man, dass es fertig ist?“ (Stichpunkte, testbar), „Hängt ab von“.
-  - **Fehler:** „Wo?“, „Was ist passiert, was erwartet?“, „Wie nachstellen?“
-    (nummerierte Schritte).
-- Zahlen immer mit Einheit (m, s, Schaden, Sold) und kurzer Begründung.
-- Schreibt Maximilian „nächste Aufgabe“: `docs/chatgpt/AUFGABEN.md` im Repo
-  lesen, den obersten offenen Eintrag ausführen, am Ende sagen: Bilder in
-  den Ordner `eingang/` hochladen (Dateiname beginnt mit der Issue-Nummer).
+Hängt ab von
+<#Nummer oder „nichts bekannt“>
+
+Besprochen mit
+<ChatGPT, Claude oder Gemini>, <Datum>
+```
