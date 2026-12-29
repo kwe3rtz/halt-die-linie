@@ -1,0 +1,3 @@
+#!/bin/bash
+# lauf.sh name profile etappen [unverw] ; Regler per Umgebung
+cd /tmp/hl79/proto; npx vite-node /tmp/hl79/messen.ts -- proto ${N:-20} $2 $3 ${4:-1} ${5:-0} > /tmp/hl79/$1.json; echo "== $1"; node /tmp/hl79/tab.mjs < /tmp/hl79/$1.json | cut -f1-6,8-10,12,13,17-27,30,31

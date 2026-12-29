@@ -1,0 +1,108 @@
+// Aufruf: vite-node /tmp/hl79/messen.ts -- <baum> <saaten> <profile,..> <etappen,..> [unverw 0/1] [voll 0/1]
+const [baum, nS, profs, etps, unv = "1", vollA = "0"] = process.argv.slice(2).filter((x) => x !== "--" && !x.endsWith("messen.ts"));
+const W = `/tmp/hl79/${baum}`;
+const { PROFILE, neuerSchuetze, neuerNahkaempfer } = await import(`${W}/tools/playtest-lauf.ts`);
+const { createSim } = await import(`${W}/src/sim/index.ts`);
+const { neuerFortschritt } = await import(`${W}/src/sim/fortschritt.ts`);
+const { kampfwerte, simOptionen } = await import(`${W}/src/sim/upgrades.ts`);
+const { abschnitt, sektorGreybox } = await import(`${W}/src/data/sektor.ts`);
+const { allesFreigeschaltet } = await import(`${W}/src/cheats.ts`);
+const { createCollisionWorld, sichtlinie } = await import(`${W}/src/sim/collision.ts`);
+const WELT = createCollisionWorld(sektorGreybox);
+const MAXT = Number(process.env["MAXT"] ?? 600);
+const DT = 1 / 30;
+const leer = () => ({ move: { x: 0, y: 0 }, look: { dx: 0, dy: 0 }, buttons: { fire: false, aim: false, sprint: false, interact: false, ability: false, jump: false, reload: false, nahkampf: false } });
+// Zuschauer: steht still in der dritten Nische und tut nichts.
+const zuschauer = { id: "zuschauer", waffen: "start", neuerBot: () => ({ entscheide: leer }) };
+const linie = abschnitt.nischen.map((n: any) => n.bruestungsLinie);
+const dLinie = (p: any, l: any) => { const x = Math.max(l.a.x, Math.min(l.b.x, p.x)); return Math.hypot(p.x - x, p.z - l.a.z); };
+const seg = (p: any) => { let b = 0, d = 1e9; linie.forEach((l: any, i: number) => { const e = dLinie(p, l); if (e < d) { d = e; b = i; } }); return { i: b, d }; };
+const med = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)]! : NaN; };
+const mit = (a: number[]) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
+const r = (x: number, n = 1) => Number.isFinite(x) ? +x.toFixed(n) : null;
+
+const p0 = (p: any) => `${p.x.toFixed(1)}/${p.y.toFixed(1)}/${p.z.toFixed(1)}`;
+function lauf(profil: any, saat: number, etappe: number) {
+  let f = neuerFortschritt();
+  if (vollA === "1") f = allesFreigeschaltet(f);
+  const o = simOptionen(kampfwerte(f, f.ausruestung));
+  const sim = createSim(saat, sektorGreybox, { waves: true, streuung: true, schwanken: true, etappe, ...o, weapon: profil.waffen === "nur-nahkampf" ? null : o.weapon, abschnitt });
+  sim._setUnverwundbar(unv === "1");
+  if (profil.id === "zuschauer") sim._setSpielerPos({ x: Number(process.env["ZX"] ?? 7.8), y: -1, z: Number(process.env["ZZ"] ?? 22.9) });
+  muni0 = false;
+  const bot = profil.neuerBot();
+  const geb = new Map<number, number>(), an = new Map<number, number>(), tot = new Map<number, number>();
+  const segAn = [0, 0, 0, 0], segTot = [0, 0, 0, 0];
+  let t = 0, leerSp = 0, leerBr = 0, luecke = 0, maxL = 0, null0 = 0, nichtsZuTun = 0, lebS = 0, lebMax = 0, bew = 0, wegS = 0, erst = -1, maxStand = 0, stand = 0;
+  let anker = { ...sim.getState().player.pos }; let nN = 0, drin = 0, schuss = 0, muniMin = 1e9, offen = 0, nahk = 0, kills = 0;
+  const wStart: number[] = []; const luecken: number[] = [];
+  let wo = 0, woN = 0, woAn = false, woSeit = 0; let zuTunL = 0, maxZuTun = 0;
+  const lebVerlauf: number[] = [];
+  while (t < MAXT) {
+    const s = sim.getState();
+    if (s.einsatz.phase !== "etappe") break;
+    const p = s.player.pos;
+    const leb = s.enemies.filter((e: any) => e.zustand !== "tot");
+    let nahSp = false, nahBr = false, sichtbar = false;
+    for (const e of s.enemies) {
+      if (e.zustand === "tot") { if (!tot.has(e.id)) { tot.set(e.id, t); segTot[seg(e.pos).i]!++; } continue; }
+      if (!geb.has(e.id)) geb.set(e.id, t);
+      const sg = seg(e.pos), dS = Math.hypot(e.pos.x - p.x, e.pos.z - p.z);
+      if (dS <= 15) nahSp = true;
+      if (sg.d <= 15 || e.drinnen) nahBr = true;
+      if (!an.has(e.id) && (sg.d <= 1.8 || e.drinnen)) { an.set(e.id, t); segAn[sg.i]!++; }
+      if (!sichtbar && dS <= 38 && sichtlinie(WELT, { x: p.x, y: p.y + 1.6, z: p.z }, { x: e.pos.x, y: e.pos.y + 1.2, z: e.pos.z })) sichtbar = true;
+    }
+    if (!nahSp) leerSp += DT;
+    const ruhig = !nahSp && !nahBr;
+    if (ruhig) { leerBr += DT; luecke += DT; if (luecke > maxL) maxL = luecke; }
+    else { if (luecke > 0.2) luecken.push(luecke); luecke = 0; if (erst < 0) erst = t; }
+    const mein = seg(p).i;
+    const an2 = leb.some((e: any) => { const g = seg(e.pos); return e.drinnen ? Math.hypot(e.pos.x - p.x, e.pos.z - p.z) > 6 : g.i !== mein && g.d <= 1.8; });
+    if (an2) { wo += DT; woSeit = 0; if (!woAn) { woAn = true; woN++; } } else { woSeit += DT; if (woSeit > 3) woAn = false; }
+    if (!sichtbar) { nichtsZuTun += DT; zuTunL += DT; maxZuTun = Math.max(maxZuTun, zuTunL); } else zuTunL = 0;
+    if (leb.length === 0) null0 += DT;
+    if (leb.some((e: any) => e.drinnen)) drin += DT;
+    if (s.bruestung.some((b: any) => b.offen)) offen += DT;
+    lebS += leb.length; lebMax = Math.max(lebMax, leb.length); nN++;
+    if (Math.hypot(s.player.vel.x, s.player.vel.z) > 0.5) bew += DT;
+    if (Math.hypot(p.x - anker.x, p.z - anker.z) > 3) { anker = { ...p }; stand = 0; } else { stand += DT; maxStand = Math.max(maxStand, stand); }
+    if (s.player.weapon) muniMin = Math.min(muniMin, s.player.weapon.kugelnGesamt);
+    for (const e of s.ereignisse) { if (e.art === "welleStart") wStart.push(t); if (e.art === "schuss") schuss++; if (e.art === "kill") { kills++; if (e.nahkampf) nahk++; } }
+    if (Math.abs(t % 5) < DT) lebVerlauf.push(leb.length);
+    sim.tick(bot.entscheide(s), DT); t += DT;
+  }
+  const s = sim.getState();
+  const anD = [...an].map(([id, z]) => z - geb.get(id)!);
+  if (process.env["WARUM"] && t >= 599) console.log("#", profil.id, etappe, saat, "Muni", s.player.weapon?.kugelnGesamt, s.player.munitionskiste, "Sp", p0(s.player.pos), s.wave.welle, s.wave.phase, s.enemies.filter((e: any) => e.zustand !== "tot").map((e: any) => `${e.zustand}@${p0(e.pos)}:${e.ki}`).join(" "));
+  return { wo, woN, dauer: t, phase: s.einsatz.phase, leerSp, leerBr, maxL, erst, null0, nichts: nichtsZuTun, maxZuTun, lebM: lebS / nN, lebMax, bew, maxStand, anD, anteilAn: an.size / Math.max(1, geb.size), segAn, segTot, wStart, schuss, muniMin, drin, offen, kills, nahk, geb: geb.size, luecken, sold: s.einsatz.etappenSold, lebVerlauf };
+}
+// "mensch": Schütze, der im Graben und ohne Munition zum Spaten greift. Behebt
+// zwei Lücken von "gemischt" (erkennt Tote mit Zustand "angriff" im Graben nicht,
+// bleibt leergeschossen an der leeren Kiste stehen).
+const mensch = { id: "mensch", waffen: "start", neuerBot: () => {
+  const a = neuerSchuetze(), b = neuerNahkaempfer();
+  return { entscheide(s: any) {
+    const l = s.enemies.filter((e: any) => e.zustand !== "tot");
+    const nah = l.some((e: any) => e.drinnen && Math.hypot(e.pos.x - s.player.pos.x, e.pos.z - s.player.pos.z) < 3.5);
+    const leer = s.player.weapon !== null ? s.player.weapon.kugelnGesamt === 0 : muni0;
+    if (s.player.weapon !== null) muni0 = leer;
+    const spaten = nah || (leer && s.player.munitionskiste === "leer");
+    const c = spaten ? b.entscheide(s) : a.entscheide(s);
+    c.wechsel = spaten ? "nahkampf" : "langwaffe";
+    return c;
+  } };
+  } };
+let muni0 = false;
+const alle = [...PROFILE, zuschauer, mensch];
+const zeilen: any[] = [];
+for (const pid of profs!.split(",")) for (const e of etps!.split(",").map(Number)) {
+  const p = alle.find((x: any) => x.id === pid);
+  const L = Array.from({ length: +nS! }, (_, i) => lauf(p, i + 1, e));
+  const m = (k: string) => r(mit(L.map((x: any) => x[k])));
+  const pr = (k: string) => r(100 * mit(L.map((x: any) => x[k] / x.dauer)), 0);
+  const sum = (k: "segAn" | "segTot") => { const v = [0, 1, 2, 3].map((i) => L.reduce((a, x) => a + x[k][i]!, 0)); const g = v.reduce((a, b) => a + b, 0) || 1; return v.map((x) => Math.round((100 * x) / g)).join("/"); };
+  const anD = L.flatMap((x) => x.anD).sort((a, b) => a - b);
+  zeilen.push({ profil: pid, et: e, dauer: m("dauer"), dMed: r(med(L.map((x) => x.dauer)), 0), gehalten: r(100 * mit(L.map((x) => (x.phase === "stopp" ? 1 : 0))), 0), "leer%": pr("leerBr"), leerS: m("leerBr"), "leerSp%": pr("leerSp"), maxLeer: m("maxL"), maxLeerMax: r(Math.max(...L.map((x) => x.maxL))), erst: m("erst"), "nichts%": pr("nichts"), maxNichts: m("maxZuTun"), "null%": pr("null0"), anMed: r(med(anD)), an10: r(anD[Math.floor(anD.length * 0.1)] ?? NaN), an90: r(anD[Math.floor(anD.length * 0.9)] ?? NaN), "anBr%": r(100 * mit(L.map((x) => x.anteilAn)), 0), leb: m("lebM"), lebMax: m("lebMax"), "wo%": pr("wo"), woN: m("woN"), "bew%": pr("bew"), maxStand: m("maxStand"), segAn: sum("segAn"), segTot: sum("segTot"), wStart: [0, 1, 2, 3].map((i) => r(mit(L.map((x) => x.wStart[i]!).filter((x) => x !== undefined)), 0)).join("/"), schuss: m("schuss"), muniMin: m("muniMin"), "drin%": pr("drin"), "offen%": pr("offen"), nahk: m("nahk"), geb: m("geb"), sold: m("sold") });
+}
+console.log(JSON.stringify(zeilen));
