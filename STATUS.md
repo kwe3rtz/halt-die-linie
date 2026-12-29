@@ -109,8 +109,6 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | 2026-12-29 | Geplanter Bau-Lauf (Maximilian): nichts zu mergen, kein eigenes Paket frei (alles `codex`); #283 und #284 geprüft (`geprueft`, Smoke-Rot bei #284 = Messrauschen), Bündel 15 (#287) mit #274, #275, #283, #284 geschnürt, `npm run check` grün; #273 nach Codex-Nacharbeit noch zu prüfen (fürs nächste Bündel) |
 | 2026-12-29 | Chat Maximilian („ja bitte beides mergen“): #272 und #285 gemergt, #281 und #282 `bereit` für Codex (Zweige hl-bilder-uebernahme-247-253 und codex/280-hud-verletzung zum Löschen) |
 | 2026-12-29 | Chat Maximilian: Idee #278 angenommen, daraus HL-76 (#280, `bereit`), HL-77 (#281) und HL-78 (#282, beide noch nicht `bereit`), alle Codex. #279 (Zentrale: Rückmeldung klarer) auf `main` |
-| 2026-12-28 | Geplanter Bau-Lauf (Maximilian): Freigabe #266 (HL-67 Texturen) gemergt; Codex-Bilder #267 und #269 geprüft und als #272 übernommen (`geprueft`), Codex-PRs geschlossen. Kein eigenes Paket frei (alles `codex`). |
-| 2026-12-29 | Bündel 14 (#276) von Maximilian „nicht ok“: Rückmeldungen an #272–#275 verteilt (#277 Sammelstück-Icons anzeigen für Codex), allgemeine Wünsche als Idee #278 (Anzeigen, Escape-Menü, Inventar), Bündel geschlossen; #273 wartet auf Codex, #274 und #275 wieder `geprueft` |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
