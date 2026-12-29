@@ -16,6 +16,7 @@ import {
   buendelPrs,
   rueckmeldung,
   buendelNichtOk,
+  istAenderungswunsch,
   bitteTesten,
   changelog,
   lebenszeichen,
@@ -582,9 +583,14 @@ describe("Bündel: Nicht ok mit Feedback je PR", () => {
       buendel: 201,
       allgemein: "Warnton bei 1 Schuss",
       prs: [
-        { nr: 185, codex: true, text: "Magazine springen zurück" },
-        { nr: 187, codex: false, text: "" },
-        { nr: 200, codex: true, text: " Schritte nerven " },
+        {
+          nr: 185,
+          codex: true,
+          text: "Magazine springen zurück",
+          nachbessern: true,
+        },
+        { nr: 187, codex: false, text: "", nachbessern: false },
+        { nr: 200, codex: true, text: " Schritte nerven ", nachbessern: true },
       ],
     });
     expect(r.prs.map((p) => p.nr)).toEqual([185, 200]);
@@ -607,10 +613,49 @@ describe("Bündel: Nicht ok mit Feedback je PR", () => {
     const r = buendelNichtOk({
       buendel: 9,
       allgemein: "alles zu leise",
-      prs: [{ nr: 1, codex: false, text: "" }],
+      prs: [{ nr: 1, codex: false, text: "", nachbessern: false }],
     });
     expect(r.prs).toEqual([]);
     expect(r.buendel.body.startsWith("nicht ok\n\nAllgemein")).toBe(true);
+  });
+});
+
+describe("Rückmeldung je Paket", () => {
+  it("„passt“ ist kein Änderungswunsch, „passt, aber …“ schon", () => {
+    for (const t of [
+      "",
+      "passt",
+      "Passt erstmal",
+      "ok",
+      "passt erstmal. in v2 dann Overhaul",
+    ])
+      expect(istAenderungswunsch(t), t).toBe(false);
+    for (const t of [
+      "zu dunkel",
+      "passt nicht",
+      "passt. denk bitte aber an die Symbole",
+      "okapi weg",
+    ])
+      expect(istAenderungswunsch(t), t).toBe(true);
+  });
+  it("Notiz ohne Häkchen lässt den PR geprüft und ruft niemanden", () => {
+    const r = buendelNichtOk({
+      buendel: 276,
+      allgemein: "",
+      prs: [
+        {
+          nr: 273,
+          codex: true,
+          text: "Schilder zu auffällig",
+          nachbessern: true,
+        },
+        { nr: 274, codex: true, text: "passt erstmal", nachbessern: false },
+      ],
+    });
+    expect(r.prs[1]).toMatchObject({ nr: 274, labelHinzu: [], labelWeg: [] });
+    expect(r.prs[1]?.body).not.toContain("@codex");
+    expect(r.buendel.body).toContain("direkt an #273");
+    expect(r.buendel.body).not.toContain("#274");
   });
 });
 

@@ -4,6 +4,7 @@ import {
   dauerText,
   minutenVon,
   naechsterLauf,
+  naechsterCodexLauf,
 } from "./zeitplan";
 
 describe("Zeitplan der Läufe", () => {
@@ -33,5 +34,15 @@ describe("Zeitplan der Läufe", () => {
   it("rechnet in deutscher Zeit (Winter UTC+1, Sommer UTC+2)", () => {
     expect(berlinMinuten(new Date("2026-12-21T12:25:00Z"))).toBe(13 * 60 + 25);
     expect(berlinMinuten(new Date("2026-07-01T12:25:00Z"))).toBe(14 * 60 + 25);
+  });
+});
+
+describe("Nächster Codex-Lauf", () => {
+  it("nennt die nächste Uhrzeit in deutscher Zeit, auch über Nacht", () => {
+    const um = (utc: string) =>
+      naechsterCodexLauf(new Date(`2026-12-29T${utc}:00Z`));
+    expect(um("11:48")).toBe("13:15 Uhr");
+    expect(um("12:20")).toBe("18:15 Uhr");
+    expect(um("20:00")).toBe("09:15 Uhr");
   });
 });

@@ -8,6 +8,7 @@ import {
   berlinMinuten,
   dauerText,
   naechsterLauf,
+  naechsterCodexLauf,
 } from "./zeitplan";
 import {
   abschnitt,
@@ -42,6 +43,8 @@ import {
   type Aktion,
   AKTION_TEXT,
   aktionAnfrage,
+  codexBefehl,
+  istAenderungswunsch,
   ideeAusText,
   istRegelPr,
   ticketAktionen,
@@ -411,6 +414,11 @@ function schnellKnopf(k: Karte): HTMLElement | null {
   if (!aktion) return null;
   const b = el("button", "knopf knopf--klein", AKTION_TEXT[aktion]);
   b.type = "button";
+  if (aktion === "anstossen") {
+    b.title = CODEX_TIPP;
+    b.addEventListener("click", () => codexKopieren(k, b));
+    return b;
+  }
   b.addEventListener("click", () => {
     b.disabled = true;
     b.textContent = "Sende …";
@@ -429,8 +437,22 @@ function schnellKnopf(k: Karte): HTMLElement | null {
   return b;
 }
 
+/** Codex startet nur in seinem eigenen Chat: Befehl kopieren und Chat öffnen. */
+function codexKopieren(k: Karte, b: HTMLElement) {
+  kopiere(codexBefehl(k), b);
+  window.open("https://chatgpt.com/codex", "_blank", "noopener");
+}
+const CODEX_TIPP =
+  "Kopiert den Befehl und öffnet Codex. Dort einfügen und abschicken.";
+const codexWann = () =>
+  `Codex schaut um ${naechsterCodexLauf(new Date())} von selbst nach. Schneller: im Codex-Chat „leg los“ schreiben.`;
+
 /** Labels zuerst: Codex soll beim Aufruf schon `bereit` sehen. */
-async function fuehreAus(aktion: Aktion, k: Karte, notiz: string) {
+async function fuehreAus(
+  aktion: Exclude<Aktion, "anstossen">,
+  k: Karte,
+  notiz: string,
+) {
   const a = aktionAnfrage(aktion, k, notiz);
   if (a.assignees.length)
     await gh(`/issues/${k.nummer}/assignees`, {
@@ -738,6 +760,15 @@ function steuerFeld(k: Karte): HTMLElement[] {
       AKTION_TEXT[aktion],
     );
     b.type = "button";
+    if (aktion === "anstossen") {
+      b.title = CODEX_TIPP;
+      b.addEventListener("click", () => {
+        codexKopieren(k, b);
+        meldung.textContent = `Befehl kopiert: in Codex einfügen und abschicken. Sonst: ${codexWann()}`;
+      });
+      reihe.append(b);
+      continue;
+    }
     let sicher = aktion !== "ablehnen";
     b.addEventListener("click", () => {
       if (!sicher) {
@@ -935,6 +966,26 @@ function aktionsFeld(k: Karte): HTMLElement[] {
   if (k.phase === "fertig") return [];
   const box = el("div", "aktion__box");
   box.append(el("h3", "", k.art === "pr" ? "Rückmeldung" : "Antworten"));
+  if (k.art === "pr" && login === MAXIMILIAN) {
+    const hilfe = el("ul", "aktion__hilfe");
+    const buendel = k.phase === "buendel";
+    hilfe.append(
+      el("li", "", "Alles gut: Felder leer lassen und „✓ Passt“."),
+      el(
+        "li",
+        "",
+        buendel
+          ? "Etwas stört: beim Paket reinschreiben, dann „✗ Nicht ok“. Nur Pakete mit Häkchen gehen zurück, die anderen gelten als passt."
+          : "Etwas stört: reinschreiben, dann „✗ Nicht ok“. Der PR bleibt offen und wird nachgebessert.",
+      ),
+      el(
+        "li",
+        "",
+        "Passt, aber später gern mehr: „✓ Passt“ und den Wunsch oben über „💡 Idee reinkippen“.",
+      ),
+    );
+    box.append(hilfe);
+  }
   const text = el("textarea");
   text.rows = 3;
   text.placeholder =
@@ -945,7 +996,14 @@ function aktionsFeld(k: Karte): HTMLElement[] {
 
   // Bündel: einzelne PRs rausnehmen
   // Bündel: Feedback je enthaltenem PR – geht bei „Nicht ok“ direkt an den PR.
-  const jePr: { nr: number; codex: boolean; feld: HTMLTextAreaElement }[] = [];
+  const jePr: {
+    nr: number;
+    codex: boolean;
+    feld: HTMLTextAreaElement;
+    haken: HTMLInputElement;
+  }[] = [];
+  const zuAendern = () =>
+    jePr.filter((p) => p.haken.checked && p.feld.value.trim());
   if (k.phase === "buendel") {
     const inhalt =
       aktuell?.spalten.pruefung.filter((x) => x.imBuendel === k.nummer) ?? [];
@@ -955,17 +1013,11 @@ function aktionsFeld(k: Karte): HTMLElement[] {
     ]);
     if (nummern.size) {
       const liste = el("div", "aktion__jepr");
-      liste.append(
-        el(
-          "span",
-          "leise",
-          "Feedback je Paket (leer = passt). Geht bei „Nicht ok“ direkt an den Bearbeiter:",
-        ),
-      );
+      liste.append(el("span", "leise", "Feedback je Paket (leer = passt):"));
       for (const nr of [...nummern].sort((a, b) => a - b)) {
         const karteNr = inhalt.find((x) => x.nummer === nr);
         const codexPr = karteNr?.zustaendig.wer === "codex";
-        const zeile = el("label", "aktion__pr");
+        const zeile = el("div", "aktion__pr");
         zeile.append(
           el(
             "span",
@@ -975,10 +1027,23 @@ function aktionsFeld(k: Karte): HTMLElement[] {
         );
         const feld = el("textarea");
         feld.rows = 2;
-        feld.placeholder = "Was passt hier nicht?";
-        zeile.append(feld);
+        feld.placeholder = "Leer lassen, wenn es passt";
+        feld.setAttribute("aria-label", `Feedback zu #${nr}`);
+        const wahl = el("label", "aktion__nach");
+        const haken = el("input");
+        haken.type = "checkbox";
+        wahl.append(haken, document.createTextNode(" soll nachbessern"));
+        wahl.hidden = true;
+        // Vorschlag aus dem Text, bis jemand das Häkchen selbst setzt.
+        let selbst = false;
+        haken.addEventListener("change", () => (selbst = true));
+        feld.addEventListener("input", () => {
+          wahl.hidden = !feld.value.trim();
+          if (!selbst) haken.checked = istAenderungswunsch(feld.value);
+        });
+        zeile.append(feld, wahl);
         liste.append(zeile);
-        jePr.push({ nr, codex: codexPr, feld });
+        jePr.push({ nr, codex: codexPr, feld, haken });
       }
       box.append(liste);
     }
@@ -995,15 +1060,36 @@ function aktionsFeld(k: Karte): HTMLElement[] {
     nachLabel.append(
       nach,
       document.createTextNode(
-        ` ${k.zustaendig.text} soll nachbessern${codex ? " (ruft Codex sofort)" : " (nächster Claude-Lauf)"}`,
+        ` ${k.zustaendig.text} soll nachbessern${codex ? "" : " (nächster Claude-Lauf)"}`,
       ),
     );
     box.append(nachLabel);
   }
+  if (codex || jePr.some((p) => p.codex))
+    box.append(el("p", "leise", codexWann()));
 
   const reihe = el("div", "ticket__zeile");
   const meldung = el("p", "leise");
   const sende = (art: Rueckmeldung) => {
+    // Schutz: Freigeben darf keinen Änderungswunsch verschlucken.
+    if (art === "passt" && zuAendern().length) {
+      meldung.textContent = `Bei ${zuAendern()
+        .map((p) => `#${p.nr}`)
+        .join(
+          ", ",
+        )} ist „soll nachbessern“ angehakt. Dann bitte „✗ Nicht ok“, oder das Häkchen wegnehmen.`;
+      return;
+    }
+    if (
+      art === "nein" &&
+      jePr.some((p) => p.feld.value.trim()) &&
+      !zuAendern().length &&
+      !text.value.trim()
+    ) {
+      meldung.textContent =
+        "Bei keinem Paket ist „soll nachbessern“ angehakt. Wenn alles passt: „✓ Passt“.";
+      return;
+    }
     void (async () => {
       reihe.querySelectorAll("button").forEach((b) => (b.disabled = true));
       meldung.textContent = "Sende …";
@@ -1016,6 +1102,7 @@ function aktionsFeld(k: Karte): HTMLElement[] {
               nr: p.nr,
               codex: p.codex,
               text: p.feld.value,
+              nachbessern: p.haken.checked,
             })),
             name: login === MAXIMILIAN ? "Maximilian" : `@${login ?? "?"}`,
           });
@@ -1043,10 +1130,12 @@ function aktionsFeld(k: Karte): HTMLElement[] {
             b.buendel.labelWeg,
           );
           const anCodex = b.prs.some((p) => p.body.startsWith("@codex"));
+          const an = zuAendern().map((p) => `#${p.nr}`);
           meldung.textContent =
-            `Gesendet${b.prs.length ? ` an ${b.prs.map((p) => `#${p.nr}`).join(", ")}` : ""}` +
-            `${anCodex ? " – Codex ist angestoßen" : ""}. Claude kümmert sich im nächsten Lauf um den Rest und schließt das Bündel.`;
+            `Gesendet${an.length ? `, nachgebessert wird ${an.join(", ")}` : ""}. ` +
+            `${anCodex ? `${codexWann()} ` : ""}Claude kümmert sich im nächsten Lauf um den Rest und schließt das Bündel.`;
           setTimeout(() => void laden(), 1500);
+          reihe.remove();
           return;
         }
         const notizen = jePr
@@ -1076,7 +1165,7 @@ function aktionsFeld(k: Karte): HTMLElement[] {
               ? k.phase === "buendel"
                 ? "Gesendet – Claude schnürt das Bündel im nächsten Lauf neu."
                 : codex
-                  ? "Gesendet – Codex ist angestoßen."
+                  ? `Gesendet. ${codexWann()}`
                   : "Gesendet – wird im nächsten Lauf nachgebessert."
               : "Kommentar gesendet.";
         setTimeout(() => void laden(), 1500);

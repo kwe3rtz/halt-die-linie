@@ -76,6 +76,13 @@ export function naechsterLauf(
   return best;
 }
 
+/** Wann Codex das nächste Mal von selbst nachschaut, z. B. „13:15 Uhr“. */
+export function naechsterCodexLauf(jetzt: Date): string {
+  const codex = LAEUFE.filter((l) => l.wer === "Codex");
+  const { index } = naechsterLauf(codex, berlinMinuten(jetzt));
+  return `${codex[index]!.zeit} Uhr`;
+}
+
 export function dauerText(min: number): string {
   if (min === 0) return "jetzt";
   if (min < 60) return `in ${min} Min.`;

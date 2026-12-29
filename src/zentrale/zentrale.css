@@ -1052,3 +1052,15 @@ button:disabled {
 .radar__feld li .karte__prompt {
   margin-left: auto;
 }
+
+.aktion__hilfe {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--leise);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.aktion__nach[hidden] {
+  display: none;
+}

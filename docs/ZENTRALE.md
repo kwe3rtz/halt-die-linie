@@ -40,29 +40,34 @@ Abnahmen auch „Testen & Rückmeldung →“):
 - **✓ Passt** (nur `kwe3rtz`): Kommentar „passt … (Maximilian über die
   Zentrale)“ + Label `freigegeben` → nächster Claude-Lauf merged (`freigabe.md`).
 - **✗ Nicht ok** (nur `kwe3rtz`): bei **Bündeln** gibt es je enthaltenem Paket
-  ein eigenes Feld. Was dort steht, geht direkt an den PR (Kommentar +
-  `nacharbeiten`, `geprueft` weg; bei Codex mit `@codex`, Codex reagiert
-  sofort). Das obere Feld „Allgemein / neue Wünsche“ bleibt am Bündel; Claude
+  ein eigenes Feld mit Häkchen „soll nachbessern“. Mit Häkchen geht der Text
+  an den PR (Kommentar + `nacharbeiten`, `geprueft` weg; bei Codex mit
+  `@codex`). Ohne Häkchen ist es nur eine Notiz, der PR bleibt `geprueft`.
+  Das Häkchen schlägt sich beim Tippen selbst vor („passt erstmal“ → aus);
+  „✓ Passt“ geht nicht, solange irgendwo eins gesetzt ist. Das obere Feld „Allgemein / neue Wünsche“ bleibt am Bündel; Claude
   macht daraus im nächsten Lauf Tickets und schließt das Bündel. Bei einzelnen
   PRs: „nicht ok – …“ + `nacharbeiten`.
 - **Nur kommentieren** (jeder mit Token), mit Häkchen „… soll nachbessern“ →
   Label `nacharbeiten`. Gehört der PR Codex, beginnt der Kommentar mit
-  `@codex` – weil er vom echten Konto kommt, reagiert Codex sofort.
+  `@codex`.
+- **Codex startet dadurch nicht sofort** (Aufruf auf GitHub „currently
+  unavailable“, Stand 29.12.2026). Er holt `nacharbeiten` um 09:15, 13:15 und
+  18:15 Uhr ab; schneller geht es mit „leg los“ im Codex-Chat.
 - Bei Fragen/Ideen: „Antwort senden“; zählt als beantwortet.
 - Was danach passiert und wann: `WORKFLOW.md` „Zentrale und fester Takt“.
 
 ## Tickets steuern (mit Token, nur `kwe3rtz`)
 
-In den Details jedes offenen Tickets, „Freigeben“ und „Codex anstoßen“ auch
+In den Details jedes offenen Tickets, „Freigeben“ und „Befehl für Codex“ auch
 direkt an der Zeile bzw. Karte:
 
-| Knopf             | Was auf GitHub passiert                                                                                                                        |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| ▶ Freigeben       | Label `bereit`, ohne Bearbeiter zusätzlich Zuweisung an `kwe3rtz`, Kommentar „freigegeben zum Bauen“; bei `codex`-Tickets mit `@codex`-Auftrag |
-| ⚡ Codex anstoßen | Kommentar mit `@codex`-Auftrag                                                                                                                 |
-| ⏸ Zurückstellen   | `bereit` weg, Kommentar „zurückgestellt“; Ticket bleibt offen                                                                                  |
-| ✎ Bearbeiten      | Titel und Text ändern; wurde das Ticket inzwischen geändert, wird nichts überschrieben                                                         |
-| ✗ Ablehnen        | Kommentar „nein, abgelehnt“, Ticket als „nicht geplant“ geschlossen (fragt einmal nach)                                                        |
+| Knopf              | Was auf GitHub passiert                                                                                                                        |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| ▶ Freigeben        | Label `bereit`, ohne Bearbeiter zusätzlich Zuweisung an `kwe3rtz`, Kommentar „freigegeben zum Bauen“; bei `codex`-Tickets mit `@codex`-Auftrag |
+| ⧉ Befehl für Codex | nichts; kopiert den Auftrag und öffnet Codex, dort einfügen                                                                                    |
+| ⏸ Zurückstellen    | `bereit` weg, Kommentar „zurückgestellt“; Ticket bleibt offen                                                                                  |
+| ✎ Bearbeiten       | Titel und Text ändern; wurde das Ticket inzwischen geändert, wird nichts überschrieben                                                         |
+| ✗ Ablehnen         | Kommentar „nein, abgelehnt“, Ticket als „nicht geplant“ geschlossen (fragt einmal nach)                                                        |
 
 Claude lässt sich von hier nicht starten: Er holt Freigaben im nächsten Lauf
 ab, sofort geht es mit ⧉ im Claude-Chat. Regel-PRs (Text beginnt mit

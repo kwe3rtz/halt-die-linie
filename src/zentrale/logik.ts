@@ -1131,7 +1131,7 @@ export type Rueckmeldung = "passt" | "nein" | "kommentar";
  * - nein → Label `nacharbeiten`; bei Bündeln mit „nein zu #x“.
  * - kommentar → nur mit `nachbessern` Label `nacharbeiten`.
  * Gehört der PR Codex und soll nachgebessert werden, beginnt der Text mit `@codex`,
- * damit Codex sofort reagiert.
+ * falls der Aufruf auf GitHub geht; sonst holt es die Codex-Automation ab.
  */
 export function rueckmeldung(
   art: Rueckmeldung,
@@ -1175,6 +1175,19 @@ export interface BuendelPrRueckmeldung {
   nr: number;
   codex: boolean;
   text: string;
+  /** false: reine Notiz, der PR bleibt `geprueft`. */
+  nachbessern: boolean;
+}
+
+/**
+ * Vorschlag für das Häkchen „soll nachbessern“: „passt“, „ok“ und „passt
+ * erstmal“ sind keine Änderungswünsche, „passt, aber …“ und „passt nicht“ schon.
+ */
+export function istAenderungswunsch(text: string): boolean {
+  const t = text.trim();
+  if (!t) return false;
+  if (!/^(passt|ok|okay)(?![\p{L}\d])/iu.test(t)) return true;
+  return /(?<!\p{L})(aber|nicht|bitte|nur|außer|jedoch)(?!\p{L})/iu.test(t);
 }
 
 /**
@@ -1194,16 +1207,26 @@ export function buendelNichtOk(opt: {
   const name = opt.name ?? "Maximilian";
   const fuss = `\n\n(${name} über die Zentrale)`;
   const mitText = opt.prs.filter((p) => p.text.trim());
-  const prs = mitText.map((p) => ({
-    nr: p.nr,
-    body:
-      `${p.codex ? "@codex " : ""}Rückmeldung aus dem Test von Bündel #${opt.buendel}:\n\n${p.text.trim()}` +
-      `\n\nBitte im selben PR umsetzen und das Label \`nacharbeiten\` danach entfernen.${fuss}`,
-    labelHinzu: ["nacharbeiten"],
-    labelWeg: ["geprueft", "freigegeben"],
-  }));
-  const liste = mitText.length
-    ? ` – Rückmeldung direkt an ${mitText.map((p) => `#${p.nr}`).join(", ")}`
+  const prs = mitText.map((p) => {
+    if (!p.nachbessern)
+      return {
+        nr: p.nr,
+        body: `Notiz aus dem Test von Bündel #${opt.buendel} (passt, nichts zu ändern):\n\n${p.text.trim()}${fuss}`,
+        labelHinzu: [],
+        labelWeg: [],
+      };
+    return {
+      nr: p.nr,
+      body:
+        `${p.codex ? "@codex " : ""}Rückmeldung aus dem Test von Bündel #${opt.buendel}:\n\n${p.text.trim()}` +
+        `\n\nBitte im selben PR umsetzen und das Label \`nacharbeiten\` danach entfernen.${fuss}`,
+      labelHinzu: ["nacharbeiten"],
+      labelWeg: ["geprueft", "freigegeben"],
+    };
+  });
+  const nachbessern = mitText.filter((p) => p.nachbessern);
+  const liste = nachbessern.length
+    ? ` – Rückmeldung direkt an ${nachbessern.map((p) => `#${p.nr}`).join(", ")}`
     : "";
   const allgemein = opt.allgemein.trim();
   return {
@@ -1221,7 +1244,7 @@ export type Aktion = "freigeben" | "anstossen" | "zurueckstellen" | "ablehnen";
 
 export const AKTION_TEXT: Record<Aktion, string> = {
   freigeben: "▶ Freigeben",
-  anstossen: "⚡ Codex anstoßen",
+  anstossen: "⧉ Befehl für Codex",
   zurueckstellen: "⏸ Zurückstellen",
   ablehnen: "✗ Ablehnen",
 };
@@ -1253,9 +1276,16 @@ export interface AktionAnfrage {
   schliessen: boolean;
 }
 
+/**
+ * Text für den Codex-Chat. Von GitHub oder der Zentrale aus lässt sich Codex
+ * nicht starten („currently unavailable“, Stand 29.12.2026).
+ */
+export const codexBefehl = (k: Karte): string =>
+  `Lies AGENTS.md und setze Issue #${k.nummer} (${k.titel}) um. Öffne danach einen PR.`;
+
 /** Kommentar, Labels und Status für eine Aktion. */
 export function aktionAnfrage(
-  aktion: Aktion,
+  aktion: Exclude<Aktion, "anstossen">,
   k: Karte,
   notiz: string,
 ): AktionAnfrage {
@@ -1276,8 +1306,6 @@ export function aktionAnfrage(
         labelHinzu: ["bereit"],
         assignees: k.zustaendig.login ? [] : [MAXIMILIAN],
       };
-    case "anstossen":
-      return { ...leer, kommentar: `${CODEX_AUFTRAG}${zusatz}${fuss}` };
     case "zurueckstellen":
       return {
         ...leer,
