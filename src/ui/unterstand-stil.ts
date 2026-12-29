@@ -2,7 +2,8 @@
 // 1916 – Ausrüstungsnachweis, Anforderungsschein, Lagerliste und Feldpost. Nur
 // CSS; die Umrisse in `.hdl-unterstand__bild` sind Platzhalter, bis Codex
 // Bilder liefert (Haken: `[data-platz]` an der Zeile).
-// Ergänzt den gemeinsamen Bildschirm-Stil (`stopp.ts`).
+// Ergänzt den gemeinsamen Bildschirm-Stil (`stopp.ts`); HL-58 legt die
+// ausgewählte Erdnische aus #247 hinter das Brett.
 
 /** Farben der Papiere; Lesbarkeit prüft `unterstand-optik.test.ts`. */
 export const PAPIER = {
@@ -28,9 +29,13 @@ export const UNTERSTAND_CSS = `
 .hdl-bildschirm.hdl-bildschirm--unterstand {
   z-index: 2147483645;
   container-type: inline-size;
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(214, 150, 66, 0.2), transparent 62%),
-    rgba(12, 9, 6, 0.93);
+  background-color: #170f09;
+  background-image:
+    linear-gradient(rgba(12, 9, 6, 0.18), rgba(12, 9, 6, 0.38)),
+    url("assets/hintergruende/247-raum-erdnische.webp");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
   font-family: ${BUCH};
   color: ${PAPIER.kreide};
   text-shadow: none;
@@ -50,7 +55,7 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
   background:
     repeating-linear-gradient(180deg, transparent 0 118px, rgba(0, 0, 0, 0.45) 118px 120px),
     repeating-linear-gradient(181deg, rgba(255, 220, 160, 0.025) 0 2px, transparent 2px 7px),
-    ${PAPIER.brett};
+    rgba(42, 33, 25, 0.8);
   border: 1px solid #54432d;
   border-radius: 3px;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);

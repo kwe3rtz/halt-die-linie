@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LAGER_PLAETZE } from "../data/funde";
 import { UPGRADES } from "../data/upgrades";
@@ -117,7 +118,33 @@ describe("Stil des Unterstands", () => {
     expect(kontrast(PAPIER.brett, PAPIER.kreide)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("nur CSS: keine Bilder, Schriften oder fremden Adressen", () => {
-    expect(UNTERSTAND_CSS).not.toMatch(/url\(|@import|@font-face|https?:/);
+  it("zeigt die ausgewählte Erdnische formatfüllend ohne Verzerrung", () => {
+    const bildschirm = UNTERSTAND_CSS.match(
+      /\.hdl-bildschirm\.hdl-bildschirm--unterstand\s*\{([^}]+)\}/,
+    )?.[1];
+    expect(bildschirm).toContain(
+      'url("assets/hintergruende/247-raum-erdnische.webp")',
+    );
+    expect(bildschirm).toContain("background-size: cover");
+    expect(bildschirm).toContain("background-position: center");
+    expect(bildschirm).toContain("background-repeat: no-repeat");
+  });
+
+  it("nur ein eigenes lokales WebP mit höchstens 400 KB, keine externen Adressen", () => {
+    expect(UNTERSTAND_CSS.match(/url\([^)]+\)/g)).toEqual([
+      'url("assets/hintergruende/247-raum-erdnische.webp")',
+    ]);
+    expect(UNTERSTAND_CSS).not.toMatch(/@import|@font-face|https?:/);
+    const bild = readFileSync(
+      "public/assets/hintergruende/247-raum-erdnische.webp",
+    );
+    expect(bild.byteLength).toBeLessThanOrEqual(400_000);
+    expect(bild.toString("ascii", 8, 12)).toBe("WEBP");
+  });
+
+  it("die Tafel bleibt selbst vor einem weißen Hintergrund gut lesbar", () => {
+    // Hellstmöglicher Hintergrund hinter dem dunkel getönten Brett.
+    expect(UNTERSTAND_CSS).toContain("rgba(42, 33, 25, 0.8)");
+    expect(kontrast("#554d47", PAPIER.kreide)).toBeGreaterThanOrEqual(4.5);
   });
 });
