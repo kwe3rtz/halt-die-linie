@@ -28,6 +28,7 @@ import {
 } from "./dateien";
 import { dateiMischung, mischePcm } from "./mischung";
 import { erzeugeSzenenklang } from "./szenenklang";
+import { erzeugeVerletzungsTakt } from "./verletzungsgeraeusche";
 
 /** Relativer Peilwinkel Spieler→Ziel, [-π, π]. 0 = geradeaus, + = rechts. */
 export function relPeilung(
@@ -503,8 +504,10 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     freq: number,
     dauer: number,
     peak: number,
+    verzoegerung = 0,
+    ausgang: AudioNode = holeBus(ac),
   ): void => {
-    const now = ac.currentTime;
+    const now = ac.currentTime + verzoegerung;
     const osc = ac.createOscillator();
     osc.type = "sine";
     osc.frequency.setValueAtTime(freq, now);
@@ -512,7 +515,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     const g = ac.createGain();
     g.gain.setValueAtTime(peak, now);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dauer);
-    osc.connect(g).connect(holeBus(ac));
+    osc.connect(g).connect(ausgang);
     osc.onended = () => {
       osc.disconnect();
       g.disconnect();
@@ -692,7 +695,17 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     kulisse?.disconnect();
     kulisse = null;
   };
+  // Eigener Abzweig am Effektbus: bei Heilung oder Pause wird auch ein
+  // gerade laufender Atemzug bzw. der zweite Pulsschlag sofort still.
+  const verletzungsTakt = erzeugeVerletzungsTakt();
+  let verletzungsBus: GainNode | null = null;
+  const stoppeVerletzung = () => {
+    verletzungsBus?.disconnect();
+    verletzungsBus = null;
+    verletzungsTakt.zuruecksetzen();
+  };
   const ruhe = () => {
+    stoppeVerletzung();
     stoppeUmgebung();
     stoppeLaden();
     stimmenKulisse?.disconnect();
@@ -817,6 +830,34 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         };
         quelle.start(start);
         quelle.stop(start + dauer);
+      }
+    }
+    if (state.player.tot || lautstaerke === 0) stoppeVerletzung();
+    else {
+      const takt = verletzungsTakt.schritt(state.player.hp, jetzt);
+      if (takt.wechsel) {
+        verletzungsBus?.disconnect();
+        verletzungsBus = null;
+      }
+      if (takt.stufe >= 2 && !verletzungsBus) {
+        verletzungsBus = ac.createGain();
+        verletzungsBus.connect(holeBus(ac));
+      }
+      if (verletzungsBus && takt.atem) {
+        const pegel = takt.stufe === 3 ? 0.15 : 0.1;
+        if (
+          !spieleDatei(ac, "spieler-atmen", pegel, 0, verletzungsBus, 0, 1, {
+            ab: 0,
+            dauer: takt.stufe === 3 ? 0.95 : 1.3,
+          })
+        ) {
+          laut(ac, verletzungsBus, "atem", 0, pegel * 0.6, 0.42, 950);
+          laut(ac, verletzungsBus, "atem", 0, pegel * 0.4, 0.36, 720, 0.47);
+        }
+      }
+      if (verletzungsBus && takt.herz) {
+        schlag(ac, 75, 0.13, 0.14, 0, verletzungsBus);
+        schlag(ac, 62, 0.12, 0.09, 0.15, verletzungsBus);
       }
     }
     // Fehlende echte Hintergrunddateien: die bisherigen leisen Platzhalter.
@@ -976,6 +1017,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     setLautstaerke: (wert) => {
       lautstaerke = begrenze(wert);
       busAbgleichen();
+      if (lautstaerke === 0) stoppeVerletzung();
     },
     setUmgebungsLautstaerke: (wert) => {
       umgebungsLautstaerke = begrenze(wert);

@@ -102,6 +102,32 @@ describe("hud", () => {
     expect(Number(cs.zIndex)).toBeLessThan(2147483647); // Debug-Overlay liegt drüber
   });
 
+  it("HL-76: Verletzungsstufen wechseln in beide Richtungen und lassen das Fadenkreuz stehen", () => {
+    for (const [hp, stufe] of [
+      [100, 0],
+      [60, 1],
+      [30, 2],
+      [10, 3],
+      [1, 3],
+      [40, 2],
+      [70, 1],
+      [100, 0],
+    ] as const) {
+      hud.update({ ...base, hp });
+      expect(q(".hdl-hud__verletzung")?.dataset.stufe).toBe(String(stufe));
+      expect(
+        q(".hdl-hud__crosshair")?.classList.contains(
+          "hdl-hud__crosshair--hidden",
+        ),
+      ).toBe(false);
+      expect(q(".hdl-hud__lp-zahl")?.hidden).toBe(true);
+    }
+    hud.lpZahlZeigen(true);
+    expect(q(".hdl-hud__lp-zahl")?.hidden).toBe(false);
+    hud.lpZahlZeigen(false);
+    expect(q(".hdl-hud__lp-zahl")?.hidden).toBe(true);
+  });
+
   it("zeigt LP, Munition, Welle und Sold", () => {
     hud.update({
       ...base,
@@ -109,8 +135,13 @@ describe("hud", () => {
       sold: 15,
       wave: { ...base.wave, welle: 2 },
     });
-    expect(q(".hdl-hud__hp")?.textContent).toContain("60 / 100");
-    expect(q(".hdl-hud__hp")?.textContent).toContain("LP");
+    expect(q(".hdl-hud__lp-zahl")?.hidden).toBe(true);
+    expect(
+      q(".hdl-hud__hp > .hdl-hud__bar:not(.hdl-hud__ausdauer)"),
+    ).toBeNull();
+    hud.lpZahlZeigen(true);
+    expect(q(".hdl-hud__lp-zahl")?.hidden).toBe(false);
+    expect(q(".hdl-hud__lp-zahl")?.textContent).toContain("60 / 100");
     expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 · 50 · 9 Streifen");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Etappe 1");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Welle 2/4");
@@ -491,6 +522,8 @@ describe("hud", () => {
       true,
     );
     expect(segmente?.[1]?.textContent).toContain("offen");
+    expect(q(".hdl-hud__bruch")?.textContent).toBe("EINGENOMMEN: 2");
+    expect(q(".hdl-hud__bruch")?.hidden).toBe(false);
     expect(segmente?.[0]?.classList.contains("hdl-hud__segment--offen")).toBe(
       false,
     );
@@ -510,6 +543,7 @@ describe("hud", () => {
       false,
     );
     expect(segmente?.[1]?.textContent).not.toContain("offen");
+    expect(q(".hdl-hud__bruch")?.hidden).toBe(true);
   });
 
   it("hud: ohne Brüstung kein Brüstungs-Panel", () => {

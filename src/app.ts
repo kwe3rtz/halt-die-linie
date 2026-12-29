@@ -22,6 +22,7 @@ import {
 } from "./sim";
 import { createLokalerSpeicher } from "./platform/spielstand";
 import { ladeUmgebung, speichereUmgebung } from "./platform/ton-einstellungen";
+import { ladeLpZahl, speichereLpZahl } from "./platform/hud-einstellungen";
 import {
   hatGespielt,
   ladeHinweise,
@@ -108,6 +109,8 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   const input = createInput(el);
   const overlay = createDebugOverlay();
   const hud = createHud();
+  const lpZahl = ladeLpZahl(speicher);
+  hud.lpZahlZeigen(lpZahl);
   const audio = createAudio();
 
   // Einstellungen (#38): aus dem Spielstand, bei jeder Änderung anwenden und
@@ -168,6 +171,13 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     {
       ...feedbackOption,
       onHinweiseErneut: () => einsatzHinweise.zuruecksetzen(),
+      lpZahl: {
+        start: lpZahl,
+        onAendern(sichtbar) {
+          hud.lpZahlZeigen(sichtbar);
+          speichereLpZahl(speicher, sichtbar);
+        },
+      },
       onAendern: (e) => {
         anwenden(e);
         ablauf.einstellungenAendern(e);

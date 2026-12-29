@@ -3,6 +3,7 @@ import {
   type Einstellungen,
 } from "../data/einstellungen";
 import { zeichneFadenkreuz } from "./fadenkreuz";
+import { verletzungsStufe } from "../data/verletzung";
 // Minimales HUD: reines DOM + CSS über dem Canvas (kein Babylon-GUI), getrennt
 // vom F3-Debug-Overlay. Bekommt den Sim-State pro Frame übergeben (`update`),
 // pollt nichts selbst. Sichtbar auch bei aktivem Pointer-Lock. HL-11:
@@ -203,6 +204,7 @@ const HITMARKER_MS = 120;
 
 export interface Hud {
   einstellen(e: Einstellungen): void;
+  lpZahlZeigen(sichtbar: boolean): void;
   update(data: HudData): void;
   dispose(): void;
 }
@@ -217,18 +219,43 @@ const CSS = `
   z-index: 2147483646;
   pointer-events: none;
   user-select: none;
-  font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 13px/1.4 "Courier New", Courier, monospace;
   color: var(--hud,#e6ece0);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
 .hdl-hud__panel {
   position: absolute;
   padding: 7px 10px;
-  background: rgba(16, 18, 15, 0.55);
-  border: 1px solid rgba(216, 226, 208, 0.14);
-  border-radius: 4px;
+  background: linear-gradient(110deg, rgba(91,72,48,0.28), transparent 55%), rgba(25,21,15,0.83);
+  border: 1px solid rgba(191,169,121,0.54);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 2px rgba(10,9,7,0.28);
 }
 .hdl-hud__hp { left: 14px; bottom: 14px; width: 190px; }
+.hdl-hud__lp-zahl { font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+.hdl-hud__ausdauer-text { display: block; font-size: 11px; color: #e2d4b0; }
+.hdl-hud__ausdauer-text[hidden], .hdl-hud__lp-zahl[hidden] { display: none; }
+/* Nur ein statisches Randbild, bei Stufenwechsel ändert sich die Deckkraft.
+   Die elliptische Maske lässt die Mitte auch bei 1 LP vollständig frei. */
+.hdl-hud__verletzung {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    url("assets/decals/blut-1.webp") left -6vw top -12vh / 39vw auto no-repeat,
+    url("assets/decals/blut-2.webp") right -8vw bottom -11vh / 42vw auto no-repeat,
+    url("assets/decals/schlamm-1.webp") left -9vw bottom -8vh / 32vw auto no-repeat,
+    url("assets/decals/schlamm-2.webp") right -9vw top -9vh / 31vw auto no-repeat,
+    radial-gradient(ellipse at center, transparent 48%, rgba(52,12,8,0.95) 100%);
+  mask-image: radial-gradient(ellipse at center, transparent 0 52%, #000 92%);
+  transition: opacity 450ms ease-out;
+}
+.hdl-hud__verletzung[data-stufe="1"] { opacity: 0.30; }
+.hdl-hud__verletzung[data-stufe="2"] { opacity: 0.63; }
+.hdl-hud__verletzung[data-stufe="3"] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .hdl-hud__verletzung { transition: none; } }
+
 .hdl-hud__ammo { text-align: right; min-width: 96px; }
 .hdl-hud__wave { left: 50%; top: 12px; transform: translateX(-50%); text-align: center; min-width: 180px; }
 /* HL-63: hängt unter der Wellen-Tafel – weg vom Fadenkreuz und von den E-Hinweisen unten. */
@@ -263,10 +290,26 @@ const CSS = `
 }
 .hdl-hud__unten-rechts > .hdl-hud__panel { position: static; }
 .hdl-hud__unten-rechts > [hidden] { display: none; }
-.hdl-hud__haende { display: flex; gap: 10px; font-size: 12px; }
-.hdl-hud__hand { opacity: 0.55; }
-.hdl-hud__hand--aktiv { opacity: 1; color: #e6c66a; font-weight: 600; }
+.hdl-hud__haende { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; max-width: 470px; }
+.hdl-hud__hand { opacity: 0.7; padding: 3px 5px; border: 1px solid #6b5b40; }
+.hdl-hud__hand::before { content: ""; display: block; width: 30px; height: 12px; background: currentColor; margin: 0 auto 4px; }
+.hdl-hud__hand[data-platz="1"]::before { clip-path: polygon(0 61%,28% 42%,65% 42%,65% 31%,100% 31%,100% 44%,64% 57%,48% 57%,42% 86%,33% 86%,34% 64%,0 96%); }
+.hdl-hud__hand[data-platz="2"]::before { clip-path: polygon(0 18%,92% 18%,92% 48%,50% 48%,41% 96%,17% 96%,22% 43%,0 43%); }
+.hdl-hud__hand[data-waffe="revolver"]::before { clip-path: polygon(0 26%,31% 26%,36% 14%,64% 14%,64% 24%,100% 24%,100% 40%,64% 40%,61% 57%,48% 57%,39% 96%,17% 96%,25% 52%,0 45%); }
+.hdl-hud__hand[data-platz="3"]::before { clip-path: polygon(5% 47%,69% 47%,75% 8%,94% 8%,100% 47%,94% 92%,75% 92%,69% 57%,5% 57%); }
+.hdl-hud__hand--aktiv { opacity: 1; color: #e6c66a; font-weight: 600; background: #4a3b22; border-color: #b7a16d; }
 .hdl-hud__ammo-count { font-size: 20px; font-variant-numeric: tabular-nums; }
+.hdl-hud__ammo-titel { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #d3bd8b; }
+.hdl-hud__bruch { margin-top: 6px; padding: 4px; color: #ffba97; border: 1px solid #a5513d; background: #491e17; font-weight: bold; text-align: center; }
+.hdl-hud__bruch[hidden] { display: none; }
+@media (max-width: 760px) {
+  .hdl-hud__bruestung { width: 105px !important; }
+  .hdl-hud__wave { min-width: 140px !important; }
+  .hdl-hud__hp { width: 125px; }
+  .hdl-hud__haende { max-width: 47vw; }
+  .hdl-hud__hinweis { max-width: 74vw; flex-wrap: wrap; justify-content: center; }
+  .hdl-hud__ammo-count { font-size: 16px; }
+}
 .hdl-hud__reload { color: #e6c66a; font-size: 12px; }
 .hdl-hud__depot { color: #b8dc8c; font-size: 12px; font-weight: 600; }
 .hdl-hud__wave-rest { font-size: 18px; font-variant-numeric: tabular-nums; }
@@ -390,15 +433,18 @@ export function createHud(parent: HTMLElement = document.body): Hud {
 
   // LP
   const hpPanel = el("div", "hdl-hud__panel hdl-hud__hp");
-  const hpRow = el("div", "hdl-hud__row");
+  const verletzung = el("div", "hdl-hud__verletzung");
+  verletzung.dataset.stufe = "0";
+  const hpRow = el("div", "hdl-hud__row hdl-hud__lp-zahl");
+  hpRow.hidden = true;
   const hpLabel = el("span");
   hpLabel.textContent = "LP";
   const hpText = el("span");
   hpRow.append(hpLabel, hpText);
-  const hpBar = el("div", "hdl-hud__bar");
-  const hpFill = el("span");
-  hpBar.append(hpFill);
-  // Ausdauer (HL-11): schmaler Balken unter den LP.
+  // Ausdauer (HL-11): bleibt als Balken sichtbar.
+  const ausdauerText = el("span", "hdl-hud__ausdauer-text");
+  ausdauerText.textContent = "Ausdauer";
+  ausdauerText.hidden = true;
   const ausdauerBar = el("div", "hdl-hud__bar hdl-hud__ausdauer");
   ausdauerBar.hidden = true;
   const ausdauerFill = el("span");
@@ -417,7 +463,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   artillerieZeileEl.hidden = true;
   hpPanel.append(
     hpRow,
-    hpBar,
+    ausdauerText,
     ausdauerBar,
     schleichHinweis,
     raketenZeile,
@@ -431,7 +477,9 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const ammoReload = el("div", "hdl-hud__reload");
   ammoReload.textContent = "Nachladen…";
   ammoReload.hidden = true;
-  ammoPanel.append(ammoCount, ammoReload);
+  const ammoTitel = el("div", "hdl-hud__ammo-titel");
+  ammoTitel.textContent = "Munition";
+  ammoPanel.append(ammoTitel, ammoCount, ammoReload);
 
   // Hände-Zeile (HL-12) direkt über der Munition; Einträge je Update neu
   // (höchstens drei).
@@ -468,7 +516,9 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   bruestungPanel.hidden = true;
   const bruestungTitel = el("div");
   bruestungTitel.textContent = "Brüstung";
-  bruestungPanel.append(bruestungTitel);
+  const bruch = el("div", "hdl-hud__bruch");
+  bruch.hidden = true;
+  bruestungPanel.append(bruestungTitel, bruch);
   const segmentZeilen: {
     zeile: HTMLElement;
     fuellung: HTMLElement;
@@ -522,6 +572,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   death.append(deathTitle);
 
   root.append(
+    verletzung,
     hpPanel,
     untenRechts,
     wavePanel,
@@ -553,6 +604,10 @@ export function createHud(parent: HTMLElement = document.body): Hud {
     segmente: NonNullable<HudData["bruestung"]>,
   ): void => {
     bruestungPanel.hidden = segmente.length === 0;
+    const offen = segmente.flatMap((sg, i) => (sg.offen ? [i + 1] : []));
+    const warnung = offen.length ? "EINGENOMMEN: " + offen.join(", ") : "";
+    if (bruch.textContent !== warnung) bruch.textContent = warnung;
+    bruch.hidden = offen.length === 0;
     // Zeilen einmalig anlegen (bzw. nachziehen, falls sich die Zahl ändert).
     while (segmentZeilen.length < segmente.length) {
       const zeile = el("div", "hdl-hud__segment");
@@ -595,6 +650,8 @@ export function createHud(parent: HTMLElement = document.body): Hud {
           "span",
           h.aktiv ? "hdl-hud__hand hdl-hud__hand--aktiv" : "hdl-hud__hand",
         );
+        n.dataset.platz = h.taste;
+        if (h.name.includes("Webbley")) n.dataset.waffe = "revolver";
         n.textContent = `${h.taste} ${h.name}`;
         return n;
       }),
@@ -647,14 +704,18 @@ export function createHud(parent: HTMLElement = document.body): Hud {
 
   return {
     einstellen,
+    lpZahlZeigen: (sichtbar) => {
+      hpRow.hidden = !sichtbar;
+    },
     update: (data) => {
-      const hpRatio = data.maxHp > 0 ? clamp01(data.hp / data.maxHp) : 0;
-      hpText.textContent = `${Math.ceil(data.hp)} / ${data.maxHp}`;
-      hpFill.style.width = `${hpRatio * 100}%`;
-      hpFill.style.background = `rgb(${Math.round(200 - hpRatio * 130)}, ${Math.round(60 + hpRatio * 110)}, 70)`;
+      const stufe = String(verletzungsStufe(data.hp));
+      if (verletzung.dataset.stufe !== stufe) verletzung.dataset.stufe = stufe;
+      const lpText = `${Math.ceil(data.hp)} / ${data.maxHp}`;
+      if (hpText.textContent !== lpText) hpText.textContent = lpText;
 
       const a = data.ausdauer;
       ausdauerBar.hidden = a === undefined;
+      ausdauerText.hidden = a === undefined;
       if (a !== undefined) {
         ausdauerFill.style.width = `${clamp01(a.anteil) * 100}%`;
         ausdauerBar.classList.toggle("hdl-hud__ausdauer--leer", a.erschoepft);

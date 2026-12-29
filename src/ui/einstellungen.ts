@@ -146,6 +146,8 @@ export function createMenue(
     feedback?: FeedbackZugang;
     /** HL-63: „Hinweise erneut zeigen“ in der Übersicht. Fehlt: kein Knopf. */
     onHinweiseErneut?(): void;
+    /** HL-76: reine Anzeigeeinstellung, getrennt vom Sim-Spielstand. */
+    lpZahl?: { start: boolean; onAendern(sichtbar: boolean): void };
   },
   ton?: { start: number; onAendern(wert: number): void },
 ): Menue {
@@ -332,8 +334,33 @@ export function createMenue(
       ton.onAendern(STANDARD_EINSTELLUNGEN.lautstaerke);
     });
   }
+  const oberflaeche = bereich("Oberfläche", [
+    "akzent",
+    "hudFarbe",
+    "skalierung",
+  ]);
+  if (aufrufe.lpZahl) {
+    const zeile = el("label", "hdl-menue__zeile");
+    const kopf = el("span", "hdl-menue__kopf");
+    kopf.textContent = "Lebenspunkte als Zahl zeigen";
+    const k = el("input");
+    k.type = "checkbox";
+    k.name = "lpZahl";
+    k.checked = aufrufe.lpZahl.start;
+    k.addEventListener("change", () => aufrufe.lpZahl?.onAendern(k.checked));
+    kopf.append(k);
+    zeile.append(kopf);
+    const reset = oberflaeche.querySelector(
+      'button[aria-label="Oberfläche zurücksetzen"]',
+    )!;
+    oberflaeche.insertBefore(zeile, reset);
+    reset.addEventListener("click", () => {
+      k.checked = false;
+      aufrufe.lpZahl?.onAendern(false);
+    });
+  }
   rechts.append(
-    bereich("Oberfläche", ["akzent", "hudFarbe", "skalierung"]),
+    oberflaeche,
     bereich("Steuerung", [
       "empfindlichkeit",
       "yUmkehren",
