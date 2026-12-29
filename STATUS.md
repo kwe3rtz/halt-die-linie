@@ -104,11 +104,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-29 | Bündel 14 (#276) von Maximilian „nicht ok“: Rückmeldungen an #272–#275 verteilt (#277 Sammelstück-Icons anzeigen für Codex), allgemeine Wünsche als Idee #278 (Anzeigen, Escape-Menü, Inventar), Bündel geschlossen; #273 wartet auf Codex, #274 und #275 wieder `geprueft` |
 | 2026-12-28 | Prüf-Lauf: Codex-PRs #273 (HL-52) und #274 (Nahkampfmodelle) geprüft (`geprueft`), Bündel 14 (#276) mit #272, #273, #274, #275 geschnürt, `npm run check` grün; wartet auf Maximilian |
 | 2026-12-28 | Verwalter (Chat Maximilian): HL-75 (#271) neu, an S4MW. #256 und #257 `bereit` für Codex. #198 ohne `bereit`, bis die Konzeptbilder (#267) gewählt sind. #192 `bereit` (Layout von Maximilian bestätigt). Davor #210 und #270 auf `main` |
 | 2026-12-27 | Chat Maximilian („Passt“): Bündel 13 (#264) gemergt (#262, #263, #207, #261 zu, Changelog) |
 | 2026-12-26 | Chat S4MW: HL-51 (#191) → PR #265 (Bohlen, Flechtwerk, Wellblech, Stützrahmen, Säcke im Verband, Trümmer beim Durchbruch; ein Review, schwebende Säcke behoben), `npm run check` grün (1845 Tests). Brüstungs-Regeln unverändert, an allen vier Nischen getestet. Von S4MW freigegeben und gemergt |
-| 2026-12-26 | Geplanter Bau-Lauf (Maximilian): keine Freigabe, keine Rückmeldung; nichts gebaut, weil alle freien `bereit`-Issues `codex` tragen oder S4MW gehören. Codex-PR #263 (HL-55b) geprüft → `geprueft` (zwei geprüfte PRs: #262, #263; Bündel ab drei) |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
