@@ -130,6 +130,8 @@ export interface Renderer {
   springen(state: Readonly<SimState>): void;
   /** Vertikales Sichtfeld in Grad (#38). */
   setSichtfeld(grad: number): void;
+  /** Renderauflösung relativ zur bisher vollen Canvas-Auflösung. */
+  setAufloesung(prozent: number): void;
   /** Draw Calls im letzten Bild (HL-13, Debug-Overlay). */
   drawCalls(): number;
   /** HL-33: Trefferkörper als Drahtgitter zeigen (Cheat-Menü). */
@@ -1494,6 +1496,10 @@ export function createRenderer(
     setTrefferKoerper: (an) => trefferKoerper.setAn(an),
     setKiAnzeige: (an) => {
       kiAnzeige = an;
+    },
+    setAufloesung: (prozent) => {
+      engine.setHardwareScalingLevel(100 / prozent);
+      engine.resize();
     },
     setSichtfeld: (grad) => {
       sichtfeldGrad = grad;

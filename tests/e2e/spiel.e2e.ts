@@ -245,7 +245,9 @@ test("startet, schießt, lädt nach und bleibt unter Last spielbar", async ({
       await page.keyboard.press("BracketLeft");
       // Chromium hat nach dem Lösen der Maus eine kurze Wiederfang-Sperre.
       await page.waitForTimeout(1200);
-      await page.getByRole("button", { name: "Weiter", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Weiterspielen", exact: true })
+        .click();
       await mausGefangen(page);
       await blickZurBruestwehr(page);
       await expect.poll(() => gegner(page)).toBeGreaterThanOrEqual(30);

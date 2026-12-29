@@ -786,3 +786,21 @@ describe("Perks (HL-73)", () => {
     expect(a.fortschritt().perks.angelegt).toEqual(["bandelier"]);
   });
 });
+
+it("HL-77: bestätigtes Einsatz-Verlassen bucht wie Neuladen und nur einmal", async () => {
+  const storage = storageAttrappe();
+  const a = await lokal(storage);
+  expect(a.einsatzVerlassen()).toBe(false);
+  a.inDenGraben();
+  zumStopp(a);
+  a.sim().vorruecken();
+  tick(a);
+  spatenKill(a);
+  expect(a.sim().getState().einsatz.einsatzSold).toBeGreaterThan(40);
+  expect(a.einsatzVerlassen()).toBe(true);
+  expect(a.ort()).toBe("unterstand");
+  expect(a.fortschritt().sold).toBe(20);
+  expect(a.fortschritt().laufenderEinsatz).toBeNull();
+  expect(a.einsatzVerlassen()).toBe(false);
+  expect((await lokal(storage)).fortschritt().sold).toBe(20);
+});

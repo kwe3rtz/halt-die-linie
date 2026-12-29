@@ -140,22 +140,24 @@ describe("einstellungen — Menü", () => {
     });
   });
 
-  it("„Spielen“ beim ersten Zeigen, danach „Weiter“", () => {
+  it("Pause zeigt immer Weiterspielen", () => {
     menue.zeigen();
-    expect(knopf().textContent).toBe("Spielen");
+    expect(knopf().textContent).toBe("Weiterspielen");
     menue.verbergen();
     menue.zeigen();
-    expect(knopf().textContent).toBe("Weiter");
+    expect(knopf().textContent).toBe("Weiterspielen");
   });
 
-  it("zeigen(„Zurück“) beschriftet den Knopf, zeigen() danach wieder „Weiter“", () => {
+  it("zeigen(„Zurück“) öffnet die Einstellungen des Unterstands", () => {
     menue.zeigen("Zurück");
-    expect(knopf().textContent).toBe("Zurück");
-    knopf().click();
+    expect(knopf().closest("[hidden]")).not.toBeNull();
+    Array.from(document.querySelectorAll("button"))
+      .find((b) => !b.closest("[hidden]") && b.textContent === "Zurück")!
+      .click();
     expect(onWeiter).toHaveBeenCalledTimes(1);
     menue.verbergen();
     menue.zeigen();
-    expect(knopf().textContent).toBe("Weiter");
+    expect(knopf().closest("[hidden]")).toBeNull();
   });
 
   it("Knopf ruft onWeiter", () => {
@@ -215,6 +217,7 @@ it("öffnet dieselbe Seite vom Hauptmenü und in Pause und setzt nur das Fadenkr
   klick("Was ist neu");
   klick("Zurück");
   klick("Einstellungen");
+  klick("Fadenkreuz");
   const feld = document.querySelector<HTMLInputElement>('[name="punkt"]')!;
   feld.click();
   expect(document.querySelector(".hdl-vorschau circle")).toBeTruthy();
@@ -222,6 +225,8 @@ it("öffnet dieselbe Seite vom Hauptmenü und in Pause und setzt nur das Fadenkr
   klick("Spielen");
   expect(spielen).toHaveBeenCalledOnce();
   m.zeigen();
+  klick("Einstellungen");
+  klick("Fadenkreuz");
   expect(feld.checked).toBe(true);
   document
     .querySelector<HTMLButtonElement>('[aria-label="Fadenkreuz zurücksetzen"]')!
@@ -391,17 +396,17 @@ describe("Übersicht „Steuerung“ (HL-63)", () => {
     expect(onWeiter).not.toHaveBeenCalled();
   });
 
-  it("Pause: zurück in die Pause mit „Weiter“; Esc in der Pause tut nichts", () => {
+  it("Pause: zurück in die Pause mit „Weiterspielen“; Esc fordert den Mausfang an", () => {
     m.zeigen();
     m.verbergen();
     m.zeigen();
     knopf("Steuerung").click();
     esc();
-    expect(titel()).toBe("Pause · Einstellungen");
-    knopf("Weiter");
+    expect(titel()).toBe("Pause");
+    knopf("Weiterspielen");
     esc();
     expect(m.sichtbar()).toBe(true);
-    expect(onWeiter).not.toHaveBeenCalled();
+    expect(onWeiter).toHaveBeenCalledOnce();
   });
 
   it("Esc wirkt wie „Zurück“ in Einstellungen und „Was ist neu“", () => {
@@ -412,8 +417,6 @@ describe("Übersicht „Steuerung“ (HL-63)", () => {
       expect(titel()).toBe("Halt die Linie");
     }
     m.zeigen("Zurück"); // aus dem Unterstand
-    knopf("Steuerung").click();
-    esc();
     expect(titel()).toBe("Einstellungen");
     esc();
     expect(onWeiter).toHaveBeenCalledOnce();
@@ -437,4 +440,49 @@ describe("Übersicht „Steuerung“ (HL-63)", () => {
     esc();
     expect(onWeiter).not.toHaveBeenCalled();
   });
+});
+
+it("HL-77: Pause-Start, fünf Einstellungsreiter, Esc und bestätigter Abbruch", () => {
+  const verlassen = vi.fn();
+  const aufloesung = vi.fn();
+  const weiter = vi.fn();
+  const m = createMenue(document.body, STANDARD_EINSTELLUNGEN, {
+    onAendern: vi.fn(),
+    onWeiter: weiter,
+    onVerlassen: verlassen,
+    grafik: { start: 75, onAendern: aufloesung },
+  });
+  const button = (name: string) =>
+    Array.from(
+      document.querySelectorAll<HTMLButtonElement>(".hdl-menue button"),
+    ).find((b) => !b.closest("[hidden]") && b.textContent === name)!;
+  const esc = () =>
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  m.zeigen();
+  expect(button("Weiterspielen")).toBeTruthy();
+  expect(button("Einsatz verlassen")).toBeTruthy();
+  button("Einstellungen").click();
+  expect(document.querySelectorAll(".hdl-menue__reiter button")).toHaveLength(
+    5,
+  );
+  button("Grafik").click();
+  const aufl = document.querySelector<HTMLSelectElement>(
+    '[name="aufloesung"]',
+  )!;
+  expect(aufl.value).toBe("75");
+  aufl.value = "50";
+  aufl.dispatchEvent(new Event("change"));
+  expect(aufloesung).toHaveBeenLastCalledWith(50);
+  button("Fadenkreuz").click();
+  expect(aufl.closest("[hidden]")).not.toBeNull();
+  esc();
+  expect(button("Weiterspielen")).toBeTruthy();
+  button("Einsatz verlassen").click();
+  expect(verlassen).not.toHaveBeenCalled();
+  esc();
+  expect(button("Weiterspielen")).toBeTruthy();
+  button("Einsatz verlassen").click();
+  button("Einsatz endgültig verlassen").click();
+  expect(verlassen).toHaveBeenCalledOnce();
+  m.dispose();
 });
