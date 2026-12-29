@@ -901,47 +901,213 @@ export function waffenOberflaeche(scene: Scene, art: "holz" | "stahl") {
  * Holzschaft reicht bis zur stumpfen Stahlnase, dazu das tiefe Magazin für
  * zehn Schuss. Bleibt unter der Sichtlinie.
  */
-export function enfeldTeile(s: Szene, p: Node, f: Farben) {
-  return [
-    new Form()
-      .profil(
-        "z",
-        [
-          [0.3, 0.024, -0.039, 0.023],
-          [0.38, 0.023, -0.036, 0.022],
-          [0.388, 0.021, -0.034, 0.02],
-        ],
-        0.4,
-      )
-      .mesh(s, "Enfeld-Vorderschaft", p, f.holz),
+/** HL-71b: eigene Silhouetten statt gestreckter M98-Geometrie. Beide
+ * benutzen dieselbe Höhe der sichtbaren Kornkante und denselben Ladepunkt. */
+export function kurzgewehrForm(
+  s: Szene,
+  p: Node,
+  f: Farben,
+  korn: { y: number; h: number },
+  art: "enfeld" | "karabiner",
+) {
+  const enfeld = art === "enfeld";
+  const name = enfeld ? "Enfeld" : "Karabiner";
+  const schaft: readonly Schnitt[] = enfeld
+    ? [
+        [-0.57, 0.036, -0.145, -0.047],
+        [-0.55, 0.041, -0.151, -0.039],
+        [-0.43, 0.04, -0.125, -0.031],
+        [-0.355, 0.028, -0.09, -0.036],
+        [-0.31, 0.024, -0.068, -0.028],
+        [-0.255, 0.034, -0.063, 0.003],
+        [-0.16, 0.036, -0.063, 0.005],
+        [-0.06, 0.032, -0.057, 0.005],
+        [0.09, 0.029, -0.047, 0.011],
+        [0.25, 0.025, -0.039, 0.011],
+        [0.333, 0.024, -0.037, 0.01],
+      ]
+    : [
+        [-0.535, 0.031, -0.14, -0.05],
+        [-0.52, 0.039, -0.147, -0.044],
+        [-0.415, 0.04, -0.127, -0.032],
+        [-0.365, 0.035, -0.112, -0.035],
+        [-0.31, 0.026, -0.081, -0.031],
+        [-0.25, 0.036, -0.064, 0.002],
+        [-0.17, 0.035, -0.059, 0.004],
+        [-0.06, 0.032, -0.051, 0.004],
+        [0.1, 0.026, -0.042, 0.007],
+        [0.24, 0.021, -0.035, 0.006],
+        [0.262, 0.018, -0.031, 0.005],
+      ];
+  new Form()
+    .profil("z", schaft, 0.43)
+    .mesh(s, name + "-Schaftprofil", p, f.holz);
+  const ende = schaft[0]![0];
+  const endeU = schaft[0]![2],
+    endeO = schaft[0]![3];
+  new Form()
+    .profil("z", [
+      [ende - 0.008, 0.032, endeU + 0.005, endeO - 0.005],
+      [ende - 0.003, 0.037, endeU, endeO],
+      [ende + 0.006, 0.037, endeU, endeO],
+    ])
+    .mesh(s, name + "-Kolbenkappe", p, enfeld ? f.messing : f.dunkel);
+  const muendung = enfeld ? 0.378 : 0.336;
+  new Form()
+    .rund("z", [
+      [-0.08, 0.021, 0.009],
+      [-0.024, 0.021, 0.009],
+      [0.02, 0.017, 0.009],
+      [0.24, 0.014, 0.009],
+      [muendung - 0.01, 0.012, 0.009],
+      [muendung, 0.01, 0.009],
+    ])
+    .mesh(s, name + "-Lauf", p, f.stahl);
+  // Enfeld: fast bis an die Mündung reichender oberer Holzschutz;
+  // Karabiner: kurzer, rundlich auslaufender Handschutz und freier Lauf.
+  const handEnde = enfeld ? 0.323 : 0.235;
+  new Form()
+    .profil(
+      "z",
+      [
+        [0.048, 0.023, 0.003, 0.023],
+        [0.061, 0.027, 0.002, 0.026],
+        [handEnde - 0.025, 0.022, 0.003, 0.025],
+        [handEnde, 0.019, 0.004, 0.021],
+      ],
+      0.5,
+    )
+    .mesh(s, name + "-Handschutz", p, f.holz);
+  const metall = new Form()
+    .profil("z", [
+      [-0.27, 0.022, -0.026, 0.028],
+      [-0.25, 0.027, -0.031, 0.035],
+      [-0.205, 0.027, -0.031, 0.035],
+      [-0.195, 0.021, -0.025, 0.027],
+    ])
+    .profil("z", [
+      [-0.075, 0.023, -0.022, 0.029],
+      [-0.058, 0.028, -0.029, 0.036],
+      [-0.012, 0.027, -0.027, 0.036],
+      [0.012, 0.021, -0.023, 0.028],
+    ]);
+  for (const z of enfeld ? [0.12, 0.28] : [0.08, 0.24]) {
+    const w = z > 0.2 ? 0.026 : 0.032;
+    metall.profil("z", [
+      [z - 0.008, w - 0.002, -0.039, 0.028],
+      [z - 0.003, w, -0.044, 0.031],
+      [z + 0.009, w, -0.044, 0.031],
+      [z + 0.012, w - 0.002, -0.038, 0.028],
+    ]);
+  }
+  metall.mesh(s, name + "-Hülse und Ringe", p, f.stahl);
+  if (enfeld) {
     new Form()
       .profil("z", [
-        [0.386, 0.024, -0.037, 0.023],
-        [0.43, 0.024, -0.036, 0.023],
-        [0.437, 0.019, -0.03, 0.019],
+        [-0.204, 0.019, -0.073, -0.034],
+        [-0.194, 0.024, -0.115, -0.033],
+        [-0.161, 0.025, -0.12, -0.032],
+        [-0.103, 0.024, -0.113, -0.033],
+        [-0.086, 0.022, -0.096, -0.033],
+        [-0.074, 0.019, -0.059, -0.033],
       ])
+      .mesh(s, "Enfeld-Magazinkasten", p, f.dunkel);
+    new Form()
       .profil(
         "z",
         [
-          [-0.196, 0.021, -0.112, -0.05],
-          [-0.186, 0.023, -0.12, -0.05],
-          [-0.09, 0.023, -0.106, -0.05],
-          [-0.082, 0.02, -0.1, -0.05],
+          [0.322, 0.024, -0.038, 0.03],
+          [0.331, 0.028, -0.041, 0.031],
+          [0.356, 0.026, -0.037, 0.031],
+          [0.365, 0.021, -0.029, 0.025],
+        ],
+        0.35,
+      )
+      .mesh(s, "Enfeld-Nasenkappe", p, f.stahl);
+    // Seitliche Kornschützer deutlich unter der freien Zielkante.
+    const schutz = new Form();
+    for (const x of [-0.017, 0.017])
+      schutz.profil(
+        "z",
+        [
+          [0.33, 0.004, 0.023, 0.033],
+          [0.343, 0.004, 0.024, 0.05],
+          [0.355, 0.003, 0.024, 0.039],
         ],
         0.2,
+        x,
+      );
+    schutz.mesh(s, "Enfeld-Kornschutz", p, f.dunkel);
+  } else {
+    new Form()
+      .profil("z", [
+        [-0.23, 0.022, -0.065, -0.035],
+        [-0.211, 0.024, -0.07, -0.035],
+        [-0.095, 0.024, -0.066, -0.035],
+        [-0.078, 0.019, -0.059, -0.034],
+      ])
+      .mesh(s, "Karabiner-Magazinboden", p, f.dunkel);
+  }
+  buegel(s, p, f.dunkel, -0.078, -0.229, 0.028, 0.034);
+  bogen(
+    s,
+    "Abzug",
+    p,
+    f.stahl,
+    [
+      [0, -0.055, -0.214],
+      [0, -0.069, -0.221],
+      [0, -0.083, -0.219],
+      [0, -0.087, -0.211],
+    ],
+    0.004,
+  );
+  const vorne = muendung - 0.028;
+  new Form()
+    .profil("z", [
+      [vorne - 0.012, 0.015, 0.013, 0.025],
+      [vorne, 0.013, 0.013, 0.025],
+      [vorne + 0.01, 0.012, 0.013, 0.025],
+    ])
+    .mesh(s, name + "-Kornsattel", p, f.stahl);
+  const halb = enfeld ? 0.0033 : 0.0032;
+  new Form()
+    .profil(
+      "z",
+      [
+        [vorne - 0.005, halb, korn.y - korn.h / 2, korn.y + korn.h / 2 - 0.003],
+        [vorne, halb, korn.y - korn.h / 2, korn.y + korn.h / 2],
+        [
+          vorne + 0.008,
+          halb - 0.0004,
+          korn.y - korn.h / 2,
+          korn.y + korn.h / 2,
+        ],
+      ],
+      0.2,
+    )
+    .mesh(s, "Korn", p, f.korn);
+  for (const x of [-0.0125, 0.0125]) {
+    new Form()
+      .profil(
+        "z",
+        [
+          [-0.028, 0.003, 0.037, 0.0575],
+          [-0.016, 0.0025, 0.037, 0.0575],
+        ],
+        0.15,
+        x,
       )
-      .mesh(s, "Enfeld-Magazin und Nase", p, f.dunkel),
-  ];
+      .mesh(s, "Kimme", p, f.kante);
+  }
 }
 
-/**
- * HL-71, Platzhalter: Webbley-Revolver. Rahmen, Trommel mit Kammern,
- * achtkantiger Lauf und Griff; `trommel` ist der Drehpunkt der Trommel.
- */
+/** HL-71b: Webbley mit Kipplauf, eigenem Griff und gegliedertem Stahlrahmen. */
 export function revolverForm(
   s: Szene,
   p: Node,
   heft: Node,
+  oberteil: Node,
   trommel: Node,
   f: Farben,
   korn: { y: number; h: number },
@@ -957,7 +1123,9 @@ export function revolverForm(
       ],
       0.3,
     )
-    // Brücke über und Steg unter der Trommel.
+    .mesh(s, "Rahmenprofil", p, f.stahl);
+  // Kippbarer Lauf samt Trommelbrücke, getrennt vom Griffrahmen.
+  new Form()
     .profil("z", [
       [-0.062, 0.011, 0.026, 0.036],
       [0.036, 0.011, 0.026, 0.036],
@@ -976,7 +1144,15 @@ export function revolverForm(
       ],
       0.45,
     )
-    .mesh(s, "Rahmenprofil", p, f.stahl);
+    .mesh(s, "Kipplaufprofil", oberteil, f.stahl);
+  new Form()
+    .rund("z", [
+      [0.05, 0.017, 0.011],
+      [0.153, 0.014, 0.011],
+      [0.175, 0.013, 0.011],
+      [0.18, 0.011, 0.011],
+    ])
+    .mesh(s, "Achtkantlauf", oberteil, f.stahl);
   const kammern = new Form().rund(
     "z",
     [
@@ -987,7 +1163,21 @@ export function revolverForm(
     ],
     12,
   );
-  kammern.mesh(s, "Trommel", trommel, f.dunkel);
+  kammern.mesh(s, "Trommel", trommel, f.stahl);
+  const rillen = new Form();
+  for (let i = 0; i < 6; i++) {
+    const w = (i * Math.PI) / 3;
+    rillen.rund(
+      "z",
+      [
+        [-0.043, 0.003, Math.sin(w) * 0.028],
+        [0.007, 0.003, Math.sin(w) * 0.028],
+      ],
+      6,
+      Math.cos(w) * 0.028,
+    );
+  }
+  rillen.mesh(s, "Trommelrillen", trommel, f.dunkel);
   const huelsen = new Form();
   for (let i = 0; i < 6; i++) {
     const w = (i * Math.PI) / 3;
@@ -1012,7 +1202,7 @@ export function revolverForm(
       ],
       0.2,
     )
-    .mesh(s, "Korn", p, f.korn);
+    .mesh(s, "Korn", oberteil, f.korn);
   for (const x of [-0.01, 0.01])
     new Form()
       .profil(
@@ -1037,7 +1227,26 @@ export function revolverForm(
       ],
       0.5,
     )
-    .mesh(s, "Griffschalen", heft, f.holz);
+    .mesh(s, "Griffschalen", heft, f.griff);
+  const schrauben = new Form();
+  for (const x of [-0.026, 0.026])
+    schrauben.rund(
+      "x",
+      [
+        [x - 0.001, 0.009, 0],
+        [x + 0.001, 0.008, 0],
+      ],
+      8,
+      -0.092,
+    );
+  schrauben.mesh(s, "Griffschrauben", heft, f.kante);
+  new Form()
+    .profil("z", [
+      [-0.081, 0.021, 0.012, 0.027],
+      [-0.07, 0.023, 0.013, 0.032],
+      [-0.053, 0.023, 0.01, 0.03],
+    ])
+    .mesh(s, "Kippverschluss", p, f.kante);
   buegel(s, p, f.dunkel, -0.062, -0.026, 0.028, 0.034);
   bogen(
     s,
@@ -1053,7 +1262,7 @@ export function revolverForm(
   );
 }
 
-/** Hahn des Revolvers, im eigenen Drehpunkt (HL-71, Platzhalter). */
+/** Hahn des Revolvers, im eigenen Drehpunkt (HL-71b). */
 export function hahnForm(s: Szene, p: Node, f: Farben) {
   new Form()
     .profil("y", [
