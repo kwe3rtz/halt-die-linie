@@ -1,0 +1,94 @@
+// Wegwerf-Code zum Nachmessen von HL-79 (siehe ../hl-79-drehbuch.md), keine Vorlage.
+// 1. Kopie des Projekts anlegen, darin: patch -p1 < drehbuch.diff, diese Datei nach tools/duell.ts
+// 2. BOT=steher|wechsler NURNEBEL=1 NISCHE=2 N=200 S=<Etappe> KONZEPT='<json>' npx vite-node tools/duell.ts
+//    Drehbuch: {"plan":"karten","rest":1,"stille":10,"nebelAb":4,"nebelSicht":22,"zweiter":4,"warteRest":1,
+//               "warteMax":30,"signale":true,"ziel":1,"aufbau":1,"vorne":1}
+//    Heute: {}
+import { ziele, geheWeg, lebende, abstand, standAn, leer, WELT, DEPOT, AUGE, ZIEL_HOEHE, DT, neuerNahkaempfer } from "./playtest-lauf";
+import { abschnitt, sektorGreybox } from "../src/data/sektor";
+import { neuerFortschritt } from "../src/sim/fortschritt";
+import { createSim } from "../src/sim/index";
+import { sichtlinie } from "../src/sim/collision";
+import { kampfwerte, simOptionen } from "../src/sim/upgrades";
+declare const process: any;
+const E = process.env, N = Number(E.N ?? 100), S = Number(E.S ?? 1), MISS = Number(E.MISS ?? 0.3);
+const K = JSON.parse(E.KONZEPT ?? "{}");
+const NX = abschnitt.nischen.map((n) => n.kletterPunkt.x);
+const R_KLAR = 38, R_NEBEL = K.nebelSicht ?? 18;
+const BEWEGT = E.BOT === "wechsler", FEST = Number(E.NISCHE ?? 1);
+function rngFuer(saat: number) { let z = (saat * 2654435761) >>> 0; return () => { z = (z + 0x6d2b79f5) >>> 0; let t = z; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const nischeVon = (x: number) => NX.reduce((b, nx, i) => (Math.abs(nx - x) < Math.abs(NX[b]! - x) ? i : b), 0);
+function bot(saat: number) {
+  const r = rngFuer(saat), nah = neuerNahkaempfer();
+  let feuerPrev = false, platz = FEST, wechselZeit = 0, geladenWelle = 0, prevMun = -1;
+  const st = { wechsel: 0 };
+  let tick = 0;
+  return { st, get platz() { return platz; }, entscheide(s: any) {
+    tick++; wechselZeit += DT;
+    const cmd: any = leer(); const p = s.player; if (p.tot) return cmd;
+    const R = s.wave.nebel ? R_NEBEL : R_KLAR;
+    const auge = { x: p.pos.x, y: p.pos.y + AUGE, z: p.pos.z };
+    const leb = lebende(s);
+    const sicht = leb.filter((e: any) => { const d = abstand(s, e); return d <= R && sichtlinie(WELT, auge, { x: e.pos.x, y: e.pos.y + ZIEL_HOEHE, z: e.pos.z }); });
+    const drin = leb.filter((e: any) => (e.zustand === "im_graben" && abstand(s, e) < 3.5) || ((e.zustand === "angriff" || e.zustand === "klettern") && abstand(s, e) < 2.4 && (p.weapon?.imLauf ?? 0) === 0)).sort((a: any, b: any) => abstand(s, a) - abstand(s, b));
+    const w = p.weapon, ges = w?.kugelnGesamt ?? 0;
+    if (prevMun >= 0 && ges > prevMun + 5) geladenWelle = s.wave.welle; prevMun = ges;
+    cmd.wechsel = drin.length ? "nahkampf" : "langwaffe";
+    if (drin.length) { const c: any = nah.entscheide(s); c.wechsel = "nahkampf"; feuerPrev = false; return c; }
+    if (BEWEGT && (s.wave.nebel || !E.NURNEBEL)) {
+      // Klug: zentral bleiben, nur dorthin laufen, wo etwas ankommt, das man von hier nicht sieht.
+      const g = [0, 0, 0, 0];
+      const naheHier = sicht.some((e: any) => abstand(s, e) < 14);
+      for (const e of leb as any[]) {
+        if (e.zustand === "im_graben") continue;
+        const i = nischeVon(e.pos.x), vor = Math.max(0, e.pos.z - 26);
+        const gehoert = abstand(s, e) < 18 || (K.signale && (e.zustand === "angriff" || e.zustand === "klettern"));
+        if (vor < 16 && (sicht.includes(e) || gehoert)) { if (i === platz || !sicht.includes(e)) g[i] += 1 / (1 + vor / 6); }
+      }
+      if (K.signale && s.wave.nebel) for (const t of s.wave.stoss) { const alt = s.wave.uhr - t.zeit; if (alt > 1 && alt < 26) { const i = t.ort < -5 ? 0 : t.ort > 5 ? 3 : 1; g[i] += alt < 8 ? 0.6 : 0.3; } }
+      const best = g.indexOf(Math.max(...g));
+      if (wechselZeit > 4 && !naheHier) {
+        if (best !== platz && g[best]! > 1.3 * g[platz]! + 0.05) { platz = best; wechselZeit = 0; st.wechsel++; }
+        else if (platz !== FEST && Math.max(...g) === 0 && wechselZeit > 6) { platz = FEST; wechselZeit = 0; st.wechsel++; }
+      }
+    }
+    const gefahr = sicht.length > 0 || leb.some((e: any) => abstand(s, e) < 15);
+    if (w && (ges <= 0 || (!gefahr && ges <= 20 && geladenWelle !== s.wave.welle && (ges <= 20)))) {
+      geheWeg(cmd, s, DEPOT.x, DEPOT.z); ziele(cmd, s, { x: DEPOT.x, y: p.pos.y + AUGE, z: DEPOT.z });
+      if (p.depotInReichweite !== null && tick % 2 === 0) cmd.buttons.interact = true; feuerPrev = false; return cmd;
+    }
+    const T = standAn(platz), dS = Math.hypot(p.pos.x - T.x, p.pos.z - T.z);
+    const ganzNah = sicht.filter((e: any) => abstand(s, e) < 8).length > 0;
+    if (dS > 0.35 && !(ganzNah && dS < 6)) { geheWeg(cmd, s, T.x, T.z); ziele(cmd, s, { x: T.x, y: p.pos.y + AUGE, z: 40 }); if (dS > 4) cmd.buttons.sprint = true; feuerPrev = false; if (w && w.imLauf === 0 && w.reserve > 0) cmd.buttons.reload = true; return cmd; }
+    const ziel: any = sicht.sort((a: any, b: any) => abstand(s, a) - abstand(s, b))[0];
+    if (!w || !ziel) { if (p.flicken !== null && !p.flicken.unterDruck) cmd.buttons.interact = true; if (w && w.imLauf === 0 && w.reserve > 0) cmd.buttons.reload = true; feuerPrev = false; return cmd; }
+    const f = ziele(cmd, s, { x: ziel.pos.x, y: ziel.pos.y + ZIEL_HOEHE, z: ziel.pos.z });
+    if (w.imLauf === 0 && !w.reloading) { if (w.reserve > 0) cmd.buttons.reload = true; }
+    else if (f < 0.02 && !w.reloading) { cmd.buttons.fire = !feuerPrev; if (cmd.buttons.fire && r() < MISS) cmd.look.dx += (r() < 0.5 ? -1 : 1) * 0.12 / 0.0022; }
+    feuerPrev = cmd.buttons.fire; return cmd;
+  } };
+}
+const l: any[] = [];
+for (let saat = 1; saat <= N; saat++) {
+  const f = neuerFortschritt(); const o = simOptionen(kampfwerte(f, { ...f.ausruestung }));
+  const sim = createSim(saat, sektorGreybox, { waves: true, ...o, abschnitt, etappe: S } as any);
+  const b = bot(saat); const m: any = { t: 0, leer: 0, max: 0, schuss: 0, tot: 0, offen: 0, zeitN: [0, 0, 0, 0], ruhe: 0, ruheMax: 0, w: 0, ws: [], nk: 0, kills: 0, hp0: 0, hp: 0 };
+  let prev = -1, lp = 100;
+  for (let t = 0; t < 1200 * 30; t++) {
+    const s: any = sim.getState(); if (s.einsatz.phase === "gefallen") { m.tot = 1; break; } if (s.einsatz.phase === "stopp") break;
+    if (t === 0) m.hp0 = s.player.hp;
+    m.hp = s.player.hp; const leb = lebende(s) as any[];
+    { m.te = (m.te ?? 0) + DT; const nahe = leb.some((e) => e.zustand === "im_graben" || abstand(s, e) < 15 || abschnitt.nischen.some((n) => { const a = n.bruestungsLinie.a, b = n.bruestungsLinie.b; const x = Math.max(Math.min(a.x, b.x), Math.min(Math.max(a.x, b.x), e.pos.x)); return Math.hypot(e.pos.x - x, e.pos.z - (a.z + b.z) / 2) < 15; }));
+      if (nahe) { m.loch = 0; m.erst ??= m.te; } else { m.loch = (m.loch ?? 0) + DT; m.lochMax = Math.max(m.lochMax ?? 0, m.loch); m.lochSum = (m.lochSum ?? 0) + DT; } }
+    if (s.wave.welle !== m.w) { m.w = s.wave.welle; m.ws.push(m.t); }
+    if (m.w > 0) { m.t += DT; if (!leb.length) m.leer += DT; m.max = Math.max(m.max, leb.length); m.zeitN[nischeVon(s.player.pos.x)] += DT;
+      if (leb.some((e) => abstand(s, e) < 15)) m.ruhe = 0; else { m.ruhe += DT; m.ruheMax = Math.max(m.ruheMax, m.ruhe); } }
+    const g = s.player.weapon?.kugelnGesamt ?? 0; if (prev >= 0 && g < prev) m.schuss += prev - g; prev = g;
+    for (const e of s.ereignisse ?? []) { if (e.art === "segmentOffen") m.offen++; if (e.art === "kill") { m.kills++; if (e.nahkampf) m.nk++; } }
+    sim.tick(b.entscheide(s), DT);
+  }
+  { const e: any = sim.getState(); const seg = e.segmente ?? e.bruestung ?? []; m.heil = seg.filter ? seg.filter((q: any) => q.hp > 0).length : 0; }
+  m.wechsel = b.st.wechsel; l.push(m);
+}
+const a = (g: (x: any) => number) => l.reduce((q, x) => q + g(x), 0) / l.length; const z = (x: number, n = 0) => +x.toFixed(n);
+console.log(JSON.stringify({ ueberlebt: z(100 * (1 - a((x) => x.tot))), lp: z(a((x) => x.hp0 - (x.tot ? 0 : x.hp))), dauer: z(l.filter((x) => !x.tot).reduce((q, x) => q + x.t, 0) / Math.max(1, l.filter((x) => !x.tot).length)), leer: z(a((x) => x.leer), 1), max: z(a((x) => x.max), 1), offen: z(a((x) => x.offen), 1), heil: z(a((x) => x.heil), 1), gehalten: z(100 * a((x) => (!x.tot && x.offen === 0 ? 1 : 0))), schuss: z(a((x) => x.schuss)), wechsel: z(a((x) => x.wechsel), 1), stammplatz: z(100 * a((x) => Math.max(...x.zeitN) / x.t)), nahkampf: z(100 * a((x) => x.kills ? x.nk / x.kills : 0)), lochMax: z(a((x) => x.lochMax ?? 0)), lochPct: z(100 * a((x) => (x.lochSum ?? 0) / x.te)), erst: z(a((x) => x.erst ?? x.te)), ruheMax: z(a((x) => x.ruheMax), 1), wellen: [0, 1, 2, 3].map((i) => z(l.filter((x) => x.ws[i] !== undefined).reduce((q, x) => q + x.ws[i], 0) / Math.max(1, l.filter((x) => x.ws[i] !== undefined).length))) }));

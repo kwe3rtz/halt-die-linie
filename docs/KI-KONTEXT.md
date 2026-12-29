@@ -2,6 +2,7 @@
 
 **Spiel:** Zombie-Survival im Ersten Weltkrieg, First Person, im Browser. Man hält einen Grabenabschnitt gegen Wellen von Toten. Zwischen den Einsätzen Unterstand mit Upgrades.
 **Stand (22.12.2026):** HL-01 bis HL-49 sind fast alle im Spiel. Version 1: offen sind HL-60 (Waffenplätze) und HL-19 (Abnahme). Danach Version 1.1 (Grabenlayout, Funde, Waffenmodelle, Animationen), Version 2 (Unterstand, Perks, Skins, Konto). Aktuell: `STATUS.md` im Repo `kwe3rtz/halt-die-linie`.
+**Wellen (entschieden 29.12.2026, HL-79, noch nicht gebaut):** Jede Etappe läuft nach einem Drehbuch: Kontakt, Seitenwechsel, Zange, dann Stille und eine Krise im Nebel mit zwei Stößen von zwei Seiten. Töne verraten die Richtung, gehaltene Brüstungen bringen Sold. Kein Regisseur, der auf den Spieler reagiert. Einzelheiten: `docs/design.md` §6.
 **Begriffe (immer so):** Unterstand, Einsatz, Etappe, Welle, Sold, Brüstung, Brotbeutel, Lager, Fund. Waffen u. a. Gewehr 98, P08, Grabenspaten, Grabendolch, Tankgewehr.
 **Technik:** TypeScript, Babylon.js 9. Spielregeln in `src/sim`, Zahlen in `src/data`, Aussehen in `src/render`, Oberfläche in `src/ui`.
 
