@@ -351,6 +351,8 @@ Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand
 
 **Unterstand** (Menü) **[M]**
 
+**[M]** (HL-58, #198): Hinter dem Papiermenü aus HL-69 ist die ausgewählte Erdnische (#247) als fester Raumhintergrund zu sehen. Kein begehbarer Raum; Aufbau und Bedienung des Menüs bleiben. **[C]** Das Bild füllt den Bildschirm ohne Verzerrung, die dunkle Tafel und die Papiere halten die Schrift lesbar.
+
 ```
 ┌ UNTERSTAND ────────────────────── Sold 340 · Rekord: Etappe 6 ┐
 │ AUSRÜSTUNG          │ UPGRADES                 │ LAGER (5/12)   │
