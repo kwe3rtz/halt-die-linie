@@ -90,6 +90,28 @@ describe("einstellungen — Menü", () => {
     expect(onAendern.mock.lastCall?.[0].sichtfeldGrad).toBe(90);
   });
 
+  it("HL-76: LP-Zahl ist optional und wird mit Oberfläche zurückgesetzt", () => {
+    menue.dispose();
+    const onLp = vi.fn();
+    menue = createMenue(document.body, STANDARD_EINSTELLUNGEN, {
+      onAendern,
+      onWeiter,
+      lpZahl: { start: false, onAendern: onLp },
+    });
+    const k = regler("lpZahl");
+    expect(k.checked).toBe(false);
+    k.checked = true;
+    k.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(onLp).toHaveBeenLastCalledWith(true);
+    document
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="Oberfläche zurücksetzen"]',
+      )!
+      .click();
+    expect(k.checked).toBe(false);
+    expect(onLp).toHaveBeenLastCalledWith(false);
+  });
+
   it("Kästchen setzt yUmkehren", () => {
     const k = regler("yUmkehren");
     k.checked = true;

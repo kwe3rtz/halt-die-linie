@@ -367,7 +367,9 @@ Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand
 
 **Steuerung** **[M]** (HL-63, 22.12.2026): Eine Übersicht aller Tasten (Bewegen, Waffen, Graben, Sonstiges), erreichbar aus Hauptmenü und Pause. Beim ersten Einsatz erscheinen kurze Hinweise unter der Wellen-Tafel, einer nach dem anderen und passend zur Lage: laufen, zielen und schießen, nachladen, Nahkampf, Brüstung flicken. **[C]** Jeder steht höchstens 8 s und verschwindet, sobald es getan ist; was gezeigt oder getan wurde, kommt auf diesem Gerät nicht wieder. Was nie gepasst hat, kann in einem späteren Einsatz noch kommen. Alte Spielstände bekommen keine Hinweise; „Hinweise erneut zeigen“ setzt sie zurück. Esc wirkt in den Menüs wie „Zurück“.
 
-**Im Einsatz (HUD):** LP, Ausdauer, Munition (Magazin/Reserve), Etappe und Welle („Etappe 3 · Welle 2/4“), Sold des Einsatzes, Zustand der 4 Brüstungs-Segmente als kleine Balken, Brotbeutel-Belegung. **[C]**
+**Im Einsatz (HUD):** Verletzungen statt LP-Balken: Blut und Schmutz am Bildrand, bei schweren Verletzungen Atem und Herzschlag; die Bildmitte bleibt frei. Waffen und Munition im Stil des Ersten Weltkriegs, bei Einnahme eines Brüstungs-Segments eine deutliche Meldung. **[M]**
+
+Ausdauer, Munition (Magazin/Reserve), Etappe und Welle („Etappe 3 · Welle 2/4“), Sold des Einsatzes, Zustand der 4 Brüstungs-Segmente als kleine Balken und Brotbeutel-Belegung bleiben ablesbar. Verletzungsstufen ab 70, 40 und 20 LP (Atem ab 40, Herzschlag ab 20), weiche Übergänge bei Schaden und Heilung. Option „Lebenspunkte als Zahl zeigen“, standardmäßig aus. Geräusche folgen der Effektlautstärke. **[C]**
 
 **Stopp-Bildschirm** nach „Die Welle bricht“ **[M]** (Inhalt **[C]**):
 
