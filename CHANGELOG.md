@@ -6,6 +6,9 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **Zentrale** · #279 · **Rückmeldung klarer:** kurze Anleitung im Fenster,
+  Häkchen „soll nachbessern“ je Paket, ehrliche Angabe, wann Codex nachschaut.
+  Nur Technik, am Spiel ändert sich nichts. Auf `main` am 29.12.2026.
 - **HL-67** · #266 · **Texturen für Uniformstoff und Fell:** zwei neutralgraue,
   kachelbare Bilder (Wolltuch, Rinderfell) zum Einfärben (Codex). Noch nicht
   im Spiel eingebaut. Auf `main` am 28.12.2026.
