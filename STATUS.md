@@ -10,7 +10,7 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 ## Jetzt
 
-- **HL-67 Einbau (#275) `geprueft`** (28.12.): Uniformstoff und Fell im Spiel, wartet aufs nächste Bündel. **HL-58 (#198) `bereit` für Codex:** Maximilian hat die Erdnische als Raum hinter dem Unterstand-Menü gewählt.
+- **Bündel 15 (#287) wartet auf Maximilian** (29.12.): #274 Nahkampfmodelle, #275 HL-67 Stoff und Fell, #283 HL-58 Erdnische im Unterstand-Menü, #284 HL-71b Waffenmodelle. #273 (HL-52) ist von Codex nachgearbeitet und noch zu prüfen. **HL-58 (#198) gebaut (#283).**
 - **Zentrale #270 auf `main`** (28.12., von Maximilian freigegeben): Tickets steuern, Ideen reinkippen, Ampel. **Regeln #210 auf `main`**, von Maximilian gemergt; Codex arbeitet im Chat alle freigegebenen Aufgaben nacheinander ab. HL-67 Texturen (#266) auf `main` (von Maximilian freigegeben, noch einzubauen). Bilder aus #267 und #269 geprüft und in #272 übernommen (`geprueft`, #267/#269 ohne Merge geschlossen); Maximilian wählt dort das Konzept für HL-58 (#198). Browser-/FPS-Check am 28.12. rot (420,8 ms bei Grenze 416,5 ms): bekanntes Messrauschen der Runner, siehe #261.
 - **Bündel 13 auf `main`** (27.12., #264, von Maximilian freigegeben): FPS-Test nimmt das beste von drei Messfenstern (#262, Fix #261), HL-55b Tote mit runderen Gelenken und weichem Sterben (#263, Codex). Offen für Codex: HL-67 (#241), HL-70 (#247), #253.
 - **HL-51 auf `main`** (26.12., #265, von S4MW freigegeben): Verbau aus Bohlen, Flechtwerk und Wellblech, Säcke im Verband, Durchbruch sichtbar. FPS-Check im PR rot (#261); direkter Vergleich mit 30 Toten: gleich schnell wie vorher.
@@ -103,11 +103,11 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-29 | Geplanter Bau-Lauf (Maximilian): nichts zu mergen, kein eigenes Paket frei (alles `codex`); #283 und #284 geprüft (`geprueft`, Smoke-Rot bei #284 = Messrauschen), Bündel 15 (#287) mit #274, #275, #283, #284 geschnürt, `npm run check` grün; #273 nach Codex-Nacharbeit noch zu prüfen (fürs nächste Bündel) |
 | 2026-12-29 | Chat Maximilian („ja bitte beides mergen“): #272 und #285 gemergt, #281 und #282 `bereit` für Codex (Zweige hl-bilder-uebernahme-247-253 und codex/280-hud-verletzung zum Löschen) |
 | 2026-12-29 | Chat Maximilian: Idee #278 angenommen, daraus HL-76 (#280, `bereit`), HL-77 (#281) und HL-78 (#282, beide noch nicht `bereit`), alle Codex. #279 (Zentrale: Rückmeldung klarer) auf `main` |
 | 2026-12-28 | Geplanter Bau-Lauf (Maximilian): Freigabe #266 (HL-67 Texturen) gemergt; Codex-Bilder #267 und #269 geprüft und als #272 übernommen (`geprueft`), Codex-PRs geschlossen. Kein eigenes Paket frei (alles `codex`). |
 | 2026-12-29 | Bündel 14 (#276) von Maximilian „nicht ok“: Rückmeldungen an #272–#275 verteilt (#277 Sammelstück-Icons anzeigen für Codex), allgemeine Wünsche als Idee #278 (Anzeigen, Escape-Menü, Inventar), Bündel geschlossen; #273 wartet auf Codex, #274 und #275 wieder `geprueft` |
-| 2026-12-28 | Prüf-Lauf: Codex-PRs #273 (HL-52) und #274 (Nahkampfmodelle) geprüft (`geprueft`), Bündel 14 (#276) mit #272, #273, #274, #275 geschnürt, `npm run check` grün; wartet auf Maximilian |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
