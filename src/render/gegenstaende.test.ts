@@ -106,7 +106,8 @@ describe("Gegenstände (HL-66)", () => {
   it("teilt die Materialien zwischen gleichen Oberflächen", () => {
     g.syncFundstellen(funde(true), null);
     const mats = new Set(mit("fund_").map((m) => m.material));
-    expect(mats.size).toBeLessThanOrEqual(3);
+    // Holz, Glattes, Stoff, Fell, Metall: je Oberfläche genau eins.
+    expect(mats.size).toBeLessThanOrEqual(5);
     g.syncTelefon(abschnitt.feldtelefon);
     g.baueLaternen(sektorGreybox.meta!.lichter);
     const metall = [...mit("laternen"), ...mit("feldtelefon")].filter((m) =>
@@ -114,6 +115,38 @@ describe("Gegenstände (HL-66)", () => {
     );
     expect(metall).toHaveLength(2);
     expect(metall[0]!.material).toBe(metall[1]!.material);
+  });
+
+  it("HL-67: Uniform und Zeltbahn aus Stoff, Fell nur am Tornister", () => {
+    for (const voll of [true, false]) {
+      g.syncFundstellen(funde(voll), null);
+      const bild = (name: string) =>
+        (
+          (scene.getMeshByName(name)?.material as StandardMaterial | undefined)
+            ?.diffuseTexture as { url?: string } | undefined
+        )?.url;
+      expect(bild("fund_leiche_f1-0_stoff")).toContain("texturen/tuch.webp");
+      expect(bild("fund_tornister_f1-2_fell")).toContain("texturen/fell.webp");
+      expect(scene.getMeshByName("fund_leiche_f1-0_fell")).toBeNull();
+      // Leder und Haut bleiben ohne Gewebe.
+      expect(bild("fund_leiche_f1-0_tuch") ?? "").not.toContain("tuch.webp");
+    }
+  });
+
+  it("HL-67: Fell läuft an der senkrechten Klappe mit, statt zu verschmieren", () => {
+    const b = new Bau();
+    b.flaeche(
+      "fell",
+      1,
+      4,
+      (u, v) => [u, 1 - v, 0],
+      () => "#FFFFFF",
+    );
+    const [t] = b.meshes("klappe", scene);
+    const uv = t!.mesh.getVerticesData("uv")!;
+    const v = Array.from(uv).filter((_, i) => i % 2 === 1);
+    expect(Math.max(...v) - Math.min(...v)).toBeCloseTo(1 / 0.6, 3);
+    t!.mesh.dispose();
   });
 
   it("Munitionskiste: leer sieht anders aus, nur beim Wechsel neu gebaut", () => {
@@ -143,13 +176,14 @@ describe("Gegenstände (HL-66)", () => {
     g.syncFundstellen(funde(true), "f1-0");
     expect(schein()).toEqual(HELLIGKEIT.nah);
     expect(mit("fund_leiche")).toEqual(vorher); // nur das Material wechselt
-    const mitte = vorher[0]!.getBoundingInfo().boundingBox.centerWorld;
+    const stoff = () =>
+      mit("fund_leiche").find((m) => m.name.endsWith("_stoff"))!;
+    const mitte = stoff().getBoundingInfo().boundingBox.centerWorld;
     g.syncFundstellen(funde(false), "f1-0");
     expect(schein()).toEqual(HELLIGKEIT.leer);
     expect(vorher.every((m) => m.isDisposed())).toBe(true);
     // Geplündert bleibt es am selben Platz liegen.
-    const jetzt =
-      mit("fund_leiche")[0]!.getBoundingInfo().boundingBox.centerWorld;
+    const jetzt = stoff().getBoundingInfo().boundingBox.centerWorld;
     expect(Math.hypot(jetzt.x - mitte.x, jetzt.z - mitte.z)).toBeLessThan(0.4);
     g.syncFundstellen([], null);
     expect(mit("fund_")).toHaveLength(0);
