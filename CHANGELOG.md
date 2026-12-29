@@ -6,6 +6,8 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-76** · #285 · **Anzeigen im Spiel im Stil des Ersten Weltkriegs:** Verletzung statt Lebensbalken (Blut und Schmutz am Rand, Atem und Herzschlag), Waffen- und Munitionstafeln, Meldung bei eingenommener Brüstung. Auf `main` am 29.12.2026.
+- **HL-70 / HL-74** · #272 · **Bilder übernommen:** vier Unterstand-Konzepte und zwölf Sammelstück-Icons (Codex), noch nicht im Spiel. Auf `main` am 29.12.2026.
 - **Zentrale** · #279 · **Rückmeldung klarer:** kurze Anleitung im Fenster,
   Häkchen „soll nachbessern“ je Paket, ehrliche Angabe, wann Codex nachschaut.
   Nur Technik, am Spiel ändert sich nichts. Auf `main` am 29.12.2026.
