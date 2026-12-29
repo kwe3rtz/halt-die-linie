@@ -4,6 +4,7 @@ import {
   baueSackReihe,
   baueSackStapel,
   baueErdwand,
+  baueWandbohle,
   baueSchlamm,
   laufrostBretter,
   baueLaufrost,
@@ -90,6 +91,67 @@ it("Erdwände haben echte unregelmäßige Silhouetten und bleiben nahe am Kollid
   expect(Math.max(...oben) - Math.min(...oben)).toBeGreaterThan(0.035);
   expect(Math.max(...oben)).toBeLessThan(1.59);
   expect(a.getVerticesData(VertexBuffer.ColorKind)).not.toBeNull();
+  scene.dispose();
+  engine.dispose();
+});
+
+it("Wandbohlen verwenden echtes Holz pro Brett und setzen die Maserung über Feldgrenzen fort", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  for (const [size, lang] of [
+    [{ x: 4, y: 0.26, z: 0.06 }, "x"],
+    [{ x: 0.06, y: 0.26, z: 4 }, "z"],
+  ] as const) {
+    const mit = { x: 2, y: -1.5, z: 10 };
+    const a = baueWandbohle("a", size, mit, scene);
+    const b = baueWandbohle(
+      "b",
+      size,
+      { ...mit, [lang]: mit[lang] + size[lang] },
+      scene,
+    );
+    const uvA = a.getVerticesData(VertexBuffer.UVKind)!;
+    const uvB = b.getVerticesData(VertexBuffer.UVKind)!;
+    const u = (uv: typeof uvA) => Array.from(uv).filter((_, i) => i % 2 === 0);
+    expect(u(uvA)).toEqual(u(uvB));
+    expect(Math.max(...u(uvA)) - Math.min(...u(uvA))).toBeLessThan(0.16);
+    const rand = (m: typeof a, seite: number) => {
+      const p = m.getVerticesData(VertexBuffer.PositionKind)!;
+      const n = m.getVerticesData(VertexBuffer.NormalKind)!;
+      const uv = m.getVerticesData(VertexBuffer.UVKind)!;
+      const v: number[] = [];
+      const l = lang === "x" ? 0 : 2;
+      for (let i = 0; i < p.length / 3; i++)
+        if (
+          Math.abs(n[i * 3 + l]!) < 0.5 &&
+          Math.abs(p[i * 3 + l]! - seite * 2) < 1e-6
+        )
+          v.push(uv[i * 2 + 1]!);
+      return v;
+    };
+    const rechts = rand(a, 1);
+    const links = rand(b, -1);
+    expect(rechts.length).toBeGreaterThan(0);
+    expect(links.length).toBe(rechts.length);
+    for (const v of rechts) expect(v).toBeCloseTo(links[0]!);
+    expect(a.isPickable).toBe(false);
+  }
+  scene.dispose();
+  engine.dispose();
+});
+
+it("seitliches Erdrelief bleibt hinter der Vorderseite von Holzbohlen", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const size = { x: 8, y: 3, z: 1.4 };
+  const mitte = { x: 12, y: -1, z: 20 };
+  const mesh = baueErdwand("wand", size, mitte, scene, 2);
+  const p = mesh.getVerticesData(VertexBuffer.PositionKind)!;
+  // Die Bohlen stehen 5 cm vor der Erde; das Relief darf sie nicht durchstoßen.
+  for (let i = 0; i < p.length; i += 3) {
+    expect(Math.abs(p[i]!)).toBeLessThanOrEqual(size.x / 2 + 0.04 + 1e-6);
+    expect(Math.abs(p[i + 2]!)).toBeLessThanOrEqual(size.z / 2 + 0.04 + 1e-6);
+  }
   scene.dispose();
   engine.dispose();
 });

@@ -82,6 +82,8 @@ import {
   baueSackTruemmer,
   baueErdwand,
   baueLaufrost,
+  baueWandbohle,
+  istWandbohle,
   baueSchlamm,
   baueDraht,
   faerbeMesh,
@@ -648,8 +650,8 @@ export function createRenderer(
 
   texturiere(oberflaecheMat.get("holz")!, "bretter", [1, 0.98, 0.92]);
   texturiere(oberflaecheMat.get("sandsack")!, "sandsack", [1.2, 1.17, 1.06]);
-  texturiere(oberflaecheMat.get("wellblech")!, "wellblech", [0.74, 0.7, 0.7]);
-  texturiere(oberflaecheMat.get("flechtwerk")!, "pfahl", [1.35, 1.12, 0.86]);
+  texturiere(oberflaecheMat.get("wellblech")!, "wellblech", [0.67, 0.61, 0.55]);
+  texturiere(oberflaecheMat.get("flechtwerk")!, "pfahl", [1.08, 0.96, 0.78]);
   texturiere(oberflaecheMat.get("laufrost")!, "bretter", [0.95, 0.93, 0.86]);
   const balkenMat = flachMat("balken", 0.3, 0.23, 0.15);
   texturiere(balkenMat, "balken", [1.04, 1, 0.94]);
@@ -815,6 +817,8 @@ export function createRenderer(
         p.rotation.z = seite * 0.55;
         statischDazu(p, pflockMat, box);
       }
+    } else if (istWandbohle(box)) {
+      mesh = baueWandbohle(`bohle_${i}`, box.size, box.center, scene);
     } else {
       const holz = box.oberflaeche === "holz";
       const kachel = holz

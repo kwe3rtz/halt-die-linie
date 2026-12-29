@@ -175,8 +175,10 @@ export function baueErdwand(
               const faktor = a === "y" ? 0.045 : 0.07;
               const boeschung = fuss * (0.025 + 0.025 * gross);
               const tiefe = a === "y" && richtung < 0 ? 0 : faktor;
-              p[a] +=
-                richtung * (tiefe * (gross * 0.7 + klein * 0.3) + boeschung);
+              const relief = tiefe * (gross * 0.7 + klein * 0.3) + boeschung;
+              // Die Vorderseite der Bohlen liegt 5 cm vor der Box. Das
+              // Erdrelief darf dort nicht durch die Holzfläche stoßen.
+              p[a] += richtung * (a === "y" ? relief : Math.min(0.035, relief));
             }
           }
           positionen.push(p.x, p.y, p.z);
@@ -337,6 +339,66 @@ export function laufrostBretter(size: Vec3, mitte: Vec3): LevelBox[] {
   return out;
 }
 
+/** Innenbereiche der sechs Bretter der vorhandenen Textur, ohne gemalte Fugen. */
+const BRETT_STREIFEN = [
+  [0.02, 0.154],
+  [0.2, 0.345],
+  [0.39, 0.515],
+  [0.56, 0.68],
+  [0.73, 0.85],
+  [0.9, 0.985],
+] as const;
+
+export function istWandbohle(box: LevelBox): boolean {
+  return (
+    box.oberflaeche === "holz" &&
+    box.nurRender === true &&
+    box.size.y <= 0.3 &&
+    Math.min(box.size.x, box.size.z) <= 0.061 &&
+    Math.max(box.size.x, box.size.z) >= 0.15
+  );
+}
+
+/** Holzmaserung längs jeder echten Wandbohle, an Feldgrenzen durchgehend.
+ * Die Samen hängen von der Bohlenhöhe und Wandebene ab, nicht vom Boxindex. */
+export function baueWandbohle(
+  name: string,
+  size: Vec3,
+  mitte: Vec3,
+  scene: Scene,
+): Mesh {
+  const mesh = baueTexturBox(name, size, 1, scene);
+  const entlangX = size.x >= size.z;
+  const lang = entlangX ? 0 : 2;
+  const tief = entlangX ? 2 : 0;
+  const q = entlangX ? size.z : size.x;
+  const weltLang = entlangX ? mitte.x : mitte.z;
+  const zufall = muster(
+    entlangX ? 0 : mitte.x,
+    mitte.y,
+    entlangX ? mitte.z : 0,
+  );
+  const [u0, u1] = BRETT_STREIFEN[Math.floor(zufall * BRETT_STREIFEN.length)]!;
+  const p = mesh.getVerticesData(VertexBuffer.PositionKind)!;
+  const n = mesh.getVerticesData(VertexBuffer.NormalKind)!;
+  const uv: number[] = [];
+  for (let k = 0; k < p.length; k += 3) {
+    const quer =
+      Math.abs(n[k + 1]!) > 0.5 ? p[k + tief]! / q : p[k + 1]! / size.y;
+    const laengs =
+      Math.abs(n[k + lang]!) > 0.5
+        ? p[k + tief]! / 1.15
+        : (p[k + lang]! + weltLang) / 1.15;
+    uv.push(
+      u0 + (u1 - u0) * Math.max(0, Math.min(1, quer + 0.5)),
+      laengs + zufall * 2.7,
+    );
+  }
+  mesh.setVerticesData(VertexBuffer.UVKind, uv);
+  faerbeMesh(mesh, 0.79 + zufall * 0.17);
+  return mesh;
+}
+
 export function baueLaufrost(
   name: string,
   size: Vec3,
@@ -353,15 +415,8 @@ export function baueLaufrost(
     // Die vorhandene Bretter-Textur enthält mehrere senkrechte Bretter.
     // Pro echter Bohle nur das Innere EINES Textur-Bretts abtasten, damit
     // keine aufgemalten Fugen oder Querstege auf der neuen Geometrie bleiben.
-    const streifen = [
-      [0.02, 0.154],
-      [0.2, 0.345],
-      [0.39, 0.515],
-      [0.56, 0.68],
-      [0.73, 0.85],
-      [0.9, 0.985],
-    ] as const;
-    const [u0, u1] = streifen[Math.floor(zufall * streifen.length)]!;
+    const [u0, u1] =
+      BRETT_STREIFEN[Math.floor(zufall * BRETT_STREIFEN.length)]!;
     const p = mesh.getVerticesData(VertexBuffer.PositionKind)!;
     const n = mesh.getVerticesData(VertexBuffer.NormalKind)!;
     const kurz = b.size.x > b.size.z ? 2 : 0;
