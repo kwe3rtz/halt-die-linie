@@ -2,6 +2,7 @@
 // Übersicht „Steuerung“ und Hinweise beim ersten Einsatz. Die Tastennamen
 // kommen aus der echten Belegung (`defaultBindings`), nie von Hand.
 import { SPERRE_AB_ETAPPE } from "../data/sperre";
+import { INVENTAR_TASTE } from "./inventar";
 import { defaultBindings, TON_TASTE, type InputAction } from "./index";
 
 /** Tasten mit eigenem Namen; Y und Z liegen auf deutschen Tastaturen vertauscht. */
@@ -93,6 +94,7 @@ export const STEUERUNG: readonly SteuerungsGruppe[] = [
     titel: "Sonstiges",
     zeilen: [
       fest(tastenName("Escape"), "Pause, im Menü zurück"),
+      fest(tastenName(INVENTAR_TASTE) + " halten", "Inventar ansehen"),
       fest(tastenName(TON_TASTE), "Ton an/aus"),
     ],
   },
