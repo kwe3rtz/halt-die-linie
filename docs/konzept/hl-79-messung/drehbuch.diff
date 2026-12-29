@@ -1,0 +1,194 @@
+diff -ru A/src/data/wahrnehmung.ts K/src/data/wahrnehmung.ts
+--- A/src/data/wahrnehmung.ts
++++ K/src/data/wahrnehmung.ts
+@@ -119,7 +119,7 @@
+ // --- Zombie-KI im Niemandsland (HL-40, src/sim/ki.ts) --------------------------
+ 
+ /** Tempo beim Schlurfen (niemand bemerkt), Faktor aufs Marschtempo. **[C]** */
+-export const SCHLURF_TEMPO = 0.6;
++export const SCHLURF_TEMPO: number = JSON.parse((globalThis as any).process?.env?.KONZEPT ?? '{}').schlurf ?? 0.6;
+ /** Chance je Sekunde, dass ein Schlurfer stehen bleibt und sich umdreht. **[C]** */
+ export const SCHLURF_PAUSE_JE_S = 0.12;
+ /** Dauer so einer Pause (s), gleichverteilt. **[C]** */
+diff -ru A/src/sim/index.ts K/src/sim/index.ts
+--- A/src/sim/index.ts
++++ K/src/sim/index.ts
+@@ -2100,7 +2100,9 @@
+           spawn: (defId, pos, faktor, folgt) => {
+             const id = nextEnemyId;
+             // HL-40: Ein Trupp geht geschlossen zur Nische seines ersten.
+-            spawnEnemyById(defId, pos, faktor, folgt ? truppNische : undefined);
++            const KZ: any = JSON.parse((globalThis as any).process?.env?.KONZEPT ?? '{}');
++            const seite = KZ.ziel ? nischen.reduce((b, n, i) => (Math.abs(n.kletterPunkt.x - pos.x) < Math.abs(nischen[b]!.kletterPunkt.x - pos.x) ? i : b), 0) : undefined;
++            spawnEnemyById(defId, pos, faktor, folgt ? truppNische : seite);
+             truppNische = enemies.at(-1)?.nische ?? truppNische;
+             if (nextEnemyId !== id) {
+               wellenGegner.add(id);
+@@ -2328,6 +2330,7 @@
+         ),
+       ),
+       wave: Object.freeze({
++        stoss: (wave as any).stoss ?? [], uhr: (wave as any).uhr ?? 0, nebel: (wave as any).nebel ?? false,
+         etappe: wave.etappe,
+         welle: wave.welle,
+         wellenAnzahl: WELLEN_ANZAHL,
+diff -ru A/src/sim/wave.ts K/src/sim/wave.ts
+--- A/src/sim/wave.ts
++++ K/src/sim/wave.ts
+@@ -43,7 +43,17 @@
+   warteschlange: string[];
+   /** Sekunden bis zum nächsten gestaffelten Spawn. */
+   spawnTimer: number;
++  plan?: { ort: number; n: number; danach: number; warte?: boolean }[];
++  gewartet?: number;
++  ersteDa?: boolean;
++  seite1?: number;
++  stoss?: { ort: number; zeit: number }[];
++  uhr?: number;
++  nebel?: boolean;
+ }
++declare const process: { env: Record<string, string | undefined> };
++const K: any = JSON.parse(process.env.KONZEPT ?? '{}');
++
+ 
+ /** Anzahl Wellen je Etappe (= Länge von `WELLEN_ANTEILE`). */
+ export const WELLEN_ANZAHL = WELLEN_ANTEILE.length;
+@@ -121,7 +131,7 @@
+     etappe: etappeNr(etappe),
+     welle: 0,
+     phase: "aufbau",
+-    phaseTimer: ETAPPE_AUFBAU_S,
++    phaseTimer: K.aufbau ?? ETAPPE_AUFBAU_S,
+     wellenZeit: 0,
+     warteschlange: [],
+     spawnTimer: 0,
+@@ -166,9 +176,34 @@
+     state.warteschlange.push(waehleGegner(mischung, ctx.rng));
+   }
+   state.spawnTimer = 0; // erster Spawn sofort
++  if (K.plan) planeWelle(state, ctx, anzahl);
++  state.nebel = K.nebelAb ? state.welle >= K.nebelAb : false;
+   ctx.melde({ art: "welleStart", etappe: state.etappe, welle: state.welle });
+ }
+ 
++function planeWelle(state: WaveState, ctx: WaveContext, anzahl: number): void {
++  const r = ctx.rng;
++  const plan: { ort: number; n: number; danach: number; warte?: boolean }[] = [];
++  const truppe = (ort: number, zahl: number, pause: number): void => {
++    let rest = zahl;
++    while (rest > 0) {
++      const n = Math.min(rest, r.int(K.min ?? 1, K.max ?? 3));
++      rest -= n;
++      plan.push({ ort, n, danach: rest > 0 ? (K.takt ?? 2.5) * n * r.range(0.75, 1.25) : pause });
++    }
++  };
++  const andere = (a: number): number => { const x = [0, 1, 2].filter((i) => i !== a); return x[r.int(0, 1)]!; };
++  state.stoss ??= [];
++  const w = state.welle;
++  if (K.plan === "karten") {
++    if (w === 1) { state.seite1 = r.int(0, 2); truppe(state.seite1, anzahl, 0); }
++    else if (w === 2) { truppe(andere(state.seite1 ?? 1), anzahl, 0); }
++    else if (w === 3) { const a = r.int(0, 1) * 2; const n1 = Math.floor(anzahl / 2); truppe(a, n1, K.zange ?? 5); truppe(2 - a, anzahl - n1, 0); }
++    else { const a = r.int(0, 2); const n1 = Math.ceil(anzahl / 2); truppe(a, n1, K.zweiter ?? 8); const ab = plan.length; truppe(a === 1 ? r.int(0, 1) * 2 : 2 - a, anzahl - n1, 0); if (K.warteRest !== undefined) plan[ab]!.warte = true; }
++  }
++  state.plan = [...(state.plan ?? []), ...plan];
++}
++
+ /**
+  * Gestaffelter Spawn aus der Warteschlange, nur unter der 30er-Grenze.
+  * Liefert `true`, wenn in diesem Tick gespawnt wurde — der Neue steckt dann
+@@ -185,6 +220,11 @@
+     return false;
+   }
+   state.spawnTimer = Math.max(0, state.spawnTimer - dt);
++  if (state.plan?.[0]?.warte) {
++    state.gewartet = (state.gewartet ?? 0) + dt;
++    if (ctx.lebendeGegner > K.warteRest && state.gewartet < (K.warteMax ?? 30)) return false;
++    state.gewartet = 0; state.plan[0].warte = false;
++  }
+   if (state.spawnTimer > 0 || ctx.lebendeGegner >= MAX_LEBENDE_GEGNER) {
+     // Zurückgehalten: fällt einer, rückt der Nächste sofort nach.
+     return false;
+@@ -192,8 +232,9 @@
+   // HL-40: einzeln oder im kleinen Trupp (1 bis `SPAWN_TRUPP_MAX`) am selben
+   // Platz, nebeneinander. Der Takt wächst mit der Truppgröße, die Etappe
+   // dauert im Mittel so lange wie vorher.
++  const gruppe = state.plan?.shift();
+   const groesse = Math.min(
+-    ctx.rng.int(1, SPAWN_TRUPP_MAX),
++    gruppe ? gruppe.n : K.burst ? K.burst : ctx.rng.int(1, SPAWN_TRUPP_MAX),
+     state.warteschlange.length,
+     MAX_LEBENDE_GEGNER - ctx.lebendeGegner,
+   );
+@@ -207,7 +248,10 @@
+   const idx = gewicht
+     ? waehleGewichtet(punkte.map(gewicht), ctx.rng)
+     : ctx.rng.int(0, punkte.length - 1);
+-  const p = punkte[idx] ?? punkte[0];
++  let p = gruppe && !flanke ? ctx.spawnPunkte[gruppe.ort] : (punkte[idx] ?? punkte[0]);
++  if (p && K.vorne && state.welle === 1 && (state.ersteDa ?? false) === false) p = { x: Math.max(-16, Math.min(16, p.x)), y: 0.02, z: 44 };
++  state.ersteDa = true;
++  if (p) (state.stoss ??= []).push({ ort: p.x, zeit: state.uhr ?? 0 });
+   for (let i = 0; i < groesse; i += 1) {
+     const defId = state.warteschlange.shift();
+     if (defId !== undefined && p) {
+@@ -220,6 +264,8 @@
+       );
+     }
+   }
++  if (gruppe) { state.spawnTimer = gruppe.danach; return true; }
++  if (K.burst) { state.spawnTimer = K.burstPause; return true; }
+   state.spawnTimer =
+     SPAWN_ABSTAND_S *
+     groesse *
+@@ -233,6 +279,7 @@
+   ctx: WaveContext,
+   dt: number,
+ ): void {
++  state.uhr = (state.uhr ?? 0) + dt;
+   switch (state.phase) {
+     case "gebrochen":
+       return;
+@@ -248,7 +295,7 @@
+       // Spätestens 45 s nach Wellenbeginn, auch wenn die Pause noch läuft.
+       state.phaseTimer -= dt;
+       state.wellenZeit += dt;
+-      if (state.phaseTimer <= 0 || state.wellenZeit >= WELLE_SPAETESTENS_S) {
++      if (state.phaseTimer <= 0 || (!(K.stille && state.welle === 3) && state.wellenZeit >= (K.spaet ?? WELLE_SPAETESTENS_S))) {
+         starteWelle(state, ctx);
+       }
+       return;
+@@ -256,7 +303,15 @@
+     case "welle": {
+       state.wellenZeit += dt;
+       const letzte = state.welle >= WELLEN_ANZAHL;
+-      if (!letzte && state.wellenZeit >= WELLE_SPAETESTENS_S) {
++      const stilleDanach = K.stille && state.welle === 3;
++      const restGrenze = K.restAnteil !== undefined
++        ? Math.floor(K.restAnteil * (wellenGroessen(state.etappe)[state.welle - 1] ?? 0))
++        : (K.rest ?? 0);
++      if (!letzte && !stilleDanach && restGrenze > 0 && state.warteschlange.length === 0 && ctx.lebendeGegner <= restGrenze) {
++        starteWelle(state, ctx);
++        return;
++      }
++      if (!letzte && !stilleDanach && state.wellenZeit >= (K.spaet ?? WELLE_SPAETESTENS_S)) {
+         // Die Wellen überlappen; die Lebenden bleiben.
+         starteWelle(state, ctx);
+         return;
+@@ -270,7 +325,7 @@
+           ctx.melde({ art: "welleBricht", etappe: state.etappe });
+         } else {
+           state.phase = "pause";
+-          state.phaseTimer = WELLEN_PAUSE_S;
++          state.phaseTimer = stilleDanach ? K.stille : WELLEN_PAUSE_S;
+         }
+       }
+       return;
+--- A/tools/playtest-lauf.ts
++++ K/tools/playtest-lauf.ts
+@@ -775,3 +775,5 @@
+   }
+   return zeilen.join("\n");
+ }
++
++export { ziele, gehe, geheWeg, lebende, abstand, standAn, leer, WELT, DEPOT, AUGE, ZIEL_HOEHE, DT };
