@@ -40,7 +40,6 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Wer | Bereich | Pakete |
 | --- | --- | --- |
-| 2026-12-28 | Geplanter Bau-Lauf (Maximilian): Freigabe #266 (HL-67 Texturen) gemergt; Codex-Bilder #267 und #269 geprüft und als #272 übernommen (`geprueft`), Codex-PRs geschlossen. Kein eigenes Paket frei (alles `codex`). |
 | Claude für @S4MW (testet und gibt selbst frei) | Die Toten, Stellung, Plündern | HL-25, HL-27a (auf `main`) → HL-14 Stacheldraht/Leuchtraketen (#27, auf `main` #67) → HL-15 Plündern (#28, auf `main` #68) → HL-27b (#62, auf `main` #77) → HL-16 Gefundene Ausrüstung und Lager (#29, auf `main` #81) → HL-13 (#26, auf `main` #124) → HL-33 Trefferzonen (#100, auf `main` #125) → HL-34 Kriecher (#101) → HL-41 Tempo nach Waffe (#135, auf `main` #146) → HL-43 Fäuste (#142, auf `main` #150) → Sperren im Graben (#138) → Artilleriefeuer (#137) → HL-49 Tote ziehen frei umher (#175) → HL-48 Toter mit Kampferfahrung (#174) → HL-53 Funde (#193, zum Testen #211) → HL-55a Bewegungen der Toten (#195) → HL-51 Verbau (#191, auf `main` #265) → HL-75 Tempo und Preise (#271) |
 | Claude für @kwe3rtz | Waffen | HL-22 (#50, auf `main`) → HL-26 (#55, auf `main`) → HL-28 (#58) → HL-07 (#20, zum Testen) → HL-23 (#51) → HL-24 (#52) → HL-29 (#65) → HL-30 (#66) → HL-17 (#30) → HL-45 Magazin fliegt raus (#171) → HL-46 Schwanken/Luft anhalten (#172) → #182 Zeitmess-Test → HL-60 Waffenplätze (#202) |
 | Codex | Bilder, **Grafik und Animation für alle** (seit 21.12., [M]) und Pakete mit Label `codex` | HL-45 (#171), HL-47 (#173) → HL-61 (#206) → HL-57 (#197) → HL-54 (#194) → HL-62 (#208) → HL-55b (#207) → #256 Nahkampfmodelle → HL-71b (#257) |
@@ -104,6 +103,8 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 
 | Datum | Was |
 | --- | --- |
+| 2026-12-29 | Chat Maximilian: Idee #278 angenommen, daraus HL-76 (#280), HL-77 (#281), HL-78 (#282), alle Codex, noch nicht `bereit`. PR #279 (Zentrale: Rückmeldung klarer) offen |
+| 2026-12-28 | Geplanter Bau-Lauf (Maximilian): Freigabe #266 (HL-67 Texturen) gemergt; Codex-Bilder #267 und #269 geprüft und als #272 übernommen (`geprueft`), Codex-PRs geschlossen. Kein eigenes Paket frei (alles `codex`). |
 | 2026-12-29 | Bündel 14 (#276) von Maximilian „nicht ok“: Rückmeldungen an #272–#275 verteilt (#277 Sammelstück-Icons anzeigen für Codex), allgemeine Wünsche als Idee #278 (Anzeigen, Escape-Menü, Inventar), Bündel geschlossen; #273 wartet auf Codex, #274 und #275 wieder `geprueft` |
 | 2026-12-28 | Prüf-Lauf: Codex-PRs #273 (HL-52) und #274 (Nahkampfmodelle) geprüft (`geprueft`), Bündel 14 (#276) mit #272, #273, #274, #275 geschnürt, `npm run check` grün; wartet auf Maximilian |
 | 2026-12-28 | Verwalter (Chat Maximilian): HL-75 (#271) neu, an S4MW. #256 und #257 `bereit` für Codex. #198 ohne `bereit`, bis die Konzeptbilder (#267) gewählt sind. #192 `bereit` (Layout von Maximilian bestätigt). Davor #210 und #270 auf `main` |
