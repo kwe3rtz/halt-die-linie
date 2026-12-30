@@ -235,7 +235,7 @@ export function modul(
 const PFOSTEN_VOR = { bohlen: 0.08, flechtwerk: 0.15, wellblech: 0.15 };
 /** Wie weit ein Bohlen-Kurs vor der Basiswand-Fläche steht (reine Optik). */
 const BOHLE_VOR = 0.05;
-/** Abstand der Bohlen von Mitte zu Mitte: dazwischen eine Fuge Erde. */
+/** Maximaler Abstand der Bohlenmitten: dazwischen eine schmale Erdfuge. */
 const BOHLE_TEILUNG = 0.3;
 /** Flechtwerk und Wellblech: Vorderkante vor der Wand und Dicke der Platte. */
 const PLATTE_VOR = 0.12;
@@ -393,14 +393,28 @@ export function verkleidung(
     stueck(p, midY, PFOSTEN_VOR[art], 0.15, hoehe, 0.15, mat);
   }
   const mid = (min + max) / 2;
+  const h = hoehe - (opt.kroneFrei ?? 0.06);
+  if (h <= 0) return out;
   if (art !== "bohlen") {
     // Eine Platte bis knapp unter die Krone; die Form baut der Renderer.
-    const h = hoehe - (opt.kroneFrei ?? 0.06);
     stueck(mid, vonY + h / 2, PLATTE_VOR, laenge, h, PLATTE_DICKE, art);
     return out;
   }
-  for (let y = vonY + 0.16; y + 0.1 < seg.krone; y += BOHLE_TEILUNG) {
-    stueck(mid, y, BOHLE_VOR, laenge, 0.22, 0.06, mat);
+  // Gleichmäßig gestapelte Bohlen halten die Erde zurück. Nur schmale
+  // Fugen lassen Erde durchscheinen; oben bleibt der Streifen für die Säcke.
+  const reihen = Math.ceil(h / BOHLE_TEILUNG);
+  const teilung = h / reihen;
+  const bohle = teilung - Math.min(0.035, teilung * 0.12);
+  for (let i = 0; i < reihen; i++) {
+    stueck(
+      mid,
+      vonY + (i + 0.5) * teilung,
+      BOHLE_VOR,
+      laenge,
+      bohle,
+      0.06,
+      mat,
+    );
   }
   return out;
 }

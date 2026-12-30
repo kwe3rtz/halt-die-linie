@@ -280,27 +280,24 @@ function ohneBruestung(
   return aus.filter(([a, b]) => b - a >= 0.5);
 }
 
-/** Längstes Wandstück mit demselben Verbau außerhalb der Nischen (m). */
+/** Längstes Feld für die Geometrie eines zusammenhängenden Wandabschnitts (m). */
 const VERBAU_FELD = 4.5;
 
 /**
- * Verbau eines Wandfelds (HL-51): In den Nischen trägt die Brustwehr den der
- * Nische, die Flanken der Traversen Bohlen (bei Bohlen: Wellblech). Sonst
- * wechselt er von Feld zu Feld, wie man eben Material bekam.
+ * Die Brustwehr einer Nische behält ihren erkennbaren Verbau. Laufgänge,
+ * Rückwände und Traversen sind einheitlich mit Bohlen gestützt. Ein Wechsel
+ * findet nur zwischen ganzen Wandabschnitten statt, nicht alle paar Meter.
  */
-function verbauArt(w: WandSegment, feld: number): Verbau {
+function verbauArt(w: WandSegment): Verbau {
+  if (w.normale.z >= 0) return "bohlen";
   const x = (w.a.x + w.b.x) / 2;
   const z = (w.a.z + w.b.z) / 2;
-  const innen = { x: x + w.normale.x * 0.01, z: z + w.normale.z * 0.01 };
   const nische = NISCHEN_FORM.find((n) =>
-    n.stuecke.some((s) => drin(s, innen.x, innen.z)),
+    n.stuecke.some(
+      (s) => x > s.minX && x < s.maxX && Math.abs(z - s.maxZ) < 0.01,
+    ),
   );
-  if (nische && w.normale.z < 0) return nische.verbau;
-  if (nische && w.normale.x !== 0) {
-    return nische.verbau === "bohlen" ? "wellblech" : "bohlen";
-  }
-  const reihe: readonly Verbau[] = ["bohlen", "flechtwerk", "wellblech"];
-  return reihe[(feld + Math.abs(Math.round(w.a.z))) % reihe.length]!;
+  return nische?.verbau ?? "bohlen";
 }
 
 /** Teilt eine Wand in gleich lange Felder von höchstens `VERBAU_FELD`. */
@@ -360,8 +357,9 @@ function verbau(rand: Rechteck): LevelBox[] {
       w.krone === BRUSTWEHR_OBERKANTE ||
       (w.krone === PARADOS_OBERKANTE && w.normale.z > 0);
     const kroneFrei = saecke ? 0.36 : undefined;
-    const aus = wandFelder(w).flatMap((feld, i) =>
-      verkleidung(feld, { vonY: w.vonY, art: verbauArt(feld, i), kroneFrei }),
+    const art = verbauArt(w);
+    const aus = wandFelder(w).flatMap((feld) =>
+      verkleidung(feld, { vonY: w.vonY, art, kroneFrei }),
     );
     if (w.krone === BRUSTWEHR_OBERKANTE) {
       const teile: [number, number][] =

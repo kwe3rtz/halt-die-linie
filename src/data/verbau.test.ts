@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createSim, type InputCommand } from "../sim/index";
 import { createCollisionWorld, type LevelBox } from "../sim/collision";
 import { HINTERER_GRABEN, NISCHEN_FORM, OFFEN, VERBINDUNGEN } from "./graben";
-import { GRABEN_SOHLE } from "./module";
+import { GRABEN_SOHLE, verkleidung } from "./module";
 import { sektorGreybox } from "./sektor";
 
 const boxen = sektorGreybox.boxes;
@@ -21,7 +21,8 @@ const balken = boxen.filter(
 
 describe("Verbau (HL-51)", () => {
   it("Flechtwerk und Wellblech stehen vor der Erde im Graben und haben keinen Kollider", () => {
-    expect(platten.length).toBeGreaterThan(20);
+    expect(platten.some((b) => b.oberflaeche === "flechtwerk")).toBe(true);
+    expect(platten.some((b) => b.oberflaeche === "wellblech")).toBe(true);
     expect(platten.every((b) => b.nurRender === true)).toBe(true);
     const welt = createCollisionWorld(sektorGreybox);
     expect(welt.boxes.length).toBe(boxen.filter((b) => !b.nurRender).length);
@@ -49,6 +50,47 @@ describe("Verbau (HL-51)", () => {
       );
     }
     expect(new Set(NISCHEN_FORM.map((n) => n.verbau)).size).toBe(3);
+  });
+
+  it("Flechtwerk und Blech bilden zusammenhängende Brustwehren statt wechselnder Felder in den Laufgängen", () => {
+    for (const b of platten) {
+      expect(b.size.x).toBeGreaterThan(b.size.z);
+      const nische = NISCHEN_FORM.find((n) =>
+        n.stuecke.some(
+          (s) =>
+            b.center.x > s.minX &&
+            b.center.x < s.maxX &&
+            Math.abs(b.center.z - s.maxZ) < 0.2,
+        ),
+      );
+      expect(nische?.verbau, JSON.stringify(b.center)).toBe(b.oberflaeche);
+    }
+  });
+
+  it("Bohlen decken die Wand bis zum freien Kronenstreifen mit schmalen Erdfugen ab", () => {
+    const s = {
+      a: { x: 0, z: 0 },
+      b: { x: 4, z: 0 },
+      normale: { x: 0, z: -1 },
+      sohle: GRABEN_SOHLE,
+      krone: 0.5,
+    };
+    const bohlen = verkleidung(s, { art: "bohlen", kroneFrei: 0.36 })
+      .filter((b) => b.size.x > 3)
+      .sort((a, b) => a.center.y - b.center.y);
+    expect(bohlen.length).toBeGreaterThan(4);
+    expect(unten(bohlen[0]!) - s.sohle).toBeLessThan(0.03);
+    for (let i = 1; i < bohlen.length; i++) {
+      const davor = bohlen[i - 1]!;
+      const luecke = unten(bohlen[i]!) - (davor.center.y + davor.size.y / 2);
+      expect(luecke).toBeGreaterThan(0);
+      expect(luecke).toBeLessThanOrEqual(0.04);
+    }
+    const letzte = bohlen.at(-1)!;
+    expect(
+      s.krone - (letzte.center.y + letzte.size.y / 2),
+    ).toBeGreaterThanOrEqual(0.36);
+    expect(bohlen.every((b) => b.nurRender)).toBe(true);
   });
 
   it("Stützrahmen stehen nur in den schmalen Gängen, nie in einer Einmündung", () => {
