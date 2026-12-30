@@ -3,6 +3,12 @@
 import { normalisiereEinstellungen } from "../sim";
 import { farbStil, farbwaehler } from "./farbwaehler";
 import { zeichneFadenkreuz } from "./fadenkreuz";
+import {
+  AUFLOESUNGSSTUFEN,
+  AUFLOESUNG_STANDARD,
+  aufloesungsStufe,
+  type Aufloesung,
+} from "../platform/grafik-einstellungen";
 import { STEUERUNG } from "../input/steuerung";
 import { FEEDBACK_KNOPF, type FeedbackZugang } from "./feedback";
 import {
@@ -18,7 +24,7 @@ type ZahlFeld = keyof typeof GRENZEN;
 
 export interface Menue {
   hauptmenue(onSpielen: () => void): void;
-  /** Ohne Text: „Spielen“ bzw. nach dem ersten Spielen „Weiter“. */
+  /** Ohne Text: Pause-Start; „Zurück“ öffnet die Einstellungen des Unterstands. */
   zeigen(knopfText?: string): void;
   verbergen(): void;
   sichtbar(): boolean;
@@ -40,7 +46,7 @@ ${farbStil}
   justify-content: center;
   pointer-events: auto;
   background: rgba(8, 9, 8, 0.78);
-  font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 14px/1.45 "Courier New", Courier, monospace;
   color: #e6ece0;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
@@ -52,12 +58,19 @@ ${farbStil}
   overflow: auto;
   box-sizing: border-box;
   padding: 16px 18px 12px;
-  background: rgba(16, 18, 15, 0.82);
-  border: 1px solid rgba(216, 226, 208, 0.14);
-  border-radius: 4px;
+  background: linear-gradient(135deg, rgba(97,77,46,.24), transparent 60%), #211b13;
+  border: 1px solid #9a8151;
+  box-shadow: inset 0 0 0 3px #100e0a, 0 18px 60px #0009;
+  border-radius: 2px;
 }
 .hdl-menue__panel--breit { width: min(690px, 96%); }
-.hdl-menue__seite { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:14px; }
+.hdl-menue__seite { min-width:0; }
+.hdl-menue [hidden] { display:none !important; }
+.hdl-menue__reiter { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:14px; }
+.hdl-menue__reiter button { flex:1 1 auto; background:#392e20; border:1px solid #907a51; color:#e7d4b0; font:inherit; cursor:pointer; padding:7px; }
+.hdl-menue__reiter button[aria-pressed=true] { background:#b19a65; color:#211b13; font-weight:bold; }
+.hdl-menue__gefahr { color:#ffd0ad; background:#582d22; border:1px solid #b66a4d; }
+.hdl-menue select { background:#352b1e; color:#f0e2c6; border:1px solid #907a51; padding:4px; font:inherit; }
 .hdl-menue fieldset { margin:0 0 10px; padding:12px; min-width:0; border:1px solid #ffffff30; }
 .hdl-menue legend { font-weight:700; letter-spacing:.06em; padding:0 6px; }
 .hdl-menue fieldset button { font-size:12px; color:inherit; background:#ffffff14; }
@@ -143,6 +156,8 @@ export function createMenue(
   aufrufe: {
     onAendern(e: Einstellungen): void;
     onWeiter(): void;
+    onVerlassen?(): void;
+    grafik?: { start: Aufloesung; onAendern(wert: Aufloesung): void };
     feedback?: FeedbackZugang;
     /** HL-63: „Hinweise erneut zeigen“ in der Übersicht. Fehlt: kein Knopf. */
     onHinweiseErneut?(): void;
@@ -297,12 +312,9 @@ export function createMenue(
 
   const tasten = el("div", "hdl-menue__tasten");
   tasten.textContent = "Esc: Pause · T: Ton an/aus";
-  const weiter = taste("Spielen", () => {
-    if (imHauptmenue) startseite();
-    else aufrufe.onWeiter();
-  });
+  const weiter = taste("Weiterspielen", () => aufrufe.onWeiter());
   weiter.classList.add("hdl-menue__weiter");
-  const rechts = el("div");
+
   const tonBereich = bereich("Ton", ["lautstaerke"]);
   if (ton) {
     const zeile = el("label", "hdl-menue__zeile");
@@ -359,33 +371,95 @@ export function createMenue(
       aufrufe.lpZahl?.onAendern(false);
     });
   }
-  rechts.append(
-    oberflaeche,
-    bereich("Steuerung", [
-      "empfindlichkeit",
-      "yUmkehren",
-      "zielen",
-      "sichtfeldGrad",
-    ]),
-    tonBereich,
+  const grafik = bereich("Grafik", ["sichtfeldGrad"]);
+  if (aufrufe.grafik) {
+    const zeile = el("label", "hdl-menue__zeile");
+    const kopf = el("span", "hdl-menue__kopf");
+    kopf.textContent = "Auflösungsstufe";
+    const auswahl = el("select");
+    auswahl.name = "aufloesung";
+    for (const wert of AUFLOESUNGSSTUFEN) {
+      const o = el("option");
+      o.value = String(wert);
+      o.textContent = wert + " %";
+      auswahl.append(o);
+    }
+    auswahl.value = String(aufrufe.grafik.start);
+    auswahl.addEventListener("change", () =>
+      aufrufe.grafik?.onAendern(aufloesungsStufe(Number(auswahl.value))),
+    );
+    kopf.append(auswahl);
+    zeile.append(kopf);
+    const hinweis = el("small");
+    hinweis.textContent =
+      "Niedrigere Stufe rendert weniger Bildpunkte. Die Anzeigen bleiben scharf.";
+    zeile.append(hinweis);
+    const reset = grafik.querySelector("button")!;
+    grafik.insertBefore(zeile, reset);
+    reset.addEventListener("click", () => {
+      auswahl.value = String(AUFLOESUNG_STANDARD);
+      aufrufe.grafik?.onAendern(AUFLOESUNG_STANDARD);
+    });
+  }
+  const fadenkreuz = bereich(
+    "Fadenkreuz",
+    ["form", "farbe", "groesse", "dicke", "abstand", "punkt"],
+    vorschau,
   );
+  const maus = bereich("Maus", ["empfindlichkeit", "yUmkehren", "zielen"]);
   const seite = el("div", "hdl-menue__seite");
-  seite.append(
-    bereich(
-      "Fadenkreuz",
-      ["form", "farbe", "groesse", "dicke", "abstand", "punkt"],
-      vorschau,
-    ),
-    rechts,
-  );
-  const optionen = el("div");
-  const zurSteuerung = taste("Steuerung", () => {
-    const name = titel.textContent ?? "";
-    zeigeSteuerung(() => anzeigen(name, optionen), zurSteuerung);
+  const reiter = el("nav", "hdl-menue__reiter");
+  reiter.setAttribute("aria-label", "Einstellungsbereiche");
+  const gruppen = [
+    ["Grafik", grafik],
+    ["Fadenkreuz", fadenkreuz],
+    ["Oberfläche", oberflaeche],
+    ["Ton", tonBereich],
+    ["Maus", maus],
+  ] as const;
+  const reiterKnoepfe = gruppen.map(([name], i) => {
+    const b = taste(name, () => waehleReiter(i));
+    b.className = "";
+    return b;
   });
-  zurSteuerung.classList.add("hdl-menue__knopf--neben");
-  zurSteuerung.style.marginBottom = "12px";
-  optionen.append(zurSteuerung, seite, weiter);
+  function waehleReiter(i: number) {
+    gruppen.forEach(([, gruppe], n) => {
+      gruppe.hidden = i !== n;
+      reiterKnoepfe[n]!.setAttribute("aria-pressed", String(i === n));
+    });
+  }
+  reiter.append(...reiterKnoepfe);
+  seite.append(...gruppen.map(([, gruppe]) => gruppe));
+  waehleReiter(0);
+  const optionen = el("div");
+  const optionZurueck = taste("Zurück", () => zurueckVonOptionen());
+  optionen.append(reiter, seite, optionZurueck);
+  const pauseStart = el("div");
+  const pauseEinstellungen = taste("Einstellungen", () =>
+    zeigeOptionen(pauseSeite),
+  );
+  const pauseSteuerung = taste("Steuerung", () =>
+    zeigeSteuerung(pauseSeite, pauseSteuerung),
+  );
+  pauseStart.append(weiter, pauseEinstellungen, pauseSteuerung);
+  const abbruch = el("div");
+  const abbruchText = el("p");
+  abbruchText.textContent =
+    "Du giltst als gefallen. Die Funde gehen verloren; vom Sold beim letzten Stopp wird die Hälfte gutgeschrieben.";
+  abbruch.append(abbruchText);
+  const bestaetigen = taste("Einsatz endgültig verlassen", () => {
+    verbergen();
+    aufrufe.onVerlassen?.();
+  });
+  bestaetigen.classList.add("hdl-menue__gefahr");
+  abbruch.append(bestaetigen, taste("Zurück", pauseSeite));
+  if (aufrufe.onVerlassen) {
+    const verlassen = taste("Einsatz verlassen", () =>
+      anzeigen("Einsatz verlassen?", abbruch),
+    );
+    verlassen.classList.add("hdl-menue__gefahr");
+    pauseStart.append(verlassen);
+  }
   const feedbackKnopf = aufrufe.feedback
     ? taste(FEEDBACK_KNOPF, () => {
         if (feedbackKnopf && !feedbackKnopf.hidden)
@@ -394,9 +468,9 @@ export function createMenue(
     : null;
   if (feedbackKnopf) {
     feedbackKnopf.hidden = true;
-    optionen.append(feedbackKnopf);
+    pauseStart.append(feedbackKnopf);
   }
-  optionen.append(tasten);
+  pauseStart.append(tasten);
   const start = el("div");
   const neu = el("div");
   const meldung = el("p");
@@ -448,12 +522,10 @@ export function createMenue(
     anzeigen("Steuerung", steuerung);
   }
   let spielen: () => void;
-  let imHauptmenue = false;
-  let gespielt = false;
+  let zurueckVonOptionen = () => {};
   function anzeigen(name: string, inhalt: HTMLElement) {
     if (feedbackKnopf) {
-      feedbackKnopf.hidden =
-        inhalt !== optionen || name !== "Pause · Einstellungen";
+      feedbackKnopf.hidden = inhalt !== pauseStart;
       if (feedbackKnopf.hidden) aufrufe.feedback?.verbergen(root);
     }
     titel.textContent = name;
@@ -462,7 +534,7 @@ export function createMenue(
       "hdl-menue__panel--breit",
       inhalt === optionen || inhalt === steuerung,
     );
-    for (const teil of [start, neu, optionen, steuerung])
+    for (const teil of [start, neu, pauseStart, optionen, steuerung, abbruch])
       teil.hidden = teil !== inhalt;
     root.hidden = false;
     panel.scrollTop = 0;
@@ -471,18 +543,27 @@ export function createMenue(
   function startseite() {
     anzeigen("Halt die Linie", start);
   }
+  function pauseSeite() {
+    anzeigen("Pause", pauseStart);
+  }
+  function zeigeOptionen(zurueck: () => void) {
+    zurueckVonOptionen = zurueck;
+    waehleReiter(0);
+    anzeigen("Einstellungen", optionen);
+  }
   const startSteuerung = taste("Steuerung", () =>
     zeigeSteuerung(startseite, startSteuerung),
   );
-  // Esc wirkt wie „Zurück“, wo es einen Rückweg gibt. In der Pause selbst nicht:
-  // Ohne Klick gäbe der Browser die Maus nicht wieder her.
+  // Esc kehrt eine Ebene zurück. Auf der Pause-Startseite wird der Mausfang
+  // versucht; falls der Browser ihn ablehnt, bleibt der Weiter-Knopf sichtbar.
   const beiEsc = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || e.repeat || e.defaultPrevented || root.hidden)
       return;
     if (!steuerung.hidden) zurueckVonSteuerung();
     else if (!neu.hidden) startseite();
-    else if (!optionen.hidden && weiter.textContent === "Zurück")
-      weiter.click();
+    else if (!optionen.hidden) zurueckVonOptionen();
+    else if (!abbruch.hidden) pauseSeite();
+    else if (!pauseStart.hidden) aufrufe.onWeiter();
   };
   const win = doc.defaultView ?? window;
   win.addEventListener("keydown", beiEsc);
@@ -492,8 +573,7 @@ export function createMenue(
       spielen();
     }),
     taste("Einstellungen", () => {
-      weiter.textContent = "Zurück";
-      anzeigen("Einstellungen", optionen);
+      zeigeOptionen(startseite);
     }),
     startSteuerung,
     taste("Was ist neu", () => anzeigen("Was ist neu", neu)),
@@ -504,7 +584,15 @@ export function createMenue(
   titel.tabIndex = -1;
   const hinweisZeile = el("div", "hdl-menue__hinweis");
   hinweisZeile.hidden = true;
-  panel.append(start, neu, optionen, steuerung, hinweisZeile);
+  panel.append(
+    start,
+    neu,
+    pauseStart,
+    optionen,
+    steuerung,
+    abbruch,
+    hinweisZeile,
+  );
   root.append(panel);
   parent.appendChild(root);
   aktualisieren();
@@ -514,8 +602,6 @@ export function createMenue(
   }
   function verbergen() {
     aufrufe.feedback?.verbergen(root);
-    if (!root.hidden) gespielt = true;
-    imHauptmenue = false;
     const aktiv = doc.activeElement;
     if (aktiv instanceof HTMLElement && root.contains(aktiv)) aktiv.blur();
     root.hidden = true;
@@ -524,13 +610,11 @@ export function createMenue(
   return {
     hauptmenue(onSpielen) {
       spielen = onSpielen;
-      imHauptmenue = true;
       startseite();
     },
     zeigen(knopfText) {
-      imHauptmenue = false;
-      weiter.textContent = knopfText ?? (gespielt ? "Weiter" : "Spielen");
-      anzeigen(knopfText ? "Einstellungen" : "Pause · Einstellungen", optionen);
+      if (knopfText) zeigeOptionen(aufrufe.onWeiter);
+      else pauseSeite();
     },
     verbergen,
     sichtbar: () => !root.hidden,

@@ -82,6 +82,9 @@ import {
   baueSackTruemmer,
   baueErdwand,
   baueLaufrost,
+  baueWandbohle,
+  istWandbohle,
+  baueSchlamm,
   baueDraht,
   faerbeMesh,
   baueTexturBox,
@@ -130,6 +133,8 @@ export interface Renderer {
   springen(state: Readonly<SimState>): void;
   /** Vertikales Sichtfeld in Grad (#38). */
   setSichtfeld(grad: number): void;
+  /** Renderauflösung relativ zur bisher vollen Canvas-Auflösung. */
+  setAufloesung(prozent: number): void;
   /** Draw Calls im letzten Bild (HL-13, Debug-Overlay). */
   drawCalls(): number;
   /** HL-33: Trefferkörper als Drahtgitter zeigen (Cheat-Menü). */
@@ -647,8 +652,8 @@ export function createRenderer(
 
   texturiere(oberflaecheMat.get("holz")!, "bretter", [1, 0.98, 0.92]);
   texturiere(oberflaecheMat.get("sandsack")!, "sandsack", [1.2, 1.17, 1.06]);
-  texturiere(oberflaecheMat.get("wellblech")!, "wellblech", [0.74, 0.7, 0.7]);
-  texturiere(oberflaecheMat.get("flechtwerk")!, "pfahl", [1.35, 1.12, 0.86]);
+  texturiere(oberflaecheMat.get("wellblech")!, "wellblech", [0.67, 0.61, 0.55]);
+  texturiere(oberflaecheMat.get("flechtwerk")!, "pfahl", [1.08, 0.96, 0.78]);
   texturiere(oberflaecheMat.get("laufrost")!, "bretter", [0.95, 0.93, 0.86]);
   const balkenMat = flachMat("balken", 0.3, 0.23, 0.15);
   texturiere(balkenMat, "balken", [1.04, 1, 0.94]);
@@ -771,15 +776,8 @@ export function createRenderer(
     } else if (box.oberflaeche === "wellblech") {
       mesh = baueWellblech(`wellblech_${i}`, box.size, box.center, scene);
     } else if (box.oberflaeche === "laufrost") {
-      const schlamm = baueTexturBox(
-        `schlamm_${i}`,
-        { ...box.size, y: 0.02 },
-        1.8,
-        scene,
-        "erde",
-        box.center,
-      );
-      schlamm.position.set(box.center.x, box.center.y - 0.035, box.center.z);
+      const schlamm = baueSchlamm(`schlamm_${i}`, box.size, box.center, scene);
+      schlamm.position.set(box.center.x, box.center.y, box.center.z);
       statischDazu(schlamm, groundMat, box);
       mesh = baueLaufrost(`rost_${i}`, box.size, box.center, scene);
     } else if (
@@ -821,6 +819,8 @@ export function createRenderer(
         p.rotation.z = seite * 0.55;
         statischDazu(p, pflockMat, box);
       }
+    } else if (istWandbohle(box)) {
+      mesh = baueWandbohle(`bohle_${i}`, box.size, box.center, scene);
     } else {
       const holz = box.oberflaeche === "holz";
       const kachel = holz
@@ -1494,6 +1494,10 @@ export function createRenderer(
     setTrefferKoerper: (an) => trefferKoerper.setAn(an),
     setKiAnzeige: (an) => {
       kiAnzeige = an;
+    },
+    setAufloesung: (prozent) => {
+      engine.setHardwareScalingLevel(100 / prozent);
+      engine.resize();
     },
     setSichtfeld: (grad) => {
       sichtfeldGrad = grad;

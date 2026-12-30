@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   NullEngine,
   Scene,
@@ -10,7 +10,7 @@ import { REQUISIT_ARTEN, abschnitt, sektorGreybox } from "../data/sektor";
 import type { FundstellenArt, SimState } from "../sim";
 import { erzeugeGegenstaende, HELLIGKEIT } from "./gegenstaende";
 import { createCollisionWorld, sichtlinie } from "../sim/collision";
-import { schildOrt } from "./schilder";
+import { SCHILD, schildOrt } from "./schilder";
 import { Bau } from "./gegenstandsformen";
 import * as modelle from "./gegenstandsmodelle";
 
@@ -101,6 +101,39 @@ describe("Gegenstände (HL-66)", () => {
       expect(sichtlinie(zuWand, vor(0.05), vor(-0.4)), wo).toBe(false);
       expect(sichtlinie(zuWand, vor(2), vor(0.05)), wo).toBe(true);
     }
+  });
+
+  it("Wegweiser sind kleine, matte Holztafeln und behalten alle Texte und Pfeile", () => {
+    const ctx = {
+      fillStyle: "",
+      font: "",
+      fillRect: vi.fn(),
+      fillText: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      fill: vi.fn(),
+    };
+    const canvas = {
+      width: 1,
+      height: 1,
+      getContext: () => ctx,
+    } as unknown as ReturnType<NullEngine["createCanvas"]>;
+    vi.spyOn(engine, "createCanvas").mockReturnValue(canvas);
+    const schilder = sektorGreybox.meta.schilder!;
+    g.baueSchilder(schilder);
+    expect(SCHILD.breite).toBeLessThan(1);
+    expect(SCHILD.hoehe).toBeLessThan(0.22);
+    const schrift = scene.getMeshByName("schilder_schrift")!;
+    expect(schrift.getTotalIndices()).toBe(schilder.length * 6);
+    expect(
+      (schrift.material as StandardMaterial).emissiveColor.toLuminance(),
+    ).toBeLessThan(0.13);
+    expect(new Set(ctx.fillText.mock.calls.map(([text]) => text))).toEqual(
+      new Set(schilder.map((s) => s.text)),
+    );
+    expect(ctx.fill.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(mit("schilder")).toHaveLength(2);
   });
 
   it("teilt die Materialien zwischen gleichen Oberflächen", () => {

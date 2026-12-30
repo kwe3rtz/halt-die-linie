@@ -9,6 +9,8 @@
 import { abschnitt, sektorGreybox } from "./data/sektor";
 import type { Einstellungen } from "./data/einstellungen";
 import { createInput } from "./input";
+import { verbindeInventar } from "./input/inventar";
+import { createInventar, inventarDaten } from "./ui/inventar";
 import type { TastenText } from "./input/steuerung";
 import { createLoop } from "./loop";
 import { createRenderer } from "./render";
@@ -22,6 +24,10 @@ import {
 } from "./sim";
 import { createLokalerSpeicher } from "./platform/spielstand";
 import { ladeUmgebung, speichereUmgebung } from "./platform/ton-einstellungen";
+import {
+  ladeAufloesung,
+  speichereAufloesung,
+} from "./platform/grafik-einstellungen";
 import { ladeLpZahl, speichereLpZahl } from "./platform/hud-einstellungen";
 import {
   hatGespielt,
@@ -112,6 +118,8 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   const lpZahl = ladeLpZahl(speicher);
   hud.lpZahlZeigen(lpZahl);
   const audio = createAudio();
+  const aufloesung = ladeAufloesung(speicher);
+  renderer.setAufloesung(aufloesung);
 
   // Einstellungen (#38): aus dem Spielstand, bei jeder Änderung anwenden und
   // speichern (eigener Speicheranlass, HL-09).
@@ -170,6 +178,23 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     einstellungen,
     {
       ...feedbackOption,
+      grafik: {
+        start: aufloesung,
+        onAendern(wert) {
+          renderer.setAufloesung(wert);
+          speichereAufloesung(speicher, wert);
+        },
+      },
+      onVerlassen: () => {
+        if (!ablauf.einsatzVerlassen()) return;
+        brichBildschirmTimerAb();
+        stopp.verbergen();
+        gefallen.verbergen();
+        audio.umgebung(null);
+        zeigeUnterstand();
+        frischeCheats();
+        pause?.abgleichen();
+      },
       onHinweiseErneut: () => einsatzHinweise.zuruecksetzen(),
       lpZahl: {
         start: lpZahl,
@@ -457,6 +482,27 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   };
   window.addEventListener("keydown", onCheatTaste);
 
+  // HL-78: Die Sim läuft weiter. Inventar liest nur, bei freier Maus
+  // (Menü, Stopp, Unterstand) wird Tab nicht abgefangen.
+  const inventar = createInventar(document.body);
+  const inventarAktiv = (state?: Readonly<SimState>) => {
+    if (document.pointerLockElement !== el || ablauf.ort() !== "einsatz")
+      return false;
+    const s = state ?? ablauf.sim().getState();
+    return (
+      !s.player.tot &&
+      (s.einsatz.phase === "etappe" || s.einsatz.phase === "uebergang")
+    );
+  };
+  const inventarMoment = (state: Readonly<SimState>) =>
+    inventarDaten(state, ablauf.fortschritt(), ablauf.sim().getMunition());
+  const inventarTaste = verbindeInventar(
+    window,
+    inventarAktiv,
+    () => inventar.zeigen(inventarMoment(ablauf.sim().getState())),
+    () => inventar.verbergen(),
+  );
+
   // Der Loop sieht immer den Einsatz des Ablaufs (Sim-Halter).
   const loop = createLoop({
     sim: {
@@ -470,6 +516,10 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       ablauf.beobachte();
       const state = ablauf.sim().getState();
       beobachtePhase(state.einsatz.phase);
+      if (inventar.offen()) {
+        if (inventarAktiv(state)) inventar.update(inventarMoment(state));
+        else inventarTaste.schliessen();
+      }
       overlay.update({
         simTick: frame.simTick,
         fps: frame.fps,
@@ -542,6 +592,8 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     menue.dispose();
     feedback?.dispose();
     loop.stop();
+    inventarTaste.dispose();
+    inventar.dispose();
     input.dispose();
     renderer.dispose();
     overlay.dispose();

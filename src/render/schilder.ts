@@ -15,7 +15,7 @@ import { streu, type Bau } from "./gegenstandsformen";
 import { wandPunkt, type Standort } from "./standort";
 
 /** Maße eines Schilds (m) und Höhe seiner Mitte über der Sohle (Augenhöhe). */
-export const SCHILD = { breite: 1.24, hoehe: 0.27, tiefe: 0.045, mitte: 1.62 };
+export const SCHILD = { breite: 0.9, hoehe: 0.2, tiefe: 0.032, mitte: 1.53 };
 /** So weit steht die Schriftfläche vor dem Brett: kein Flimmern. */
 const VOR_DEM_BRETT = 0.004;
 const ZEILE = { breite: 512, hoehe: 112 };
@@ -35,10 +35,10 @@ export function schildOrt(boxen: readonly LevelBox[], s: SchildDef): Standort {
 export function schildBrett(b: Bau, o: Standort): void {
   const { breite, hoehe, tiefe } = SCHILD;
   b.an({ x: o.x, y: o.y, z: o.z, ry: o.yaw }, () => {
-    b.brett("holz", "#8a7350", [0, 0, tiefe / 2], [breite, hoehe, tiefe]);
+    b.brett("holz", "#665740", [0, 0, tiefe / 2], [breite, hoehe, tiefe]);
     for (const s of [-1, 1]) {
       const x = s * (breite / 2 - 0.1);
-      b.brett("holz", "#5b4a33", [x, 0, 0.012], [0.07, hoehe + 0.1, 0.03]);
+      b.brett("holz", "#594b39", [x, 0, 0.012], [0.07, hoehe + 0.04, 0.03]);
     }
   });
 }
@@ -60,11 +60,11 @@ export function baueSchriften(
   );
   tex.anisotropicFilteringLevel = 8;
   const ctx = tex.getContext() as CanvasRenderingContext2D;
-  // Dunkel gestrichenes Holz mit ein paar Fasern; darauf helle Schrift.
-  ctx.fillStyle = "#2b2219";
+  // Verwittertes, ungestrichenes Holz mit matten Farbresten der Schrift.
+  ctx.fillStyle = "#665740";
   ctx.fillRect(0, 0, ZEILE.breite, ZEILE.hoehe * zeilen.length);
   for (let i = 0; i < 60 * zeilen.length; i += 1) {
-    ctx.fillStyle = streu(i) < 0.5 ? "#33291d" : "#231b13";
+    ctx.fillStyle = streu(i) < 0.5 ? "#75634c" : "#514535";
     ctx.fillRect(
       streu(i + 0.3) * ZEILE.breite,
       streu(i + 0.6) * ZEILE.hoehe * zeilen.length,
@@ -72,28 +72,28 @@ export function baueSchriften(
       1 + 2 * streu(i + 0.9),
     );
   }
-  ctx.fillStyle = "#e9dfc2";
+  ctx.fillStyle = "#b5aa90";
   zeilen.forEach((z, i) => {
     const [text, pfeil] = z.split("|") as [string, string];
     const y = (i + 0.5) * ZEILE.hoehe;
     const links = pfeil === "links";
-    const spitze = links ? 26 : ZEILE.breite - 26;
+    const spitze = links ? 30 : ZEILE.breite - 30;
     const zurueck = links ? 1 : -1;
     ctx.beginPath?.();
     ctx.moveTo?.(spitze, y);
-    ctx.lineTo?.(spitze + zurueck * 42, y - 32);
-    ctx.lineTo?.(spitze + zurueck * 42, y - 11);
-    ctx.lineTo?.(spitze + zurueck * 88, y - 11);
-    ctx.lineTo?.(spitze + zurueck * 88, y + 11);
-    ctx.lineTo?.(spitze + zurueck * 42, y + 11);
-    ctx.lineTo?.(spitze + zurueck * 42, y + 32);
+    ctx.lineTo?.(spitze + zurueck * 31, y - 21);
+    ctx.lineTo?.(spitze + zurueck * 31, y - 6);
+    ctx.lineTo?.(spitze + zurueck * 64, y - 6);
+    ctx.lineTo?.(spitze + zurueck * 64, y + 6);
+    ctx.lineTo?.(spitze + zurueck * 31, y + 6);
+    ctx.lineTo?.(spitze + zurueck * 31, y + 21);
     ctx.fill?.();
     tex.drawText(
       text,
-      links ? 136 : 30,
-      y + 25,
-      "bold 70px 'Arial Narrow', Arial, sans-serif",
-      "#e9dfc2",
+      links ? 118 : 30,
+      y + 21,
+      "600 58px 'Arial Narrow', Arial, sans-serif",
+      "#b5aa90",
       null,
       true,
       false,
@@ -138,7 +138,7 @@ export function baueSchriften(
   daten.applyToMesh(mesh);
   const mat = new StandardMaterial("schilder_schrift", scene);
   mat.diffuseTexture = tex;
-  mat.emissiveColor = new Color3(0.42, 0.4, 0.34);
+  mat.emissiveColor = new Color3(0.115, 0.105, 0.09);
   mat.specularColor = Color3.Black();
   mat.backFaceCulling = false;
   mesh.material = mat;

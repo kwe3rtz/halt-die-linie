@@ -4,6 +4,8 @@ import {
   baueSackReihe,
   baueSackStapel,
   baueErdwand,
+  baueWandbohle,
+  baueSchlamm,
   laufrostBretter,
   baueLaufrost,
   baueDraht,
@@ -93,6 +95,67 @@ it("Erdwände haben echte unregelmäßige Silhouetten und bleiben nahe am Kollid
   engine.dispose();
 });
 
+it("Wandbohlen verwenden echtes Holz pro Brett und setzen die Maserung über Feldgrenzen fort", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  for (const [size, lang] of [
+    [{ x: 4, y: 0.26, z: 0.06 }, "x"],
+    [{ x: 0.06, y: 0.26, z: 4 }, "z"],
+  ] as const) {
+    const mit = { x: 2, y: -1.5, z: 10 };
+    const a = baueWandbohle("a", size, mit, scene);
+    const b = baueWandbohle(
+      "b",
+      size,
+      { ...mit, [lang]: mit[lang] + size[lang] },
+      scene,
+    );
+    const uvA = a.getVerticesData(VertexBuffer.UVKind)!;
+    const uvB = b.getVerticesData(VertexBuffer.UVKind)!;
+    const u = (uv: typeof uvA) => Array.from(uv).filter((_, i) => i % 2 === 0);
+    expect(u(uvA)).toEqual(u(uvB));
+    expect(Math.max(...u(uvA)) - Math.min(...u(uvA))).toBeLessThan(0.16);
+    const rand = (m: typeof a, seite: number) => {
+      const p = m.getVerticesData(VertexBuffer.PositionKind)!;
+      const n = m.getVerticesData(VertexBuffer.NormalKind)!;
+      const uv = m.getVerticesData(VertexBuffer.UVKind)!;
+      const v: number[] = [];
+      const l = lang === "x" ? 0 : 2;
+      for (let i = 0; i < p.length / 3; i++)
+        if (
+          Math.abs(n[i * 3 + l]!) < 0.5 &&
+          Math.abs(p[i * 3 + l]! - seite * 2) < 1e-6
+        )
+          v.push(uv[i * 2 + 1]!);
+      return v;
+    };
+    const rechts = rand(a, 1);
+    const links = rand(b, -1);
+    expect(rechts.length).toBeGreaterThan(0);
+    expect(links.length).toBe(rechts.length);
+    for (const v of rechts) expect(v).toBeCloseTo(links[0]!);
+    expect(a.isPickable).toBe(false);
+  }
+  scene.dispose();
+  engine.dispose();
+});
+
+it("seitliches Erdrelief bleibt hinter der Vorderseite von Holzbohlen", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const size = { x: 8, y: 3, z: 1.4 };
+  const mitte = { x: 12, y: -1, z: 20 };
+  const mesh = baueErdwand("wand", size, mitte, scene, 2);
+  const p = mesh.getVerticesData(VertexBuffer.PositionKind)!;
+  // Die Bohlen stehen 5 cm vor der Erde; das Relief darf sie nicht durchstoßen.
+  for (let i = 0; i < p.length; i += 3) {
+    expect(Math.abs(p[i]!)).toBeLessThanOrEqual(size.x / 2 + 0.04 + 1e-6);
+    expect(Math.abs(p[i + 2]!)).toBeLessThanOrEqual(size.z / 2 + 0.04 + 1e-6);
+  }
+  scene.dispose();
+  engine.dispose();
+});
+
 it("Laufroste bestehen aus versetzten Brettern mit echten Fugen und leicht unebenen Oberkanten", () => {
   const size = { x: 12, y: 0.04, z: 3.2 };
   const mitte = { x: 0, y: -2.7, z: 18 };
@@ -113,6 +176,41 @@ it("Laufroste bestehen aus versetzten Brettern mit echten Fugen und leicht unebe
   expect(a.reduce((sum, b) => sum + b.size.x * b.size.z, 0)).toBeLessThan(
     size.x * size.z * 0.91,
   );
+});
+
+it("Schlammboden besitzt flache Mulden und nasse Stellen, bleibt bündig und günstig", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const size = { x: 8, y: 0.04, z: 3 };
+  const mitte = { x: 2, y: -2.68, z: 18 };
+  const mesh = baueSchlamm("schlamm", size, mitte, scene);
+  const wieder = baueSchlamm("wieder", size, mitte, scene);
+  const p = mesh.getVerticesData(VertexBuffer.PositionKind)!;
+  const farben = mesh.getVerticesData(VertexBuffer.ColorKind)!;
+  expect(p).toEqual(wieder.getVerticesData(VertexBuffer.PositionKind));
+  expect(mesh.isPickable).toBe(false);
+  expect(mesh.getTotalIndices() / 3).toBeLessThan(400);
+  const hoehen: number[] = [];
+  for (let i = 0; i < p.length; i += 3) {
+    const [x, y, z] = [p[i]!, p[i + 1]!, p[i + 2]!];
+    expect(Math.abs(x)).toBeLessThanOrEqual(size.x / 2 + 0.00001);
+    expect(Math.abs(z)).toBeLessThanOrEqual(size.z / 2 + 0.00001);
+    expect(y).toBeGreaterThan(-size.y / 2);
+    expect(y).toBeLessThan(0.038);
+    if (
+      Math.abs(x) > size.x / 2 - 0.00001 ||
+      Math.abs(z) > size.z / 2 - 0.00001
+    )
+      expect(y).toBeCloseTo(-size.y / 2 + 0.006);
+    hoehen.push(y);
+  }
+  expect(Math.max(...hoehen) - Math.min(...hoehen)).toBeGreaterThan(0.025);
+  const toene = Array.from(farben).filter((_, i) => i % 4 === 0);
+  expect(Math.max(...toene) - Math.min(...toene)).toBeGreaterThan(0.25);
+  const normalen = mesh.getVerticesData(VertexBuffer.NormalKind)!;
+  expect(normalen[1]).toBeGreaterThan(0.9);
+  scene.dispose();
+  engine.dispose();
 });
 
 it("gestaffelte Sandsacklagen behalten die Oberkante und bilden eine tiefere Brüstung", () => {
