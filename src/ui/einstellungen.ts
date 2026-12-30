@@ -163,6 +163,8 @@ export function createMenue(
     onHinweiseErneut?(): void;
     /** HL-76: reine Anzeigeeinstellung, getrennt vom Sim-Spielstand. */
     lpZahl?: { start: boolean; onAendern(sichtbar: boolean): void };
+    /** HL-80: Versionsnummer, nur in einer festen Version (…/v1/) gesetzt. */
+    version?: string | undefined;
   },
   ton?: { start: number; onAendern(wert: number): void },
 ): Menue {
@@ -581,6 +583,11 @@ export function createMenue(
   const tonQuelle = el("div", "hdl-menue__tasten");
   tonQuelle.textContent = "Geräusche: erzeugt mit ElevenLabs";
   start.append(tonQuelle);
+  if (aufrufe.version) {
+    const version = el("div", "hdl-menue__tasten hdl-menue__version");
+    version.textContent = aufrufe.version;
+    start.append(version);
+  }
   titel.tabIndex = -1;
   const hinweisZeile = el("div", "hdl-menue__hinweis");
   hinweisZeile.hidden = true;

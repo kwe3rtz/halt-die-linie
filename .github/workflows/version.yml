@@ -1,0 +1,97 @@
+name: Feste Version
+
+# HL-80: Legt einen festen Stand dauerhaft unter einen eigenen Link, z. B.
+# https://kwe3rtz.github.io/halt-die-linie/v1/ . Nur von Hand zu starten:
+# Actions → „Feste Version“ → „Run workflow“.
+#
+# Der Build bekommt einen eigenen Speicherbereich im Browser (`<ordner>/…`),
+# damit sich der Spielstand nicht mit dem von `main` mischt. `pages.yml` lässt
+# den Ordner stehen (keep_files; das Aufräumen löscht nur pr-<n>).
+
+on:
+  workflow_dispatch:
+    inputs:
+      stand:
+        description: Welcher Stand? (Tag, Zweig oder Commit)
+        required: true
+        default: main
+      ordner:
+        description: "Wohin? v1-test = Probe, v1 = die echte Version 1"
+        type: choice
+        required: true
+        default: v1-test
+        options: [v1-test, v1]
+      version:
+        description: Versionsnummer im Hauptmenü
+        required: true
+        default: v1.0
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages-${{ inputs.ordner }}
+  cancel-in-progress: false
+
+jobs:
+  veroeffentlichen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.stand }}
+
+      # Ein älterer Stand kennt den eigenen Speicherbereich nicht und würde
+      # den Spielstand von `main` überschreiben.
+      - name: Kann dieser Stand den Spielstand trennen?
+        run: |
+          if [ ! -f src/platform/speicher.ts ]; then
+            echo "::error::Dieser Stand ist älter als HL-80 und hat keinen eigenen Spielstand."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build mit eigenem Pfad und Speicherbereich
+        run: npm run build
+        env:
+          VITE_BASE: /halt-die-linie/${{ inputs.ordner }}/
+          VITE_SPEICHERBEREICH: ${{ inputs.ordner }}
+          VITE_FESTE_VERSION: ${{ inputs.version }}
+
+      # Eine eingefrorene Zentrale würde nur verwirren, es gibt genau eine.
+      - run: rm -rf dist/zentrale
+
+      # Ohne keep_files leert die Action nur `destination_dir`, alle anderen
+      # Ordner bleiben. Zweiter Versuch wie in pages.yml.
+      - id: versuch1
+        continue-on-error: true
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: dist
+          destination_dir: ${{ inputs.ordner }}
+          commit_message: "Feste Version: ${{ inputs.ordner }}"
+
+      - if: steps.versuch1.outcome == 'failure'
+        run: sleep 20
+
+      - if: steps.versuch1.outcome == 'failure'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: dist
+          destination_dir: ${{ inputs.ordner }}
+          commit_message: "Feste Version: ${{ inputs.ordner }}"
+
+      - name: Link zeigen
+        env:
+          LINK: https://kwe3rtz.github.io/halt-die-linie/${{ inputs.ordner }}/
+        run: echo "🎮 $LINK (nach ein bis zwei Minuten)" >> "$GITHUB_STEP_SUMMARY"

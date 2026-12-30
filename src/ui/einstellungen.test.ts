@@ -201,6 +201,27 @@ describe("einstellungen — Menü", () => {
   });
 });
 
+it("HL-80: Versionsnummer steht nur in einer festen Version im Hauptmenü", () => {
+  const aufrufe = { onWeiter: vi.fn(), onAendern: vi.fn() };
+  const version = () =>
+    document.querySelector<HTMLElement>(".hdl-menue__version");
+  const ohne = createMenue(document.body, STANDARD_EINSTELLUNGEN, aufrufe);
+  ohne.hauptmenue(vi.fn());
+  expect(version()).toBeNull();
+  ohne.dispose();
+  const fest = createMenue(document.body, STANDARD_EINSTELLUNGEN, {
+    ...aufrufe,
+    version: "v1.0",
+  });
+  fest.hauptmenue(vi.fn());
+  expect(version()?.textContent).toBe("v1.0");
+  expect(version()?.closest("[hidden]")).toBeNull();
+  // Im Pause-Menü stört sie nicht.
+  fest.zeigen();
+  expect(version()?.closest("[hidden]")).not.toBeNull();
+  fest.dispose();
+});
+
 it("öffnet dieselbe Seite vom Hauptmenü und in Pause und setzt nur das Fadenkreuz zurück", () => {
   const spielen = vi.fn();
   const speichern = vi.fn();

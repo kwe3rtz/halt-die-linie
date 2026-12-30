@@ -79,14 +79,6 @@ const CSS = `
 .hdl-feedback :focus-visible {outline:2px solid #e6ece0;outline-offset:2px}
 `;
 
-function lokalerSpeicher(doc: Document): Storage | null {
-  try {
-    return doc.defaultView?.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
-
 export function createFeedback(
   parent: HTMLElement,
   optionen: {
@@ -94,7 +86,7 @@ export function createFeedback(
     kontext(): FeedbackKontext;
     fetcher?: typeof fetch;
     jetzt?: () => number;
-    speicher?: Pick<Storage, "getItem" | "setItem"> | null;
+    speicher: Pick<Storage, "getItem" | "setItem"> | null;
   },
 ): FeedbackFenster | null {
   const ziel = feedbackZiel(optionen.ziel);
@@ -102,10 +94,7 @@ export function createFeedback(
   const doc = parent.ownerDocument;
   const versand = createFeedbackVersand({
     ziel,
-    speicher:
-      optionen.speicher === undefined
-        ? lokalerSpeicher(doc)
-        : optionen.speicher,
+    speicher: optionen.speicher,
     ...(optionen.fetcher ? { fetcher: optionen.fetcher } : {}),
     ...(optionen.jetzt ? { jetzt: optionen.jetzt } : {}),
   });
