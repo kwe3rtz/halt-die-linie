@@ -1,3 +1,4 @@
+import { zeigeFundtext } from "./fundbilder";
 // Stopp-Bildschirm (HL-08, design.md §4/§14): Nach „Die Welle bricht“ hält
 // der Einsatz an. Die Tafel zeigt Sold, Atempause, die nächste Etappe und den
 // Rekord; der Spieler kehrt in den Unterstand zurück oder rückt vor. Reines
@@ -332,7 +333,10 @@ export function baueBildschirm<T extends object>(
     zeigen: (daten) => {
       titel.textContent = daten.titel;
       for (const z of zeilen) {
-        z.node.textContent = String(daten[z.feld]);
+        const text = String(daten[z.feld]);
+        if (z.feld === "funde" || z.feld === "verloren")
+          zeigeFundtext(z.node, text);
+        else z.node.textContent = text;
       }
       zusatz?.zeigen(daten);
       root.hidden = false;

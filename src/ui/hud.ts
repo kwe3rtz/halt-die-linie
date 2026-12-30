@@ -1,3 +1,4 @@
+import { zeigeFundtext } from "./fundbilder";
 import {
   STANDARD_EINSTELLUNGEN,
   type Einstellungen,
@@ -800,7 +801,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       brotbeutelText.textContent = `Brotbeutel ${data.brotbeutel ?? 0}/${BROTBEUTEL_PLAETZE}`;
       for (const e of data.ereignisse) {
         if (e.art === "fund") {
-          fundMeldung.textContent = `${e.name} eingesteckt`;
+          zeigeFundtext(fundMeldung, `${e.name} eingesteckt`);
           fundMeldung.hidden = false;
           if (fundTimer !== undefined) clearTimeout(fundTimer);
           fundTimer = setTimeout(() => {
