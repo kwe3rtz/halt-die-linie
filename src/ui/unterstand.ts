@@ -1,3 +1,4 @@
+import { zeigeFundtext } from "./fundbilder";
 // Unterstand (HL-09, design.md §14): Startbildschirm und Ziel jeder Heimkehr.
 // Zeigt Sold, Rekord und die Hinweise vom Start (Abbruch, defekter oder
 // flüchtiger Spielstand). HL-10: die drei Upgrade-Stränge mit Stufe, Preis und
@@ -834,7 +835,9 @@ export function createUnterstand(
             zeile.dataset.art = art;
             zeile.append(textEl("span", "hdl-unterstand__hinweis-art", art));
           }
-          zeile.append(textEl("div", "hdl-unterstand__hinweis-text", text));
+          const inhalt = el("div", "hdl-unterstand__hinweis-text");
+          zeigeFundtext(inhalt, text);
+          zeile.append(inhalt);
           return zeile;
         }),
       );
