@@ -84,6 +84,8 @@ export interface Spielablauf<S extends EinsatzSim> {
   beobachte(): void;
   /** Nur in `stopp` oder `gefallen`, sonst No-op. */
   zurueckInDenUnterstand(): void;
+  /** Wie Neuladen: letzter Speicherpunkt, kein Vorteil durch Abbruch. */
+  einsatzVerlassen(): boolean;
   einstellungenAendern(e: Einstellungen): void;
   /**
    * Nur im Unterstand und nur für Upgrades im Spiel (nicht „kommt bald“):
@@ -269,6 +271,23 @@ export async function starteSpielablauf<S extends EinsatzSim>(t: {
       letztePhase = sim.getState().einsatz.phase;
       ort = "unterstand";
       speichern();
+    },
+
+    einsatzVerlassen(): boolean {
+      const lauf = f.laufenderEinsatz;
+      if (ort !== "einsatz" || lauf === null) return false;
+      startHinweise = [
+        {
+          art: "abbruch",
+          etappe: lauf.etappe,
+          gutschrift: todesGutschrift(lauf.einsatzSold),
+        },
+      ];
+      f = verbucheAbbruch(f);
+      einsatzNr += 1;
+      ort = "unterstand";
+      bereiteNeuVor();
+      return true;
     },
 
     einstellungenAendern(e: Einstellungen): void {
