@@ -625,9 +625,21 @@ export interface InputCommand {
   wechsel?: Wechsel | null;
 }
 
+/** HL-78: Momentaufnahme der getragenen Munition, ohne Zugriff auf den internen Waffen-Zustand. */
+export interface WaffenMunition {
+  readonly hand: "langwaffe" | "nebenwaffe";
+  readonly defId: string;
+  readonly imLauf: number;
+  readonly reserve: number;
+  readonly reservePackungen: number;
+  readonly einheit: ReserveEinheit;
+}
+
 export interface Sim {
   tick: (cmd: InputCommand, dt: number) => void;
   getState: () => Readonly<SimState>;
+  /** Nur auf Abruf: keine zusätzlichen Daten pro Sim-Tick (HL-78). */
+  getMunition: () => readonly WaffenMunition[];
   /**
    * Fügt dem Spieler Schaden zu. Externer/Test-Eingang; die Gegner rufen intern
    * `applyDamage` auf dem Kampfzustand auf.
@@ -2435,6 +2447,29 @@ export function createSim(
   return {
     tick: step,
     getState: snapshot,
+    getMunition: () => {
+      const aus: WaffenMunition[] = [];
+      const fuegeHinzu = (
+        hand: WaffenMunition["hand"],
+        state: WeaponState | null,
+        def: WeaponDef | null,
+      ) => {
+        if (state === null || def === null) return;
+        aus.push(
+          Object.freeze({
+            hand,
+            defId: state.defId,
+            imLauf: state.imLauf,
+            reserve: state.reserve,
+            reservePackungen: reservePackungen(state, def),
+            einheit: reserveEinheit(def),
+          }),
+        );
+      };
+      fuegeHinzu("langwaffe", lang, langDef);
+      fuegeHinzu("nebenwaffe", neben, nebenDef);
+      return Object.freeze(aus);
+    },
     applyDamage: (menge, quelle) => erleide(menge, quelle),
     spawnEnemy: (defId, pos, nische) => spawnEnemyById(defId, pos, 1, nische),
     _setKanteOffen: setKanteOffen,

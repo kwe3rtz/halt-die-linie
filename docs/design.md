@@ -241,6 +241,7 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 - **Gekaufte** Ausrüstung ist freigeschaltet. Sie liegt immer im Lager bereit, hat 100 % Zustand und geht nie verloren. Sie belegt keinen Lagerplatz. **[C]**
 - **Gefundene** Ausrüstung kommt in den Brotbeutel. Am Stopp-Bildschirm kannst du umrüsten. Geht ein Fund mit dir sicher heim, liegt er im Lager. Gefundene Ausrüstung, die du trägst, ist bei einem Tod weg. **[M]**/**[C]**
 - Der Platz „Körper“ (Grabenpanzer) folgt in Version 2. **[C]**
+- **Inventar im Einsatz** **[M]** (HL-78): Tab halten öffnet die Inventartafel im Stil des Ersten Weltkriegs, Loslassen schließt sie. **[C]** Waffen auf ihren Plätzen, geladene und Reservemunition einschließlich Ladestreifen/Magazinen, Brotbeutel (vier Plätze), aktive Perks und Sammelstücke des laufenden Einsatzes mit vorhandenen Bildern. Nur Anzeige, keine Pause, kein Umsortieren oder Wegwerfen; Tab im Menü bleibt der normalen Tastaturbedienung vorbehalten.
 
 ## 10. Funde und Zustand
 
