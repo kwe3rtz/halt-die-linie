@@ -29,7 +29,7 @@ it("Kammer öffnet vor dem Rücklauf, schließt und ruht wieder", () => {
   expect(bewegung(Infinity, 0.5).ladung).toBeCloseTo(1);
   expect(bewegung(Infinity, 1).ladung).toBe(0);
 });
-it("vier getrennte Modelle, nur die aktive Schusswaffe sichtbar, keine Kollisionsziele", () => {
+it("getrennte Modelle, nur die aktive Schusswaffe sichtbar, keine Kollisionsziele", () => {
   const engine = new NullEngine();
   const scene = new Scene(engine);
   const kamera = new TransformNode("kamera", scene);
@@ -70,6 +70,79 @@ it("HL-72: jede Nahkampfwaffe hat ein eigenes Modell", () => {
   m.dispose();
   engine.dispose();
 });
+it("HL-72: Keule und geschärfter Spaten sind zusammenhängende Modelle am alten Drehpunkt", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const kamera = new TransformNode("kamera", scene);
+  const m = baueWaffen(scene, kamera, 1);
+  const keule = m.schlagwaffen.get("grabenkeule")!;
+  const spaten = m.schlagwaffen.get("scharfspaten")!;
+  const teil = (modell: TransformNode, name: string) =>
+    modell.getChildMeshes().find((mesh) => mesh.name === name)!;
+  const punkte = (mesh: ReturnType<typeof teil>) => {
+    const p = mesh.getVerticesData(VertexBuffer.PositionKind)!;
+    return Array.from({ length: p.length / 3 }, (_, i) =>
+      Vector3.FromArray(p, i * 3),
+    );
+  };
+  const naegel = punkte(teil(keule, "Nagel"));
+  // Die Details sitzen rings um den Kopf und nicht irgendwo in der Luft.
+  for (const p of naegel) {
+    expect(p.y).toBeGreaterThan(0.45);
+    expect(p.y).toBeLessThan(0.55);
+    expect(Math.hypot(p.x, p.z)).toBeLessThan(0.08);
+    expect(Math.hypot(p.x, p.z)).toBeGreaterThan(0.035);
+  }
+  for (const achse of ["x", "z"] as const) {
+    expect(Math.max(...naegel.map((p) => p[achse]))).toBeGreaterThan(0.06);
+    expect(Math.min(...naegel.map((p) => p[achse]))).toBeLessThan(-0.06);
+  }
+  const blatt = teil(spaten, "Blatt");
+  const schneide = teil(spaten, "Schneide");
+  const schluessel = (p: Vector3) =>
+    p
+      .asArray()
+      .map((n) => n.toFixed(5))
+      .join(",");
+  const blattEcken = new Set(punkte(blatt).map(schluessel));
+  const gemeinsame = new Set(
+    punkte(schneide)
+      .map(schluessel)
+      .filter((p) => blattEcken.has(p)),
+  );
+  // Die blanke Fase schließt direkt ans Stahlblatt an statt als zweite Platte davor zu liegen.
+  expect(gemeinsame.size).toBeGreaterThan(20);
+  expect(schneide.material).not.toBe(blatt.material);
+  expect(
+    (schneide.material as StandardMaterial).diffuseColor.toLuminance(),
+  ).toBeGreaterThan(
+    (blatt.material as StandardMaterial).diffuseColor.toLuminance(),
+  );
+  for (const [modell, laenge] of [
+    [keule, 0.602],
+    [spaten, 0.652],
+  ] as const) {
+    const teile = modell
+      .getChildMeshes()
+      .filter((mesh) => !mesh.name.startsWith("Spieler"));
+    const p = teile.flatMap(punkte);
+    expect(Math.min(...p.map((v) => v.y))).toBeCloseTo(0.005, 3);
+    expect(Math.max(...p.map((v) => v.y))).toBeCloseTo(laenge, 3);
+    expect(teile.every((mesh) => mesh.parent === modell)).toBe(true);
+    // Bei einer Drehung des Waffen-Knotens bewegen sich alle Spitzen und Details mit.
+    const tip = p.reduce((a, b) => (a.y > b.y ? a : b));
+    modell.position.set(0.2, -0.3, 0.4);
+    modell.rotation.x = Math.PI / 3;
+    const welt = Vector3.TransformCoordinates(
+      tip,
+      modell.computeWorldMatrix(true),
+    );
+    expect(welt.z).toBeGreaterThan(0.9);
+  }
+  m.dispose();
+  engine.dispose();
+});
+
 it("zielen (HL-39): Waffe in der Bildmitte, Korn und Kimme auf der Sichtlinie", () => {
   const engine = new NullEngine();
   const scene = new Scene(engine);
@@ -77,8 +150,8 @@ it("zielen (HL-39): Waffe in der Bildmitte, Korn und Kimme auf der Sichtlinie", 
   const m = baueWaffen(scene, kamera, 1);
   for (const [id, modell] of [
     [langgewehrM98.id, m.gewehr],
-    [enfeldMk3.id, m.gewehr],
-    [karabinerM98.id, m.gewehr],
+    [enfeldMk3.id, m.enfeld],
+    [karabinerM98.id, m.karabiner],
     [pistoleP08.id, m.pistole],
     [webbleyMk6.id, m.revolver],
   ] as const) {
@@ -189,6 +262,16 @@ it("HL-61: alle Waffen bleiben im Dreiecksbudget und haben eigene facettierte Fo
   const m = baueWaffen(scene, kamera, 1);
   for (const [modell, namensliste, aufrufe] of [
     [m.gewehr, ["Schaftprofil", "Abzugsbügel"], 24],
+    [
+      m.enfeld,
+      ["Enfeld-Schaftprofil", "Enfeld-Magazinkasten", "Enfeld-Nasenkappe"],
+      24,
+    ],
+    [
+      m.karabiner,
+      ["Karabiner-Schaftprofil", "Karabiner-Handschutz", "Karabiner-Lauf"],
+      24,
+    ],
     [m.pistole, ["Rahmenprofil", "Abzugsbügel"], 16],
     [m.revolver, ["Rahmenprofil", "Trommel"], 16],
     [m.dolch, ["Klinge", "Holzgriff"], 8],
@@ -220,31 +303,69 @@ it("HL-61: alle Waffen bleiben im Dreiecksbudget und haben eigene facettierte Fo
   engine.dispose();
 });
 
-it("HL-71: Enfeld und Karabiner sind Varianten des Gewehrs, Webbley eigen", () => {
+it("HL-71b: alle fünf Schusswaffen mit eigenem Modell, eigener Bewegung und eigenen Händen", () => {
   const engine = new NullEngine();
   const scene = new Scene(engine);
   const m = baueWaffen(scene, new TransformNode("kamera", scene), 1);
-  const nase = scene.getMeshByName("Enfeld-Magazin und Nase")!;
-  m.zeige(enfeldMk3.id, 0, Infinity, 0);
-  expect(m.gewehr.isEnabled()).toBe(true);
-  expect(nase.isEnabled()).toBe(true);
-  expect(m.auswurfPunkt(enfeldMk3.id)).not.toBeNull();
-  expect(m.magazinAuswurfPunkt(enfeldMk3.id)).not.toBeNull();
-  m.zeige(karabinerM98.id, 0, Infinity, 0);
-  expect(nase.isEnabled()).toBe(false);
-  expect(m.gewehr.scaling.z).toBeLessThan(1);
-  m.zeige(langgewehrM98.id, 0, Infinity, 0);
-  expect(nase.isEnabled()).toBe(false);
-  expect(m.gewehr.scaling.z).toBe(1);
-  m.zeige(webbleyMk6.id, 0, Infinity, 0);
-  expect(m.gewehr.isEnabled()).toBe(false);
-  expect(m.pistole.isEnabled()).toBe(false);
-  expect(m.revolver.isEnabled()).toBe(true);
-  // Hülsen bleiben in der Trommel, nichts fällt beim Laden.
-  expect(m.auswurfPunkt(webbleyMk6.id)).toBeNull();
-  expect(m.magazinAuswurfPunkt(webbleyMk6.id)).toBeNull();
+  const paare = [
+    [langgewehrM98.id, m.gewehr],
+    [enfeldMk3.id, m.enfeld],
+    [karabinerM98.id, m.karabiner],
+    [pistoleP08.id, m.pistole],
+    [webbleyMk6.id, m.revolver],
+  ] as const;
+  expect(new Set(paare.map(([, modell]) => modell)).size).toBe(5);
+  for (const [id, modell] of paare) {
+    m.zeige(id, 0, Infinity, 0);
+    expect(modell.scaling.z).toBe(1);
+    expect(
+      modell
+        .getChildMeshes()
+        .filter((mesh) => mesh.name.startsWith("Spielerhand")),
+    ).toHaveLength(2);
+    for (const [andereId, andere] of paare) {
+      expect(andere.isEnabled(), andereId).toBe(andereId === id);
+      if (andereId !== id) expect(m.auswurfPunkt(andereId)).toBeNull();
+    }
+    expect(m.auswurfPunkt(id) !== null).toBe(id !== webbleyMk6.id);
+    expect(m.magazinAuswurfPunkt(id) !== null).toBe(id !== webbleyMk6.id);
+  }
+  for (const [id, modell] of paare.slice(0, 3)) {
+    m.zeige(id, 0, 480, 0);
+    const kammer = modell
+      .getChildTransformNodes()
+      .find((n) => n.name === "Kammer" || n.name.endsWith("-Kammer"))!;
+    expect(kammer.rotation.z).toBeGreaterThan(0);
+    expect(kammer.position.z).toBeLessThan(-0.18);
+  }
   m.dispose();
   expect(scene.meshes).toHaveLength(0);
+  engine.dispose();
+});
+
+it("HL-71b: Webbley klappt beim Laden auf und führt je Ladeblock eine einzelne Patrone mit der linken Hand zu", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const m = baueWaffen(scene, new TransformNode("kamera", scene), 1);
+  const bruch = scene.getTransformNodeByName("Webbley-Kippgelenk")!;
+  const links = scene.getTransformNodeByName("Spielergriff Webbley links")!;
+  const patrone = scene.getMeshByName("Webbley-Ladepatrone")!;
+  m.zeige(webbleyMk6.id, 0, Infinity, 0);
+  const ruhe = links.position.clone();
+  expect(bruch.rotation.x).toBe(0);
+  expect(patrone.isEnabled()).toBe(false);
+  for (let i = 0; i < 2; i++) {
+    m.zeige(webbleyMk6.id, 0, Infinity, 0.36);
+    expect(Math.abs(bruch.rotation.x)).toBeGreaterThan(0.3);
+    expect(patrone.isEnabled()).toBe(true);
+    expect(links.position.subtract(ruhe).length()).toBeGreaterThan(0.05);
+    m.zeige(webbleyMk6.id, 0, Infinity, 0.8);
+    expect(patrone.isEnabled()).toBe(false);
+    m.zeige(webbleyMk6.id, 0, Infinity, 0);
+    expect(bruch.rotation.x).toBe(0);
+    expect(links.position.subtract(ruhe).length()).toBeLessThan(0.00001);
+  }
+  m.dispose();
   engine.dispose();
 });
 
@@ -294,7 +415,11 @@ it.each([langgewehrM98, pistoleP08, enfeldMk3, karabinerM98, webbleyMk6])(
           ? modelle.pistole
           : def.id === webbleyMk6.id
             ? modelle.revolver
-            : modelle.gewehr;
+            : def.id === enfeldMk3.id
+              ? modelle.enfeld
+              : def.id === karabinerM98.id
+                ? modelle.karabiner
+                : modelle.gewehr;
       modelle.zeige(def.id, 0, Infinity, 0, 1);
       const korn = modell.getChildMeshes().find((m) => m.name === "Korn")!;
       const kimme = modell.getChildMeshes().filter((m) => m.name === "Kimme");

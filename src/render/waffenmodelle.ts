@@ -4,6 +4,7 @@ import {
   Color3,
   MeshBuilder,
   StandardMaterial,
+  Texture,
   TransformNode,
   Vector3,
   type Scene,
@@ -32,7 +33,7 @@ import {
   knieForm,
   magazinForm,
   waffenOberflaeche,
-  enfeldTeile,
+  kurzgewehrForm,
   revolverForm,
   hahnForm,
 } from "./waffenformen";
@@ -47,8 +48,6 @@ const KORN_GEWEHR = { y: 0.039, h: 0.034 };
 const KORN_PISTOLE = { y: 0.049, h: 0.034 };
 // HL-71: Webbley, Visierung über der Trommelbrücke.
 const KORN_REVOLVER = { y: 0.041, h: 0.026 };
-/** HL-71, Platzhalter: der Karabiner ist das Gewehrmodell, kürzer. */
-const KARABINER_LAENGE = 0.82;
 const kornOben = (k: { y: number; h: number }) => k.y + k.h / 2;
 
 function rampe(t: number, a: number, b: number) {
@@ -96,6 +95,15 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   // HL-43: Fäuste – Haut und feldgrauer Ärmel, einfache Formen.
   const haut = material("Haut", "#C89A7A", 0.04);
   const tuch = material("Feldgrau", "#5E6250", 0.02);
+  // HL-67: grober Wollstoff. Das Bild ist im Mittel 0,785 hell, die Farbe
+  // gleicht das aus.
+  const gewebe = new Texture("assets/texturen/tuch.webp", scene);
+  gewebe.uScale = 1;
+  gewebe.vScale = 2;
+  gewebe.anisotropicFilteringLevel = 4;
+  tuch.diffuseTexture = gewebe;
+  tuch.diffuseColor.scaleInPlace(1 / 0.785);
+  tuch.emissiveColor.scaleInPlace(1 / 0.785);
   type Punkt = [number, number, number];
   function teil(m: Mesh, p: Node, mat: StandardMaterial, ort: Punkt) {
     m.parent = p;
@@ -140,6 +148,8 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     );
   }
   const gewehr = knoten("M98"),
+    enfeld = knoten("Enfeld"),
+    karabiner = knoten("Karabiner"),
     pistole = knoten("P08"),
     revolver = knoten("Webbley"),
     dolch = knoten("Dolch"),
@@ -159,21 +169,38 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   const szene = { scene, gruppe };
   const farben = { holz, griff, stahl, kante, dunkel, messing, korn };
   gewehrForm(szene, gewehr, farben, KORN_GEWEHR);
-  const kammer = knoten("Kammer", gewehr);
-  kammer.position.set(0, 0.01, -0.16);
-  kammerForm(szene, kammer, farben);
-  const streifen = knoten("Ladestreifen", gewehr);
-  block("Halter", streifen, stahl, [0, 0, -0.101], [0.038, 0.102, 0.008]);
-  const patronen = knoten("Streifenpatronen", streifen);
-  for (let i = 0; i < 5; i++)
-    rund(
-      "Patrone",
-      patronen,
-      messing,
-      [0, i * 0.018 - 0.036, -0.074],
-      0.016,
-      0.055,
-    ).rotation.x = Math.PI / 2;
+  kurzgewehrForm(szene, enfeld, farben, KORN_GEWEHR, "enfeld");
+  kurzgewehrForm(szene, karabiner, farben, KORN_GEWEHR, "karabiner");
+  function repetierteile(p: TransformNode, name: string) {
+    const prefix = p === gewehr ? "" : name + "-";
+    const kammer = knoten(prefix + "Kammer", p);
+    kammer.position.set(0, 0.01, -0.16);
+    kammerForm(szene, kammer, farben);
+    const streifen = knoten(prefix + "Ladestreifen", p);
+    block(
+      prefix + "Halter",
+      streifen,
+      stahl,
+      [0, 0, -0.101],
+      [0.038, 0.102, 0.008],
+    );
+    const patronen = knoten(prefix + "Streifenpatronen", streifen);
+    for (let i = 0; i < 5; i++)
+      rund(
+        prefix + "Patrone",
+        patronen,
+        messing,
+        [0, i * 0.018 - 0.036, -0.074],
+        0.016,
+        0.055,
+      ).rotation.x = Math.PI / 2;
+    return { kammer, streifen, patronen };
+  }
+  const repetierer = new Map([
+    [gewehr, repetierteile(gewehr, "M98")],
+    [enfeld, repetierteile(enfeld, "Enfeld")],
+    [karabiner, repetierteile(karabiner, "Karabiner")],
+  ]);
   const heft = knoten("Griff", pistole);
   heft.position.set(0, -0.02, -0.078);
   heft.rotation.x = 0.39;
@@ -185,21 +212,39 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   // Kimme mit Kerbe (HL-39): zwei Backen, Oberkante auf der Sichtlinie.
   for (const x of [-0.01, 0.01])
     block("Kimme", knie, kante, [x, 0.024, -0.113], [0.005, 0.02, 0.01]);
-  // HL-71: Platzhalter für die neuen Waffen; Enfeld und Karabiner teilen sich
-  // Verschluss, Ladestreifen und Bewegung mit dem M98.
-  const enfeld = enfeldTeile(szene, gewehr, farben);
+  // HL-71b: der Webbley kippt mit Trommel und Lauf nach vorn.
   const revolverHeft = knoten("Revolvergriff", revolver);
   revolverHeft.position.set(0, -0.022, -0.098);
   revolverHeft.rotation.x = 0.42;
-  const trommel = knoten("Trommelachse", revolver);
+  const kippgelenk = knoten("Webbley-Kippgelenk", revolver);
+  kippgelenk.setPivotPoint(new Vector3(0, -0.036, 0.039));
+  const trommel = knoten("Trommelachse", kippgelenk);
   trommel.position.set(0, -0.002, 0);
-  revolverForm(szene, revolver, revolverHeft, trommel, farben, KORN_REVOLVER);
+  revolverForm(
+    szene,
+    revolver,
+    revolverHeft,
+    kippgelenk,
+    trommel,
+    farben,
+    KORN_REVOLVER,
+  );
+  const ladepatrone = rund(
+    "Webbley-Ladepatrone",
+    revolver,
+    messing,
+    [0, 0, 0],
+    0.012,
+    0.034,
+  );
+  ladepatrone.rotation.x = Math.PI / 2;
+  ladepatrone.setEnabled(false);
   const hahn = knoten("Hahnachse", revolver);
   hahn.position.set(0, 0.002, -0.112);
   hahnForm(szene, hahn, farben);
   dolchForm(szene, dolch, farben);
   spatenForm(szene, spaten, farben);
-  // HL-72: Platzhalter, bis Codex die richtigen Formen baut.
+  // HL-72: eigene Nahkampfmodelle, gemeinsame Drehknoten wie beim Spaten.
   keulenForm(szene, keule, farben);
   scharfspatenForm(szene, scharf, farben);
   /** Alles, was geschwungen wird (gleiche Bewegung), je Waffen-Id. */
@@ -233,8 +278,15 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   // Die Ärmel verbinden das Handgelenk mit einem Punkt unterhalb der Kamera.
   const arm = (p: TransformNode, name: string, seite: -1 | 1, weite = 1) =>
     baueSpielerarm(scene, p, name, seite, haut, tuch, gruppe, weite);
-  const gewehrRechts = arm(gewehr, "M98 rechts", 1);
-  const gewehrLinks = arm(gewehr, "M98 links", -1, 0.9);
+  const gewehrArme = new Map(
+    [gewehr, enfeld, karabiner].map((p) => [
+      p,
+      {
+        rechts: arm(p, p.name + " rechts", 1),
+        links: arm(p, p.name + " links", -1, 0.9),
+      },
+    ]),
+  );
   const pistoleRechts = arm(pistole, "P08 rechts", 1, 0.78);
   const pistoleLinks = arm(pistole, "P08 links", -1, 0.78);
   const revolverRechts = arm(revolver, "Webbley rechts", 1, 0.78);
@@ -247,8 +299,10 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     [0, 0, 0],
     [-0.15, -0.17, 0],
   );
-  const modelle = [gewehr, pistole, revolver, ersatz];
+  const modelle = [gewehr, enfeld, karabiner, pistole, revolver, ersatz];
   const modellFuer = (id: string) => {
+    if (id === enfeldMk3.id) return enfeld;
+    if (id === karabinerM98.id) return karabiner;
     switch (bauart(id)) {
       case "gewehr":
         return gewehr;
@@ -272,8 +326,6 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     for (const m of modelle)
       if (m.isEnabled(false) !== (m === aktiv)) m.setEnabled(m === aktiv);
     if (!aktiv || !id) return;
-    for (const m of enfeld) m.setEnabled(id === enfeldMk3.id);
-    gewehr.scaling.z = id === karabinerM98.id ? KARABINER_LAENGE : 1;
     const { x, z } = viewmodelMass(id);
     const { hub, weg, ladung } = bewegung(alter, laden);
     // HL-39: Beim Zielen wandert die Waffe in die Bildmitte, das Korn auf
@@ -281,12 +333,17 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     const a = weich(zielen);
     // Beim Lösen des Magazins die P08 etwas anheben, damit dessen
     // Austrittsstelle nicht unter dem unteren Bildschirmrand liegt.
-    const anheben = aktiv === pistole ? 0.12 * rampe(laden, 0.2, 0.85) : 0;
+    const anheben =
+      aktiv === pistole
+        ? 0.12 * rampe(laden, 0.2, 0.85)
+        : aktiv === revolver
+          ? 0.085 * ladung
+          : 0;
     const huefte = -0.15 - 0.055 * ladung + anheben;
     const visier =
       aktiv === pistole
         ? -kornOben(KORN_PISTOLE)
-        : aktiv === gewehr
+        : repetierer.has(aktiv)
           ? -kornOben(KORN_GEWEHR)
           : aktiv === revolver
             ? -kornOben(KORN_REVOLVER)
@@ -298,19 +355,24 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     );
     aktiv.rotation.z = ladung * 0.36 + wippen.roll;
     aktiv.rotation.y = aktiv === ersatz ? 0 : -0.12 * (1 - a);
-    kammer.rotation.z = hub * 1.12;
-    kammer.position.z = -0.16 - 0.108 * weg;
-    // HL-45: Patronen hineindrücken, danach den leeren Streifen lösen.
-    // Das alte P08-Magazin verlässt den Griff am Ende des Nachladeblocks.
-    streifen.setEnabled(laden > 0.32);
-    patronen.setEnabled(laden < 0.72);
-    streifen.position.y =
-      0.185 - 0.195 * rampe(laden, 0.32, 0.71) + 0.12 * rampe(laden, 0.72, 1);
+    const teile = repetierer.get(aktiv);
+    if (teile) {
+      const { kammer, streifen, patronen } = teile;
+      kammer.rotation.z = hub * 1.12;
+      kammer.position.z = -0.16 - 0.108 * weg;
+      // Patronen hineindrücken, danach den leeren Streifen lösen.
+      streifen.setEnabled(laden > 0.32);
+      patronen.setEnabled(laden < 0.72);
+      streifen.position.y =
+        0.185 - 0.195 * rampe(laden, 0.32, 0.71) + 0.12 * rampe(laden, 0.72, 1);
+    }
     magazin.position.y = -0.1 - 0.12 * rampe(laden, 0.1, 1);
     knie.rotation.x =
       0.72 * Math.max(ladung, rampe(alter, 0, 55) - rampe(alter, 55, 145));
     // Die vorhandenen Verschluss-/Magazin-Fortschritte geben den Takt vor.
-    if (aktiv === gewehr) {
+    if (teile) {
+      const { kammer, streifen } = teile;
+      const arme = gewehrArme.get(aktiv)!;
       const greift = Math.max(hub, weg);
       const streifenGriff =
         laden > 0
@@ -325,7 +387,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
         0.025 * Math.cos(kammer.rotation.z);
       const griffZ = kammer.position.z - 0.069;
       const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-      gewehrRechts.pose(
+      arme.rechts.pose(
         [
           mix(mix(0, griffX, greift), 0.037, streifenGriff),
           mix(
@@ -338,19 +400,19 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
         [0.15, 0, greift * 0.6],
         [0.19, -0.25, -0.77],
       );
-      gewehrLinks.pose(
-        [0, -0.041, 0.15],
+      arme.links.pose(
+        [0, -0.041, aktiv === karabiner ? 0.115 : 0.15],
         [Math.PI / 2, 0, 0],
         [-0.23, -0.23, -0.72],
       );
-    } else if (aktiv === pistole || aktiv === revolver) {
-      const [rechts, links] =
-        aktiv === revolver
-          ? [revolverRechts, revolverLinks]
-          : [pistoleRechts, pistoleLinks];
-      rechts.pose([0, -0.098, -0.113], [0.39, 0, 0], [0.2, -0.28, -0.45]);
+    } else if (aktiv === pistole) {
+      pistoleRechts.pose(
+        [0, -0.098, -0.113],
+        [0.39, 0, 0],
+        [0.2, -0.28, -0.45],
+      );
       const wechseln = rampe(laden, 0.04, 0.3) * (1 - rampe(laden, 0.85, 1));
-      links.pose(
+      pistoleLinks.pose(
         [
           -0.025 - 0.048 * wechseln,
           -0.12 + wechseln * (magazin.position.y + 0.025),
@@ -359,6 +421,29 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
         [0.22, 0, -0.35 - 0.3 * wechseln],
         [-0.19, -0.28, -0.45],
       );
+    } else if (aktiv === revolver) {
+      // Pro Sim-Ladeblock bewegt die linke Hand genau eine Patrone;
+      // die rechte bleibt am Griff. Bei Abbruch ist Fortschritt 0.
+      const oeffnen = rampe(laden, 0, 0.18) - rampe(laden, 0.84, 1);
+      const greifen = rampe(laden, 0.08, 0.3) - rampe(laden, 0.75, 1);
+      const einsetzen = rampe(laden, 0.32, 0.64);
+      kippgelenk.rotation.x = 0.84 * oeffnen;
+      const handX = -0.025 - greifen * (0.075 - 0.078 * einsetzen);
+      const handY = -0.12 + greifen * (0.035 + 0.13 * einsetzen);
+      const handZ = -0.11 + greifen * (0.035 + 0.045 * einsetzen);
+      revolverRechts.pose(
+        [0, -0.098, -0.126],
+        [0.42, 0, 0],
+        [0.2, -0.28, -0.45],
+      );
+      revolverLinks.pose(
+        [handX, handY, handZ],
+        [0.22 + oeffnen * 0.55, 0, -0.35],
+        [-0.19, -0.28, -0.45],
+      );
+      ladepatrone.setEnabled(laden > 0.17 && laden < 0.65);
+      ladepatrone.position.set(handX + 0.024, handY + 0.032, handZ + 0.035);
+      ladepatrone.rotation.x = Math.PI / 2 + 0.84 * oeffnen;
     } else {
       ersatzRechts.pose([0, -0.035, -0.12], [0, 0, 0], [0.19, -0.25, -0.77]);
       ersatzLinks.pose(
@@ -377,6 +462,8 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   zeige(null, 0, Infinity, 0);
   return {
     gewehr,
+    enfeld,
+    karabiner,
     pistole,
     revolver,
     dolch,
@@ -389,7 +476,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
       // Der Revolver behält seine Hülsen in der Trommel.
       const art = bauart(id);
       const modell =
-        art === "gewehr" ? gewehr : art === "pistole" ? pistole : null;
+        (art === "gewehr" || art === "pistole") && id ? modellFuer(id) : null;
       if (!modell?.isEnabled()) return null;
       const lokal =
         art === "gewehr"
@@ -407,10 +494,11 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
           new Vector3(0, -0.22, 0),
           heft.computeWorldMatrix(true),
         );
-      if (bauart(id) === "gewehr" && gewehr.isEnabled())
+      const modell = modellFuer(id);
+      if (bauart(id) === "gewehr" && modell.isEnabled())
         return Vector3.TransformCoordinates(
           new Vector3(0, 0.11, -0.101),
-          gewehr.computeWorldMatrix(true),
+          modell.computeWorldMatrix(true),
         );
       return null;
     },

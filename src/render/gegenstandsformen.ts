@@ -4,7 +4,9 @@
 // einem Vertex-Puffer; die Farbe steckt im Vertex, das Material ist geteilt.
 import { Matrix, Mesh, Vector3, VertexData, type Scene } from "@babylonjs/core";
 
-export type Oberflaechenart = "holz" | "tuch" | "metall" | "glut" | "glas";
+/** `tuch` ist alles Glatte ohne Gewebe (Leder, Haut, Seil), `stoff` Gewebe. */
+export type Oberflaechenart =
+  "holz" | "tuch" | "stoff" | "fell" | "metall" | "glut" | "glas";
 export type Punkt = readonly [number, number, number];
 /** Punkt einer Röhre: Ort, halbe Breite und (sonst gleich) halbe Höhe. */
 export type Rohrpunkt = readonly [
@@ -33,6 +35,8 @@ type Lage = {
 const TEXTUR_MITTEL: Record<Oberflaechenart, Rgb> = {
   holz: [0.314, 0.282, 0.237],
   tuch: [0.865, 0.85, 0.83],
+  stoff: [0.785, 0.785, 0.785],
+  fell: [0.785, 0.785, 0.785],
   metall: [0.865, 0.85, 0.83],
   glut: [1, 1, 1],
   glas: [1, 1, 1],
@@ -41,6 +45,8 @@ const TEXTUR_MITTEL: Record<Oberflaechenart, Rgb> = {
 const KACHEL: Record<Oberflaechenart, number> = {
   holz: 0.55,
   tuch: 0.5,
+  stoff: 0.35,
+  fell: 0.6,
   metall: 0.4,
   glut: 1,
   glas: 1,
@@ -49,6 +55,8 @@ const KACHEL: Record<Oberflaechenart, number> = {
 const WEICH: Record<Oberflaechenart, number> = {
   holz: 0.82,
   tuch: 0.45,
+  stoff: 0.45,
+  fell: 0.45,
   metall: 0.8,
   glut: 0.3,
   glas: 0.3,
@@ -322,6 +330,13 @@ export class Bau {
     beidseitig = false,
   ): this {
     const k = KACHEL[art];
+    // Textur läuft entlang der Fläche mit, auch wo sie senkrecht hängt.
+    const weg = [0];
+    for (let j = 0; j < nv; j++) {
+      const a = ort(0.5, j / nv),
+        b = ort(0.5, (j + 1) / nv);
+      weg.push(weg[j]! + Math.hypot(b[1] - a[1], b[2] - a[2]) / k);
+    }
     for (let i = 0; i < nu; i++)
       for (let j = 0; j < nv; j++) {
         const [u0, u1, v0, v1] = [i / nu, (i + 1) / nu, j / nv, (j + 1) / nv];
@@ -332,17 +347,12 @@ export class Bau {
           rgb(farbe(u1, v1)),
           rgb(farbe(u0, v1)),
         ] as const;
-        const uv = [
-          e[0][0] / k,
-          e[0][2] / k,
-          e[2][0] / k,
-          e[2][2] / k,
-        ] as const;
+        const uv = [e[0][0] / k, weg[j]!, e[2][0] / k, weg[j + 1]!] as const;
         this.viereck(
           art,
           [e[3], e[2], e[1], e[0]],
           [f[3], f[2], f[1], f[0]],
-          uv,
+          [uv[0], uv[3], uv[2], uv[1]],
         );
         if (beidseitig) this.viereck(art, e, f, uv);
       }

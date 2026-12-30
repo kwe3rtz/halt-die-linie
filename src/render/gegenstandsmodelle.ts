@@ -423,13 +423,15 @@ function kochgeschirr(b: Bau) {
 
 /** Felltornister mit Mantelrolle: gepackt oder ausgeleert. */
 export function tornister(b: Bau, voll: boolean) {
+  // Riemen in der glatten Oberfläche: Leder glänzt leicht, und der Tornister
+  // bleibt bei drei Meshes.
   const [br, h, t] = [0.36, 0.38, 0.16];
   if (voll) {
     b.an({ rx: -0.1, z: -0.02, y: 0.012 }, () => {
-      b.brett("tuch", F.leinen, [0, h / 2, 0], [br, h, t], 0.025);
+      b.brett("stoff", F.leinen, [0, h / 2, 0], [br, h, t], 0.025);
       // Fellklappe über Oberseite und Front, unten ausgefranst.
       b.flaeche(
-        "tuch",
+        "fell",
         12,
         14,
         (u, v) => {
@@ -453,7 +455,7 @@ export function tornister(b: Bau, voll: boolean) {
       );
       for (const s of [-1, 1]) {
         b.brett(
-          "tuch",
+          "metall",
           F.leder,
           [s * 0.1, h * 0.46, t / 2 + 0.031],
           [0.026, h * 0.9, 0.007],
@@ -470,7 +472,7 @@ export function tornister(b: Bau, voll: boolean) {
       const r = 0.05;
       const x = br / 2 + r * 0.9;
       b.rohr(
-        "tuch",
+        "stoff",
         F.mantel,
         [
           [-x, 0.05, 0, r * 0.7],
@@ -492,7 +494,7 @@ export function tornister(b: Bau, voll: boolean) {
       );
       const riemen = (px: number, py: number, quer: boolean) =>
         b.rund(
-          "tuch",
+          "metall",
           F.leder,
           quer ? "x" : "y",
           [px, py, 0],
@@ -507,22 +509,27 @@ export function tornister(b: Bau, voll: boolean) {
       riemen(-x, 0.18, false);
       riemen(x, 0.18, false);
       b.an({ y: 0.045, z: t / 2 + 0.078 }, () => kochgeschirr(b));
-      b.brett("tuch", F.leder, [0, 0.12, t / 2 + 0.132], [0.022, 0.15, 0.006]);
+      b.brett(
+        "metall",
+        F.leder,
+        [0, 0.12, t / 2 + 0.132],
+        [0.022, 0.15, 0.006],
+      );
     });
     return;
   }
   // Ausgeleert: liegt auf dem Rücken, Klappe zurückgeschlagen.
   b.an({ z: 0.02 }, () => {
     const w = 0.014;
-    b.brett("tuch", F.leinen, [0, 0.01, 0], [br, 0.018, 0.34], 0.004);
+    b.brett("stoff", F.leinen, [0, 0.01, 0], [br, 0.018, 0.34], 0.004);
     for (const s of [-1, 1]) {
-      b.brett("tuch", F.leinen, [s * (br / 2), 0.055, 0], [w, 0.1, 0.34]);
-      b.brett("tuch", F.leinen, [0, 0.055, s * 0.17], [br, 0.1, w]);
+      b.brett("stoff", F.leinen, [s * (br / 2), 0.055, 0], [w, 0.1, 0.34]);
+      b.brett("stoff", F.leinen, [0, 0.055, s * 0.17], [br, 0.1, w]);
     }
-    b.brett("tuch", F.innen, [0, 0.022, 0], [br - 0.02, 0.006, 0.32], 0.001);
+    b.brett("stoff", F.innen, [0, 0.022, 0], [br - 0.02, 0.006, 0.32], 0.001);
   });
   b.flaeche(
-    "tuch",
+    "fell",
     10,
     8,
     (u, v) => [
@@ -538,7 +545,7 @@ export function tornister(b: Bau, voll: boolean) {
   );
   // Mantel halb abgerollt daneben, Kochgeschirr umgekippt.
   b.flaeche(
-    "tuch",
+    "stoff",
     10,
     6,
     (u, v) => [
@@ -550,7 +557,7 @@ export function tornister(b: Bau, voll: boolean) {
     true,
   );
   b.rohr(
-    "tuch",
+    "stoff",
     F.mantel,
     [
       [-0.28, 0.045, 0.17, 0.03],
@@ -652,7 +659,7 @@ export function gefallener(b: Bau, voll: boolean) {
       return koerper * Math.exp(-((z / breit) ** 4));
     };
     b.flaeche(
-      "tuch",
+      "stoff",
       26,
       16,
       (u, v) => {
@@ -693,7 +700,7 @@ export function gefallener(b: Bau, voll: boolean) {
   }
   // Rumpf, Mantelschöße, Beine.
   b.rohr(
-    "tuch",
+    "stoff",
     F.feldgrau,
     [
       [-0.56, 0.12, 0, 0.09, 0.07],
@@ -714,7 +721,7 @@ export function gefallener(b: Bau, voll: boolean) {
     [-1, 0],
   ] as const)
     b.rohr(
-      "tuch",
+      "stoff",
       F.hose,
       [
         [0.12, 0.09, s * 0.09, 0.085],
@@ -727,7 +734,7 @@ export function gefallener(b: Bau, voll: boolean) {
     );
   // Arme: einer neben dem Körper, einer auf der Brust.
   b.rohr(
-    "tuch",
+    "stoff",
     F.feldgrau,
     [
       [-0.46, 0.13, 0.17, 0.06],
@@ -752,7 +759,7 @@ export function gefallener(b: Bau, voll: boolean) {
     0.03,
   );
   b.rohr(
-    "tuch",
+    "stoff",
     F.feldgrau,
     [
       [-0.46, 0.14, -0.17, 0.06],
@@ -779,7 +786,7 @@ export function gefallener(b: Bau, voll: boolean) {
   );
   // Dunkle Aufschläge an beiden Ärmeln.
   b.rohr(
-    "tuch",
+    "stoff",
     F.hose,
     [
       [0.0, 0.061, 0.3, 0.054],
@@ -790,7 +797,7 @@ export function gefallener(b: Bau, voll: boolean) {
     9,
   );
   b.rohr(
-    "tuch",
+    "stoff",
     F.hose,
     [
       [-0.176, 0.272, -0.13, 0.05],
@@ -802,7 +809,7 @@ export function gefallener(b: Bau, voll: boolean) {
   );
   // Kragen, Kopf und der Helm schräg über dem Gesicht.
   b.rohr(
-    "tuch",
+    "stoff",
     F.hose,
     [
       [-0.62, 0.115, 0, 0.066, 0.058],
@@ -885,8 +892,8 @@ export function gefallener(b: Bau, voll: boolean) {
       );
   // Brotbeutel und Feldflasche an der Hüfte: hier greift man hinein.
   b.an({ x: 0.27, y: 0.012, z: 0.26, rx: 0.42, ry: -0.12 }, () => {
-    b.brett("tuch", F.brotbeutel, [0, 0.05, 0.02], [0.23, 0.07, 0.19], 0.022);
-    b.brett("tuch", F.brotbeutel, [0, 0.086, 0.035], [0.24, 0.012, 0.15]);
+    b.brett("stoff", F.brotbeutel, [0, 0.05, 0.02], [0.23, 0.07, 0.19], 0.022);
+    b.brett("stoff", F.brotbeutel, [0, 0.086, 0.035], [0.24, 0.012, 0.15]);
     for (const x of [-0.07, 0.07]) {
       b.brett("tuch", F.leder, [x, 0.095, 0.06], [0.018, 0.006, 0.1]);
       b.rund(
