@@ -9,9 +9,6 @@ name: Feste Version
 # den Ordner stehen (keep_files; das Aufräumen löscht nur pr-<n>).
 
 on:
-  # NUR PROBELAUF, wird gleich wieder entfernt
-  push:
-    branches: [hl-80-link-v1]
   workflow_dispatch:
     inputs:
       stand:
@@ -33,7 +30,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: gh-pages-v1-test
+  group: gh-pages-${{ inputs.ordner }}
   cancel-in-progress: false
 
 jobs:
@@ -42,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.stand }}
 
       # Ein älterer Stand kennt den eigenen Speicherbereich nicht und würde
       # den Spielstand von `main` überschreiben.
@@ -63,9 +60,9 @@ jobs:
       - name: Build mit eigenem Pfad und Speicherbereich
         run: npm run build
         env:
-          VITE_BASE: /halt-die-linie/v1-test/
-          VITE_SPEICHERBEREICH: v1-test
-          VITE_FESTE_VERSION: v1.0
+          VITE_BASE: /halt-die-linie/${{ inputs.ordner }}/
+          VITE_SPEICHERBEREICH: ${{ inputs.ordner }}
+          VITE_FESTE_VERSION: ${{ inputs.version }}
 
       # Eine eingefrorene Zentrale würde nur verwirren, es gibt genau eine.
       - run: rm -rf dist/zentrale
@@ -79,8 +76,8 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_branch: gh-pages
           publish_dir: dist
-          destination_dir: v1-test
-          commit_message: "Feste Version: v1-test"
+          destination_dir: ${{ inputs.ordner }}
+          commit_message: "Feste Version: ${{ inputs.ordner }}"
 
       - if: steps.versuch1.outcome == 'failure'
         run: sleep 20
@@ -91,10 +88,10 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_branch: gh-pages
           publish_dir: dist
-          destination_dir: v1-test
-          commit_message: "Feste Version: v1-test"
+          destination_dir: ${{ inputs.ordner }}
+          commit_message: "Feste Version: ${{ inputs.ordner }}"
 
       - name: Link zeigen
         env:
-          LINK: https://kwe3rtz.github.io/halt-die-linie/v1-test/
+          LINK: https://kwe3rtz.github.io/halt-die-linie/${{ inputs.ordner }}/
         run: echo "🎮 $LINK (nach ein bis zwei Minuten)" >> "$GITHUB_STEP_SUMMARY"
