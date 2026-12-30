@@ -337,9 +337,11 @@ function planeWelle(state: WaveState, ctx: WaveContext, anzahl: number): void {
   const aussen = haupt > 1 ? [0, haupt - 1] : [0];
   const gegenueber = aussen.find((x) => x !== a && aussen.includes(a));
   const b =
-    gegenueber ??
-    aussen[waehleSeite(aussen.length, [aussen.indexOf(a)], rng)] ??
-    waehleSeite(sn, [a], rng);
+    aussen.length < 2
+      ? waehleSeite(sn, [a], rng)
+      : (gegenueber ??
+        aussen[waehleSeite(aussen.length, [aussen.indexOf(a)], rng)] ??
+        waehleSeite(sn, [a], rng));
   const n1 = Math.ceil(anzahl / 2);
   const ersterIdx = state.warteschlange.length - anzahl;
   planeStoss(state, rng, a, n1, KRISE_ZWEITER_FRUEHESTENS_S);

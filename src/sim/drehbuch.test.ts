@@ -289,6 +289,30 @@ describe("Drehbuch — Stille und Krise", () => {
   });
 });
 
+describe("Drehbuch — Randfall ein Hauptspawnpunkt", () => {
+  it("die Krise kommt von zwei verschiedenen Seiten, wenn eine Flanke frei ist", () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const s: WaveState = createEtappenWellen(3);
+      const seiten: number[] = [];
+      const ctx: WaveContext = {
+        lebendeGegner: 0,
+        spawnPunkte: [HAUPT[1]!],
+        flankenPunkte: FLANKEN,
+        rng: createRng(seed),
+        spawn: () => undefined,
+        melde: (e) => {
+          if (e.art === "stossBeginn" && e.welle === 4) seiten.push(e.seite);
+        },
+      };
+      for (let i = 0; i < 400 * 60 && s.phase !== "gebrochen"; i += 1) {
+        updateWave(s, ctx, DT);
+      }
+      expect(seiten).toHaveLength(2);
+      expect(seiten[0]).not.toBe(seiten[1]);
+    }
+  });
+});
+
 describe("Drehbuch — erstes Ziel in der Sim", () => {
   it("seitlichNaechsteNische wählt die Nische mit dem kleinsten X-Abstand", () => {
     const nischen = sektorGreybox.meta.nischen;
