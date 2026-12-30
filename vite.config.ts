@@ -7,7 +7,10 @@ import { defineConfig } from "vite";
 const base = process.env.VITE_BASE ?? "/";
 
 // #141: Build-Kennung statt bloßer Paketversion 0.0.0. Kein Netzaufruf.
+// Eine feste Version (HL-80) nennt ihre Nummer: GITHUB_SHA wäre dort der Stand
+// von `main` beim Start des Workflows, nicht der gebaute.
 function spielversion(): string {
+  if (process.env.VITE_FESTE_VERSION) return process.env.VITE_FESTE_VERSION;
   if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA;
   try {
     return execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {

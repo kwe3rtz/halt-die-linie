@@ -22,6 +22,7 @@ import {
   type SimEreignis,
   type SimState,
 } from "./sim";
+import { holeSpeicher } from "./platform/speicher";
 import { createLokalerSpeicher } from "./platform/spielstand";
 import { ladeUmgebung, speichereUmgebung } from "./platform/ton-einstellungen";
 import {
@@ -57,15 +58,6 @@ import { unterstandOptik } from "./ui/unterstand-optik";
 import { createAudio } from "./audio";
 import { startSaat } from "./saat";
 import { startwaffe } from "./startwaffe";
-
-/** `localStorage` kann schon beim Zugriff werfen (gesperrte Cookies). */
-function holeSpeicher(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
 
 export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // Der Wave-Director spawnt die Gegner (Spawnpunkte aus dem Sektor).
@@ -164,6 +156,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // Spielstand. Die Ziel-URL ist erst nach Freigabe konfiguriert.
   const feedback = createFeedback(document.body, {
     ziel: import.meta.env.VITE_FEEDBACK_URL,
+    speicher,
     kontext: () =>
       feedbackKontext(
         ablauf.sim().getState(),
@@ -178,6 +171,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     einstellungen,
     {
       ...feedbackOption,
+      version: import.meta.env.VITE_FESTE_VERSION,
       grafik: {
         start: aufloesung,
         onAendern(wert) {

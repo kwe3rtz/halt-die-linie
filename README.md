@@ -64,8 +64,13 @@ CI (`.github/workflows/ci.yml`) fährt bei jedem Push/PR dieselben Schritte.
 
 ### Preview-Deploy
 
-Jeder Push baut die App und veröffentlicht sie auf GitHub Pages:
-<https://kwe3rtz.github.io/halt-die-linie/>
+Die CI legt jeden Stand auf den Zweig `gh-pages` (GitHub Pages):
 
-(Aktiv, sobald GitHub Pages im Repo auf „GitHub Actions" gestellt ist. Der
-offizielle Pages-Deploy hält nur eine Live-Seite — der letzte Push gewinnt.)
+| Stand         | Link                                        | Workflow                    |
+| ------------- | ------------------------------------------- | --------------------------- |
+| `main`        | <https://kwe3rtz.github.io/halt-die-linie/> | `pages.yml`, bei jedem Push |
+| Pull Request  | `…/pr-<nr>/`, bis er geschlossen ist        | `pages.yml`                 |
+| Feste Version | `…/v1/`, bleibt liegen                      | `version.yml`, nur von Hand |
+
+Eine feste Version hat im Browser einen eigenen Spielstand (HL-80,
+`src/platform/speicher.ts`). Alle anderen Stände teilen sich einen.

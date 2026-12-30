@@ -7,6 +7,7 @@ import {
   normalisiereEinstellungen,
   type Fortschritt,
 } from "../sim/fortschritt";
+import type { Speicher } from "./speicher";
 
 export const SPIELSTAND_SCHLUESSEL = "hdl-spielstand";
 export const SICHERUNG_SCHLUESSEL = "hdl-spielstand-sicherung";
@@ -38,7 +39,7 @@ function ladeAlteEinstellungen(text: string): Fortschritt {
 }
 
 export function createLokalerSpeicher(
-  storage: Storage | null,
+  storage: Speicher | null,
 ): SpielstandSpeicher {
   let fluechtig = storage === null;
   let kopie: Fortschritt | null = null;
