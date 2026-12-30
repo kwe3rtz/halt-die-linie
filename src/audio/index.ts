@@ -86,6 +86,12 @@ export function klangFuer(
     // Vorrücken (HL-08): der Pfiff schickt den Mann in den Verbindungsgraben.
     case "uebergangStart":
       return { klang: "pfiff" };
+    // HL-79a: Stoß, Schläge und Nebel liefern nur die Ereignisse; die Töne mit
+    // Richtung folgen in HL-79b.
+    case "stossBeginn":
+    case "segmentSchlag":
+    case "nebel":
+      return null;
     case "kill":
       return null;
     // Waffenwechsel (HL-12): kurzer Metallklick beim Ziehen.

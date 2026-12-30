@@ -151,7 +151,7 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 - **HP-Faktor je Etappe:** `1 + 0,20 × (n − 1)`. Im Code bisher je Welle +12 %, jetzt je Etappe +20 %. **[C]**
 - Feindliche Soldaten, Gas-Tote und weitere Typen kommen später. **[M]**
 
-**Wellen innerhalb einer Etappe: das Drehbuch** **[M]** (Entscheidung 29.12.2026, HL-79), alle Werte **[C]**. Gründe, Messung und Töne: `docs/konzept/hl-79-drehbuch.md`. Bis HL-79a (#291) auf `main` ist, läuft im Spiel noch der alte Takt: nächste Welle 4 s nach dem letzten Toten, spätestens nach 45 s.
+**Wellen innerhalb einer Etappe: das Drehbuch** **[M]** (Entscheidung 29.12.2026, HL-79), alle Werte **[C]**. Gründe, Messung und Töne: `docs/konzept/hl-79-drehbuch.md`. Das Drehbuch läuft seit HL-79a (#291) in der Sim; Töne und Nebel folgen mit HL-79b und HL-79c, der Sold für die Linie mit HL-79d.
 
 - **Ziel:** Stehenbleiben darf nicht die beste Taktik sein. Der Spieler hört, wo sie kommen, und entscheidet, welche Brüstung er rettet. Fair ist, was er hätte hören können: kein Angriff ohne Ton, kein Ton ohne Ursache.
 - Gegner pro Etappe: `G(n) = 24 + 6 × (n − 1)`. Sie kommen in 4 Wellen mit 15 / 20 / 30 / 35 % der Gegner, in Trupps zu 1 bis 3, 2,5 s je Toter (±25 % Streuung).
@@ -160,7 +160,7 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 - **Welle 2, Seitenwechsel:** ein Stoß von einer anderen Seite. Welle 2 und 3 beginnen, sobald alle Toten der vorigen Welle erschienen sind und höchstens einer noch lebt, spätestens 45 s nach deren Beginn.
 - **Welle 3, Zange:** zwei Stöße von beiden Außenseiten, 5 s versetzt.
 - **Stille:** 10 s, sobald Welle 3 tot ist, spätestens 65 s nach ihrem Beginn. Der Wind setzt aus, Nebel zieht auf (6 s). Die Zeit reicht für ein oder zwei Dinge: Munition, Flicken oder den Fund des letzten Toten.
-- **Welle 4, Krise im Nebel:** zwei Stöße mit je der Hälfte der Toten von zwei verschiedenen Seiten, Umrisse nur bis etwa 22 m. Der zweite beginnt, wenn vom ersten höchstens einer lebt, frühestens nach 4 s, spätestens nach 30 s. Eine Leuchtrakete zeigt Umrisse auch im Nebel bis etwa 35 m.
+- **Welle 4, Krise im Nebel:** zwei Stöße mit je der Hälfte der Toten von zwei verschiedenen Seiten, Umrisse nur bis etwa 22 m. Der zweite beginnt, wenn vom ersten höchstens einer lebt, frühestens nach 4 s, spätestens nach 30 s (jeweils nach dem letzten Spawn des ersten). **[C]** Kommt der erste von einer Außenseite, kommt der zweite von der gegenüber, kommt er aus der Mitte, kommt der zweite von einer Außenseite (so wurde gemessen). Eine Leuchtrakete zeigt Umrisse auch im Nebel bis etwa 35 m.
 - **Spätere Etappen:** ab 2 kommen Läufer im zweiten Stoß der Krise, Welle 2 und 3 können tauschen. Ab 4 führt ein Brocken den ersten Stoß der Krise an.
 - **Linie gehalten:** Jedes Brüstungs-Segment, das in der Etappe nie offen war, zahlt 10 % des Etappen-Grundsolds (§16.1). Flicken holt den Sold nicht zurück.
 - **„Die Welle bricht“**, wenn die 4. Welle komplett tot ist. Dann reißt der Nebel auf, das Signalhorn ertönt, und der Stopp-Bildschirm erscheint.
@@ -439,7 +439,7 @@ Leistung L(n)  = Kills/s der Spielweise × Ø-HP × Licht (+6 % mit Leuchtrakete
                  Schütze        = M98 + 0,25 × beste Nebenwaffe/Nahkampf
                  Grabenkämpfer  = (0,55 × P08 + 0,55 × Nahkampf) × (1 + 0,04·Ausdauer)
 haltbar        wenn L/D ≥ 1; „knapp“ wenn 1 ≤ L/D < 1,2
-Dauer T(n)     = 75 s + max(G(n) × 2,5 s, Gegner-HP / L)
+Dauer T(n)     = 85 s + max(G(n) × 2,5 s, Gegner-HP / L)   (85 s seit HL-79a, vorher 75 s)
 ```
 
 Nicht haltbar → keine Dauer.
@@ -452,15 +452,15 @@ Annahmen für einen Durchschnittsspieler (Können 1,0): Trefferquote M98 70 % mi
 
 | Etappe | Gegner | HP-Faktor | Sold | Start: L/D | Dauer Start | Vollausbau: L/D      | Dauer voll |
 | ------ | ------ | --------- | ---- | ---------- | ----------- | -------------------- | ---------- |
-| 1      | 24     | 1,0       | 79   | 1,67       | 2:27        | 7,43 (Schütze)       | 2:15       |
-| 2      | 30     | 1,2       | 100  | 1,56       | 2:32        | 5,94 (Schütze)       | 2:30       |
-| 3      | 36     | 1,4       | 124  | 1,25       | 2:51        | 3,63 (Grabenkämpfer) | 2:45       |
-| 4      | 42     | 1,6       | 153  | 0,84       | –           | 2,88 (Grabenkämpfer) | 3:00       |
-| 5      | 48     | 1,8       | 186  | 0,61       | –           | 2,47 (Schütze)       | 3:15       |
-| 6      | 54     | 2,0       | 227  | 0,53       | –           | 2,11 (Schütze)       | 3:30       |
-| 7      | 60     | 2,2       | 276  | 0,46       | –           | 1,56 (Schütze)       | 3:45       |
-| 8      | 66     | 2,4       | 336  | 0,40       | –           | 1,41 (Schütze)       | 4:00       |
-| 9      | 72     | 2,6       | 410  | 0,33       | –           | 1,06 (Schütze)       | 4:32       |
+| 1      | 24     | 1,0       | 79   | 1,67       | 2:37        | 7,43 (Schütze)       | 2:25       |
+| 2      | 30     | 1,2       | 100  | 1,56       | 2:42        | 5,94 (Schütze)       | 2:40       |
+| 3      | 36     | 1,4       | 124  | 1,25       | 3:01        | 3,63 (Grabenkämpfer) | 2:55       |
+| 4      | 42     | 1,6       | 153  | 0,84       | –           | 2,88 (Grabenkämpfer) | 3:10       |
+| 5      | 48     | 1,8       | 186  | 0,61       | –           | 2,47 (Schütze)       | 3:25       |
+| 6      | 54     | 2,0       | 227  | 0,53       | –           | 2,11 (Schütze)       | 3:40       |
+| 7      | 60     | 2,2       | 276  | 0,46       | –           | 1,56 (Schütze)       | 3:55       |
+| 8      | 66     | 2,4       | 336  | 0,40       | –           | 1,41 (Schütze)       | 4:10       |
+| 9      | 72     | 2,6       | 410  | 0,33       | –           | 1,06 (Schütze)       | 4:42       |
 | 10     | 78     | 2,8       | 502  | 0,26       | –           | 0,96 (Schütze)       | –          |
 | 11     | 84     | 3,0       | 616  | 0,24       | –           | 0,89 (Schütze)       | –          |
 | 12     | 90     | 3,2       | 749  | 0,23       | –           | 0,79 (Schütze)       | –          |

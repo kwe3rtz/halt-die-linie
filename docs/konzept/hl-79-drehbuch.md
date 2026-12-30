@@ -84,3 +84,20 @@ Zuerst die alte, dann die neue Fassung, je bis Etappe 3. Danach fünf Fragen:
 5. Welchen Moment würdest du jemandem erzählen? Fällt keinem etwas ein, ist das Ziel verfehlt.
 
 **Erste Stellschrauben:** Zu schwer → mehr Abstand zwischen den zwei Stößen. Zu blind → Sicht im Nebel auf höchstens 24 m. Alle bleiben stehen → zuerst die Töne prüfen, dann den Sold für die Linie erhöhen.
+
+## 8. Nachmessung mit dem fertigen Drehbuch (HL-79a, 30.12.2026)
+
+Der Linien-Bot (`neuerLinienBot` in `tools/playtest-lauf.ts`, Profile `linie-laeuft` und `linie-steht`) und das Messwerkzeug `tools/duell.ts` sind jetzt Teil des Repos: `npx vite-node tools/duell.ts -- --bot laeuft|steht --etappe 1 --n 200`. Gleiche Saaten ergeben dieselben Zahlen. Der Bot ist wie in Abschnitt 3 (30 % Fehlschüsse, Spaten im Notfall, Sicht 38 m, im Nebel 22 m, Stammplatz Nische 3), läuft nur in der Krise und hört die Ereignisse `stossBeginn` und `segmentSchlag`.
+
+| 200 Saaten                                  | Überstanden     | Ganze Linie   |
+| ------------------------------------------- | --------------- | ------------- |
+| Etappe 1, bleibt stehen                     | 100 %           | 53,5 %        |
+| Etappe 1, läuft zum Geräusch                | 99,5 %          | **66,5 %**    |
+| Etappe 3, bleibt stehen                     | 98,5 %          | 26,0 %        |
+| Etappe 3, läuft zum Geräusch                | 96,5 %          | 27,5 %        |
+| Etappe 3, alter Takt (`main`), gleicher Bot | 81,5 % / 74,0 % | 6,0 % / 7,0 % |
+
+- Das Laufen bringt in Etappe 1 **13 Punkte** (Ziel: mindestens 10). Der Prototyp lag bei 45 gegen 61 %; der Bot hier ist anders gebaut, das Verhältnis passt.
+- Etappe 3 wird überstanden: mindestens 96,5 % (Ziel: so oft wie heute, 91 %). Dass der alte Takt hier schlechter aussieht, liegt am Bot: Er sieht im Nebel nur 22 m, den es auf `main` noch nicht gibt, und zählt die Krise trotzdem.
+- Die Dauer von Etappe 1 liegt bei rund 155 s (vorher 148 s); `ANMARSCH_FIX_S` ist deshalb von 75 auf 85 gestiegen.
+- Offen für den Spieltest wie bisher: Abstand der zwei Stöße in Etappe 3.

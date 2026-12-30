@@ -133,10 +133,8 @@ export const RUF_M = 10;
  * Pausen) und behält seinen Weg. Beim M98 (40 m) also 20 m. **[C]**
  */
 export const HOER_KOMMT_ANTEIL = 0.5;
-/** Ab dieser Etappe kommen ab und zu Trupps von den Flanken. **[C]** */
+/** Ab dieser Etappe zählen die Flanken als eigene Seiten des Drehbuchs. **[C]** */
 export const FLANKE_AB_ETAPPE = 3;
-/** Chance je Trupp, dass er von einer Flanke kommt (ab `FLANKE_AB_ETAPPE`). **[C]** */
-export const FLANKE_CHANCE = 0.1;
 /** Größter Trupp je Spawn (1 bis so viele, gleichverteilt). **[C]** */
 export const SPAWN_TRUPP_MAX = 3;
 /** Seitlicher Abstand (m) der Toten eines Trupps beim Spawn. **[C]** */

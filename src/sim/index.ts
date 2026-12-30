@@ -71,7 +71,7 @@ import {
 } from "./wahrnehmung";
 import { wuerfleWesen, type Wesen } from "./wesen";
 import { wuerflePanzerung, type Panzerung } from "./panzerung";
-import { spawnGewicht, zielNische } from "./druck";
+import { seitlichNaechsteNische, zielNische } from "./druck";
 import {
   baueSperre,
   createSperrenZustand,
@@ -182,7 +182,11 @@ import {
   type DruckGegner,
   type SegmentZustand,
 } from "./bruestung";
-import { FLICKEN_INTERVALL_S, MAX_LEBENDE_GEGNER } from "../data/wirtschaft";
+import {
+  FLICKEN_INTERVALL_S,
+  MAX_LEBENDE_GEGNER,
+  SEGMENT_SCHLAG_TAKT_S,
+} from "../data/wirtschaft";
 import {
   createEinsatzState,
   heimkehren,
@@ -1057,6 +1061,8 @@ export function createSim(
   const flankenSpawnPunkte = level.flankenSpawnPoints ?? [];
   // Nische des zuletzt gespawnten Trupp-Anführers (HL-40).
   let truppNische: number | undefined;
+  // HL-79a: Sekunden, bis ein Segment wieder „Schläge“ melden darf.
+  const schlagUhr: number[] = [];
 
   const player = {
     pos: { x: spawn.x, y: spawn.y, z: spawn.z },
@@ -1920,6 +1926,7 @@ export function createSim(
     // Gegner bewegen / angreifen / auf die Brüstung schlagen; verwehte
     // Leichen fallen raus.
     const warOffen = segmente.map((sg) => sg.offen);
+    const hpVorher = segmente.map((sg) => sg.hp);
     const amSegmentVorher = combat.tot
       ? -1
       : segmentAmSpieler(nischen, player.pos);
@@ -1995,6 +2002,21 @@ export function createSim(
       naechsteBilder.set(e.id, b);
     }
     bilder = naechsteBilder;
+
+    // HL-79a: Schläge auf ein Segment (höchstens einer je `SEGMENT_SCHLAG_TAKT_S`).
+    segmente.forEach((sg, i) => {
+      const n = nischen[i];
+      const uhr = Math.max(0, (schlagUhr[i] ?? 0) - dt);
+      schlagUhr[i] = uhr;
+      if (n && uhr <= 0 && sg.hp < (hpVorher[i] ?? sg.hp) - 1e-9) {
+        schlagUhr[i] = SEGMENT_SCHLAG_TAKT_S;
+        neu({
+          art: "segmentSchlag",
+          segment: sg.id,
+          pos: mitteDer(n.bruestungsLinie),
+        });
+      }
+    });
 
     // Segment in diesem Tick durchbrochen (HL-06): einmal melden.
     segmente.forEach((sg, i) => {
@@ -2089,18 +2111,18 @@ export function createSim(
           lebendeGegner: zaehleLebende(enemies),
           spawnPunkte: enemySpawnPunkte,
           flankenPunkte: flankenSpawnPunkte,
-          // HL-49: leichter Schubs zur unbewachten oder beschädigten Seite.
-          ...(nischen.length > 0
-            ? {
-                spawnGewicht: (p: Vec3) =>
-                  spawnGewicht(p, nischen, segmente, player.pos),
-              }
-            : {}),
           rng: waveRng,
           spawn: (defId, pos, faktor, folgt) => {
             const id = nextEnemyId;
             // HL-40: Ein Trupp geht geschlossen zur Nische seines ersten.
-            spawnEnemyById(defId, pos, faktor, folgt ? truppNische : undefined);
+            // HL-79a: Der erste Tote jedes Trupps zielt zuerst auf die Nische
+            // seiner Seite (seitlich am nächsten, ohne Streuung).
+            spawnEnemyById(
+              defId,
+              pos,
+              faktor,
+              folgt ? truppNische : seitlichNaechsteNische(nischen, pos.x),
+            );
             truppNische = enemies.at(-1)?.nische ?? truppNische;
             if (nextEnemyId !== id) {
               wellenGegner.add(id);

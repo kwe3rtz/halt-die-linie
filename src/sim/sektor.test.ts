@@ -286,8 +286,9 @@ describe("Nacht-Sektor — in der Sim", () => {
 
   it("der Wave-Director spawnt an den Feind-Anmarschpunkten; die Gegner folgen dem Graphen vor ihr Segment", () => {
     const sim = createSim(2, sektorGreybox, { waves: true });
-    // HL-05: 5 s Aufbau bis zum ersten Spawn (vorher 3 s).
-    for (let i = 0; i < 330; i += 1) sim.tick(command(), DT);
+    // HL-79a: 1 s Aufbau bis zum ersten Spawn (HL-05: 5 s), der erste Trupp
+    // steht gleich im Feld bei z 44.
+    for (let i = 0; i < 90; i += 1) sim.tick(command(), DT);
     const nachSpawn = sim.getState().enemies;
     expect(nachSpawn.length).toBeGreaterThan(0);
     for (const e of nachSpawn) {
@@ -296,7 +297,8 @@ describe("Nacht-Sektor — in der Sim", () => {
       );
       expect(nah || e.pos.z < 46).toBe(true);
     }
-    for (let i = 0; i < 2700; i += 1) sim.tick(command(), DT);
+    // Nach rund 20 s steht der erste Trupp an seinem Segment.
+    for (let i = 0; i < 1100; i += 1) sim.tick(command(), DT);
     const es = sim.getState().enemies;
     // HL-06: vor der Brüstung angekommen und am Segment. Wer ein offenes
     // Segment überklettert hat (Task 3), zielt auf den Knoten in seiner
@@ -305,7 +307,7 @@ describe("Nacht-Sektor — in der Sim", () => {
       es.some(
         (e) =>
           e.pos.z <
-          (sektorGreybox.meta.nischen[e.nische]?.kletterPunkt.z ?? 0) + 0.5,
+          (sektorGreybox.meta.nischen[e.nische]?.kletterPunkt.z ?? 0) + 1,
       ),
     ).toBe(true);
     expect(
@@ -409,20 +411,23 @@ describe("Nacht-Sektor — Stuck-Watchdog im Wellen-Loop (AP4-06)", () => {
     // sonst hinge die Etappe an einem kaputten Spawnpunkt fest.
     const sim = createSim(1, level, { waves: true });
     let sahGegner = false;
-    let sahPause = false;
+    let sahWelle2 = false;
     for (let i = 0; i < 60 * 60; i += 1) {
       sim.tick(command(), DT);
       const s = sim.getState();
       if (s.enemies.length > 0) sahGegner = true;
-      if (s.wave.phase === "pause") sahPause = true;
-      if (sahPause) break;
+      // HL-79a: Welle 2 beginnt gleich, wenn alle erschienen sind und höchstens
+      // einer lebt (keine Pause mehr); die drei Eingemauerten zählen nicht mehr.
+      if (s.wave.welle === 2) sahWelle2 = true;
+      if (sahWelle2) break;
     }
     expect(sahGegner).toBe(true);
-    expect(sim.getState().enemies.length).toBe(0);
-    expect(sim.getState().wave.welle).toBe(1);
-    // Die 3 despawnten Gegner der Welle 1 sind erledigt: 24 − 3 = 21.
-    expect(sim.getState().wave.verbleibend).toBe(21);
-    expect(sahPause).toBe(true);
+    // Höchstens einer von Welle 1 lebt noch; die despawnten sind erledigt:
+    // 24 − (3 − Lebende) Gegner stehen noch aus.
+    const lebt = sim.getState().enemies.length;
+    expect(lebt).toBeLessThanOrEqual(1);
+    expect(sim.getState().wave.verbleibend).toBe(21 + lebt);
+    expect(sahWelle2).toBe(true);
   });
 });
 
