@@ -52,8 +52,13 @@ export const GRABEN_ANTEIL = 0.55;
 export const GRABEN_AUSDAUER_BONUS = 0.04;
 /** Leuchtraketen: bessere Trefferlage je Stufe. */
 export const LICHT_BONUS = 0.06;
-/** Fester Anteil der Etappendauer: 4 Wellen × (Anmarsch 15 s + Pause 4 s), s. */
-export const ANMARSCH_FIX_S = 75;
+/**
+ * Fester Anteil der Etappendauer, s. Vor HL-79a: 4 Wellen × (Anmarsch 15 s +
+ * Pause 4 s) = 75. Mit dem Drehbuch (1 s Aufbau, Stille 10 s, zweiter Stoß der
+ * Krise mit 4 bis 30 s Abstand) dauert Etappe 1 im Bot-Lauf rund 155 s statt
+ * 148 s (`tools/duell.ts`, 200 Saaten); das ergibt 85.
+ */
+export const ANMARSCH_FIX_S = 85;
 
 /** Unter dieser L/D ist eine haltbare Etappe „knapp“. */
 export const KNAPP_SCHWELLE = 1.2;

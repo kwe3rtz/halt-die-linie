@@ -34,7 +34,13 @@ export const MAX_SEKUNDEN = 3600;
 /** Standard-Obergrenze der Etappen je Einsatz (danach heimkehren am Stopp). */
 export const STANDARD_MAX_ETAPPEN = 2;
 
-export type ProfilId = "schuetze" | "nahkaempfer" | "gemischt" | "laeufer";
+export type ProfilId =
+  | "schuetze"
+  | "nahkaempfer"
+  | "gemischt"
+  | "laeufer"
+  | "linie-laeuft"
+  | "linie-steht";
 
 export interface Profil {
   id: ProfilId;
@@ -385,6 +391,227 @@ export function neuerGemischter(): Bot {
 }
 
 /**
+ * HL-79a: Der Bot für die Linie. Wie „gemischt“ (Schütze, im Notfall der
+ * Spaten), hält aber die ganze Linie. Sieht im Nebel (Welle 4, die Krise) nur
+ * bis `SICHT_NEBEL_M`. Mit `laeuft` wechselt er in der Krise die Nische zu der,
+ * an der er etwas hört (Tote nah, Schläge am Segment, Stöße von der Seite) und von der
+ * er nichts sieht; ohne `laeuft` bleibt er an seiner Nische (Vergleich).
+ * Fehlschüsse: 30 %. Deterministisch (eigener Zufallsstrom je Bot).
+ */
+const SICHT_KLAR_M = 38;
+const SICHT_NEBEL_M = 22;
+const FEHLSCHUSS = 0.3;
+const STAMM_NISCHE = 2;
+
+function zufallsStrom(saat: number): () => number {
+  let z = (saat * 2654435761) >>> 0;
+  return () => {
+    z = (z + 0x6d2b79f5) >>> 0;
+    let t = z;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function nischeVon(x: number): number {
+  let best = 0;
+  abschnitt.nischen.forEach((n, i) => {
+    const b = abschnitt.nischen[best]!;
+    if (Math.abs(n.kletterPunkt.x - x) < Math.abs(b.kletterPunkt.x - x)) {
+      best = i;
+    }
+  });
+  return best;
+}
+
+export function neuerLinienBot(laeuft: boolean): Bot {
+  const r = zufallsStrom(79);
+  const nah = neuerNahkaempfer();
+  let feuerPrev = false;
+  let platz = STAMM_NISCHE;
+  let wechselZeit = 0;
+  let geladenInWelle = 0;
+  let vorherMunition = -1;
+  let tick = 0;
+  let uhr = 0;
+  // Stöße, die der Bot gehört hat: Seite (X) und Zeit.
+  const stoesse: { x: number; zeit: number }[] = [];
+  // Dumpfe Schläge auf ein Segment: Nische (0-basiert) und Zeit.
+  const schlaege: { nische: number; zeit: number }[] = [];
+  return {
+    entscheide(s) {
+      tick += 1;
+      uhr += DT;
+      wechselZeit += DT;
+      for (const e of s.ereignisse) {
+        if (e.art === "stossBeginn") {
+          stoesse.push({ x: e.pos.x, zeit: uhr });
+        } else if (e.art === "segmentSchlag") {
+          schlaege.push({
+            nische: Number(e.segment.replace("nische-", "")) - 1,
+            zeit: uhr,
+          });
+        }
+      }
+      const cmd = leer();
+      const p = s.player;
+      if (p.tot) {
+        return cmd;
+      }
+      const krise = s.wave.welle === 4;
+      const reichweite = krise ? SICHT_NEBEL_M : SICHT_KLAR_M;
+      const auge = { x: p.pos.x, y: p.pos.y + AUGE, z: p.pos.z };
+      const leb = lebende(s);
+      const sicht = leb.filter(
+        (e) =>
+          abstand(s, e) <= reichweite &&
+          sichtlinie(WELT, auge, {
+            x: e.pos.x,
+            y: e.pos.y + ZIEL_HOEHE,
+            z: e.pos.z,
+          }),
+      );
+      const w = p.weapon;
+      const gesamt = w?.kugelnGesamt ?? 0;
+      if (vorherMunition >= 0 && gesamt > vorherMunition + 5) {
+        geladenInWelle = s.wave.welle;
+      }
+      vorherMunition = gesamt;
+      const drin = leb
+        .filter(
+          (e) =>
+            (e.zustand === "im_graben" && abstand(s, e) < 3.5) ||
+            ((e.zustand === "angriff" || e.zustand === "klettern") &&
+              abstand(s, e) < 2.4 &&
+              (w?.imLauf ?? 0) === 0),
+        )
+        .sort((a, b) => abstand(s, a) - abstand(s, b));
+      if (drin.length > 0) {
+        const c = nah.entscheide(s);
+        c.wechsel = "nahkampf";
+        feuerPrev = false;
+        return c;
+      }
+      cmd.wechsel = "langwaffe";
+      if (laeuft && krise) {
+        // Wohin kommt etwas, das man von hier nicht sieht, aber hört?
+        const gewicht = abschnitt.nischen.map(() => 0);
+        const naheHier = sicht.some((e) => abstand(s, e) < 14);
+        for (const e of leb) {
+          if (e.zustand === "im_graben") {
+            continue;
+          }
+          const i = nischeVon(e.pos.x);
+          const vor = Math.max(0, e.pos.z - 26);
+          const gehoert =
+            abstand(s, e) < 18 ||
+            e.zustand === "angriff" ||
+            e.zustand === "klettern";
+          if (vor < 16 && (sicht.includes(e) || gehoert)) {
+            if (i === platz || !sicht.includes(e)) {
+              gewicht[i] = (gewicht[i] ?? 0) + 1 / (1 + vor / 6);
+            }
+          }
+        }
+        if (krise) {
+          for (const t of stoesse) {
+            const alt = uhr - t.zeit;
+            if (alt > 1 && alt < 45) {
+              const i = t.x < -5 ? 0 : t.x > 5 ? gewicht.length - 1 : 1;
+              // Nur, wenn man diese Nische von hier aus nicht gut deckt.
+              const weit =
+                Math.abs(
+                  (abschnitt.nischen[i]?.kletterPunkt.x ?? 0) - p.pos.x,
+                ) >
+                reichweite * 0.8;
+              if (weit || i === platz) {
+                gewicht[i] = (gewicht[i] ?? 0) + (alt < 8 ? 3 : 1.5);
+              }
+            }
+          }
+        }
+        for (const sl of schlaege) {
+          if (uhr - sl.zeit < 3 && sl.nische >= 0) {
+            gewicht[sl.nische] = (gewicht[sl.nische] ?? 0) + 1;
+          }
+        }
+        const hoechst = Math.max(...gewicht);
+        const best = gewicht.indexOf(hoechst);
+        if (wechselZeit > 4 && !naheHier) {
+          if (best !== platz && hoechst > 1.3 * (gewicht[platz] ?? 0) + 0.05) {
+            platz = best;
+            wechselZeit = 0;
+          } else if (
+            platz !== STAMM_NISCHE &&
+            hoechst === 0 &&
+            wechselZeit > 6
+          ) {
+            platz = STAMM_NISCHE;
+            wechselZeit = 0;
+          }
+        }
+      }
+      const gefahr = sicht.length > 0 || leb.some((e) => abstand(s, e) < 15);
+      if (
+        w !== null &&
+        (gesamt <= 0 ||
+          (!gefahr && gesamt <= 20 && geladenInWelle !== s.wave.welle))
+      ) {
+        geheWeg(cmd, s, DEPOT.x, DEPOT.z);
+        ziele(cmd, s, { x: DEPOT.x, y: p.pos.y + AUGE, z: DEPOT.z });
+        if (p.depotInReichweite !== null && tick % 2 === 0) {
+          cmd.buttons.interact = true;
+        }
+        feuerPrev = false;
+        return cmd;
+      }
+      const stand = standAn(platz);
+      const dStand = Math.hypot(p.pos.x - stand.x, p.pos.z - stand.z);
+      const ganzNah = sicht.some((e) => abstand(s, e) < 8);
+      if (dStand > 0.35 && !(ganzNah && dStand < 6)) {
+        geheWeg(cmd, s, stand.x, stand.z);
+        ziele(cmd, s, { x: stand.x, y: p.pos.y + AUGE, z: 40 });
+        cmd.buttons.sprint = dStand > 4;
+        feuerPrev = false;
+        if (w !== null && w.imLauf === 0 && w.reserve > 0) {
+          cmd.buttons.reload = true;
+        }
+        return cmd;
+      }
+      const ziel = [...sicht].sort((a, b) => abstand(s, a) - abstand(s, b))[0];
+      if (w === null || ziel === undefined) {
+        if (p.flicken !== null && !p.flicken.unterDruck) {
+          cmd.buttons.interact = true;
+        }
+        if (w !== null && w.imLauf === 0 && w.reserve > 0) {
+          cmd.buttons.reload = true;
+        }
+        feuerPrev = false;
+        return cmd;
+      }
+      const fehler = ziele(cmd, s, {
+        x: ziel.pos.x,
+        y: ziel.pos.y + ZIEL_HOEHE,
+        z: ziel.pos.z,
+      });
+      if (w.imLauf === 0 && !w.reloading) {
+        if (w.reserve > 0) {
+          cmd.buttons.reload = true;
+        }
+      } else if (fehler < 0.02 && !w.reloading) {
+        cmd.buttons.fire = !feuerPrev;
+        if (cmd.buttons.fire && r() < FEHLSCHUSS) {
+          cmd.look.dx += ((r() < 0.5 ? -1 : 1) * 0.12) / PIXEL_RAD;
+        }
+      }
+      feuerPrev = cmd.buttons.fire;
+      return cmd;
+    },
+  };
+}
+
+/**
  * Die Runde des Läufers (HL-68): der westliche Rundweg über Durchgänge, vordere
  * Nischen und den hinteren Graben, an der Munitionskiste vorbei. Fehlen die
  * hinteren Knoten, pendelt er im vorderen Graben.
@@ -545,6 +772,20 @@ export const PROFILE: readonly Profil[] = [
     waffen: "start",
     optional: true,
     neuerBot: neuerLaeufer,
+  },
+  {
+    id: "linie-laeuft",
+    name: "Linie halten, läuft zum Geräusch (HL-79a)",
+    waffen: "start",
+    optional: true,
+    neuerBot: () => neuerLinienBot(true),
+  },
+  {
+    id: "linie-steht",
+    name: "Linie halten, bleibt stehen (HL-79a)",
+    waffen: "start",
+    optional: true,
+    neuerBot: () => neuerLinienBot(false),
   },
 ];
 

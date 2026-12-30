@@ -169,8 +169,8 @@ describe("Rechenmodell: Etappen-Tabelle (design.md §16.3)", () => {
     const zeilen = etappenTabelle(REFERENZ_KOENNEN, 12);
     expect(zeilen).toHaveLength(12);
     expect(zeilen.some((z) => z.voll.ld < 1)).toBe(true);
-    expect(Math.round(zeilen[0]?.start.dauerS ?? 0)).toBe(147);
-    expect(zeilen[0]?.voll.dauerS).toBe(135);
+    expect(Math.round(zeilen[0]?.start.dauerS ?? 0)).toBe(157);
+    expect(zeilen[0]?.voll.dauerS).toBe(145);
     for (const z of zeilen) {
       expect(z.start.dauerS === null).toBe(z.start.ld < 1);
       expect(z.voll.dauerS === null).toBe(z.voll.ld < 1);

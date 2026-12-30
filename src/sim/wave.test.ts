@@ -27,7 +27,6 @@ import {
   SPAWN_ABSTAND_S,
   SPAWN_STREUUNG,
   WELLE_SPAETESTENS_S,
-  WELLEN_PAUSE_S,
 } from "../data/wirtschaft";
 
 const DT = 1 / 60;
@@ -213,8 +212,8 @@ describe("Etappe — Wellen-Director (HL-05)", () => {
     expect(Math.max(...abstaende)).toBeGreaterThan(2.9);
   });
 
-  it("nächste Welle 4 s nach Tod der letzten, spätestens 45 s nach Wellenbeginn", () => {
-    // Starker Spieler: jeder fällt sofort → 4 s nach dem letzten Tod.
+  it("nächste Welle sofort, wenn alle erschienen sind und höchstens einer lebt, spätestens 45 s nach Wellenbeginn", () => {
+    // Starker Spieler: jeder fällt sofort → gleich nach dem letzten Spawn.
     const stark = pruefstand(1);
     stark.l.sofortTot = true;
     stark.bis(() => stark.starts().length >= 2);
@@ -222,8 +221,15 @@ describe("Etappe — Wellen-Director (HL-05)", () => {
     const start2 = stark.starts()[1]!;
     expect(start2.e).toEqual({ art: "welleStart", etappe: 1, welle: 2 });
     const pause = start2.t - letzterW1.t;
-    expect(pause).toBeGreaterThanOrEqual(WELLEN_PAUSE_S);
-    expect(pause).toBeLessThan(WELLEN_PAUSE_S + 3 * DT);
+    expect(pause).toBeGreaterThanOrEqual(0);
+    expect(pause).toBeLessThan(3 * DT);
+
+    // Lebt noch einer (aber nur einer), beginnt Welle 2 trotzdem sofort.
+    const einer = pruefstand(1);
+    einer.bis(() => einer.l.spawns.length === wellenGroessen(1)[0]);
+    einer.l.lebend = 1;
+    einer.tick(5);
+    expect(einer.starts()).toHaveLength(2);
 
     // Niemand fällt → die nächste Welle kommt genau 45 s nach Wellenbeginn
     // (Review Focus 2): die Wellen überlappen, die Lebenden bleiben.
@@ -501,19 +507,15 @@ describe("Flanken und Trupps (HL-40)", () => {
     return pos;
   }
 
-  it("vor Etappe 3 nie von der Flanke, ab Etappe 3 selten", () => {
+  it("vor Etappe 3 nie von der Flanke, ab Etappe 3 zählt sie als eigene Seite (HL-79a)", () => {
     let flanke2 = 0;
     let flanke3 = 0;
-    let alle3 = 0;
     for (let seed = 1; seed <= 20; seed += 1) {
       flanke2 += orte(2, seed).filter((p) => p.z === 47).length;
-      const o3 = orte(3, seed);
-      alle3 += o3.length;
-      flanke3 += o3.filter((p) => p.z === 47).length;
+      flanke3 += orte(3, seed).filter((p) => p.z === 47).length;
     }
     expect(flanke2).toBe(0);
     expect(flanke3).toBeGreaterThan(0);
-    expect(flanke3 / alle3).toBeLessThan(0.2);
   });
 
   it("ein Trupp steht nebeneinander, die Gesamtzahl bleibt", () => {
