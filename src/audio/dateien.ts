@@ -160,10 +160,7 @@ export function dateiKlaenge(
   }
 }
 
-/** Die Sim liefert den Treffer unmittelbar nach dem Nahkampfschwung.
- * Mehrere Ticks pro Frame sind möglich; kein Treffer wird auf spätere
- * Schüsse oder einen ins Leere gegangenen Schlag übertragen.
- */
+/** Womit wurde getroffen, und klang der Stoß schon mit dem Treffer? */
 export function klangKontext(
   liste: readonly SimEreignis[],
   i: number,
@@ -172,17 +169,14 @@ export function klangKontext(
   wuchtBereitsVertont: boolean;
 } {
   const e = liste[i],
-    davor = liste[i - 1],
-    schwung = liste[i - 2];
+    davor = liste[i - 1];
   return {
-    nahkampf:
-      e?.art === "treffer" && davor?.art === "schlag" ? davor.waffe : undefined,
+    nahkampf: e?.art === "treffer" ? e.nahkampf : undefined,
     wuchtBereitsVertont:
       e?.art === "wucht" &&
       davor?.art === "treffer" &&
       davor.gegnerId === e.gegnerId &&
-      schwung?.art === "schlag" &&
-      istSchlagwaffe(schwung.waffe),
+      istSchlagwaffe(davor.nahkampf),
   };
 }
 

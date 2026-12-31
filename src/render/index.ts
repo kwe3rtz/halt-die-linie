@@ -42,6 +42,8 @@ import {
   handhaltung,
   kippRichtung,
   pitchMitStoss,
+  schlagbildMs,
+  SPATEN_SCHWUNG_MS,
   spatenSchwung,
   umfallRichtung,
   umfallTempo,
@@ -261,6 +263,7 @@ export function createRenderer(
     dreh.setEnabled(false);
   }
   let schlagSeit = -Infinity;
+  let schlagDauerMs = SPATEN_SCHWUNG_MS;
 
   // Grabendolch (HL-12): kurze dunkle Klinge mit Griff am selben Drehpunkt
   // wie der Spaten. Er sticht nach vorn (`dolchStich`), statt zu schwingen.
@@ -1291,6 +1294,7 @@ export function createRenderer(
       // einen überlebenden Gegner gibt einen kurzen Bildschirmruck. Der
       // Dolch (HL-12) sticht stattdessen nach vorn.
       if (e.art === "schlag") {
+        schlagDauerMs = schlagbildMs(e.ausholenS);
         if (e.waffe === grabendolch.id) {
           stichSeit = now;
         } else if (e.waffe === faeuste.id) {
@@ -1370,7 +1374,7 @@ export function createRenderer(
     );
 
     // Spatenschwung: von unten links schräg nach vorn durchs Bild.
-    const schwung = spatenSchwung(now - schlagSeit);
+    const schwung = spatenSchwung(now - schlagSeit, schlagDauerMs);
     for (const [id, dreh] of schlagwaffen) {
       dreh.setEnabled(nahId === id && (schwung > 0 || nahHand));
       dreh.position.x = -0.12 + wippen.x * (1 - schwung);
@@ -1383,7 +1387,7 @@ export function createRenderer(
     }
 
     // Dolchstich: gerade nach vorn.
-    const stich = dolchStich(now - stichSeit);
+    const stich = dolchStich(now - stichSeit, schlagDauerMs);
     const haltung = handhaltung(
       state.player.hand,
       nahId,
@@ -1400,7 +1404,7 @@ export function createRenderer(
     dolchDreh.position.z = DOLCH_Z + DOLCH_STICH_WEG * stich;
 
     // Faustschlag (HL-43): nur mit den Fäusten in der Hand sichtbar.
-    const faustStoss = dolchStich(now - faustSeit);
+    const faustStoss = dolchStich(now - faustSeit, schlagDauerMs);
     faustDreh.setEnabled(nahHand && nahId === faeuste.id);
     faustDreh.position.x = FAUST_X + wippen.x * (1 - faustStoss);
     faustDreh.position.y =

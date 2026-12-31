@@ -89,12 +89,21 @@ describe("HL-47: echte Dateien", () => {
       "signalhorn",
     );
     expect(
-      dateiKlaenge({ art: "schlag", waffe: "grabendolch" })[0]?.gruppe,
+      dateiKlaenge({ art: "schlag", waffe: "grabendolch", ausholenS: 0.05 })[0]
+        ?.gruppe,
     ).toBe("spaten-schwung");
   });
   it("trennt den Luftzug vom wirklichen Nahkampftreffer, auch beim tödlichen Treffer", () => {
-    const dolch: SimEreignis = { art: "schlag", waffe: "grabendolch" };
-    const spaten: SimEreignis = { art: "schlag", waffe: "grabenspaten" };
+    const dolch: SimEreignis = {
+      art: "schlag",
+      waffe: "grabendolch",
+      ausholenS: 0.05,
+    };
+    const spaten: SimEreignis = {
+      art: "schlag",
+      waffe: "grabenspaten",
+      ausholenS: 0.15,
+    };
     const treffer: SimEreignis = {
       art: "treffer",
       gegnerId: 7,
@@ -116,9 +125,9 @@ describe("HL-47: echte Dateien", () => {
     ]);
     const liste = [
       dolch,
-      treffer,
+      { ...treffer, nahkampf: "grabendolch" },
       spaten,
-      treffer,
+      { ...treffer, nahkampf: "grabenspaten" },
       wucht,
       dolch,
       schuss("pistole-p08"),
@@ -138,7 +147,7 @@ describe("HL-47: echte Dateien", () => {
   it.each(["grabenkeule", "scharfspaten"])(
     "%s (HL-72): klingt mit den Spaten-Dateien, Wucht nicht doppelt",
     (waffe) => {
-      const schwung: SimEreignis = { art: "schlag", waffe };
+      const schwung: SimEreignis = { art: "schlag", waffe, ausholenS: 0.1 };
       expect(dateiKlaenge(schwung)[0]?.gruppe).toBe("spaten-schwung");
       const treffer: SimEreignis = {
         art: "treffer",
@@ -146,6 +155,7 @@ describe("HL-47: echte Dateien", () => {
         kopf: false,
         schaden: 10,
         pos: V,
+        nahkampf: waffe,
       };
       expect(dateiKlaenge(treffer, waffe)[0]?.gruppe).toBe("spaten-treffer");
       const wucht: SimEreignis = {

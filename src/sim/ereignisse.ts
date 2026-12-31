@@ -25,6 +25,8 @@ export type SimEreignis =
       pos: Vec3;
       /** Abgezogener Nennschaden (Kopf: × `KOPFTREFFER_FAKTOR`). */
       schaden: number;
+      /** Def-Id der Nahkampfwaffe (HL-84); fehlt bei Schüssen. */
+      nahkampf?: string;
     }
   | {
       art: "kill";
@@ -47,8 +49,11 @@ export type SimEreignis =
       dauerS: number;
     }
   | { art: "leer"; waffe: string }
-  /** Jeder Spatenschwung, auch ins Leere (HL-04). */
-  | { art: "schlag"; waffe: string }
+  /**
+   * Ein Nahkampfschlag beginnt, auch ins Leere (HL-04). Getroffen wird
+   * `ausholenS` später (HL-84): `treffer`, dann `kill` oder `wucht`.
+   */
+  | { art: "schlag"; waffe: string; ausholenS: number }
   | {
       /** Rückstoß ausgelöst: der Gegner hat den Spatenschlag überlebt (HL-04). */
       art: "wucht";

@@ -329,6 +329,8 @@ export function kampfwerte(
           ),
           intervall:
             nahDef.intervall / (1 + NAHKAMPFDRILL_TEMPO * s.nahkampfdrill),
+          ausholenS:
+            nahDef.ausholenS / (1 + NAHKAMPFDRILL_TEMPO * s.nahkampfdrill),
         };
 
   // Gekauftes ist immer 100 % (§9); ein gefundener Helm schützt × Zustand (§10).
