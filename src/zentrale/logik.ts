@@ -70,6 +70,8 @@ export type Stufe = "rot" | "gelb";
 export type Phase =
   | "entscheiden"
   | "geplant"
+  /** Kommt absichtlich später (nächste Version, Klammer, Abnahme): hängt nicht. */
+  | "ruht"
   | "bereit"
   | "wartet-vorgaenger"
   | "baut"
@@ -202,6 +204,84 @@ export function findeIssue(ref: string, issues: GhIssue[]): GhIssue | null {
   }
   const muster = new RegExp(`^${ref}(?![0-9a-z])`, "i");
   return liste.find((i) => muster.test(i.title)) ?? null;
+}
+
+/** Steht statt einer Person an Tickets für eine spätere Version. */
+const SPAETER = "später";
+
+/** Klammer-Ticket: sammelt Teile und wird nie selbst gebaut. */
+export const istKlammer = (i: GhIssue) =>
+  /\b(nur die Klammer|Sammel-Issue)\b/i.test(i.body ?? "");
+
+/** Die Abnahme einer Version durch Maximilian („HL-19: Abnahme Version 1“). */
+const istAbnahme = (i: GhIssue) => /\bAbnahme Version\b/i.test(i.title);
+
+/** Version, an der gerade gebaut wird: die erste mit offenen Tickets. */
+export function aktuelleVersion(issues: GhIssue[]): string | null {
+  const offen = nurIssues(issues)
+    .filter((i) => i.state === "open")
+    .flatMap((i) => (i.milestone ? [i.milestone.title] : []))
+    .filter((t) => /^Version \d/.test(t));
+  return (
+    offen.sort((a, b) => a.localeCompare(b, "de", { numeric: true }))[0] ?? null
+  );
+}
+
+/**
+ * Tickets, die absichtlich warten: Klammern, die Abnahme und alles aus einer
+ * späteren Version. Sie hängen nicht, also weder Ampel noch „Freigeben“ in den
+ * Listen. `null`: ein normales Ticket.
+ */
+function ruhend(
+  i: GhIssue,
+  issues: GhIssue[],
+  version: string | null,
+): { wer: string; schritt: string } | null {
+  if (i.labels.some((l) => ["bereit", "in-arbeit", "bug"].includes(l.name)))
+    return null;
+  const offen = nurIssues(issues).filter((x) => x.state === "open");
+  const liste = (l: GhIssue[]) => l.map((x) => `#${x.number}`).join(", ");
+  if (istKlammer(i)) {
+    const teile = [
+      ...new Set(
+        [...(i.body ?? "").matchAll(/^\s*- \[[ x]\] #(\d+)/gim)].map((m) =>
+          Number(m[1]),
+        ),
+      ),
+    ];
+    const rest = offen.filter((x) => teile.includes(x.number));
+    return {
+      wer: CLAUDE_MAX,
+      schritt: rest.length
+        ? `Klammer, wird nicht selbst gebaut – offen sind noch ${liste(rest)}`
+        : "alle Teile sind fertig – Ticket schließen",
+    };
+  }
+  const spaeter =
+    version !== null &&
+    i.milestone !== null &&
+    /^Version \d/.test(i.milestone.title) &&
+    i.milestone.title !== version;
+  if (spaeter)
+    return {
+      wer: SPAETER,
+      schritt: `geplant für ${i.milestone?.title ?? ""} – kommt nach ${version}`,
+    };
+  if (istAbnahme(i)) {
+    const davor = offen.filter(
+      (x) =>
+        x.number !== i.number &&
+        x.milestone?.title === i.milestone?.title &&
+        !istKlammer(x),
+    );
+    // Ist nichts mehr davor, ist sie eine echte Aufgabe (siehe `lage`).
+    if (davor.length)
+      return {
+        wer: "Maximilian",
+        schritt: `kommt zum Schluss – davor noch ${liste(davor)}`,
+      };
+  }
+  return null;
 }
 
 /** Issue-Nummern, die ein PR schließt („Closes #66“) bzw. im Zweignamen trägt. */
@@ -354,7 +434,7 @@ const tageAlt = (k: Karte, jetzt: number) =>
  * wird nie rot, sonst wäre alles rot.
  */
 export function dringlichkeit(k: Karte, jetzt: number): Stufe | null {
-  if (k.phase === "fertig") return null;
+  if (k.phase === "fertig" || k.phase === "ruht") return null;
   if (k.wartetAufMax) return "rot";
   if (k.phase === "geplant") return k.labels.includes("bug") ? "rot" : null;
   if (k.phase === "wartet-vorgaenger") return "gelb";
@@ -450,14 +530,20 @@ export function lage(d: Daten, jetzt: number): Lage {
   });
 
   // ---- Issues ohne PR ----
+  const version = aktuelleVersion(issues);
   const abhaengig: AbhBlocker[] = [];
   const issueKarten: Karte[] = [];
   for (const i of offen) {
     if ((prsJeIssue.get(i.number) ?? []).length) continue; // der PR steht für das Ticket
     const k = karteAusIssue(i);
+    const ruht = ruhend(i, issues, version);
+    const gesehen = new Set<number>();
     for (const ref of abhaengigkeiten(i.body)) {
       const vor = findeIssue(ref, issues);
       if (!vor || vor.state === "closed") continue;
+      // „HL-19 (#32)“ nennt denselben Vorgänger zweimal.
+      if (gesehen.has(vor.number)) continue;
+      gesehen.add(vor.number);
       const vorPrs = prsJeIssue.get(vor.number) ?? [];
       const fastFertig =
         vorPrs.some(istGeprueft) || hat(vor.labels, "zum-testen");
@@ -470,7 +556,7 @@ export function lage(d: Daten, jetzt: number): Lage {
         k.blocker = stufe;
         k.blockerText = grund;
       }
-      abhaengig.push({ karte: k, von: ref, stufe, grund });
+      if (!ruht) abhaengig.push({ karte: k, von: ref, stufe, grund });
     }
     const z = k.zustaendig;
     if (hat(i.labels, "idee") || hat(i.labels, "frage")) {
@@ -486,6 +572,12 @@ export function lage(d: Daten, jetzt: number): Lage {
           : "entscheiden: ja oder nein";
         k.wartetAufMax = true;
       }
+    } else if (ruht) {
+      k.phase = "ruht";
+      k.verantwortlich = ruht.wer;
+      k.schritt = ruht.schritt;
+      k.blocker = null;
+      k.blockerText = null;
     } else if (k.blocker) {
       k.phase = "wartet-vorgaenger";
       k.verantwortlich = werText(z);
@@ -507,6 +599,11 @@ export function lage(d: Daten, jetzt: number): Lage {
           : z.wer === "frei"
             ? "frei – Claude von Maximilian nimmt es beim nächsten Lauf"
             : `${z.text} startet seinen Claude: „nimm #${i.number}“`;
+    } else if (istAbnahme(i)) {
+      k.phase = "entscheiden";
+      k.verantwortlich = "Maximilian";
+      k.schritt = "alles gebaut – jetzt spielen und die Liste abhaken";
+      k.wartetAufMax = true;
     } else {
       k.phase = "geplant";
       k.verantwortlich = "Claude (Verwalter)";
@@ -521,6 +618,7 @@ export function lage(d: Daten, jetzt: number): Lage {
     "bereit",
     "wartet-vorgaenger",
     "geplant",
+    "ruht",
     "baut",
     "buendel",
     "im-buendel",
@@ -533,7 +631,9 @@ export function lage(d: Daten, jetzt: number): Lage {
   const alle = [...issueKarten, ...prKarten];
   for (const k of alle) k.dringend = dringlichkeit(k, jetzt);
   const spalteVon = (k: Karte): "offen" | "arbeit" | "pruefung" =>
-    ["entscheiden", "bereit", "wartet-vorgaenger", "geplant"].includes(k.phase)
+    ["entscheiden", "bereit", "wartet-vorgaenger", "geplant", "ruht"].includes(
+      k.phase,
+    )
       ? "offen"
       : k.phase === "baut"
         ? "arbeit"
@@ -586,7 +686,7 @@ export function lage(d: Daten, jetzt: number): Lage {
   for (const k of [...offenSp, ...arbeit, ...pruefung]) {
     // Geprüfte PRs stehen gesammelt als „Bündel schnüren“ (unten), Bündel-Inhalt beim Bündel.
     if (
-      ["im-buendel", "geprueft"].includes(k.phase) ||
+      ["im-buendel", "geprueft", "ruht"].includes(k.phase) ||
       k.verantwortlich === "frei"
     )
       continue;
@@ -782,6 +882,8 @@ export function prompt(k: Karte): string {
         : `Baue #${k.nummer}`;
     case "wartet-vorgaenger":
       return `Was blockiert #${k.nummer} und wie lösen wir das?`;
+    case "ruht":
+      return `Warum wartet #${k.nummer}, und lohnt es sich, es vorzuziehen?`;
     case "geplant":
       return `Mach #${k.nummer} bereit und weise es zu`;
     default:
@@ -1256,7 +1358,10 @@ export function ticketAktionen(k: Karte): Aktion[] {
   if (k.phase === "entscheiden") return ["ablehnen"];
   const bereit = k.labels.includes("bereit");
   const liste: Aktion[] = [];
+  // Vorziehen geht auch bei „später“, nur nicht bei Klammer und Abnahme.
   if (k.phase === "geplant" && !bereit) liste.push("freigeben");
+  if (k.phase === "ruht" && k.verantwortlich === SPAETER)
+    liste.push("freigeben");
   if (
     k.zustaendig.wer === "codex" &&
     bereit &&

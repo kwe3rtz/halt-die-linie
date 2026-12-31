@@ -408,7 +408,7 @@ const findeKarte = (nr: number) => alleKarten().find((k) => k.nummer === nr);
 
 /** Freigeben bzw. Anstoßen direkt an der Zeile, ohne Umweg über die Details. */
 function schnellKnopf(k: Karte): HTMLElement | null {
-  if (!token() || login !== MAXIMILIAN) return null;
+  if (!token() || login !== MAXIMILIAN || k.phase === "ruht") return null;
   const aktion = ticketAktionen(k).find(
     (a) => a === "freigeben" || a === "anstossen",
   );
@@ -599,6 +599,7 @@ function zeichne() {
       ["Bereit zum Bauen", nach(sp.offen, "bereit")],
       ["Wartet auf Vorgänger", nach(sp.offen, "wartet-vorgaenger")],
       ["Geplant, noch nicht freigegeben", nach(sp.offen, "geplant")],
+      ["Später – hängt nicht, kommt planmäßig dran", nach(sp.offen, "ruht")],
     ],
     true,
   );
