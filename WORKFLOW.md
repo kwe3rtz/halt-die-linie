@@ -134,8 +134,9 @@ Maximilian testet nicht jeden PR einzeln, sondern Bündel.
    Claude von Maximilian prüft Codex-PRs: Diff gegen Issue, goldene Regel, CI.
    Mängel → Kommentar
    mit `@codex` und konkreten Änderungen.
-2. **Schnüren:** Sobald **3** PRs `geprueft` sind oder Maximilian im Chat
-   „Bündel bauen“ sagt (bei mindestens einem): Zweig `buendel-<n>` von `main`, alle `geprueft`-Zweige
+2. **Schnüren:** Sobald **3** PRs `geprueft` sind, oder schon ab einem, wenn
+   sonst nichts mehr in Arbeit oder zu prüfen ist (nichts bleibt liegen, nur
+   weil der dritte fehlt), oder Maximilian im Chat „Bündel bauen“ sagt: Zweig `buendel-<n>` von `main`, alle `geprueft`-Zweige
    per Merge-Commit hinein (Konflikte dort lösen), `npm run check` grün, PR
    „Bündel <n>“ gegen `main` mit Label `zum-testen`. Text: **Vorher** (Stand
    `main` in 2–3 Sätzen), **Neu** (je PR eine Zeile, mit Nummer), **Bitte
@@ -236,11 +237,14 @@ GitHub; die KIs holen es sich zu festen Zeiten ab. Prompts für alle KIs:
 | --- | --- | --- |
 | 08:47 | Claude Verwalter | Ideen/Fragen mit Antwort einsortieren, Tickets verteilen |
 | 09:15 · 13:15 · 18:15 | Codex-Automation | eigene PRs mit `nacharbeiten`, dann neue `bereit`+`codex`-Issues |
-| 13:43 | Claude Bau-Lauf | Freigaben, Nacharbeit, ein Paket |
-| 19:43 | Claude Prüf-Lauf | Freigaben, Nacharbeit, Codex-PRs prüfen, Bündel schnüren |
+| 13:43 | Claude Bau-Lauf | Freigaben, Nacharbeit, dann Pakete, bis nichts mehr frei ist |
+| 19:43 | Claude Prüf-Lauf | Freigaben, Nacharbeit, alle Codex-PRs prüfen, Bündel schnüren |
 | nach eigenem Plan | Claude der Mitbauer | Abläufe wie der Bau-Lauf, nur eigene Tickets |
 
-Ein Lauf ohne Arbeit endet nach dem ersten Abruf.
+Ein Lauf ohne Arbeit endet nach dem ersten Abruf. **Im Fluss** [M]
+(Maximilian, 31.12.2026): Ein Lauf hört nicht nach einer Sache auf, sondern baut
+und prüft weiter, bis nichts mehr hängt. Vorrang hat, worauf andere warten.
+Grenzen: Regel 5 und das Kontingent.
 
 ## Läufe
 
@@ -272,7 +276,8 @@ Ein Lauf ohne Arbeit endet nach dem ersten Abruf.
   Opus), höchstens eine Nachbesserungswelle. Keine Zwischen-Reviews.
 - **Tests:** Während TDD nur die betroffenen Tests, `npm run check` einmal vor
   dem Push.
-- **Frische Sitzungen:** pro Paket eine neue Sitzung. Lange Chats werden mit
+- **Frische Sitzungen:** von Hand gestartet pro Paket eine neue Sitzung;
+  geplante Läufe arbeiten im Fluss mehrere ab. Lange Chats werden mit
   jeder Antwort teurer.
 - **Früh aufhören:** Nichts zu tun → nach einem gefilterten Abruf beenden,
   ohne `STATUS.md` oder Design zu lesen.

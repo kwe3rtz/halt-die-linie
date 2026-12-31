@@ -127,7 +127,7 @@ Weiter mit `CLAUDE.md`. Abläufe deiner Läufe: `.claude/commands/` (`bauen`,
   bis nichts mehr da ist. Jede Aufgabe startet auf einem frischen Zweig von
   `main`. Hängt eine Aufgabe, sagst du im Issue bzw. PR, woran, und nimmst die
   nächste. Nennt Maximilian eine bestimmte Aufgabe oder Anzahl, gilt das. Bei
-  der Automation bleiben es höchstens 2 Sachen pro Lauf.
+  der Automation gilt dasselbe: weiter, bis nichts mehr offen ist.
 - Aufträge für dich tragen das Label `codex`: **Bilder** (zusätzlich
   `chatgpt`) oder **Code** (zusätzlich `paket`). Seit 19.12.2026 machst du
   auch alle Bilder-Aufträge (der ChatGPT-Chat-Weg ruht).

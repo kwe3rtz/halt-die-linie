@@ -30,7 +30,7 @@ export const LAEUFE: readonly Lauf[] = [
   {
     zeit: "13:43",
     wer: "Claude · Bau-Lauf",
-    was: "Freigaben mergen, Rückmeldungen einarbeiten, dann genau ein Paket bauen (Spielregeln, Waffen).",
+    was: "Freigaben mergen, Rückmeldungen einarbeiten, dann Pakete bauen, bis nichts mehr frei ist (Spielregeln, Waffen).",
   },
   {
     zeit: "17:13",
