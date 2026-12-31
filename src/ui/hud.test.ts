@@ -483,6 +483,18 @@ describe("hud", () => {
     offen,
   });
 
+  it("nur die getroffene Brüstung blinkt", () => {
+    hud.update({
+      ...base,
+      bruestung: [segment("links", 300), segment("rechts", 290)],
+      ereignisse: [
+        { art: "segmentSchlag", segment: "rechts", pos: { x: 1, y: 0, z: 0 } },
+      ],
+    });
+    expect(
+      q(".hdl-hud__segment--schlag .hdl-hud__segment-nr")?.textContent,
+    ).toBe("2");
+  });
   it("hud: vier Brüstungs-Balken mit Breite hp/maxHp (300 → 100 %, 150 → 50 %)", () => {
     hud.update({
       ...base,
