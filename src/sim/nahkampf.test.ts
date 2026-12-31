@@ -144,7 +144,7 @@ describe("Nahkampf-Daten (HL-84)", () => {
       d.zieleMax,
     ];
     expect(werte(faeuste)).toEqual([20, 0.5, 0.05, 1.7, 30, 1]);
-    expect(werte(grabendolch)).toEqual([35, 0.3, 0.05, 1.8, 25, 1]);
+    expect(werte(grabendolch)).toEqual([35, 0.32, 0.05, 1.8, 25, 1]);
     expect(werte(scharfspaten)).toEqual([60, 0.6, 0.1, 2.2, 60, 2]);
     expect(werte(grabenspaten)).toEqual([70, 0.8, 0.15, 2.4, 40, 1]);
     expect(werte(grabenkeule)).toEqual([120, 1.2, 0.3, 2.1, 50, 3]);
@@ -587,7 +587,7 @@ describe("Regeln Nachladen, Sprint, Schlag (Spieltest 10.12.)", () => {
 });
 
 describe("Grabendolch und Nahkampf-Option (HL-12)", () => {
-  it("Dolch: 35 Schaden, ein Stich pro 0,3 s, 0,3 kg, keine Wucht", () => {
+  it("Dolch: 35 Schaden, ein Stich pro 0,32 s, 0,3 kg, keine Wucht", () => {
     expect(grabendolch.gewichtKg).toBe(0.3);
     const DOLCH = { nahkampf: grabendolch };
 
@@ -595,7 +595,7 @@ describe("Grabendolch und Nahkampf-Option (HL-12)", () => {
     expect(arten(e)).toEqual(["schlag", "treffer"]);
     expect(e[1]).toMatchObject({ gegnerId: 1, schaden: 35 });
 
-    // Gehalten: der nächste Stich nach 18 Ticks (0,3 s).
+    // Gehalten: der nächste Stich nach 20 Ticks (0,32 s).
     const leer = sim([], ebene, DOLCH);
     const stichTicks: number[] = [];
     for (let i = 0; i < 30; i += 1) {
@@ -604,7 +604,7 @@ describe("Grabendolch und Nahkampf-Option (HL-12)", () => {
         stichTicks.push(i);
       }
     }
-    expect(stichTicks).toEqual([0, 18]);
+    expect(stichTicks).toEqual([0, 20]);
   });
 
   it("ohne option schlägt weiter der spaten", () => {
