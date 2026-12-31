@@ -33,6 +33,8 @@ export interface StoppTexte {
   titel: string;
   sold: string;
   gesamt: string;
+  /** HL-79d: „Linie gehalten: 3 von 4 · +12 Sold“; leer ohne Segmente. */
+  linie: string;
   lp: string;
   /** „Funde: Taschenuhr · P08 (55 %) · Brotbeutel 2/4“ (HL-15). */
   funde: string;
@@ -129,6 +131,10 @@ export function stoppTexte(
     titel: `Etappe ${e.etappe} gehalten`,
     sold: `Sold dieser Etappe +${e.etappenSold}`,
     gesamt: `Einsatz gesamt ${e.einsatzSold}`,
+    linie:
+      e.linie && e.linie.gesamt > 0
+        ? `Linie gehalten: ${e.linie.gehalten} von ${e.linie.gesamt} · +${e.linie.sold} Sold`
+        : "",
     lp,
     funde: fundeZeile(e.brotbeutel),
     wertsachen:
@@ -424,6 +430,7 @@ export function createStoppBildschirm(
     zusatz: (doc) => umruestTeil(doc, aktionen.onAnlegen),
     zeilen: [
       { feld: "sold", art: "gross" },
+      { feld: "linie" },
       { feld: "gesamt" },
       { feld: "lp" },
       { feld: "funde" },

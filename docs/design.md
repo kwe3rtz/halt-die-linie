@@ -417,7 +417,7 @@ Etappen-Grundsold  S(n) = 40 × 1,25^(n−1)
 Kill-Sold          1 je Kill, 2 bei Kopftreffer-Kill, 3 bei Nahkampf-Kill  [M] (Gespräch 14.12.2026)
 Wertsachen         3 Fundstellen × 58 % Wertsachen × 1,1 (seltener Fund) × Ø (7,5 % + 1 % je Etappe ab 2, höchstens +10 %) von S(n)
                    ≈ +14 % von S(n) in Etappe 1, +34 % ab Etappe 11  (HL-31, HL-53)
-Linie gehalten     10 % von S(n) je Segment, das nie offen war  (ab HL-79d, noch nicht in 16.3)
+Linie gehalten     10 % von S(n) je Segment, das nie offen war  (HL-79d; Modell: 2 von 4 Segmenten)
 Etappen-Sold       S(n) + Kill-Sold + Wertsachen     (gerundet; Tabelle 16.3)
 Tod                −50 % des im Einsatz verdienten Solds, Funde weg
 ```
@@ -454,18 +454,18 @@ Annahmen für einen Durchschnittsspieler (Können 1,0): Trefferquote M98 70 % mi
 
 | Etappe | Gegner | HP-Faktor | Sold | Start: L/D | Dauer Start | Vollausbau: L/D      | Dauer voll |
 | ------ | ------ | --------- | ---- | ---------- | ----------- | -------------------- | ---------- |
-| 1      | 24     | 1,0       | 79   | 1,67       | 2:37        | 7,43 (Schütze)       | 2:25       |
-| 2      | 30     | 1,2       | 100  | 1,56       | 2:42        | 5,94 (Schütze)       | 2:40       |
-| 3      | 36     | 1,4       | 124  | 1,25       | 3:01        | 3,63 (Grabenkämpfer) | 2:55       |
-| 4      | 42     | 1,6       | 153  | 0,84       | –           | 2,88 (Grabenkämpfer) | 3:10       |
-| 5      | 48     | 1,8       | 186  | 0,61       | –           | 2,47 (Schütze)       | 3:25       |
-| 6      | 54     | 2,0       | 227  | 0,53       | –           | 2,11 (Schütze)       | 3:40       |
-| 7      | 60     | 2,2       | 276  | 0,46       | –           | 1,56 (Schütze)       | 3:55       |
-| 8      | 66     | 2,4       | 336  | 0,40       | –           | 1,41 (Schütze)       | 4:10       |
-| 9      | 72     | 2,6       | 410  | 0,33       | –           | 1,06 (Schütze)       | 4:42       |
-| 10     | 78     | 2,8       | 502  | 0,26       | –           | 0,96 (Schütze)       | –          |
-| 11     | 84     | 3,0       | 616  | 0,24       | –           | 0,89 (Schütze)       | –          |
-| 12     | 90     | 3,2       | 749  | 0,23       | –           | 0,79 (Schütze)       | –          |
+| 1      | 24     | 1,0       | 87   | 1,67       | 2:37        | 7,43 (Schütze)       | 2:25       |
+| 2      | 30     | 1,2       | 110  | 1,56       | 2:42        | 5,94 (Schütze)       | 2:40       |
+| 3      | 36     | 1,4       | 136  | 1,25       | 3:01        | 3,63 (Grabenkämpfer) | 2:55       |
+| 4      | 42     | 1,6       | 169  | 0,84       | –           | 2,88 (Grabenkämpfer) | 3:10       |
+| 5      | 48     | 1,8       | 206  | 0,61       | –           | 2,47 (Schütze)       | 3:25       |
+| 6      | 54     | 2,0       | 251  | 0,53       | –           | 2,11 (Schütze)       | 3:40       |
+| 7      | 60     | 2,2       | 306  | 0,46       | –           | 1,56 (Schütze)       | 3:55       |
+| 8      | 66     | 2,4       | 374  | 0,40       | –           | 1,41 (Schütze)       | 4:10       |
+| 9      | 72     | 2,6       | 458  | 0,33       | –           | 1,06 (Schütze)       | 4:42       |
+| 10     | 78     | 2,8       | 562  | 0,26       | –           | 0,96 (Schütze)       | –          |
+| 11     | 84     | 3,0       | 690  | 0,24       | –           | 0,89 (Schütze)       | –          |
+| 12     | 90     | 3,2       | 843  | 0,23       | –           | 0,79 (Schütze)       | –          |
 
 - **Start** (M98 und Spaten) hält Etappe 1 bis 3. Der Repetierer bleibt zäh, so wie gewollt. **[M]**
 - **Vollausbau** hält etwa Etappe 8 bis 9, das ist der erwartbare Rekord in Version 1.

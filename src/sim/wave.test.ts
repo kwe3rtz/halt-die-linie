@@ -379,6 +379,7 @@ describe("Etappe in der Sim (HL-05)", () => {
       brotbeutel: [],
       atempause: null,
       uebergangRest: 0,
+      linie: { gehalten: 0, gesamt: 0, sold: 0 },
     });
     for (let i = 0; i < (ETAPPE_AUFBAU_S + 0.5) * 60; i += 1)
       sim.tick(leer(), DT);

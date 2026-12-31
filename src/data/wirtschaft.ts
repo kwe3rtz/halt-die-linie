@@ -109,6 +109,8 @@ export const KILL_SOLD: Readonly<Record<KillArt, number>> = {
 export const TOD_GUTSCHRIFT_ANTEIL = 0.5;
 /** Lebenspunkte, die die Atempause am Stopp-Bildschirm zurückgibt. */
 export const ATEMPAUSE_LP = 30;
+/** Modellannahme (HL-79d, Setzung): so viele von vier Segmenten bleiben je Etappe nie offen. */
+export const MODELL_LINIE_GEHALTEN = 2;
 /** Modellannahme: Anteil der Kills mit Kopfschuss (HL-22, Setzung). */
 export const MODELL_KOPF_ANTEIL = 0.2;
 /** Modellannahme: Anteil der Kills im Nahkampf (HL-22, Setzung). */
@@ -116,8 +118,12 @@ export const MODELL_NAHKAMPF_ANTEIL = 0.1;
 
 // --- Übergang (design.md §5) -------------------------------------------------
 
-/** Fundstellen (Wertsachen) je Etappe. */
+/** Fundstellen (Wertsachen) je Etappe, das Modell zählt den „Fund des Letzten“ mit. */
 export const FUNDSTELLEN_JE_ETAPPE = 3;
+/** HL-79d: Fundstellen zu Beginn der Etappe; die dritte ist der „Fund des Letzten“. */
+export const FUNDSTELLEN_ZU_BEGINN = 2;
+/** HL-79d: Anteil des Etappen-Grundsolds je Segment, das nie offen war („Linie gehalten“). */
+export const LINIE_ANTEIL = 0.1;
 /** Dauer des Übergangs in Sekunden. */
 export const UEBERGANG_DAUER_S = { min: 20, max: 30 } as const;
 /** Anzahl Nachzügler im Übergang. */
