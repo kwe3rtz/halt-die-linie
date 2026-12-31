@@ -44,16 +44,16 @@ describe("Sold-Rechnung (design.md §16.1)", () => {
     expect(wertsacheAnteil(0)).toEqual(wertsacheAnteil(1));
   });
 
-  it("etappen-Sold Etappe 1 = 79 ±1 mit Modellannahmen (HL-22)", () => {
+  it("etappen-Sold Etappe 1 = 87 ±1 (79 + 8 Linie gehalten, HL-79d) mit Modellannahmen (HL-22)", () => {
     const s = etappenSoldModell(1);
-    expect(s).toBeGreaterThanOrEqual(78);
-    expect(s).toBeLessThanOrEqual(80);
+    expect(s).toBeGreaterThanOrEqual(86);
+    expect(s).toBeLessThanOrEqual(88);
   });
 
-  it("etappen-Sold: Tabelle §16.3 (3 → 124, 4 → 153, 6 → 227; HL-53)", () => {
-    expect(etappenSoldModell(3)).toBe(124);
-    expect(etappenSoldModell(4)).toBe(153);
-    expect(etappenSoldModell(6)).toBe(227);
+  it("etappen-Sold: Tabelle §16.3 (3 → 136, 4 → 169, 6 → 251; HL-53, HL-79d)", () => {
+    expect(etappenSoldModell(3)).toBe(136);
+    expect(etappenSoldModell(4)).toBe(169);
+    expect(etappenSoldModell(6)).toBe(251);
   });
 
   it("todesVerlust: 291 → 146, Gutschrift 145", () => {

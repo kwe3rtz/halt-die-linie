@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { abschnitt } from "../data/sektor";
 import {
-  FUNDSTELLEN_JE_ETAPPE,
+  FUNDSTELLEN_ZU_BEGINN,
   REQUISITEN_JE_ABSCHNITT,
 } from "../data/wirtschaft";
 import { wuerfleAbschnitt } from "./abschnitt-wurf";
@@ -21,13 +21,13 @@ describe("wuerfleAbschnitt (HL-08)", () => {
     expect(c).not.toEqual(a);
   });
 
-  it("5 Requisiten und 3 Fundstellen, je ohne Wiederholung, alle aus den Kandidaten", () => {
+  it("5 Requisiten und 2 Fundstellen zu Beginn, je ohne Wiederholung, alle aus den Kandidaten", () => {
     expect(REQUISITEN_JE_ABSCHNITT).toBe(5);
-    expect(FUNDSTELLEN_JE_ETAPPE).toBe(3);
+    expect(FUNDSTELLEN_ZU_BEGINN).toBe(2);
     for (let seed = 1; seed <= 30; seed += 1) {
       const w = wuerfleAbschnitt(abschnitt, 1, createRng(seed));
       expect(w.requisiten).toHaveLength(5);
-      expect(w.fundstellen).toHaveLength(3);
+      expect(w.fundstellen).toHaveLength(2);
       const rPos = w.requisiten.map((r) => r.pos);
       for (const p of rPos) {
         expect(abschnitt.requisitenKandidaten.some(gleich(p))).toBe(true);
@@ -36,7 +36,7 @@ describe("wuerfleAbschnitt (HL-08)", () => {
       for (const p of w.fundstellen) {
         expect(abschnitt.fundKandidaten.some(gleich(p))).toBe(true);
       }
-      expect(new Set(w.fundstellen.map((p) => `${p.x}|${p.z}`)).size).toBe(3);
+      expect(new Set(w.fundstellen.map((p) => `${p.x}|${p.z}`)).size).toBe(2);
     }
   });
 

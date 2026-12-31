@@ -49,21 +49,30 @@ const einsatz = (
 });
 
 describe("stoppTexte", () => {
-  it("Etappe 3 gehalten, +118, 291, LP 64 → 94, Nächste Etappe 4 · neu: Brocken · ~153 Sold, Rekord Etappe 3", () => {
+  it("Etappe 3 gehalten, +118, 291, LP 64 → 94, Nächste Etappe 4 · neu: Brocken · ~169 Sold, Rekord Etappe 3", () => {
     // Mit dem kaufbaren Vollausbau ist Etappe 4 haltbar: kein Hinweis.
     expect(stoppTexte(einsatz(), 0, STARK)).toEqual({
       titel: "Etappe 3 gehalten",
       sold: "Sold dieser Etappe +118",
+      linie: "",
       gesamt: "Einsatz gesamt 291",
       lp: "LP 64 → 94 (Atempause)",
       funde: "Funde: keine · Brotbeutel 0/4",
       wertsachen: "",
-      naechste: "Nächste: Etappe 4 · neu: Brocken · ~153 Sold",
+      naechste: "Nächste: Etappe 4 · neu: Brocken · ~169 Sold",
       rekord: "Rekord: Etappe 3",
       warnung: "",
       getragen: "",
       umruesten: [],
     });
+  });
+
+  it("Linie gehalten (HL-79d): eigene Zeile mit Sold, leer ohne Segmente", () => {
+    const e = einsatz({ linie: { gehalten: 3, gesamt: 4, sold: 12 } });
+    expect(stoppTexte(e, 0, STARK).linie).toBe(
+      "Linie gehalten: 3 von 4 · +12 Sold",
+    );
+    expect(stoppTexte(einsatz(), 0, STARK).linie).toBe("");
   });
 
   it("Umrüsten (HL-16): Ausrüstungs-Funde zum Anlegen, getragene mit Wirkung", () => {
@@ -109,11 +118,11 @@ describe("stoppTexte", () => {
 
   it("ohne neue Klasse keine „neu:“-Angabe", () => {
     const t = stoppTexte(einsatz({ etappe: 2, gehalten: 2 }), 0, START);
-    expect(t.naechste).toBe("Nächste: Etappe 3 · ~124 Sold");
+    expect(t.naechste).toBe("Nächste: Etappe 3 · ~136 Sold");
     // Etappe 1 → 2 bringt den Läufer.
     expect(
       stoppTexte(einsatz({ etappe: 1, gehalten: 1 }), 0, START).naechste,
-    ).toBe("Nächste: Etappe 2 · neu: Läufer · ~100 Sold");
+    ).toBe("Nächste: Etappe 2 · neu: Läufer · ~110 Sold");
   });
 
   it("rekord = tiefste gehaltene Etappe: bisher 5, gehalten 3 → „Rekord: Etappe 5“", () => {

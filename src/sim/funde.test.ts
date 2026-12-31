@@ -216,7 +216,7 @@ describe("brockenFund (§10)", () => {
 });
 
 describe("Fundstellen je Etappe", () => {
-  it("3 Fundstellen je Etappe aus den Kandidaten, deterministisch aus dem Seed", () => {
+  it("2 Fundstellen zu Beginn je Etappe aus den Kandidaten, deterministisch aus dem Seed", () => {
     const a = createSim(5, sektorGreybox, {
       waves: true,
       abschnitt,
@@ -225,7 +225,7 @@ describe("Fundstellen je Etappe", () => {
       waves: true,
       abschnitt,
     }).getState();
-    expect(a.fundstellen).toHaveLength(3);
+    expect(a.fundstellen).toHaveLength(2);
     expect(a.fundstellen).toEqual(b.fundstellen);
     for (const f of a.fundstellen) {
       expect(f.gefuellt).toBe(true);
@@ -236,7 +236,7 @@ describe("Fundstellen je Etappe", () => {
       ).toBe(true);
     }
     const ids = new Set(a.fundstellen.map((f) => f.id));
-    expect(ids.size).toBe(3);
+    expect(ids.size).toBe(2);
   });
 
   it("legeFundstellen: gleicher Seed → gleiche Stellen, Ids je Abschnitt", () => {
@@ -257,7 +257,7 @@ describe("Fundstellen je Etappe", () => {
     sim.vorruecken();
     sim.tick(cmd(false), DT);
     const s = sim.getState();
-    expect(s.fundstellen).toHaveLength(3);
+    expect(s.fundstellen).toHaveLength(2);
     expect(s.fundstellen.every((f) => f.gefuellt)).toBe(true);
     expect(s.fundstellen.map((f) => f.id)).not.toEqual(vorher.map((f) => f.id));
     expect(s.einsatz.brotbeutel).toHaveLength(1);

@@ -72,6 +72,7 @@ describe("einsatz — etappe / stopp / uebergang / gefallen (HL-08)", () => {
       gehalten: 0,
       atempause: null,
       uebergangRest: 0,
+      linie: { gehalten: 0, gesamt: 0, sold: 0 },
       nachzueglerOffen: 0,
       nachzueglerTimer: 0,
       brotbeutel: [],

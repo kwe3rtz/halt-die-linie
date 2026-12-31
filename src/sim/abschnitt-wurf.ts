@@ -13,7 +13,7 @@ import {
   type RequisitArt,
 } from "../data/sektor";
 import {
-  FUNDSTELLEN_JE_ETAPPE,
+  FUNDSTELLEN_ZU_BEGINN,
   REQUISITEN_JE_ABSCHNITT,
 } from "../data/wirtschaft";
 
@@ -58,7 +58,7 @@ export function wuerfleAbschnitt(
     art: REQUISIT_ARTEN[rng.int(0, REQUISIT_ARTEN.length - 1)]!,
     pos,
   }));
-  const fundstellen = ziehe(def.fundKandidaten, FUNDSTELLEN_JE_ETAPPE, rng);
+  const fundstellen = ziehe(def.fundKandidaten, FUNDSTELLEN_ZU_BEGINN, rng);
   const licht = LICHTSTIMMUNGEN[rng.int(0, LICHTSTIMMUNGEN.length - 1)]!.id;
   return { nummer, requisiten, fundstellen, licht };
 }
