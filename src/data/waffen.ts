@@ -285,8 +285,8 @@ export const grabenspaten: NahkampfDef = {
 export const grabendolch: NahkampfDef = {
   id: "grabendolch",
   name: "Grabendolch",
-  schaden: 40,
-  intervall: 0.35,
+  schaden: 35,
+  intervall: 0.3,
   ausholenS: 0.05,
   reichweite: 1.8,
   faecherGrad: 25,
