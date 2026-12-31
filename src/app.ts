@@ -39,7 +39,7 @@ import { starteSpielablauf } from "./spielablauf";
 import { allesFreigeschaltet, mitCheatSold } from "./cheats";
 import { createCheatPanel, istCheatTaste, type CheatPanel } from "./ui/cheats";
 import { createDebugOverlay } from "./ui/debug";
-import { createHud, haendeZeile } from "./ui/hud";
+import { createHud, haendeZeile, segmentVor } from "./ui/hud";
 import { createEinsatzHinweise } from "./ui/einsatz-hinweise";
 import { streuPixel } from "./ui/fadenkreuz";
 import { zielSichtfeld } from "./render/sichtfeld";
@@ -58,6 +58,9 @@ import { unterstandOptik } from "./ui/unterstand-optik";
 import { createAudio } from "./audio";
 import { startSaat } from "./saat";
 import { startwaffe } from "./startwaffe";
+
+/** Die Segmente der Brüstung, West → Ost (für „hier stehst du“ im HUD). */
+const LINIEN = sektorGreybox.meta.nischen.map((n) => n.bruestungsLinie);
 
 export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // Der Wave-Director spawnt die Gegner (Spawnpunkte aus dem Sektor).
@@ -404,6 +407,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       munitionskiste: state.player.munitionskiste,
       magazinInReichweite: state.player.magazinInReichweite,
       bruestung: state.bruestung,
+      standort: segmentVor(LINIEN, state.player.pos.x),
       flicken: state.player.flicken,
       pluendern: state.player.pluendern,
       brotbeutel: state.einsatz.brotbeutel.length,

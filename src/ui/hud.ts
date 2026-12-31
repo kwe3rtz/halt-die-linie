@@ -15,11 +15,29 @@ import { verletzungsStufe } from "../data/verletzung";
 import type { Hand } from "../data/mann";
 import { BROTBEUTEL_PLAETZE, FUNDSTELLEN_NAMEN } from "../data/funde";
 import { waffenName } from "../data/waffen";
+import { waffenbild } from "./waffenbild";
 import type { TastenText } from "../input/steuerung";
 import type { SimEreignis, SimState } from "../sim";
 import type { ReserveEinheit } from "../sim/weapon";
 
-type HandEintrag = { taste: "1" | "2" | "3"; name: string; aktiv: boolean };
+type HandEintrag = {
+  taste: "1" | "2" | "3";
+  /** Def-Id, für das Waffenbild (HL-83). */
+  id: string;
+  name: string;
+  aktiv: boolean;
+};
+
+/** Vor welchem Segment steht der Spieler (HL-83)? `null`: zwischen zweien. */
+export function segmentVor(
+  linien: readonly { a: { x: number }; b: { x: number } }[],
+  x: number,
+): number | null {
+  const i = linien.findIndex(
+    ({ a, b }) => x >= Math.min(a.x, b.x) && x <= Math.max(a.x, b.x),
+  );
+  return i < 0 ? null : i;
+}
 
 /** Feste Taste je Hand (HL-12): die Ziffer bleibt, auch wenn ein Platz leer ist. */
 const TASTE: Readonly<Record<Hand, HandEintrag["taste"]>> = {
@@ -34,6 +52,7 @@ export function haendeZeile(
 ): HandEintrag[] {
   return p.haende.map((h) => ({
     taste: TASTE[h.hand],
+    id: h.defId,
     name: waffenName(h.defId),
     aktiv: h.hand === p.hand,
   }));
@@ -187,6 +206,8 @@ export interface HudData {
   magazinInReichweite?: SimState["player"]["magazinInReichweite"];
   /** Brüstungs-Segmente West → Ost (HL-06). Fehlt/leer: kein Panel. */
   bruestung?: SimState["bruestung"];
+  /** Segment, vor dem der Spieler steht (HL-83), West → Ost ab 0. */
+  standort?: number | null;
   /** Flicken am Segment (HL-06). Fehlt/null: kein Hinweis. */
   flicken?: SimState["player"]["flicken"];
   /** Plündern (HL-15): Fundstelle in Reichweite; geht vor dem Flicken. */
@@ -196,6 +217,23 @@ export interface HudData {
   /** Hinweis beim ersten Einsatz (HL-63). Fehlt/null: keiner. */
   hinweis?: readonly TastenText[] | null;
 }
+
+/**
+ * Blutflecken am Rand (HL-83): ab Stufe, Bild (`blut-1` bis `blut-3`), Lage. Die
+ * hohe Stufe sitzt weiter innen, die Mitte bleibt durch die Maske frei.
+ */
+const BLUT: readonly (readonly [1 | 2 | 3, 1 | 2 | 3, string])[] = [
+  [1, 3, "width:34vw;left:-15vw;top:-17vw;transform:rotate(20deg)"],
+  [1, 2, "width:36vw;right:-13vw;bottom:-15vw;transform:rotate(-30deg)"],
+  [1, 1, "width:40vw;right:-8vw;top:-10vw"],
+  [2, 3, "width:42vw;right:-19vw;top:-20vw;transform:rotate(130deg)"],
+  [2, 2, "width:40vw;left:-14vw;bottom:-17vw;transform:rotate(70deg)"],
+  [2, 1, "width:46vw;left:-6vw;top:4vw;transform:rotate(160deg)"],
+  [3, 3, "width:46vw;left:-24vw;top:8vw;transform:rotate(-75deg)"],
+  [3, 3, "width:44vw;right:-23vw;top:16vw;transform:rotate(215deg)"],
+  [3, 2, "width:50vw;left:22vw;bottom:-34vw;transform:rotate(15deg)"],
+  [3, 2, "width:46vw;left:30vw;top:-33vw;transform:rotate(190deg)"],
+];
 
 /** Wie lange „… eingesteckt“ nach einem Fund steht (HL-15). */
 const FUND_MELDUNG_MS = 2000;
@@ -224,46 +262,101 @@ const CSS = `
   color: var(--hud,#e6ece0);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
+/* HL-83: Kästen nur noch für kurze Hinweise; die Daueranzeigen stehen frei im Bild. */
 .hdl-hud__panel {
   position: absolute;
-  padding: 7px 10px;
-  background: linear-gradient(110deg, rgba(91,72,48,0.28), transparent 55%), rgba(25,21,15,0.83);
-  border: 1px solid rgba(191,169,121,0.54);
+  padding: 5px 10px;
+  background: rgba(20, 17, 12, 0.62);
   border-radius: 2px;
-  box-shadow: inset 0 0 0 2px rgba(10,9,7,0.28);
 }
-.hdl-hud__hp { left: 14px; bottom: 14px; width: 190px; }
+.hdl-hud__wave, .hdl-hud__hp, .hdl-hud__ammo, .hdl-hud__haende, .hdl-hud__bruestung {
+  padding: 0;
+  background: none;
+  text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.8);
+}
+
+/* Unten links: Sold und Brotbeutel, darüber Ausdauer und was gerade läuft. */
+.hdl-hud__hp { left: 18px; bottom: 16px; width: 150px; font-size: 12px; }
 .hdl-hud__lp-zahl { font-variant-numeric: tabular-nums; margin-bottom: 4px; }
-.hdl-hud__ausdauer-text { display: block; font-size: 11px; color: #e2d4b0; }
-.hdl-hud__ausdauer-text[hidden], .hdl-hud__lp-zahl[hidden] { display: none; }
-/* Nur ein statisches Randbild, bei Stufenwechsel ändert sich die Deckkraft.
-   Die elliptische Maske lässt die Mitte auch bei 1 LP vollständig frei. */
+.hdl-hud__lp-zahl[hidden] { display: none; }
+.hdl-hud__beutel { margin-top: 6px; opacity: 0.85; white-space: nowrap; }
+
+/* Verletzung (HL-83): Spritzer kommen mit jeder Stufe dazu und kriechen zur
+   Mitte, dahinter wird der Rand dunkelrot. Die Maske hält die Mitte frei. */
 .hdl-hud__verletzung {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   opacity: 0;
   pointer-events: none;
-  background:
-    url("assets/decals/blut-1.webp") left -6vw top -12vh / 39vw auto no-repeat,
-    url("assets/decals/blut-2.webp") right -8vw bottom -11vh / 42vw auto no-repeat,
-    url("assets/decals/schlamm-1.webp") left -9vw bottom -8vh / 32vw auto no-repeat,
-    url("assets/decals/schlamm-2.webp") right -9vw top -9vh / 31vw auto no-repeat,
-    radial-gradient(ellipse at center, transparent 48%, rgba(52,12,8,0.95) 100%);
-  mask-image: radial-gradient(ellipse at center, transparent 0 52%, #000 92%);
+  mask-image: radial-gradient(ellipse 72% 72% at center, transparent 0 46%, #000 86%);
   transition: opacity 450ms ease-out;
 }
-.hdl-hud__verletzung[data-stufe="1"] { opacity: 0.30; }
-.hdl-hud__verletzung[data-stufe="2"] { opacity: 0.63; }
-.hdl-hud__verletzung[data-stufe="3"] { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .hdl-hud__verletzung { transition: none; } }
+.hdl-hud__verletzung::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 66% 68% at center, transparent 52%, rgba(74, 4, 4, 0.6) 82%, rgba(24, 0, 0, 0.95) 100%);
+}
+.hdl-hud__verletzung > i {
+  position: absolute;
+  aspect-ratio: 1;
+  opacity: 0;
+  background: url("assets/decals/blut-3.webp") center / contain no-repeat;
+  filter: saturate(1.5) brightness(0.55);
+  transition: opacity 300ms ease-out;
+}
+.hdl-hud__verletzung > i[data-art="2"] { background-image: url("assets/decals/blut-2.webp"); }
+.hdl-hud__verletzung > i[data-art="1"] { background-image: url("assets/decals/blut-1.webp"); }
+.hdl-hud__verletzung[data-stufe="1"] { opacity: 0.55; }
+.hdl-hud__verletzung[data-stufe="2"] { opacity: 0.85; }
+.hdl-hud__verletzung[data-stufe="3"] {
+  opacity: 1;
+  mask-image: radial-gradient(ellipse 72% 72% at center, transparent 0 34%, #000 74%);
+}
+.hdl-hud__verletzung[data-stufe="3"]::before {
+  background: radial-gradient(ellipse 62% 64% at center, transparent 42%, rgba(84, 2, 2, 0.72) 74%, rgba(14, 0, 0, 0.98) 100%);
+}
+.hdl-hud__verletzung[data-stufe="1"] > i[data-ab="1"],
+.hdl-hud__verletzung[data-stufe="2"] > i:not([data-ab="3"]),
+.hdl-hud__verletzung[data-stufe="3"] > i { opacity: 1; }
+/* Jeder Treffer: der Rand schlägt kurz rot aus, auch bei voller Gesundheit. */
+.hdl-hud__schlag {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse 70% 70% at center, transparent 45%, rgba(150, 10, 6, 0.75) 100%);
+}
+.hdl-hud__schlag--an { animation: hdl-treffer 420ms ease-out; }
+@keyframes hdl-treffer { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes hdl-puls { 0%, 45%, 100% { opacity: 1; } 12% { opacity: 0.72; } 24% { opacity: 1; } 34% { opacity: 0.82; } }
+@media (prefers-reduced-motion: no-preference) {
+  .hdl-hud__verletzung[data-stufe="3"]::before { animation: hdl-puls 1.1s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hdl-hud__verletzung, .hdl-hud__verletzung > i { transition: none; }
+  .hdl-hud__schlag--an { animation: none; }
+}
 
-.hdl-hud__ammo { text-align: right; min-width: 96px; }
-.hdl-hud__wave { left: 50%; top: 12px; transform: translateX(-50%); text-align: center; min-width: 180px; }
-/* HL-63: hängt unter der Wellen-Tafel – weg vom Fadenkreuz und von den E-Hinweisen unten. */
-.hdl-hud__hinweis {
+/* Oben: eine Zeile Lage, darunter die Linie. */
+.hdl-hud__oben {
+  position: absolute;
   left: 50%;
-  top: calc(100% + 8px);
+  top: 10px;
   transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.hdl-hud__wave, .hdl-hud__bruestung { position: relative; }
+.hdl-hud__wave { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; }
+.hdl-hud__wave-titel { opacity: 0.85; }
+/* HL-63: hängt unter Welle und Linie – weg vom Fadenkreuz und von den E-Hinweisen unten. */
+.hdl-hud__hinweis {
+  position: static;
+  margin-top: 4px;
   display: flex;
   gap: 16px;
   width: max-content;
@@ -273,57 +366,71 @@ const CSS = `
 .hdl-hud__hinweis[hidden] { display: none; }
 .hdl-hud__hinweis b { margin-right: 6px; color: #e6c66a; }
 .hdl-hud__row { display: flex; justify-content: space-between; gap: 12px; }
-.hdl-hud__ausdauer { height: 4px; margin-top: 4px; }
+.hdl-hud__ausdauer { height: 3px; margin-top: 4px; transition: opacity 400ms ease-out; }
 .hdl-hud__ausdauer > span { background: #c9d6a8; }
+/* Volle Ausdauer braucht keinen Balken. */
+.hdl-hud__ausdauer--voll { opacity: 0; }
 .hdl-hud__ausdauer--leer > span { background: #8a8f80; }
 .hdl-hud__ausdauer--leer { opacity: 0.5; }
 .hdl-hud__raketen { margin-top: 4px; font-size: 11px; opacity: 0.85; }
 .hdl-hud__schleichen { margin-top: 4px; font-size: 11px; opacity: 0.75; letter-spacing: 0.05em; }
-/* Unten rechts gestapelt: Depot-Hinweis, Hände-Zeile, Munition (unten). */
+/* Unten rechts gestapelt: Depot-Hinweis, Waffenbilder, Munition (unten). */
 .hdl-hud__unten-rechts {
   position: absolute;
-  right: 14px;
+  right: 18px;
   bottom: 14px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 4px;
 }
 .hdl-hud__unten-rechts > .hdl-hud__panel { position: static; }
 .hdl-hud__unten-rechts > [hidden] { display: none; }
-.hdl-hud__haende { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; max-width: 470px; }
-.hdl-hud__hand { opacity: 0.7; padding: 3px 5px; border: 1px solid #6b5b40; }
-.hdl-hud__hand::before { content: ""; display: block; width: 30px; height: 12px; background: currentColor; margin: 0 auto 4px; }
-.hdl-hud__hand[data-platz="1"]::before { clip-path: polygon(0 61%,28% 42%,65% 42%,65% 31%,100% 31%,100% 44%,64% 57%,48% 57%,42% 86%,33% 86%,34% 64%,0 96%); }
-.hdl-hud__hand[data-platz="2"]::before { clip-path: polygon(0 18%,92% 18%,92% 48%,50% 48%,41% 96%,17% 96%,22% 43%,0 43%); }
-.hdl-hud__hand[data-waffe="revolver"]::before { clip-path: polygon(0 26%,31% 26%,36% 14%,64% 14%,64% 24%,100% 24%,100% 40%,64% 40%,61% 57%,48% 57%,39% 96%,17% 96%,25% 52%,0 45%); }
-.hdl-hud__hand[data-platz="3"]::before { clip-path: polygon(5% 47%,69% 47%,75% 8%,94% 8%,100% 47%,94% 92%,75% 92%,69% 57%,5% 57%); }
-.hdl-hud__hand--aktiv { opacity: 1; color: #e6c66a; font-weight: 600; background: #4a3b22; border-color: #b7a16d; }
-.hdl-hud__ammo-count { font-size: 20px; font-variant-numeric: tabular-nums; }
-.hdl-hud__ammo-titel { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #d3bd8b; }
-.hdl-hud__bruch { margin-top: 6px; padding: 4px; color: #ffba97; border: 1px solid #a5513d; background: #491e17; font-weight: bold; text-align: center; }
+.hdl-hud__haende { display: flex; align-items: flex-end; gap: 14px; font-size: 11px; }
+.hdl-hud__hand { display: grid; grid-template-columns: auto auto; align-items: end; column-gap: 4px; opacity: 0.5; }
+.hdl-hud__hand > img { width: 58px; height: 20px; object-fit: contain; filter: drop-shadow(0 0 2px #000); }
+.hdl-hud__hand-name { display: none; }
+.hdl-hud__hand--aktiv { opacity: 1; color: #e6c66a; font-weight: 600; }
+.hdl-hud__hand--aktiv > img { width: 110px; height: 38px; }
+.hdl-hud__hand--aktiv > .hdl-hud__hand-name { display: block; grid-column: 1 / -1; text-align: right; white-space: nowrap; }
+.hdl-hud__ammo { text-align: right; }
+.hdl-hud__ammo-count { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hdl-hud__ammo-count > b { font-size: 27px; line-height: 1; }
+.hdl-hud__ammo-count--leer > b { color: #ff8a6a; }
+.hdl-hud__bruch { margin-top: 4px; color: #ff8d6b; font-weight: bold; letter-spacing: 0.08em; text-align: center; }
 .hdl-hud__bruch[hidden] { display: none; }
 @media (max-width: 760px) {
-  .hdl-hud__bruestung { width: 105px !important; }
-  .hdl-hud__wave { min-width: 140px !important; }
-  .hdl-hud__hp { width: 125px; }
-  .hdl-hud__haende { max-width: 47vw; }
+  .hdl-hud__segment { width: 46px !important; }
+  .hdl-hud__hand:not(.hdl-hud__hand--aktiv) > img { width: 40px; }
   .hdl-hud__hinweis { max-width: 74vw; flex-wrap: wrap; justify-content: center; }
-  .hdl-hud__ammo-count { font-size: 16px; }
 }
 .hdl-hud__reload { color: #e6c66a; font-size: 12px; }
 .hdl-hud__depot { color: #b8dc8c; font-size: 12px; font-weight: 600; }
-.hdl-hud__wave-rest { font-size: 18px; font-variant-numeric: tabular-nums; }
-.hdl-hud__bruestung { left: 14px; top: 12px; width: 170px; }
-.hdl-hud__segment { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; }
+.hdl-hud__wave-rest { font-size: 17px; font-variant-numeric: tabular-nums; }
+/* Die Linie (HL-83), West → Ost wie im Graben: je Segment eine Reihe
+   Sandsäcke, die mit dem Schaden verschwinden. Heil hält sie sich zurück. */
+.hdl-hud__bruestung-titel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.hdl-hud__linie { display: flex; gap: 7px; }
+.hdl-hud__segment { position: relative; width: 62px; color: #cdbf93; opacity: 0.6; transition: opacity 250ms; }
 @keyframes hdl-schlag { from {box-shadow:0 0 0 2px #ffc268; filter:brightness(1.9);} to {box-shadow:none; filter:none;} }
 .hdl-hud__segment--schlag > .hdl-hud__bar { animation: hdl-schlag 340ms ease-out 2; }
+.hdl-hud__segment--schlag { opacity: 1; }
 .hdl-hud__segment[hidden] { display: none; }
-.hdl-hud__segment > .hdl-hud__bar { flex: 1; margin-top: 0; }
-.hdl-hud__segment > .hdl-hud__bar > span { background: #b9ad7e; }
-.hdl-hud__segment-nr { width: 10px; opacity: 0.8; font-variant-numeric: tabular-nums; }
-.hdl-hud__segment-status { width: 34px; text-align: right; color: #ff6a4d; font-weight: 600; }
-.hdl-hud__segment--offen > .hdl-hud__bar { background: rgba(160, 40, 30, 0.55); }
+.hdl-hud__segment > .hdl-hud__bar { height: 12px; margin: 0; border-radius: 0; background: rgba(0, 0, 0, 0.45); }
+.hdl-hud__segment > .hdl-hud__bar > span {
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12.4' height='12'%3E%3Crect x='.6' y='.6' width='11.2' height='4.9' rx='2.3'/%3E%3Crect x='-5.6' y='6.5' width='11.2' height='4.9' rx='2.3'/%3E%3Crect x='6.8' y='6.5' width='11.2' height='4.9' rx='2.3'/%3E%3C/svg%3E") repeat-x;
+}
+.hdl-hud__segment[data-lage="angeschlagen"] { opacity: 1; color: #e9b04a; }
+.hdl-hud__segment[data-lage="kritisch"] { opacity: 1; color: #ff7a4d; }
+.hdl-hud__segment--offen { opacity: 1; color: #ff5a3c; }
+.hdl-hud__segment--offen > .hdl-hud__bar { background: rgba(150, 24, 14, 0.75); box-shadow: 0 0 9px rgba(255, 60, 30, 0.7); }
+.hdl-hud__segment-nr { display: block; font-size: 10px; line-height: 1.2; text-align: center; }
+.hdl-hud__segment-status { position: absolute; inset: 0 0 auto; font-size: 11px; line-height: 12px; font-weight: 700; text-align: center; color: #fff; }
+/* Hier stehst du. */
+.hdl-hud__segment--hier { opacity: 1; }
+.hdl-hud__segment--hier > .hdl-hud__segment-nr { color: #fff; font-weight: 700; }
+.hdl-hud__segment--hier > .hdl-hud__segment-nr::before { content: "▲ "; }
 .hdl-hud__flicken { left: 50%; bottom: 64px; transform: translateX(-50%); min-width: 200px; text-align: center; }
 /* Kein Rückwärts-Gleiten, wenn eine Lage liegt und der Fortschritt auf 0 springt. */
 .hdl-hud__flicken > .hdl-hud__bar > span { background: #b9ad7e; transition: none; }
@@ -438,6 +545,18 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const hpPanel = el("div", "hdl-hud__panel hdl-hud__hp");
   const verletzung = el("div", "hdl-hud__verletzung");
   verletzung.dataset.stufe = "0";
+  for (const [ab, art, stil] of BLUT) {
+    const fleck = el("i");
+    fleck.dataset.ab = String(ab);
+    fleck.dataset.art = String(art);
+    fleck.style.cssText = stil;
+    verletzung.append(fleck);
+  }
+  const schlag = el("div", "hdl-hud__schlag");
+  schlag.addEventListener("animationend", () =>
+    schlag.classList.remove("hdl-hud__schlag--an"),
+  );
+  let hpVorher = 0;
   const hpRow = el("div", "hdl-hud__row hdl-hud__lp-zahl");
   hpRow.hidden = true;
   const hpLabel = el("span");
@@ -445,9 +564,6 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const hpText = el("span");
   hpRow.append(hpLabel, hpText);
   // Ausdauer (HL-11): bleibt als Balken sichtbar.
-  const ausdauerText = el("span", "hdl-hud__ausdauer-text");
-  ausdauerText.textContent = "Ausdauer";
-  ausdauerText.hidden = true;
   const ausdauerBar = el("div", "hdl-hud__bar hdl-hud__ausdauer");
   ausdauerBar.hidden = true;
   const ausdauerFill = el("span");
@@ -464,14 +580,20 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   // #137: Zeile, solange die Artillerie unterwegs ist.
   const artillerieZeileEl = el("div", "hdl-hud__raketen");
   artillerieZeileEl.hidden = true;
+  // HL-83: Sold und Brotbeutel ändern sich selten, also klein in die Ecke.
+  const beutelZeile = el("div", "hdl-hud__beutel");
+  const soldText = el("span");
+  const brotbeutelText = el("span");
+  brotbeutelText.hidden = true;
+  beutelZeile.append(soldText, brotbeutelText);
   hpPanel.append(
-    hpRow,
-    ausdauerText,
-    ausdauerBar,
     schleichHinweis,
     raketenZeile,
     sperrenZeile,
     artillerieZeileEl,
+    beutelZeile,
+    hpRow,
+    ausdauerBar,
   );
 
   // Munition
@@ -480,9 +602,10 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const ammoReload = el("div", "hdl-hud__reload");
   ammoReload.textContent = "Nachladen…";
   ammoReload.hidden = true;
-  const ammoTitel = el("div", "hdl-hud__ammo-titel");
-  ammoTitel.textContent = "Munition";
-  ammoPanel.append(ammoTitel, ammoCount, ammoReload);
+  const ammoImLauf = el("b");
+  const ammoRest = el("span");
+  ammoCount.append(ammoImLauf, ammoRest);
+  ammoPanel.append(ammoReload, ammoCount);
 
   // Hände-Zeile (HL-12) direkt über der Munition; Einträge je Update neu
   // (höchstens drei).
@@ -501,13 +624,10 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const wavePanel = el("div", "hdl-hud__panel hdl-hud__wave");
   const waveText = el("div", "hdl-hud__wave-titel");
   const restText = el("div", "hdl-hud__wave-rest");
-  const soldText = el("div");
-  const brotbeutelText = el("div");
-  brotbeutelText.hidden = true;
   const hinweisPanel = el("div", "hdl-hud__panel hdl-hud__hinweis");
   hinweisPanel.hidden = true;
   let hinweisJetzt: HudData["hinweis"] = null;
-  wavePanel.append(waveText, restText, soldText, brotbeutelText, hinweisPanel);
+  wavePanel.append(waveText, restText);
 
   // Fund-Meldung (HL-15): „Taschenuhr eingesteckt“, kurz über dem Hinweis.
   const fundMeldung = el("div", "hdl-hud__panel hdl-hud__fund");
@@ -517,11 +637,14 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   // Brüstung (HL-06): vier Balken West → Ost (Nische 1–4).
   const bruestungPanel = el("div", "hdl-hud__panel hdl-hud__bruestung");
   bruestungPanel.hidden = true;
-  const bruestungTitel = el("div");
+  const bruestungTitel = el("div", "hdl-hud__bruestung-titel");
   bruestungTitel.textContent = "Brüstung";
   const bruch = el("div", "hdl-hud__bruch");
   bruch.hidden = true;
-  bruestungPanel.append(bruestungTitel, bruch);
+  const linie = el("div", "hdl-hud__linie");
+  bruestungPanel.append(bruestungTitel, linie, bruch);
+  const oben = el("div", "hdl-hud__oben");
+  oben.append(wavePanel, bruestungPanel, hinweisPanel);
   const segmentZeilen: {
     zeile: HTMLElement;
     fuellung: HTMLElement;
@@ -576,10 +699,10 @@ export function createHud(parent: HTMLElement = document.body): Hud {
 
   root.append(
     verletzung,
+    schlag,
     hpPanel,
     untenRechts,
-    wavePanel,
-    bruestungPanel,
+    oben,
     flickenPanel,
     fundMeldung,
     banner,
@@ -605,6 +728,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
 
   const zeigeBruestung = (
     segmente: NonNullable<HudData["bruestung"]>,
+    standort: number | null,
   ): void => {
     bruestungPanel.hidden = segmente.length === 0;
     const offen = segmente.flatMap((sg, i) => (sg.offen ? [i + 1] : []));
@@ -620,8 +744,8 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       const fuellung = el("span");
       bar.append(fuellung);
       const status = el("span", "hdl-hud__segment-status");
-      zeile.append(nr, bar, status);
-      bruestungPanel.append(zeile);
+      zeile.append(bar, nr, status);
+      linie.append(zeile);
       segmentZeilen.push({ zeile, fuellung, status });
     }
     segmentZeilen.forEach((z, i) => {
@@ -633,6 +757,10 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       const anteil = sg.maxHp > 0 ? clamp01(sg.hp / sg.maxHp) : 0;
       z.fuellung.style.width = `${anteil * 100}%`;
       z.zeile.classList.toggle("hdl-hud__segment--offen", sg.offen);
+      z.zeile.classList.toggle("hdl-hud__segment--hier", i === standort);
+      const lage =
+        anteil > 0.6 ? "heil" : anteil > 0.3 ? "angeschlagen" : "kritisch";
+      if (z.zeile.dataset.lage !== lage) z.zeile.dataset.lage = lage;
       z.status.textContent = sg.offen ? "offen" : "";
     });
   };
@@ -641,7 +769,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
     haendePanel.hidden = haende.length === 0;
     // Nur bei Änderung neu bauen (das HUD läuft je Frame).
     const schluessel = haende
-      .map((h) => `${h.taste}:${h.name}:${h.aktiv ? 1 : 0}`)
+      .map((h) => `${h.taste}:${h.id}:${h.aktiv ? 1 : 0}`)
       .join("|");
     if (schluessel === haendeSchluessel) {
       return;
@@ -653,9 +781,14 @@ export function createHud(parent: HTMLElement = document.body): Hud {
           "span",
           h.aktiv ? "hdl-hud__hand hdl-hud__hand--aktiv" : "hdl-hud__hand",
         );
-        n.dataset.platz = h.taste;
-        if (h.name.includes("Webbley")) n.dataset.waffe = "revolver";
-        n.textContent = `${h.taste} ${h.name}`;
+        const taste = el("span");
+        taste.textContent = `${h.taste} `;
+        const bild = doc.createElement("img");
+        bild.src = waffenbild(h.id);
+        bild.alt = "";
+        const name = el("span", "hdl-hud__hand-name");
+        name.textContent = h.name;
+        n.append(taste, bild, name);
         return n;
       }),
     );
@@ -713,15 +846,21 @@ export function createHud(parent: HTMLElement = document.body): Hud {
     update: (data) => {
       const stufe = String(verletzungsStufe(data.hp));
       if (verletzung.dataset.stufe !== stufe) verletzung.dataset.stufe = stufe;
+      if (data.hp < hpVorher - 0.5 && !data.tot) {
+        schlag.classList.remove("hdl-hud__schlag--an");
+        void schlag.offsetWidth; // Animation neu starten
+        schlag.classList.add("hdl-hud__schlag--an");
+      }
+      hpVorher = data.hp;
       const lpText = `${Math.ceil(data.hp)} / ${data.maxHp}`;
       if (hpText.textContent !== lpText) hpText.textContent = lpText;
 
       const a = data.ausdauer;
       ausdauerBar.hidden = a === undefined;
-      ausdauerText.hidden = a === undefined;
       if (a !== undefined) {
         ausdauerFill.style.width = `${clamp01(a.anteil) * 100}%`;
         ausdauerBar.classList.toggle("hdl-hud__ausdauer--leer", a.erschoepft);
+        ausdauerBar.classList.toggle("hdl-hud__ausdauer--voll", a.anteil >= 1);
       }
       schleichHinweis.hidden = data.schleicht !== true;
       const r = data.leuchtraketen;
@@ -741,11 +880,20 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       const waffe = data.weapon;
       ammoPanel.hidden = waffe === null;
       if (waffe !== null) {
-        ammoCount.textContent = munitionText(
+        const text = munitionText(
           waffe.imLauf,
           waffe.kugelnGesamt,
           waffe.reservePackungen,
           waffe.einheit,
+        );
+        const imLauf = String(waffe.imLauf);
+        if (ammoCount.textContent !== text) {
+          ammoImLauf.textContent = imLauf;
+          ammoRest.textContent = text.slice(imLauf.length);
+        }
+        ammoCount.classList.toggle(
+          "hdl-hud__ammo-count--leer",
+          waffe.imLauf === 0,
         );
         ammoReload.hidden = !waffe.reloading;
       }
@@ -768,7 +916,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
         depotHinweis.textContent = telefon;
       }
 
-      zeigeBruestung(data.bruestung ?? []);
+      zeigeBruestung(data.bruestung ?? [], data.standort ?? null);
       for (const e of data.ereignisse) {
         if (e.art !== "segmentSchlag") continue;
         const i = data.bruestung?.findIndex((s) => s.id === e.segment) ?? -1;
@@ -776,11 +924,10 @@ export function createHud(parent: HTMLElement = document.body): Hud {
         if (!zeile || zeile.classList.contains("hdl-hud__segment--schlag"))
           continue;
         zeile.classList.add("hdl-hud__segment--schlag");
-        zeile.addEventListener(
-          "animationend",
-          () => zeile.classList.remove("hdl-hud__segment--schlag"),
-          { once: true },
-        );
+        const aus = () => zeile.classList.remove("hdl-hud__segment--schlag");
+        zeile.addEventListener("animationend", aus, { once: true });
+        // Ist das HUD gerade ausgeblendet, kommt kein `animationend`.
+        setTimeout(aus, 750);
       }
       zeigeFlicken(data.flicken, data.pluendern);
       zeigeHinweis(data.hinweis ?? null);
@@ -813,7 +960,7 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       }
       soldText.textContent = `Sold ${data.sold}`;
       brotbeutelText.hidden = data.brotbeutel === undefined;
-      brotbeutelText.textContent = `Brotbeutel ${data.brotbeutel ?? 0}/${BROTBEUTEL_PLAETZE}`;
+      brotbeutelText.textContent = ` · Brotbeutel ${data.brotbeutel ?? 0}/${BROTBEUTEL_PLAETZE}`;
       for (const e of data.ereignisse) {
         if (e.art === "fund") {
           zeigeFundtext(fundMeldung, `${e.name} eingesteckt`);
