@@ -728,7 +728,7 @@ describe("Spielablauf: Grabenkämpfer (HL-12)", () => {
       schlag =
         sim.getState().ereignisse.find((e) => e.art === "schlag") ?? null;
     }
-    expect(schlag).toEqual({ art: "schlag", waffe: "grabendolch" });
+    expect(schlag).toMatchObject({ art: "schlag", waffe: "grabendolch" });
   });
 });
 

@@ -1220,6 +1220,7 @@ describe("Waffenwechsel (HL-12)", () => {
     expect(sim.getState().ereignisse).toContainEqual({
       art: "schlag",
       waffe: grabendolch.id,
+      ausholenS: grabendolch.ausholenS,
     });
     expect(sim.getState().player.hand).toBe("nebenwaffe");
     gelandet(sim);

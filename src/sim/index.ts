@@ -46,8 +46,11 @@ import {
 import {
   advanceNahkampf,
   createNahkampfState,
+  brichSchlagAb,
   schlage,
-  waehleZiel,
+  schlagSchadenAn,
+  trifftJetzt,
+  waehleZiele,
   type NahkampfState,
 } from "./nahkampf";
 import type { Zone } from "../data/treffer";
@@ -125,6 +128,7 @@ import {
 } from "./stellung";
 import type { SimEreignis } from "./ereignisse";
 import type { NahkampfDef, WeaponDef } from "../data/schema";
+import { KOPF_ZONE_M } from "../data/treffer";
 import {
   abfall,
   advanceWeapon,
@@ -1549,6 +1553,7 @@ export function createSim(
           brichNachladenAb(alt.state);
         }
         hand = neueHand;
+        brichSchlagAb(nahkampf);
         const neuInHand = aktiv();
         const ziehen = neuInHand?.def.ziehenS ?? ZIEHEN_S[hand];
         ziehRest = ziehen;
@@ -1821,6 +1826,7 @@ export function createSim(
     const schlagWunsch =
       (hand === "nahkampf" && (cmd.buttons.fire || rechtsSchlag)) ||
       (dolchLinks && rechtsSchlag);
+    if (!alive) brichSchlagAb(nahkampf);
     if (
       alive &&
       schlage(
@@ -1829,42 +1835,50 @@ export function createSim(
         schlagWunsch && !(inHand?.state.reloading ?? false),
       )
     ) {
-      neu({ art: "schlag", waffe: nahDef.id });
+      neu({ art: "schlag", waffe: nahDef.id, ausholenS: nahDef.ausholenS });
       // Nahkampf ist leise, aber nicht stumm (HL-25).
       tickLaerm.push({ pos: { ...player.pos }, radius: LAERM_NAHKAMPF_M });
+    }
+    // HL-84: Getroffen wird nach dem Ausholen, dort, wohin man dann schaut.
+    if (trifftJetzt(nahkampf)) {
       const auge: Vec3 = {
         x: player.pos.x,
         y: player.pos.y + PLAYER_EYE,
         z: player.pos.z,
       };
-      const ziel = waehleZiel(
+      const sieht = (p: Vec3, hoehe: number) =>
+        sichtlinie(world, auge, { x: p.x, y: p.y + hoehe, z: p.z });
+      const ziele = waehleZiele(
         player.pos,
         player.yaw,
-        enemies.filter((e) => e.zustand !== "tot"),
+        enemies
+          .filter((e) => e.zustand !== "tot")
+          .map((e) => ({
+            id: e.id,
+            pos: e.pos,
+            anBruestung: e.zustand === "an_bruestung",
+            gegner: e,
+          })),
         nahDef,
+        // Rumpf oder Kopf frei: Über die Sandsäcke ragt oft nur der Kopf.
         (z) =>
-          sichtlinie(world, auge, {
-            x: z.pos.x,
-            y: z.pos.y + ENEMY_HEIGHT / 2,
-            z: z.pos.z,
-          }),
+          sieht(z.pos, ENEMY_HEIGHT / 2) ||
+          (!z.gegner.kriecht && sieht(z.pos, ENEMY_HEIGHT - KOPF_ZONE_M)),
       );
-      const getroffen =
-        ziel !== null ? enemies.find((e) => e.id === ziel.id) : undefined;
-      if (getroffen) {
-        const schaden = nahDef.schaden;
-        const trefferPos: Vec3 = {
-          x: getroffen.pos.x,
-          y: getroffen.pos.y + ENEMY_HEIGHT / 2,
-          z: getroffen.pos.z,
-        };
+      ziele.forEach(({ gegner: getroffen }, i) => {
+        const schaden = schlagSchadenAn(nahDef, i);
         const toedlich = damageEnemy(getroffen, schaden, tickCount);
         neu({
           art: "treffer",
           gegnerId: getroffen.id,
           kopf: false,
-          pos: trefferPos,
+          pos: {
+            x: getroffen.pos.x,
+            y: getroffen.pos.y + ENEMY_HEIGHT / 2,
+            z: getroffen.pos.z,
+          },
           schaden,
+          nahkampf: nahDef.id,
         });
         if (toedlich) {
           // Nahkampf-Kill zahlt am besten (design.md §16.1, HL-22).
@@ -1877,7 +1891,8 @@ export function createSim(
             nahkampf: true,
             pos: { ...getroffen.pos },
           });
-        } else if (nahDef.wucht) {
+        } else if (nahDef.wucht && getroffen.zustand !== "klettern") {
+          // Ein Kletterer (HL-06) nimmt Schaden, wird aber nicht gestoßen.
           // Stoßrichtung waagerecht vom Spieler weg; steht der Gegner exakt
           // auf dem Spieler, in Blickrichtung.
           const rx = getroffen.pos.x - player.pos.x;
@@ -1887,18 +1902,15 @@ export function createSim(
             rl > 1e-6
               ? { x: rx / rl, y: 0, z: rz / rl }
               : { x: Math.sin(player.yaw), y: 0, z: Math.cos(player.yaw) };
-          // Ein Kletterer (HL-06) nimmt Schaden, wird aber nicht gestoßen.
-          if (getroffen.zustand !== "klettern") {
-            stosseZurueck(getroffen, richtung, nahDef.wucht);
-            neu({
-              art: "wucht",
-              gegnerId: getroffen.id,
-              pos: { ...getroffen.pos },
-              richtung,
-            });
-          }
+          stosseZurueck(getroffen, richtung, nahDef.wucht);
+          neu({
+            art: "wucht",
+            gegnerId: getroffen.id,
+            pos: { ...getroffen.pos },
+            richtung,
+          });
         }
-      }
+      });
     }
 
     // Leuchtrakete (HL-14): G als Flanke, nur lebendig. Sie steht über dem

@@ -312,11 +312,15 @@ describe("audio — klangFuer", () => {
   });
 
   it("Spaten (HL-04): schlag → schwung, wucht → wucht", () => {
-    expect(klangFuer({ art: "schlag", waffe: "grabenspaten" })).toEqual({
+    expect(
+      klangFuer({ art: "schlag", waffe: "grabenspaten", ausholenS: 0.1 }),
+    ).toEqual({
       klang: "schwung",
       waffe: "grabenspaten",
     });
-    expect(klangFuer({ art: "schlag", waffe: "grabendolch" })).toEqual({
+    expect(
+      klangFuer({ art: "schlag", waffe: "grabendolch", ausholenS: 0.1 }),
+    ).toEqual({
       klang: "schwung",
       waffe: "grabendolch",
     });
@@ -422,7 +426,7 @@ describe("audio — ereignisse (gemocktes WebAudio)", () => {
 
   it("Spaten: Schwung und Wucht spielen je Rauschen über den Bus (HL-04)", () => {
     audio.ereignisse([
-      { art: "schlag", waffe: "grabenspaten" },
+      { art: "schlag", waffe: "grabenspaten", ausholenS: 0.1 },
       { art: "wucht", gegnerId: 1, pos: V, richtung: V },
     ]);
     expect(quellen.length).toBe(2);
@@ -432,7 +436,7 @@ describe("audio — ereignisse (gemocktes WebAudio)", () => {
   it("ziehen und Dolch-Schwung spielen über den Bus (HL-12)", () => {
     audio.ereignisse([
       { art: "ziehen", hand: "nebenwaffe", waffe: "pistole-p08" },
-      { art: "schlag", waffe: "grabendolch" },
+      { art: "schlag", waffe: "grabendolch", ausholenS: 0.1 },
     ]);
     expect(quellen.length).toBe(2);
     expect(anDestination).toEqual(["kompressor"]);

@@ -109,7 +109,11 @@ describe("Waffenplätze (HL-60)", () => {
       const s = sim("nahkampf", { nahkampf });
       expect(s.getState().player.weapon).toBeNull();
       expect(halte(s, cmd(knopf), 1)).toEqual([
-        { art: "schlag", waffe: nahkampf.id },
+        {
+          art: "schlag",
+          waffe: nahkampf.id,
+          ausholenS: nahkampf.ausholenS,
+        },
       ]);
       expect(s.getState().player.zielen).toBe(0);
     }
@@ -129,7 +133,11 @@ describe("Waffenplätze (HL-60)", () => {
     const s = sim("nebenwaffe", { pistoleMitDolch: true });
     expect(s.getState().player.dolchLinks).toBe(true);
     expect(halte(s, cmd({ aim: true }), 1)).toEqual([
-      { art: "schlag", waffe: grabendolch.id },
+      {
+        art: "schlag",
+        waffe: grabendolch.id,
+        ausholenS: grabendolch.ausholenS,
+      },
     ]);
     expect(s.getState().player.zielen).toBe(0);
     halte(s, cmd(), 1);

@@ -2,6 +2,7 @@
 // `beispiele.ts`). Alle Zahlen sind PLATZHALTER für den ersten Kampf-Loop
 // (AP2), Balancing kommt später. Orientierung: WAFFEN.md „v1-Arsenal".
 import { enfeldMk3, karabinerM98, webbleyMk6 } from "./neue-waffen";
+import { SCHLAG_HOEHE_M } from "./gegner";
 import type { NachladeArt, NahkampfDef, WeaponDef } from "./schema";
 
 export const FALLBESCHLEUNIGUNG = 9.81;
@@ -263,77 +264,80 @@ export function bauart(id: string | undefined): Bauart | null {
 /** Standard-Startwaffe des Spielers in AP2. */
 export const standardWaffe: WeaponDef = langgewehrM98;
 
-/**
- * Grabenspaten — die Nahkampfwaffe zum Start (design.md §6, HL-04). Ein
- * Schlag pro 0,8 s, 1,8 m Reichweite; ein überlebender Gegner wird 1,5 m
- * zurückgestoßen und 0,4 s betäubt.
- */
+// Nahkampf (HL-84): Jede Waffe hat ihre Rolle. Im Graben schlagen Tote bis
+// 1,6 m weit, jede Waffe reicht also mindestens etwas weiter. Werte [C].
+
+/** Grabenspaten — die Waffe zum Start: weit, stößt zurück und betäubt. */
 export const grabenspaten: NahkampfDef = {
   id: "grabenspaten",
   name: "Grabenspaten",
   schaden: 70,
   intervall: 0.8,
-  reichweite: 2.2, // Spieltest 10.12.: 1,8 war zu knapp
+  ausholenS: 0.15,
+  reichweite: 2.4,
+  faecherGrad: 40,
+  zieleMax: 1,
   wucht: { rueckstoss: 1.5, betaeubung: 0.4 },
   gewichtKg: 1.4,
 };
 
-/**
- * Grabendolch (design.md §8): Nahkampf, Kauf ab Grabendolch I (HL-10), im
- * Spiel ab HL-12. Ein Stich pro 0,4 s, 1,4 m Reichweite, ohne Wucht (kein
- * Rückstoß, keine Betäubung).
- */
+/** Grabendolch — am schnellsten, kurz und genau: ein Toter, keine Wucht. */
 export const grabendolch: NahkampfDef = {
   id: "grabendolch",
   name: "Grabendolch",
-  schaden: 45,
-  intervall: 0.4,
-  reichweite: 1.4,
+  schaden: 40,
+  intervall: 0.35,
+  ausholenS: 0.05,
+  reichweite: 1.8,
+  faecherGrad: 25,
+  zieleMax: 1,
   gewichtKg: 0.3,
 };
 
 /**
- * Grabenkeule (HL-72, WAFFEN.md „Nahkampf“): langsam und wuchtig. Erschlägt
- * einen Schlurfer der ersten Etappe mit einem Schlag und stößt Überlebende
- * weiter weg als der Spaten. Dafür kürzer, schwerer und träger. Werte [C].
+ * Grabenkeule (HL-72) — langsam und wuchtig: holt lange aus, erschlägt einen
+ * Schlurfer der ersten Etappe mit einem Schlag und räumt bis zu drei ab.
  */
 export const grabenkeule: NahkampfDef = {
   id: "grabenkeule",
   name: "Grabenkeule",
-  schaden: 110,
-  intervall: 1.1,
-  reichweite: 1.9,
+  schaden: 120,
+  intervall: 1.2,
+  ausholenS: 0.3,
+  reichweite: 2.1,
+  faecherGrad: 50,
+  zieleMax: 3,
   wucht: { rueckstoss: 2, betaeubung: 0.6 },
   gewichtKg: 1.8,
 };
 
-/**
- * Geschärfter Spaten (HL-72, WAFFEN.md „Nahkampf“): schneidet statt zu stoßen.
- * Schneller als der Grabenspaten und weiter als der Dolch, schiebt aber kaum
- * und betäubt nicht. Werte [C].
- */
+/** Geschärfter Spaten (HL-72) — schneidet im weiten Bogen durch zwei Tote. */
 export const scharfspaten: NahkampfDef = {
   id: "scharfspaten",
   name: "Geschärfter Spaten",
-  schaden: 65,
+  schaden: 60,
   intervall: 0.6,
-  reichweite: 2,
+  ausholenS: 0.1,
+  reichweite: 2.2,
+  faecherGrad: 60,
+  zieleMax: 2,
   wucht: { rueckstoss: 0.5, betaeubung: 0 },
   gewichtKg: 1.4,
 };
 
 /**
- * Fäuste (HL-43, [C]): Taste 3 ohne Nahkampfwaffe im Platz. Ein Schlag pro
- * 0,6 s, 1,2 m Reichweite, stößt einen überlebenden Gegner 0,5 m zurück (ohne
- * Betäubung, Setzung); kein Gewicht. Nicht kaufbar und kein Platz-Inhalt,
- * darum nicht in `nahkampfwaffen`.
+ * Fäuste (HL-43): Taste 3 ohne Nahkampfwaffe im Platz. Der Notbehelf; nicht
+ * kaufbar und kein Platz-Inhalt, darum nicht in `nahkampfwaffen`.
  */
 export const faeuste: NahkampfDef = {
   id: "faeuste",
   name: "Fäuste",
-  schaden: 15,
-  intervall: 0.6,
-  reichweite: 1.2,
+  schaden: 20,
+  intervall: 0.5,
+  ausholenS: 0.05,
+  reichweite: 1.7,
+  faecherGrad: 30,
+  zieleMax: 1,
   wucht: { rueckstoss: 0.5, betaeubung: 0 },
   gewichtKg: 0,
 };
@@ -355,15 +359,18 @@ export function waffenName(id: string): string {
   );
 }
 
-/** Halber Öffnungswinkel des Schlag-Kegels um die Blickrichtung, Grad (Setzung). */
-export const NAHKAMPF_KEGEL_GRAD = 40;
+/** Schaden am zweiten und dritten Getroffenen, Anteil (HL-84, Setzung). */
+export const NAHKAMPF_WEITERE_ANTEIL = 0.6;
+
+/** Ein Klick so kurz (s) vor dem nächsten Schlag wird gemerkt (HL-84). */
+export const NAHKAMPF_KLICKPUFFER_S = 0.2;
 
 /**
- * Höhenfenster des Schlags: Gegner-Fuß zwischen Spieler-Fuß − dieser Wert und
- * + dieser Wert, m (Setzung) — so trifft man über die Brüstungskrone nach unten
- * oder oben (design.md §6).
+ * Höhenfenster des Schlags: Gegner-Fuß höchstens so viel höher oder tiefer als
+ * der Spieler-Fuß, m. Gleich dem der Toten (HL-84): Wer dich trifft, den
+ * triffst du auch.
  */
-export const NAHKAMPF_HOEHE_M = 1.0;
+export const NAHKAMPF_HOEHE_M = SCHLAG_HOEHE_M;
 
 /** In dieser Zeit legt ein gestoßener Gegner den Rückstoß zurück, s (Setzung). */
 export const WUCHT_DAUER_S = 0.2;
