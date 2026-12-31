@@ -144,7 +144,7 @@ describe("Nahkampf-Daten (HL-84)", () => {
       d.zieleMax,
     ];
     expect(werte(faeuste)).toEqual([20, 0.5, 0.05, 1.7, 30, 1]);
-    expect(werte(grabendolch)).toEqual([40, 0.35, 0.05, 1.8, 25, 1]);
+    expect(werte(grabendolch)).toEqual([35, 0.3, 0.05, 1.8, 25, 1]);
     expect(werte(scharfspaten)).toEqual([60, 0.6, 0.1, 2.2, 60, 2]);
     expect(werte(grabenspaten)).toEqual([70, 0.8, 0.15, 2.4, 40, 1]);
     expect(werte(grabenkeule)).toEqual([120, 1.2, 0.3, 2.1, 50, 3]);
@@ -587,15 +587,15 @@ describe("Regeln Nachladen, Sprint, Schlag (Spieltest 10.12.)", () => {
 });
 
 describe("Grabendolch und Nahkampf-Option (HL-12)", () => {
-  it("Dolch: 40 Schaden, ein Stich pro 0,35 s, 0,3 kg, keine Wucht", () => {
+  it("Dolch: 35 Schaden, ein Stich pro 0,3 s, 0,3 kg, keine Wucht", () => {
     expect(grabendolch.gewichtKg).toBe(0.3);
     const DOLCH = { nahkampf: grabendolch };
 
     const e = schlagZu(sim([{ defId: "schlurfer", z: 1.3 }], ebene, DOLCH));
     expect(arten(e)).toEqual(["schlag", "treffer"]);
-    expect(e[1]).toMatchObject({ gegnerId: 1, schaden: 40 });
+    expect(e[1]).toMatchObject({ gegnerId: 1, schaden: 35 });
 
-    // Gehalten: der nächste Stich nach 21 Ticks (0,35 s).
+    // Gehalten: der nächste Stich nach 18 Ticks (0,3 s).
     const leer = sim([], ebene, DOLCH);
     const stichTicks: number[] = [];
     for (let i = 0; i < 30; i += 1) {
@@ -604,7 +604,7 @@ describe("Grabendolch und Nahkampf-Option (HL-12)", () => {
         stichTicks.push(i);
       }
     }
-    expect(stichTicks).toEqual([0, 21]);
+    expect(stichTicks).toEqual([0, 18]);
   });
 
   it("ohne option schlägt weiter der spaten", () => {
@@ -669,7 +669,7 @@ describe("Nahkampf nur über Platz 3, sonst Fäuste (HL-43)", () => {
     expect(s.getState().player.hand).toBe("nebenwaffe");
     const e = schlagZu(s);
     expect(e[0]).toMatchObject({ art: "schlag", waffe: "grabendolch" });
-    expect(e[1]).toMatchObject({ art: "treffer", schaden: 40 });
+    expect(e[1]).toMatchObject({ art: "treffer", schaden: 35 });
   });
 
   it("fäuste auf taste 3: linksklick 20 schaden, 0,5 m rückstoß, alle 0,5 s", () => {
