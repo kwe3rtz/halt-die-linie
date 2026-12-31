@@ -76,6 +76,12 @@ ab, sofort geht es mit ⧉ im Claude-Chat. Regel-PRs (Text beginnt mit
 **💡 Idee reinkippen** (Kopfleiste): Freitext, erste Zeile wird der Titel;
 Text im Ideenformat wird erkannt. Legt ein Issue nur mit `idee` an.
 
+**Später, hängt nicht** (HL-85): Tickets einer späteren Version, Klammern
+(Text enthält „nur die Klammer“, Teile als `- [ ] #<nr>`) und die Abnahme
+stehen ruhig in einer eigenen Gruppe unter „Offen“, ohne Ampel und nicht unter
+„Wo hängt es?“. Jedes sagt, worauf es wartet. Vorziehen: Details → ▶ Freigeben.
+Ist vor der Abnahme nichts mehr offen, steht sie bei Maximilian.
+
 **Ampel:** Rot = Maximilian ist dran, offener Bug oder seit 4 Tagen keine
 Bewegung. Gelb = seit 2 Tagen keine Bewegung oder wartet auf Vorgänger. Die
 Kacheln oben filtern das Brett. Regeln: `dringlichkeit` in `logik.ts`.
