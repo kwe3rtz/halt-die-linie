@@ -828,3 +828,11 @@ export const LICHTSTIMMUNGEN: readonly Lichtstimmung[] = [
     nebelEnde: 1.1,
   },
 ];
+
+// HL-79c: Bis hier bleibt der Blick frei. Über 24 m verliert der Nebel seine Wirkung.
+export const KRISENNEBEL = {
+  sichtM: 22,
+  raketeM: 35,
+  uebergangM: 2,
+  aufzugS: 6,
+} as const;
