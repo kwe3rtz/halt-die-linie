@@ -49,6 +49,7 @@ import {
   istRegelPr,
   ticketAktionen,
 } from "./logik";
+import { zeigeVersion1 } from "./version1";
 
 const API = `https://api.github.com/repos/${REPO}`;
 const TOKEN_KEY = "hdl-zentrale-token";
@@ -1309,6 +1310,7 @@ function ideenFelderFuellen(idee: IdeenFelder) {
 
 function verbinde() {
   $<HTMLAnchorElement>("live").href = `${PAGES}/`;
+  void zeigeVersion1($<HTMLAnchorElement>("version1"));
   $("neu-laden").addEventListener("click", () => {
     naechsterAbruf = Date.now() + takt();
     void laden();

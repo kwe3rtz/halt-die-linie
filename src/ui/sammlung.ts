@@ -1,3 +1,4 @@
+import { sammelbild } from "./fundbilder";
 // Seite „Sammlung“ im Unterstand (HL-74, design.md §10): alle Sammelstücke,
 // gefundene mit Name und Beschreibung, die übrigen als „Unbekannt“ mit
 // Fundort. Eigene Tafel über dem Unterstand; der öffnet sie per Knopf.
@@ -8,7 +9,7 @@ import { ensureBildschirmStyle, type Bildschirm } from "./stopp";
 export interface SammelstueckZeile {
   id: SammelstueckId;
   gefunden: boolean;
-  /** Platzhalter statt Bild, „?“ bei unbekannten. */
+  /** Ersatz bei Ladefehler, „?“ bei unbekannten. */
   zeichen: string;
   name: string;
   text: string;
@@ -92,6 +93,7 @@ const CSS = `
   border: 1px solid rgba(230, 198, 106, 0.6);
   border-radius: 50%;
 }
+.hdl-sammlung__zeichen:has(img) { border: none; }
 .hdl-sammlung__stueck--unbekannt .hdl-sammlung__zeichen { color: inherit; border-color: currentColor; }
 .hdl-sammlung__name { font-size: 14px; font-weight: 600; }
 .hdl-sammlung__text { font-size: 12px; }
@@ -183,6 +185,13 @@ export function createSammlung(
               : "hdl-sammlung__stueck hdl-sammlung__stueck--unbekannt",
           );
           const zeichen = el("span", "hdl-sammlung__zeichen", s.zeichen);
+          if (s.gefunden) {
+            const bild = sammelbild(s.id, 44);
+            bild.onerror = () => {
+              zeichen.textContent = s.zeichen;
+            };
+            zeichen.replaceChildren(bild);
+          }
           zeichen.setAttribute("aria-hidden", "true");
           const inhalt = el("div", "hdl-sammlung__inhalt");
           inhalt.append(

@@ -67,6 +67,28 @@ export type SimEreignis =
   | { art: "welleStart"; etappe: number; welle: number }
   /** „Die Welle bricht“: die 4. Welle ist komplett tot (HL-05). */
   | { art: "welleBricht"; etappe: number }
+  /**
+   * Ein Stoß beginnt (HL-79a): die ersten Toten erscheinen an `pos`;
+   * `seite` = Index der Seite (Spawnplätze West, Mitte, Ost, ab Etappe 3
+   * danach die Flanken). Für den Warnton mit Richtung (HL-79b).
+   */
+  | {
+      art: "stossBeginn";
+      etappe: number;
+      welle: number;
+      seite: number;
+      pos: Vec3;
+    }
+  /**
+   * Die Toten schlagen auf ein Brüstungs-Segment ein (HL-79a); `pos` = Mitte
+   * der Linie. Für dumpfe Schläge mit Richtung (HL-79b).
+   */
+  | { art: "segmentSchlag"; segment: string; pos: Vec3 }
+  /**
+   * Zustand des Nebels (HL-79a, für HL-79c): `stille` = Welle 3 ist tot, der
+   * Wind setzt aus; `krise` = Welle 4 läuft; `ende` = die Welle bricht.
+   */
+  | { art: "nebel"; zustand: "stille" | "krise" | "ende" }
   /** Ein Brüstungs-Segment ist durchbrochen (HL-06); `pos` = Mitte der Linie. */
   | { art: "segmentOffen"; segment: string; pos: Vec3 }
   /** Der Spieler hat eine Lage geflickt (HL-06). */

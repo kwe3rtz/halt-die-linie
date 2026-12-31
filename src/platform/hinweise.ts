@@ -2,6 +2,7 @@
 // Reine Client-Sache wie die Umgebungslautstärke; der Spielstand bleibt frei.
 import { HINWEIS_IDS, type HinweisId } from "../input/steuerung";
 import type { Fortschritt } from "../sim";
+import type { Speicher } from "./speicher";
 
 export const HINWEISE_SCHLUESSEL = "hdl-hinweise-erledigt";
 
@@ -21,7 +22,7 @@ export function hatGespielt(f: Readonly<Fortschritt>): boolean {
  * schon gespielt hat, bekommt keine. Wirft nie.
  */
 export function ladeHinweise(
-  speicher: Storage | null,
+  speicher: Speicher | null,
   schonGespielt: boolean,
 ): HinweisId[] {
   try {
@@ -36,7 +37,7 @@ export function ladeHinweise(
 }
 
 export function speichereHinweise(
-  speicher: Storage | null,
+  speicher: Speicher | null,
   erledigt: readonly HinweisId[],
 ): void {
   try {

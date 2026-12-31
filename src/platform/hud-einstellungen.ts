@@ -1,6 +1,7 @@
 // HL-76: Darstellungseinstellung außerhalb der Sim und ihres Spielstands.
+import type { Speicher } from "./speicher";
 export const LP_ZAHL_SCHLUESSEL = "hdl-lp-zahl";
-export function ladeLpZahl(speicher: Storage | null): boolean {
+export function ladeLpZahl(speicher: Speicher | null): boolean {
   try {
     return speicher?.getItem(LP_ZAHL_SCHLUESSEL) === "true";
   } catch {
@@ -8,7 +9,7 @@ export function ladeLpZahl(speicher: Storage | null): boolean {
   }
 }
 export function speichereLpZahl(
-  speicher: Storage | null,
+  speicher: Speicher | null,
   sichtbar: boolean,
 ): void {
   try {

@@ -47,6 +47,26 @@ export function zielNische(
 }
 
 /**
+ * HL-79a: die Nische, die seitlich (in X) am nächsten an `x` liegt, ohne
+ * Streuung; bei Gleichstand die kleinere. Ohne Nischen: `undefined`.
+ */
+export function seitlichNaechsteNische(
+  nischen: readonly NischeDef[],
+  x: number,
+): number | undefined {
+  let best: number | undefined;
+  let bestD = Infinity;
+  nischen.forEach((n, i) => {
+    const d = Math.abs(mitteX(n) - x);
+    if (d < bestD - 1e-9) {
+      bestD = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/**
  * Leichter Schubs beim Erscheinen: Gewicht eines Spawnplatzes
  * `1 + unbewacht + Schaden`. Unbewacht: seitlich über `UNBEWACHT_AB_M` vom
  * Spieler. Schaden: das am stärksten beschädigte Segment in `SCHUBS_NAH_M`

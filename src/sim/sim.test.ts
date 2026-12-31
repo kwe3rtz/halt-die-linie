@@ -659,9 +659,20 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // Spawnplatz kommt gewichtet aus `waveRng` (ebenfalls ein Zug wie vorher).
     // Bei dieser Saat fallen beide Würfe gleich aus: Index 1 (x −7) liegt
     // vom westlichen Platz nur 1,5 m weiter weg als Index 0 (x −21).
-    expect(nach.map((e) => e.nische)).toEqual([1, 1, 1]);
-    expect(nach.map((e) => e.zielKnoten)).toEqual(["vor-2", "vor-2", "vor-2"]);
-    expect(nach.every((e) => e.zustand === "anmarsch")).toBe(true);
+    //
+    // HL-79a (Neubaseline, begründet): das Drehbuch. **Regelabhängig** und
+    // BEWUSST anders: Der erste Trupp steht nach 1 s Aufbau schon im Feld
+    // (z 44, Seite vom Rng), und sein erstes Ziel ist die seitlich nächste
+    // Nische statt einer gewürfelten (`seitlichNaechsteNische`).
+    expect(nach.map((e) => e.nische)).toEqual([3, 3, 3]);
+    expect(nach.map((e) => e.zielKnoten)).toEqual(["vor-4", "vor-4", "vor-4"]);
+    // HL-79a: Der erste Tote steht nach 10 s schon an der Brüstung (Start im
+    // Feld bei z 44), die beiden Nachfolger des Trupps sind noch unterwegs.
+    expect(nach.map((e) => e.zustand)).toEqual([
+      "an_bruestung",
+      "anmarsch",
+      "anmarsch",
+    ]);
     // Etappe 1: nur Schlurfer (HL-05).
     expect(nach.map((e) => e.defId)).toEqual([
       "schlurfer",
@@ -674,19 +685,23 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // Tempo. Sie sind 40,3 m vom Spieler, hören die Schüsse (40 m) also
     // nicht und bleiben bei „schlurfen“. Nischen, Zielknoten, Spieler, Welle
     // und Segmente unverändert. Gegenprobe: Determinismus-Doppellauf oben.
-    expect(nach.map((e) => e.ki)).toEqual([
-      "schlurfen",
-      "schlurfen",
-      "schlurfen",
-    ]);
-    expect(nach[0]?.pos.x).toBeCloseTo(-21.577, 2);
-    expect(nach[0]?.pos.z).toBeCloseTo(57.707, 2);
+    // HL-79a: Der Trupp ist unterwegs zur Nische seiner Seite; der Erste
+    // steht an der Brüstung, die anderen kommen nach.
+    expect(nach[0]?.pos.x).toBeCloseTo(21.49, 1);
+    expect(nach[0]?.pos.z).toBeCloseTo(27.58, 1);
+    expect(nach[1]?.pos.x).toBeCloseTo(18.3, 1);
+    expect(nach[1]?.pos.z).toBeCloseTo(53.05, 1);
 
-    expect(s.bruestung).toEqual([
-      { id: "nische-1", hp: 300, maxHp: 300, offen: false },
-      { id: "nische-2", hp: 300, maxHp: 300, offen: false },
-      { id: "nische-3", hp: 300, maxHp: 300, offen: false },
-      { id: "nische-4", hp: 300, maxHp: 300, offen: false },
+    // HL-79a: Der erste Tote schlägt schon seit gut einer Sekunde auf das
+    // Segment seiner Seite (nische-4: 20 je Sekunde).
+    expect(s.bruestung.map((b) => [b.id, b.maxHp, b.offen])).toEqual([
+      ["nische-1", 300, false],
+      ["nische-2", 300, false],
+      ["nische-3", 300, false],
+      ["nische-4", 300, false],
+    ]);
+    expect(s.bruestung.map((b) => Math.round(b.hp))).toEqual([
+      300, 300, 300, 279,
     ]);
     expect(s.einsatz.phase).toBe("etappe");
   });

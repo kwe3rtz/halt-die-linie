@@ -48,6 +48,15 @@ describe("Seite", () => {
     expect(s.offen()).toBe(false);
     s.zeigen(sammlungTexte(["soldbuch"]));
     expect(s.offen()).toBe(true);
+    expect(document.querySelectorAll(".hdl-sammlung__liste img")).toHaveLength(
+      1,
+    );
+    expect(
+      document.querySelector(".hdl-sammlung__liste img")?.getAttribute("src"),
+    ).toBe(import.meta.env.BASE_URL + "assets/icons/soldbuch.webp");
+    expect(
+      document.querySelector(".hdl-sammlung__stueck--unbekannt img"),
+    ).toBeNull();
     expect(document.querySelectorAll(".hdl-sammlung__stueck")).toHaveLength(n);
     expect(
       document.querySelectorAll(".hdl-sammlung__stueck--unbekannt"),

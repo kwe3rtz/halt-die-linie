@@ -12,16 +12,43 @@ export const WELLEN_ANTEILE = [0.15, 0.2, 0.3, 0.35] as const;
 export const SPAWN_ABSTAND_S = 2.5;
 /** … mit dieser Streuung (± Anteil), damit kein Metronom-Takt entsteht. */
 export const SPAWN_STREUUNG = 0.25;
-/** Pause, nachdem der letzte Gegner einer Welle gefallen ist. */
-export const WELLEN_PAUSE_S = 4;
-/** Spätestens so viele Sekunden nach Wellenbeginn kommt die nächste Welle. */
+/**
+ * Drehbuch (HL-79a, design.md §6): Welle 2 und 3 beginnen, sobald alle Toten
+ * der vorigen Welle erschienen sind und höchstens so viele noch leben … **[C]**
+ */
+export const WELLE_START_REST = 1;
+/** … spätestens so viele Sekunden nach deren Beginn. **[C]** */
 export const WELLE_SPAETESTENS_S = 45;
+/** Stille vor Welle 4, sobald Welle 3 tot ist (s). **[C]** */
+export const STILLE_S = 10;
+/** Welle 4 beginnt spätestens so viele Sekunden nach Beginn von Welle 3. **[C]** */
+export const STILLE_SPAETESTENS_S = 65;
+/** Welle 3: Abstand zwischen den zwei Stößen, nach dem letzten Spawn (s). **[C]** */
+export const ZANGE_VERSATZ_S = 5;
+/** Krise: zweiter Stoß frühestens so viele Sekunden nach dem ersten (s) … **[C]** */
+export const KRISE_ZWEITER_FRUEHESTENS_S = 4;
+/** … spätestens so viele Sekunden, auch wenn vom ersten noch welche leben. **[C]** */
+export const KRISE_ZWEITER_SPAETESTENS_S = 30;
+/** … sobald vom ersten Stoß höchstens so viele leben. **[C]** */
+export const KRISE_ZWEITER_REST = 1;
+/** Ab dieser Etappe kann Welle 2 mit Welle 3 tauschen (Chance 50 %). **[C]** */
+export const TAUSCH_AB_ETAPPE = 2;
+/** Läufer, die der zweite Stoß der Krise ab Etappe 2 mindestens anführt. **[C]** */
+export const KRISE_LAEUFER_ZUERST = 2;
+/** Der Brocken führt den ersten Stoß der Krise ab dieser Etappe an. **[C]** */
+export const KRISE_BROCKEN_AB_ETAPPE = 4;
+/** Erster Trupp von Welle 1 erscheint im Feld statt hinter dem Erdwall. **[C]** */
+export const ERSTER_TRUPP_Z = 44;
+/** Seitlicher Höchstabstand (m) von der Mitte für diesen ersten Trupp. **[C]** */
+export const ERSTER_TRUPP_MAX_X = 16;
 /** HP-Faktor der Gegner: `1 + 0,20 × (n − 1)`. */
 export const HP_ZUWACHS_JE_ETAPPE = 0.2;
 /** Höchstens so viele lebende Gegner; der Rest wird zurückgehalten. */
 export const MAX_LEBENDE_GEGNER = 30;
-/** Setzung: 5 s Aufbau bis zur ersten Welle; der Pfiff kommt mit Welle 1. */
-export const ETAPPE_AUFBAU_S = 5;
+/** Abstand der Ereignisse „Schläge auf ein Segment“ (s), HL-79a. **[C]** */
+export const SEGMENT_SCHLAG_TAKT_S = 0.8;
+/** Setzung (HL-79a): 1 s Aufbau bis zur ersten Welle; der Pfiff kommt mit Welle 1. */
+export const ETAPPE_AUFBAU_S = 1;
 
 /**
  * Gegner-Mischung: relative Gewichte und ab welcher Etappe die Klasse kommt.

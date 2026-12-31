@@ -49,6 +49,7 @@ describe("Feedback-Fenster (#141)", () => {
     feedback = createFeedback(document.body, {
       ziel: undefined,
       kontext: () => kontext,
+      speicher: null,
     });
     expect(feedback).toBeNull();
     const m = createMenue(document.body, STANDARD_EINSTELLUNGEN, {
