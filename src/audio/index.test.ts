@@ -58,6 +58,7 @@ const verbinde = (art: string, n: unknown): unknown => {
   return n;
 };
 class MockCtx {
+  static aktuell: MockCtx;
   currentTime = 1;
   state = "running";
   destination = DEST;
@@ -158,6 +159,7 @@ class MockCtx {
   resume() {}
   close() {}
   constructor() {
+    MockCtx.aktuell = this;
     ctxCount += 1;
   }
 }
@@ -191,13 +193,16 @@ describe("audio — createAudio (gemocktes WebAudio)", () => {
     expect(ctxCount).toBe(0);
     audio.setStumm(false);
     audio.umgebung(state);
-    expect(panners.slice(1).map((p) => p.pan.value)).toEqual([-1, 1, 1]);
+    expect(panners).toHaveLength(1); // zuerst nur Wind
+    MockCtx.aktuell.currentTime += 0.81;
+    audio.umgebung(state);
+    expect(panners.slice(1).map((p) => p.pan.value)).toEqual([-1]);
     expect(anDestination).toEqual(["kompressor"]);
     audio.umgebung(state);
-    expect(panners.length).toBe(4);
+    expect(panners.length).toBe(2);
     audio.umgebung(null);
     audio.umgebung(state);
-    expect(panners.length).toBe(8);
+    expect(panners.length).toBe(3); // beim Fortsetzen keine sofortige Stimme
   });
   it("welleBricht: Signalhorn (2 Töne) genau einmal", () => {
     audio.ereignisse([{ art: "welleBricht", etappe: 1 }]);
@@ -462,21 +467,15 @@ describe("audio — ereignisse (gemocktes WebAudio)", () => {
 });
 
 import { naechsteLaute } from "./index";
-it("HL-17: höchstens vier lebende Stimmen, nächste zuerst und mit Richtung", () => {
+it("HL-17: nur die nächste lebende Stimme mit Richtung", () => {
   const ziele = [8, -1, 0, 4, 3, 2].map((x, i) => ({
     pos: { x, z: 0 },
     zustand: x === 0 ? "tot" : "lauf",
     defId: ["schlurfer", "brocken", "laeufer"][i % 3]!,
   }));
   const stimmen = naechsteLaute({ pos: { x: 0, z: 0 }, yaw: 0 }, ziele);
-  expect(stimmen.map((s) => s.distanz)).toEqual([1, 2, 3, 4]);
-  expect(stimmen.map((s) => s.defId)).toEqual([
-    "brocken",
-    "laeufer",
-    "brocken",
-    "schlurfer",
-  ]);
-  expect(stimmen.map((s) => s.pan)).toEqual([-1, 1, 1, 1]);
+  expect(stimmen).toEqual([{ distanz: 1, defId: "brocken", pan: -1 }]);
+  expect(naechsteLaute({ pos: { x: 50, z: 0 }, yaw: 0 }, ziele)).toEqual([]);
   expect(
     naechsteLaute({ pos: { x: 0, z: 0 }, yaw: Math.PI }, ziele)[0]?.pan,
   ).toBeCloseTo(1);

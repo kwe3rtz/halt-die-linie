@@ -98,7 +98,7 @@ describe("HL-47: Geräusche aus sichtbarem Spielzustand", () => {
     expect(ende.map((x) => x.gruppe)).toEqual(["spieler-atmen"]);
     expect(k.abgleichen(luft(541, false, true))).toEqual([]);
   });
-  it("klettern und jagen werden je Übergang einmal hörbar", () => {
+  it("Klettern erklingt einmal, Jagen löst kein Stoßsignal aus", () => {
     const sim = createSim(1);
     sim.spawnEnemy("schlurfer", { x: 2, y: 0, z: 0 });
     const state = sim.getState();
@@ -123,9 +123,27 @@ describe("HL-47: Geräusche aus sichtbarem Spielzustand", () => {
       ],
     };
     expect(k.abgleichen(naechst).map((x) => x.gruppe)).toEqual([
-      "tote-schrei",
       "tote-klettern",
     ]);
     expect(k.abgleichen({ ...naechst, tick: 2 })).toEqual([]);
   });
+});
+
+it("Draht rasselt je besetzter Zone, auch in der Ferne", () => {
+  const sim = createSim(1);
+  sim.spawnEnemy("schlurfer", { x: 30, y: 0, z: 30 });
+  const k = erzeugeSzenenklang();
+  const st = {
+    ...s(0, 0),
+    stellung: {
+      ...grund.stellung,
+      drahtZonen: [{ minX: 29, maxX: 31, minZ: 29, maxZ: 31 }],
+    },
+  };
+  k.abgleichen(st);
+  const e = { ...sim.getState().enemies[0]!, drinnen: false };
+  const bild = { ...st, tick: 1, enemies: [e, e] };
+  expect(k.abgleichen(bild).map((x) => x.gruppe)).toEqual(["stacheldraht"]);
+  expect(k.abgleichen({ ...bild, tick: 2 })).toEqual([]);
+  expect(k.abgleichen({ ...st, tick: 3 })).toEqual([]);
 });
