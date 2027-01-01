@@ -14,7 +14,12 @@ import type { Fund, FundeStand, Fundstelle } from "./funde";
 import type { Rng } from "./rng";
 import type { WavePhase } from "./wave";
 import type { KillArt } from "../data/wirtschaft";
-import { etappenGrundsold, killSold, todesGutschrift } from "./wirtschaft";
+import {
+  etappenGrundsold,
+  killSold,
+  liniensold,
+  todesGutschrift,
+} from "./wirtschaft";
 
 export type EinsatzPhase = "etappe" | "stopp" | "uebergang" | "gefallen";
 
@@ -52,6 +57,8 @@ export interface EinsatzState extends FundeStand {
   brotbeutel: Fund[];
   /** Fundstellen der laufenden Etappe (HL-15), geleerte mit `fund: null`. */
   fundstellen: Fundstelle[];
+  /** HL-79d: „Linie gehalten“ der zuletzt beendeten Etappe (Segmente, die nie offen waren). */
+  linie: { gehalten: number; gesamt: number; sold: number };
 }
 
 /** Kontext, den `updateEinsatz` je Tick bekommt. */
@@ -62,6 +69,8 @@ export interface EinsatzKontext {
   dt: number;
   /** Spawnt einen Nachzügler; nur in `uebergang` aufgerufen. */
   spawneNachzuegler: () => void;
+  /** HL-79d: Segmente, die in der Etappe nie offen waren, und alle Segmente. */
+  linie?: { gehalten: number; gesamt: number };
 }
 
 export function createEinsatzState(etappe = 1): EinsatzState {
@@ -77,6 +86,7 @@ export function createEinsatzState(etappe = 1): EinsatzState {
     nachzueglerTimer: 0,
     brotbeutel: [],
     fundstellen: [],
+    linie: { gehalten: 0, gesamt: 0, sold: 0 },
   };
 }
 
@@ -96,6 +106,11 @@ export function updateEinsatz(e: EinsatzState, ctx: EinsatzKontext): void {
         const grundsold = etappenGrundsold(e.etappe);
         e.einsatzSold += grundsold;
         e.etappenSold += grundsold;
+        const l = ctx.linie ?? { gehalten: 0, gesamt: 0 };
+        const sold = liniensold(e.etappe, l.gehalten);
+        e.linie = { gehalten: l.gehalten, gesamt: l.gesamt, sold };
+        e.einsatzSold += sold;
+        e.etappenSold += sold;
       }
       return;
     }
@@ -150,6 +165,7 @@ export function vorruecken(e: EinsatzState, rng: Rng): void {
   }
   e.phase = "uebergang";
   e.etappenSold = 0;
+  e.linie = { gehalten: 0, gesamt: 0, sold: 0 };
   e.atempause = null;
   e.uebergangRest = rng.range(UEBERGANG_DAUER_S.min, UEBERGANG_DAUER_S.max);
   e.nachzueglerOffen = rng.int(NACHZUEGLER_ANZAHL.min, NACHZUEGLER_ANZAHL.max);
