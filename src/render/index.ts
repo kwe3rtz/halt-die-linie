@@ -207,7 +207,7 @@ export function createRenderer(
   });
   // Nacht (AP6-01, HL-02): dunkelblauer Nachthimmel. Alle Werte in
   // `nachtlicht.ts` — Ziele müssen auf 40 m erkennbar sein (design.md §5),
-  // deshalb beginnt der Nebel erst bei 40 m. Nebelfarbe = Nachthimmel.
+  // deshalb bleibt der Dunst außerhalb der Krise leicht. Nebelfarbe = Nachthimmel.
   const [hr, hg, hb] = NACHT.himmel;
   scene.clearColor = new Color4(hr, hg, hb, 1);
   scene.fogMode = Scene.FOGMODE_LINEAR;

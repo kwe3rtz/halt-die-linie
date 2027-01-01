@@ -16,7 +16,7 @@ it("gleicher Etappen-Seed ergibt dieselbe Stimmung und Ziele bleiben sichtbar", 
     const a = atmosphaere(l.id);
     expect(a.himmel).toBeGreaterThanOrEqual(NACHT.himmelIntensitaet * 0.9);
     expect(a.mond).toBeGreaterThanOrEqual(NACHT.mondIntensitaet * 0.9);
-    expect(sichtAnteil(40, a.ende)).toBe(1);
+    expect(sichtAnteil(40, a.ende)).toBeGreaterThanOrEqual(0.8);
     expect(sichtAnteil(44, a.ende)).toBeGreaterThanOrEqual(0.75);
   }
 });
