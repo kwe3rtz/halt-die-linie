@@ -4,6 +4,7 @@ import { neuerFortschritt, type SimState } from "../sim";
 import { kampfwerte, traegtGekauftes } from "../sim/upgrades";
 import {
   createStoppBildschirm,
+  linieText,
   stoppTexte,
   upgradeKurzname,
   type Bildschirm,
@@ -70,7 +71,19 @@ describe("stoppTexte", () => {
   it("Linie gehalten (HL-79d): eigene Zeile mit Sold, leer ohne Segmente", () => {
     const e = einsatz({ linie: { gehalten: 3, gesamt: 4, sold: 12 } });
     expect(stoppTexte(e, 0, STARK).linie).toBe(
-      "Linie gehalten: 3 von 4 · +12 Sold",
+      "▰▰▰▱  Fast makellos, nur eine Stelle gab nach · 3 von 4 · +12 Sold",
+    );
+    expect(linieText({ gehalten: 4, gesamt: 4, sold: 16 })).toBe(
+      "▰▰▰▰  Keine Lücke, die Linie stand · 4 von 4 · +16 Sold",
+    );
+    expect(linieText({ gehalten: 2, gesamt: 4, sold: 8 })).toContain(
+      "gewackelt",
+    );
+    expect(linieText({ gehalten: 1, gesamt: 4, sold: 4 })).toContain(
+      "durchlöchert",
+    );
+    expect(linieText({ gehalten: 0, gesamt: 4, sold: 0 })).toContain(
+      "überall gebrochen",
     );
     expect(stoppTexte(einsatz(), 0, STARK).linie).toBe("");
   });
