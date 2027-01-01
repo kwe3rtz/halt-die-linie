@@ -232,12 +232,18 @@ export interface EnemyDef {
 export interface NahkampfDef {
   id: Id;
   name: string;
-  /** Schaden pro Schlag (kein Kopftreffer-Faktor). */
+  /** Schaden pro Schlag am ersten Getroffenen (kein Kopftreffer-Faktor). */
   schaden: number;
-  /** Sekunden zwischen zwei Schlägen. */
+  /** Sekunden zwischen zwei Schlägen: schneller kann man nicht klicken. */
   intervall: number;
+  /** Ausholen (HL-84): Sekunden vom Klick bis zum Treffer. */
+  ausholenS: number;
   /** Meter, waagerecht Mitte–Mitte (Spieler-Fuß ↔ Gegner-Fuß). */
   reichweite: number;
+  /** Fächer (HL-84): halber Öffnungswinkel um die Blickrichtung, Grad. */
+  faecherGrad: number;
+  /** So viele Tote trifft ein Schlag höchstens (HL-84). */
+  zieleMax: number;
   /** Rückstoß in m und Betäubung in s für einen überlebenden Gegner. */
   wucht?: { rueckstoss: number; betaeubung: number };
   /** Gewicht in kg (design.md §7, HL-11). */

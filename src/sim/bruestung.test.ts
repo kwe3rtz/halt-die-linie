@@ -154,7 +154,9 @@ describe("Brüstung", () => {
     );
   });
 
-  it("Angriff über die Brüstung reicht genau so weit wie der Spaten", () => {
-    expect(ANGRIFF_UEBER_BRUESTUNG_M).toBe(grabenspaten.reichweite);
+  it("der Spaten reicht mindestens so weit wie der Angriff über die Brüstung", () => {
+    expect(grabenspaten.reichweite).toBeGreaterThanOrEqual(
+      ANGRIFF_UEBER_BRUESTUNG_M,
+    );
   });
 });

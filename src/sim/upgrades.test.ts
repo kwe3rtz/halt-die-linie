@@ -233,8 +233,8 @@ describe("Kampfwerte (HL-10)", () => {
     ).nahkampf;
     expect(dolch.def.id).toBe("grabendolch");
     expect(dolch.risikoArt).toBe("dolch");
-    expect(dolch.def.schaden).toBe(63);
-    expect(dolch.def.intervall).toBeCloseTo(0.4 / 1.3, 9);
+    expect(dolch.def.schaden).toBe(49);
+    expect(dolch.def.intervall).toBeCloseTo(0.32 / 1.3, 9);
   });
 
   it("ohne Langwaffe keine Langwaffen-Werte; stufen und ausrüstung reisen mit", () => {
@@ -364,17 +364,17 @@ describe("Kampfwerte (HL-10)", () => {
 describe("Grabenkämpfer (HL-12)", () => {
   it("nahkampfdrill je Stufe: Nahkampf +20 % Schaden, +15 % Tempo; P08 −20 % Nachladezeit", () => {
     const erwartet = [
-      { dolch: 45, dolchI: 0.4, spaten: 70, spatenI: 0.8, nachladeS: 1.6 },
+      { dolch: 35, dolchI: 0.32, spaten: 70, spatenI: 0.8, nachladeS: 1.6 },
       {
-        dolch: 54,
-        dolchI: 0.4 / 1.15,
+        dolch: 42,
+        dolchI: 0.32 / 1.15,
         spaten: 84,
         spatenI: 0.8 / 1.15,
         nachladeS: 1.28,
       },
       {
-        dolch: 63,
-        dolchI: 0.4 / 1.3,
+        dolch: 49,
+        dolchI: 0.32 / 1.3,
         spaten: 98,
         spatenI: 0.8 / 1.3,
         nachladeS: 0.96,
@@ -406,7 +406,7 @@ describe("Grabenkämpfer (HL-12)", () => {
     const mitDolch = simOptionen(kampfwerte(f, P08_DOLCH));
     const mitSpaten = simOptionen(kampfwerte(f, M98_P08));
     expect(mitDolch.nahkampf.id).toBe(grabendolch.id);
-    expect(mitDolch.nahkampf.schaden).toBe(63);
+    expect(mitDolch.nahkampf.schaden).toBe(49);
     expect(mitSpaten.nahkampf.id).toBe(grabenspaten.id);
     expect(mitSpaten.nahkampf.schaden).toBe(98);
     expect(mitDolch.nebenNachladeFaktor).toBeCloseTo(0.6, 9);
