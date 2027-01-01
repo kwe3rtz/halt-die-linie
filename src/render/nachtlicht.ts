@@ -16,7 +16,7 @@ export const NACHT = {
   /** Nachthimmel = Nebelfarbe, nie reines Schwarz. */
   himmel: [0.08, 0.09, 0.14] as Rgb,
   /** Linearer Nebel: vor `nebelStart` volle Sicht, ab `nebelEnde` keine. */
-  nebelStart: 40,
+  nebelStart: 26,
   nebelEnde: 110,
 
   /** Hemisphären-Licht: der Ambient-Boden der ganzen Szene. */

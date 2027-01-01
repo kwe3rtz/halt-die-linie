@@ -30,7 +30,7 @@ import { KI_FARBE, VETERAN_FARBE } from "./ki-anzeige";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { NACHT, leuchtBahn, type Rgb } from "./nachtlicht";
-import { atmosphaere } from "./atmosphaere";
+import { atmosphaere, krisennebel } from "./atmosphaere";
 import { erzeugeSpielerKamera, richteKamera } from "./kamera";
 import { sichtfeldRad, zielSichtfeld } from "./sichtfeld";
 import { createVerlauf } from "./verlauf";
@@ -209,7 +209,7 @@ export function createRenderer(
   });
   // Nacht (AP6-01, HL-02): dunkelblauer Nachthimmel. Alle Werte in
   // `nachtlicht.ts` — Ziele müssen auf 40 m erkennbar sein (design.md §5),
-  // deshalb beginnt der Nebel erst bei 40 m. Nebelfarbe = Nachthimmel.
+  // deshalb bleibt der Dunst außerhalb der Krise leicht. Nebelfarbe = Nachthimmel.
   const [hr, hg, hb] = NACHT.himmel;
   scene.clearColor = new Color4(hr, hg, hb, 1);
   scene.fogMode = Scene.FOGMODE_LINEAR;
@@ -1041,6 +1041,8 @@ export function createRenderer(
 
   // Neu gewürfelter Abschnitt (HL-08): Requisiten und Lichtstimmung. Neu gebaut nur, wenn die Sim eine
   // neue Wurf-Referenz liefert (beim Vorrücken).
+  const nebel = krisennebel();
+  let normalesEnde: number = NACHT.nebelEnde;
   let letzterWurf: Readonly<SimState>["abschnitt"] | undefined = undefined;
   const syncAbschnitt = (wurf: Readonly<SimState>["abschnitt"]): void => {
     if (wurf === letzterWurf) {
@@ -1054,7 +1056,7 @@ export function createRenderer(
     const licht = atmosphaere(wurf.licht);
     sky.intensity = licht.himmel;
     sun.intensity = licht.mond;
-    scene.fogEnd = licht.ende;
+    normalesEnde = licht.ende;
     scene.fogColor = new Color3(...licht.farbe);
     scene.clearColor = new Color4(...licht.farbe, 1);
   };
@@ -1472,6 +1474,14 @@ export function createRenderer(
       state.player.munitionskiste,
     );
     syncAbschnitt(state.abschnitt);
+    const sicht = nebel(
+      state.tick,
+      state.wave,
+      state.stellung.leuchtrakete !== null,
+      normalesEnde,
+    );
+    scene.fogStart = sicht.start;
+    scene.fogEnd = sicht.ende;
     gegenstaende.syncFundstellen(
       state.fundstellen,
       state.player.pluendern?.stelle ?? null,
