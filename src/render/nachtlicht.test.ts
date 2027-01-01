@@ -3,11 +3,12 @@ import { LICHTSTIMMUNGEN, sektorGreybox } from "../data/sektor";
 import { NACHT, leuchtBahn, nebelEndeFuer, sichtAnteil } from "./nachtlicht";
 
 describe("Lichtstimmungen (HL-08)", () => {
-  it("jede Lichtstimmung: sichtAnteil bleibt bis 40 m voll und nebelEndeFuer > 40", () => {
+  it("jede Lichtstimmung: leichter Dunst auf 40 m bei guter Sicht", () => {
     for (const l of LICHTSTIMMUNGEN) {
       const ende = nebelEndeFuer(l);
       expect(ende, l.id).toBeGreaterThan(40);
-      expect(sichtAnteil(40, ende), l.id).toBe(1);
+      expect(sichtAnteil(40, ende), l.id).toBeLessThan(1);
+      expect(sichtAnteil(40, ende), l.id).toBeGreaterThanOrEqual(0.8);
       expect(sichtAnteil(0, ende), l.id).toBe(1);
       expect(sichtAnteil(ende, ende), l.id).toBe(0);
     }
@@ -19,9 +20,9 @@ describe("Nachtlicht: Ziele auf 40 m erkennbar (design.md §5, HL-02)", () => {
     expect(sichtAnteil(40)).toBeGreaterThanOrEqual(0.75);
   });
 
-  it("nebel beginnt nicht vor 40 m", () => {
-    expect(NACHT.nebelStart).toBeGreaterThanOrEqual(40);
-    expect(sichtAnteil(39.9)).toBe(1);
+  it("Nahbereich bleibt klar, im Niemandsland setzt Dunst ein", () => {
+    expect(sichtAnteil(22)).toBe(1);
+    expect(sichtAnteil(35)).toBeLessThan(1);
   });
 
   it("vor dem nebelbeginn ist alles voll sichtbar", () => {

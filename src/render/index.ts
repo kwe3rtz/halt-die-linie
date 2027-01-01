@@ -30,7 +30,7 @@ import { KI_FARBE, VETERAN_FARBE } from "./ki-anzeige";
 import type { LevelBox, LevelData, Oberflaeche } from "../sim/collision";
 import type { Vec3 } from "../sim/math";
 import { NACHT, leuchtBahn, type Rgb } from "./nachtlicht";
-import { atmosphaere } from "./atmosphaere";
+import { atmosphaere, krisennebel } from "./atmosphaere";
 import { erzeugeSpielerKamera, richteKamera } from "./kamera";
 import { sichtfeldRad, zielSichtfeld } from "./sichtfeld";
 import { createVerlauf } from "./verlauf";
@@ -42,6 +42,8 @@ import {
   handhaltung,
   kippRichtung,
   pitchMitStoss,
+  schlagbildMs,
+  SPATEN_SCHWUNG_MS,
   spatenSchwung,
   umfallRichtung,
   umfallTempo,
@@ -207,7 +209,7 @@ export function createRenderer(
   });
   // Nacht (AP6-01, HL-02): dunkelblauer Nachthimmel. Alle Werte in
   // `nachtlicht.ts` — Ziele müssen auf 40 m erkennbar sein (design.md §5),
-  // deshalb beginnt der Nebel erst bei 40 m. Nebelfarbe = Nachthimmel.
+  // deshalb bleibt der Dunst außerhalb der Krise leicht. Nebelfarbe = Nachthimmel.
   const [hr, hg, hb] = NACHT.himmel;
   scene.clearColor = new Color4(hr, hg, hb, 1);
   scene.fogMode = Scene.FOGMODE_LINEAR;
@@ -261,6 +263,7 @@ export function createRenderer(
     dreh.setEnabled(false);
   }
   let schlagSeit = -Infinity;
+  let schlagDauerMs = SPATEN_SCHWUNG_MS;
 
   // Grabendolch (HL-12): kurze dunkle Klinge mit Griff am selben Drehpunkt
   // wie der Spaten. Er sticht nach vorn (`dolchStich`), statt zu schwingen.
@@ -1038,6 +1041,8 @@ export function createRenderer(
 
   // Neu gewürfelter Abschnitt (HL-08): Requisiten und Lichtstimmung. Neu gebaut nur, wenn die Sim eine
   // neue Wurf-Referenz liefert (beim Vorrücken).
+  const nebel = krisennebel();
+  let normalesEnde: number = NACHT.nebelEnde;
   let letzterWurf: Readonly<SimState>["abschnitt"] | undefined = undefined;
   const syncAbschnitt = (wurf: Readonly<SimState>["abschnitt"]): void => {
     if (wurf === letzterWurf) {
@@ -1051,7 +1056,7 @@ export function createRenderer(
     const licht = atmosphaere(wurf.licht);
     sky.intensity = licht.himmel;
     sun.intensity = licht.mond;
-    scene.fogEnd = licht.ende;
+    normalesEnde = licht.ende;
     scene.fogColor = new Color3(...licht.farbe);
     scene.clearColor = new Color4(...licht.farbe, 1);
   };
@@ -1291,6 +1296,7 @@ export function createRenderer(
       // einen überlebenden Gegner gibt einen kurzen Bildschirmruck. Der
       // Dolch (HL-12) sticht stattdessen nach vorn.
       if (e.art === "schlag") {
+        schlagDauerMs = schlagbildMs(e.ausholenS);
         if (e.waffe === grabendolch.id) {
           stichSeit = now;
         } else if (e.waffe === faeuste.id) {
@@ -1370,7 +1376,7 @@ export function createRenderer(
     );
 
     // Spatenschwung: von unten links schräg nach vorn durchs Bild.
-    const schwung = spatenSchwung(now - schlagSeit);
+    const schwung = spatenSchwung(now - schlagSeit, schlagDauerMs);
     for (const [id, dreh] of schlagwaffen) {
       dreh.setEnabled(nahId === id && (schwung > 0 || nahHand));
       dreh.position.x = -0.12 + wippen.x * (1 - schwung);
@@ -1383,7 +1389,7 @@ export function createRenderer(
     }
 
     // Dolchstich: gerade nach vorn.
-    const stich = dolchStich(now - stichSeit);
+    const stich = dolchStich(now - stichSeit, schlagDauerMs);
     const haltung = handhaltung(
       state.player.hand,
       nahId,
@@ -1400,7 +1406,7 @@ export function createRenderer(
     dolchDreh.position.z = DOLCH_Z + DOLCH_STICH_WEG * stich;
 
     // Faustschlag (HL-43): nur mit den Fäusten in der Hand sichtbar.
-    const faustStoss = dolchStich(now - faustSeit);
+    const faustStoss = dolchStich(now - faustSeit, schlagDauerMs);
     faustDreh.setEnabled(nahHand && nahId === faeuste.id);
     faustDreh.position.x = FAUST_X + wippen.x * (1 - faustStoss);
     faustDreh.position.y =
@@ -1468,6 +1474,14 @@ export function createRenderer(
       state.player.munitionskiste,
     );
     syncAbschnitt(state.abschnitt);
+    const sicht = nebel(
+      state.tick,
+      state.wave,
+      state.stellung.leuchtrakete !== null,
+      normalesEnde,
+    );
+    scene.fogStart = sicht.start;
+    scene.fogEnd = sicht.ende;
     gegenstaende.syncFundstellen(
       state.fundstellen,
       state.player.pluendern?.stelle ?? null,

@@ -46,13 +46,31 @@ describe("Unterstand als gestaltetes Menü (HL-69)", () => {
       )
       .join("");
 
-  it("drei Blätter: Ausrüstung, Upgrades, Lager", () => {
-    zeigen();
-    expect(
-      alle(".hdl-unterstand__blatt > .hdl-unterstand__abschnitt").map(
-        (h) => h.textContent,
-      ),
-    ).toEqual(["Ausrüstung", "Upgrades", "Lager 0/12"]);
+  it("drei Reiter, offen ist einer, und die Wahl überlebt einen Kauf (HL-87)", () => {
+    zeigen({ sold: 60, lager: [{ art: "pistole", zustand: 0.5 }] });
+    const reiter = () =>
+      alle('[role="tab"]').map((r) => [
+        r.textContent,
+        r.getAttribute("aria-selected"),
+      ]);
+    const offen = () =>
+      alle('[role="tabpanel"]')
+        .filter((s) => !s.hidden)
+        .map((s) => s.dataset.seite);
+    expect(offen()).toEqual(["waffen"]);
+    expect(reiter()).toEqual([
+      ["Waffen · 3 kaufbar", "true"],
+      ["Ausbau · 3 kaufbar", "false"],
+      ["Lager 1/12", "false"],
+    ]);
+    alle('[role="tab"]')[1]!.click();
+    zeigen({ sold: 0 });
+    expect(offen()).toEqual(["ausbau"]);
+    expect(reiter().map((r) => r[0])).toEqual([
+      "Waffen",
+      "Ausbau",
+      "Lager 0/12",
+    ]);
   });
 
   it("Sold und Rekord sind eigene Karten, vorgelesen als eine Zeile", () => {
@@ -81,18 +99,17 @@ describe("Unterstand als gestaltetes Menü (HL-69)", () => {
     );
   });
 
-  it("Plätze nennen ihre Herkunft, das Bild ist nur ein Platzhalter", () => {
+  it("Plätze nennen ihre Herkunft, leere zeigen kein Bild", () => {
     zeigen();
     const platz = (p: string) =>
       document.querySelector<HTMLElement>(`[data-platz="${p}"]`)!;
     expect(platz("langwaffe").dataset.herkunft).toBe("eigen");
     expect(platz("kopf").dataset.herkunft).toBe("leer");
-    expect(alle(".hdl-unterstand__bild")).toHaveLength(4);
-    expect(
-      alle(".hdl-unterstand__bild").every(
-        (x) => x.getAttribute("aria-hidden") === "true",
-      ),
-    ).toBe(true);
+    const bild = (p: string) =>
+      platz(p).querySelector<HTMLImageElement>(".hdl-unterstand__bild")!;
+    expect(bild("langwaffe").hidden).toBe(false);
+    expect(bild("langwaffe").src).toContain("langgewehr-m98.png");
+    expect(bild("kopf").hidden).toBe(true);
   });
 
   it("Lager: zwölf Fächer und je Fund ein Zustandsbalken", () => {

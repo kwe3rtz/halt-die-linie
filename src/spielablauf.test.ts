@@ -181,7 +181,7 @@ describe("Spielablauf (HL-09)", () => {
     a.beobachte();
     a.beobachte();
     expect(z.anzahl).toBe(3);
-    expect(z.letzter?.laufenderEinsatz?.einsatzSold).toBe(40);
+    expect(z.letzter?.laufenderEinsatz?.einsatzSold).toBe(56);
     expect(z.letzter?.laufenderEinsatz?.gehalten).toBe(1);
 
     durchDenUebergang(a);
@@ -239,7 +239,7 @@ describe("Spielablauf (HL-09)", () => {
         }
       }
     }
-    expect(gefunden).toHaveLength(3);
+    expect(gefunden).toHaveLength(2);
     const beutel = sim.getState().einsatz.brotbeutel;
     // HL-53: Munition geht gleich in die Reserve, der Rest in den Brotbeutel.
     expect(beutel.map((f) => f.art)).toEqual(
@@ -357,19 +357,19 @@ describe("Spielablauf (HL-09)", () => {
     const a = await lokal(storage);
     a.inDenGraben();
     zumStopp(a);
-    expect(a.fortschritt().laufenderEinsatz?.einsatzSold).toBe(40);
+    expect(a.fortschritt().laufenderEinsatz?.einsatzSold).toBe(56);
 
     const b = await lokal(storage);
-    expect(b.fortschritt().sold).toBe(20);
+    expect(b.fortschritt().sold).toBe(28);
     expect(b.fortschritt().rekord).toBe(1);
     expect(b.fortschritt().laufenderEinsatz).toBeNull();
     expect(b.hinweise()).toEqual([
-      { art: "abbruch", etappe: 1, gutschrift: 20 },
+      { art: "abbruch", etappe: 1, gutschrift: 28 },
     ]);
     expect(b.ort()).toBe("unterstand");
 
     const c = await lokal(storage);
-    expect(c.fortschritt().sold).toBe(20);
+    expect(c.fortschritt().sold).toBe(28);
     expect(c.fortschritt().rekord).toBe(1);
     expect(c.hinweise().filter((h) => h.art === "abbruch")).toEqual([]);
   });
@@ -385,9 +385,9 @@ describe("Spielablauf (HL-09)", () => {
     expect(a.sim().getState().einsatz.einsatzSold).toBeGreaterThan(40);
 
     const b = await lokal(storage);
-    expect(b.fortschritt().sold).toBe(20);
+    expect(b.fortschritt().sold).toBe(28);
     expect(b.hinweise()).toEqual([
-      { art: "abbruch", etappe: 1, gutschrift: 20 },
+      { art: "abbruch", etappe: 1, gutschrift: 28 },
     ]);
   });
 
@@ -431,7 +431,7 @@ describe("Spielablauf (HL-09)", () => {
     const vorher = z.anzahl;
     a.zurueckInDenUnterstand();
     a.zurueckInDenUnterstand();
-    expect(a.fortschritt().sold).toBe(40);
+    expect(a.fortschritt().sold).toBe(56);
     expect(z.anzahl).toBe(vorher + 1);
   });
 
@@ -728,7 +728,7 @@ describe("Spielablauf: Grabenkämpfer (HL-12)", () => {
       schlag =
         sim.getState().ereignisse.find((e) => e.art === "schlag") ?? null;
     }
-    expect(schlag).toEqual({ art: "schlag", waffe: "grabendolch" });
+    expect(schlag).toMatchObject({ art: "schlag", waffe: "grabendolch" });
   });
 });
 
@@ -799,8 +799,8 @@ it("HL-77: bestätigtes Einsatz-Verlassen bucht wie Neuladen und nur einmal", as
   expect(a.sim().getState().einsatz.einsatzSold).toBeGreaterThan(40);
   expect(a.einsatzVerlassen()).toBe(true);
   expect(a.ort()).toBe("unterstand");
-  expect(a.fortschritt().sold).toBe(20);
+  expect(a.fortschritt().sold).toBe(28);
   expect(a.fortschritt().laufenderEinsatz).toBeNull();
   expect(a.einsatzVerlassen()).toBe(false);
-  expect((await lokal(storage)).fortschritt().sold).toBe(20);
+  expect((await lokal(storage)).fortschritt().sold).toBe(28);
 });

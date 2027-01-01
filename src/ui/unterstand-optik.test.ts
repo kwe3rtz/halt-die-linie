@@ -130,9 +130,10 @@ describe("Stil des Unterstands", () => {
     expect(bildschirm).toContain("background-repeat: no-repeat");
   });
 
-  it("nur ein eigenes lokales WebP mit höchstens 400 KB, keine externen Adressen", () => {
+  it("nur eigene lokale Bilder, der Raum mit höchstens 400 KB", () => {
     expect(UNTERSTAND_CSS.match(/url\([^)]+\)/g)).toEqual([
       'url("assets/hintergruende/247-raum-erdnische.webp")',
+      'url("assets/texturen/bretter.webp")',
     ]);
     expect(UNTERSTAND_CSS).not.toMatch(/@import|@font-face|https?:/);
     const bild = readFileSync(
@@ -144,7 +145,7 @@ describe("Stil des Unterstands", () => {
 
   it("die Tafel bleibt selbst vor einem weißen Hintergrund gut lesbar", () => {
     // Hellstmöglicher Hintergrund hinter dem dunkel getönten Brett.
-    expect(UNTERSTAND_CSS).toContain("rgba(42, 33, 25, 0.8)");
-    expect(kontrast("#554d47", PAPIER.kreide)).toBeGreaterThanOrEqual(4.5);
+    expect(UNTERSTAND_CSS).toContain("rgba(24, 18, 13, 0.8)");
+    expect(kontrast("#46413d", PAPIER.kreide)).toBeGreaterThanOrEqual(4.5);
   });
 });

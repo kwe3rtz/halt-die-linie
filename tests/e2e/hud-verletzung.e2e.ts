@@ -63,7 +63,7 @@ for (const viewport of [
       }, stufe);
       await expect(rand).toHaveCSS(
         "opacity",
-        ["0", "0.3", "0.63", "1"][stufe]!,
+        ["0", "0.55", "0.85", "1"][stufe]!,
       );
       await expect(page.locator(".hdl-hud__wave")).toBeVisible();
       await expect(page.locator(".hdl-hud__bruestung")).toBeVisible();

@@ -154,11 +154,12 @@ export function upgradeWirkung(
     case "scharfspaten": {
       // Upgrade- und Waffen-Id sind hier gleich.
       const d = werte(f, id, 1, { nahkampf: id }).nahkampf;
+      const mehrere = d.zieleMax > 1 ? `trifft bis zu ${d.zieleMax}` : null;
       if (voll) {
-        return `Taste 3: ${ganz(d.schaden)} Schaden alle ${knapp(d.intervall)} s, ${zehntel(d.reichweite)} m weit, ${zehntel(d.gewichtKg)} kg`;
+        return `Taste 3: ${ganz(d.schaden)} Schaden alle ${knapp(d.intervall)} s, ${zehntel(d.reichweite)} m weit, ${mehrere ?? `${zehntel(d.gewichtKg)} kg`}`;
       }
       const s = werte(f, id, 0, { nahkampf: grabenspaten.id }).nahkampf;
-      return `Statt Spaten: ${ganz(s.schaden)} → ${ganz(d.schaden)} Schaden alle ${knapp(s.intervall)} → ${knapp(d.intervall)} s, ${zehntel(s.reichweite)} → ${zehntel(d.reichweite)} m weit`;
+      return `Statt Spaten: ${ganz(s.schaden)} → ${ganz(d.schaden)} Schaden alle ${knapp(s.intervall)} → ${knapp(d.intervall)} s, ${mehrere ?? `${zehntel(s.reichweite)} → ${zehntel(d.reichweite)} m weit`}`;
     }
     case "nahkampfdrill": {
       const name = NAHKAMPF_NAME[vorher.nahkampf.id] ?? vorher.nahkampf.name;

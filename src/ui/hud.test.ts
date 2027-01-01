@@ -5,6 +5,7 @@ import { createDebugOverlay } from "./debug";
 import {
   createHud,
   haendeZeile,
+  segmentVor,
   leuchtText,
   sperreText,
   telefonText,
@@ -144,8 +145,10 @@ describe("hud", () => {
     expect(q(".hdl-hud__lp-zahl")?.textContent).toContain("60 / 100");
     expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 · 50 · 9 Streifen");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Etappe 1");
-    expect(q(".hdl-hud__wave")?.textContent).toContain("Welle 2/4");
-    expect(q(".hdl-hud__wave")?.textContent).toContain("Sold 15");
+    expect(q(".hdl-hud__striche")?.getAttribute("aria-label")).toBe(
+      "Welle 2 von 4",
+    );
+    expect(q(".hdl-hud__beutel")?.textContent).toContain("Sold 15");
     expect(q(".hdl-hud__wave")?.textContent).not.toContain("Nachschub");
   });
 
@@ -175,13 +178,20 @@ describe("hud", () => {
     );
   });
 
-  it("Welle: 'Etappe 1 · Welle 2/4' und darunter 'noch 12' (HL-05)", () => {
+  it("Welle 2 von 4 als Striche, ohne Zahl der Toten (#312)", () => {
     hud.update({
       ...base,
       wave: { ...base.wave, welle: 2, verbleibend: 12 },
     });
-    expect(q(".hdl-hud__wave-titel")?.textContent).toBe("Etappe 1 · Welle 2/4");
-    expect(q(".hdl-hud__wave-rest")?.textContent).toBe("noch 12");
+    expect(q(".hdl-hud__wave-titel")?.textContent).toBe("Etappe 1");
+    expect(q(".hdl-hud__striche")?.getAttribute("aria-label")).toBe(
+      "Welle 2 von 4",
+    );
+    const arten = [
+      ...document.querySelectorAll<HTMLElement>(".hdl-hud__striche > i"),
+    ].map((x) => x.dataset.art);
+    expect(arten).toEqual(["vorbei", "jetzt", "kommt", "kommt"]);
+    expect(q(".hdl-hud__wave")?.textContent).not.toContain("12");
   });
 
   it("Banner 'Die Welle bricht' erscheint mit dem Ereignis und bleibt stehen", () => {
@@ -279,27 +289,27 @@ describe("hud", () => {
     expect(q(".hdl-hud__wave-rest")?.hidden).toBe(false);
     expect(q(".hdl-hud__wave-rest")?.textContent).toBe("noch 23 s");
     expect(q(".hdl-hud__banner")?.hidden).toBe(true);
-    expect(q(".hdl-hud__wave")?.textContent).toContain("Sold 291");
+    expect(q(".hdl-hud__beutel")?.textContent).toContain("Sold 291");
   });
 
-  it("lebende Nachzügler stehen neben dem Rest: „noch 0 · 2 Nachzügler“ (HL-08)", () => {
+  it("Nachzügler werden gemeldet, aber nicht gezählt (HL-08, #312)", () => {
     const rest = () => q(".hdl-hud__wave-rest");
     hud.update({
       ...base,
       wave: { ...base.wave, welle: 4, verbleibend: 0, nachzuegler: 2 },
     });
     expect(rest()?.hidden).toBe(false);
-    expect(rest()?.textContent).toBe("noch 0 · 2 Nachzügler");
+    expect(rest()?.textContent).toBe("Nachzügler im Graben");
 
-    // Im Aufbau ist der Rest verborgen – die Nachzügler bleiben sichtbar.
+    // Auch im Aufbau.
     hud.update({
       ...base,
       wave: { ...base.wave, welle: 0, phase: "aufbau", nachzuegler: 1 },
     });
     expect(rest()?.hidden).toBe(false);
-    expect(rest()?.textContent).toBe("1 Nachzügler");
+    expect(rest()?.textContent).toBe("Nachzügler im Graben");
 
-    // Im Übergang hinter der Restzeit.
+    // Im Übergang zählt die Restzeit.
     hud.update({
       ...base,
       wave: { ...base.wave, welle: 4, phase: "gebrochen", nachzuegler: 3 },
@@ -314,11 +324,11 @@ describe("hud", () => {
         brotbeutel: [],
       },
     });
-    expect(rest()?.textContent).toBe("noch 23 s · 3 Nachzügler");
+    expect(rest()?.textContent).toBe("noch 23 s");
 
-    // Ohne Nachzügler wie bisher.
+    // Ohne Nachzügler steht dort nichts.
     hud.update({ ...base, wave: { ...base.wave, verbleibend: 12 } });
-    expect(rest()?.textContent).toBe("noch 12");
+    expect(rest()?.hidden).toBe(true);
   });
 
   it("zeigt den Magazin-Hinweis mit Kugelzahl und geht dem Depot vor (HL-28)", () => {
@@ -695,6 +705,79 @@ describe("hud", () => {
   });
 });
 
+describe("HL-83: aufgeräumtes HUD", () => {
+  let hud: Hud;
+  beforeEach(() => {
+    hud = createHud();
+  });
+  afterEach(() => hud.dispose());
+  const q = (sel: string) => document.querySelector<HTMLElement>(sel);
+
+  it("jeder Treffer schlägt am Rand aus, Heilung nicht", () => {
+    const an = () =>
+      q(".hdl-hud__schlag")?.classList.contains("hdl-hud__schlag--an");
+    hud.update(base);
+    expect(an()).toBe(false);
+    hud.update({ ...base, hp: 90 });
+    expect(an()).toBe(true);
+    q(".hdl-hud__schlag")?.dispatchEvent(new Event("animationend"));
+    hud.update({ ...base, hp: 95 });
+    expect(an()).toBe(false);
+  });
+
+  it("Blut ohne Schlamm, auf jeder Stufe kommt etwas dazu", () => {
+    const flecken = [
+      ...document.querySelectorAll<HTMLElement>(".hdl-hud__verletzung > i"),
+    ];
+    for (const ab of ["1", "2", "3"])
+      expect(flecken.some((f) => f.dataset.ab === ab)).toBe(true);
+    expect(document.head.textContent).not.toContain("schlamm");
+  });
+
+  it("Segmente zeigen ihre Lage und wo man steht", () => {
+    const sg = (id: string, hp: number) => ({
+      id,
+      hp,
+      maxHp: 300,
+      offen: hp === 0,
+    });
+    hud.update({
+      ...base,
+      standort: 1,
+      bruestung: [sg("a", 300), sg("b", 150), sg("c", 60), sg("d", 0)],
+    });
+    const z = [...document.querySelectorAll<HTMLElement>(".hdl-hud__segment")];
+    expect(z.map((x) => x.dataset.lage)).toEqual([
+      "heil",
+      "angeschlagen",
+      "kritisch",
+      "kritisch",
+    ]);
+    expect(
+      z.map((x) => x.classList.contains("hdl-hud__segment--hier")),
+    ).toEqual([false, true, false, false]);
+  });
+
+  it("segmentVor: in der Nische ihr Index, dazwischen null", () => {
+    const linien = [
+      { a: { x: 0 }, b: { x: 6 } },
+      { a: { x: 16 }, b: { x: 10 } },
+    ];
+    expect(segmentVor(linien, 3)).toBe(0);
+    expect(segmentVor(linien, 8)).toBeNull();
+    expect(segmentVor(linien, 12)).toBe(1);
+  });
+
+  it("volle Ausdauer blendet den Balken aus", () => {
+    const voll = () =>
+      q(".hdl-hud__ausdauer")?.classList.contains("hdl-hud__ausdauer--voll");
+    hud.update({ ...base, ausdauer: { anteil: 1, erschoepft: false } });
+    expect(voll()).toBe(true);
+    hud.update({ ...base, ausdauer: { anteil: 0.9, erschoepft: false } });
+    expect(voll()).toBe(false);
+  });
+});
+
 describe("haendeZeile", () => {
   it("taste fest je hand, name über waffenName, aktiv die hand", () => {
     expect(
@@ -707,9 +790,14 @@ describe("haendeZeile", () => {
         ],
       }),
     ).toEqual([
-      { taste: "1", name: "Langgewehr M98", aktiv: false },
-      { taste: "2", name: "Pistole P08", aktiv: true },
-      { taste: "3", name: "Grabenspaten", aktiv: false },
+      {
+        taste: "1",
+        id: "langgewehr-m98",
+        name: "Langgewehr M98",
+        aktiv: false,
+      },
+      { taste: "2", id: "pistole-p08", name: "Pistole P08", aktiv: true },
+      { taste: "3", id: "grabenspaten", name: "Grabenspaten", aktiv: false },
     ]);
     // Ohne Langwaffe: Taste bleibt fest.
     expect(
@@ -721,8 +809,8 @@ describe("haendeZeile", () => {
         ],
       }),
     ).toEqual([
-      { taste: "2", name: "Pistole P08", aktiv: true },
-      { taste: "3", name: "Grabendolch", aktiv: false },
+      { taste: "2", id: "pistole-p08", name: "Pistole P08", aktiv: true },
+      { taste: "3", id: "grabendolch", name: "Grabendolch", aktiv: false },
     ]);
   });
 });

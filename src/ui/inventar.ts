@@ -7,6 +7,7 @@ import type { SimState, WaffenMunition } from "../sim";
 import type { Fortschritt } from "../sim/fortschritt";
 import type { Fund } from "../sim/funde";
 import type { Hand } from "../data/mann";
+import { wertsachenBild } from "./fundbilder";
 
 export interface InventarDaten {
   waffen: {
@@ -183,7 +184,7 @@ export function createInventar(parent: HTMLElement) {
             ? "p08"
             : f.art === "grabendolch" || f.art === "stahlhelm"
               ? f.art
-              : null);
+              : wertsachenBild(f.name));
         if (bildId) zeile.append(icon(bildId));
         const text = el("div");
         text.append(el("div", "hdl-inventar__name", f.name));

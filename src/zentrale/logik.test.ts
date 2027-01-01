@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   abhaengigkeiten,
+  aktuelleVersion,
   aktuellesBuendel,
+  ticketAktionen,
   CODEX_AUFTRAG,
   entscheidungsKommentar,
   fortschritt,
@@ -105,6 +107,104 @@ describe("abhaengigkeiten", () => {
     expect(abhaengigkeiten("Abhängig von #12")).toEqual(["#12"]);
     expect(abhaengigkeiten("**Abhängig von:** – **Größe:** S")).toEqual([]);
     expect(abhaengigkeiten(null)).toEqual([]);
+  });
+});
+
+// HL-85: der Stand vom 31.12.2026, bei dem alles rot aussah.
+describe("lage: was absichtlich wartet, hängt nicht", () => {
+  const abnahme = issue({
+    number: 32,
+    title: "HL-19: Abnahme Version 1",
+    labels: L("paket", "aufgabe-maximilian"),
+  });
+  const klammer = issue({
+    number: 288,
+    title: "HL-79: Wellen",
+    body: "- [x] #291 a\n- [ ] #292 b\nDieses Ticket ist nur die Klammer.",
+    assignees: U("kwe3rtz"),
+  });
+  const teil = issue({
+    number: 292,
+    title: "HL-79b: Töne",
+    labels: L("bereit", "codex"),
+    assignees: U("kwe3rtz"),
+  });
+  const parken = issue({
+    number: 299,
+    title: "HL-81: Parken",
+    body: "**Abhängig von:** HL-19 (#32)",
+    labels: L("paket", "codex"),
+    assignees: U("kwe3rtz"),
+    milestone: { title: "Version 1.1" },
+  });
+  const konto = issue({
+    number: 31,
+    title: "HL-18: Konto",
+    labels: L("paket", "aufgabe-maximilian"),
+    milestone: { title: "Version 2" },
+  });
+  const l = lage(
+    {
+      issues: [abnahme, klammer, teil, parken, konto],
+      pulls: [],
+      kommentare: [],
+    },
+    JETZT,
+  );
+  const karte = (n: number) => l.spalten.offen.find((k) => k.nummer === n);
+
+  it("nichts davon steht unter „Wo hängt es?“ oder beim Verwalter", () => {
+    expect(l.haengt).toEqual([]);
+    expect(l.aufgaben.map((a) => a.wer)).toEqual(["Codex"]);
+    for (const n of [31, 32, 288, 299]) {
+      expect(karte(n)?.phase, `#${n}`).toBe("ruht");
+      expect(karte(n)?.dringend, `#${n}`).toBeNull();
+    }
+  });
+
+  it("jedes sagt, worauf es wartet", () => {
+    expect(karte(32)?.schritt).toBe("kommt zum Schluss – davor noch #292");
+    expect(karte(288)?.schritt).toContain("offen sind noch #292");
+    expect(karte(299)?.schritt).toBe(
+      "geplant für Version 1.1 – kommt nach Version 1",
+    );
+    expect(karte(31)?.schritt).toContain("Version 2");
+  });
+
+  it("Freigeben nur zum Vorziehen, nie an Klammer oder Abnahme", () => {
+    expect(ticketAktionen(karte(31)!)).toContain("freigeben");
+    expect(ticketAktionen(karte(32)!)).not.toContain("freigeben");
+    expect(ticketAktionen(karte(288)!)).not.toContain("freigeben");
+  });
+
+  it("ist nichts mehr davor, ist die Abnahme bei Maximilian dran", () => {
+    const fertig = lage(
+      { issues: [abnahme, parken], pulls: [], kommentare: [] },
+      JETZT,
+    );
+    const a = fertig.spalten.offen.find((k) => k.nummer === 32);
+    expect(a?.wartetAufMax).toBe(true);
+    expect(a?.dringend).toBe("rot");
+  });
+
+  it("ein Vorgänger mit HL- und #-Nummer zählt einmal", () => {
+    const x = lage(
+      {
+        issues: [
+          teil,
+          issue({ number: 5, body: "**Abhängig von:** HL-79b (#292)" }),
+        ],
+        pulls: [],
+        kommentare: [],
+      },
+      JETZT,
+    );
+    expect(x.haengt).toHaveLength(1);
+  });
+
+  it("aktuelle Version: die kleinste mit offenen Tickets", () => {
+    expect(aktuelleVersion([konto, parken])).toBe("Version 1.1");
+    expect(aktuelleVersion([{ ...konto, milestone: null }])).toBeNull();
   });
 });
 
