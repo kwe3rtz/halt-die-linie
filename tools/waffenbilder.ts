@@ -25,12 +25,12 @@ import {
 import { baueWaffen } from "../src/render/waffenmodelle";
 
 const ZIEL = "public/assets/icons/waffen";
-/** Bildgröße in Pixeln; im HUD etwa halb so groß. */
-const BREITE = 208;
-const HOEHE = 72;
-const RAND = 3;
+/** Bildgröße in Pixeln; im Unterstand etwa halb so groß, im HUD kleiner. */
+const BREITE = 416;
+const HOEHE = 144;
+const RAND = 6;
 /** Überabtastung für weiche Kanten. */
-const FEIN = 4;
+const FEIN = 3;
 /** Papierton der Oberfläche. */
 const TON = [236, 223, 188] as const;
 /** Helligkeit je Material: Stahl hell, Holz dunkler, damit man Teile trennt. */

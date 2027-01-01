@@ -1,37 +1,22 @@
 import { zeigeFundtext } from "./fundbilder";
 // Unterstand (HL-09, design.md §14): Startbildschirm und Ziel jeder Heimkehr.
-// Zeigt Sold, Rekord und die Hinweise vom Start (Abbruch, defekter oder
-// flüchtiger Spielstand). HL-10: die drei Upgrade-Stränge mit Stufe, Preis und
-// Kaufknopf. HL-11: die Ausrüstungsspalte mit den vier Plätzen (§9), darunter
-// Gewicht und Tempo-Faktor (§7); Langwaffe ablegen/mitnehmen und Stahlhelm
-// absetzen/aufsetzen. HL-12: P08 ablegen/mitnehmen und Dolch bzw. Spaten
-// nehmen, sobald Pistole bzw. Grabendolch gekauft sind. HL-16: das Lager
-// (12 Plätze) mit Anlegen, Instand setzen und Verkaufen; getragene Funde
-// zeigen Zustand und Wirkung und lassen sich ablegen. HL-69: gestaltet als
-// Papiere von 1916 (`unterstand-stil.ts`, `unterstand-optik.ts`), fast deckend
-// und eine z-Ebene unter dem Pause-Menü, das „Einstellungen“ öffnet. Gekauft und
-// umgerüstet wird im Spielablauf, die Tafel zeigt nur Texte und Knöpfe.
+// HL-87: links steht immer, was man trägt (§9), mit Gewicht und Tempo je Hand
+// (§7) und der Post; rechts drei Reiter: Waffen (`waffenwand.ts`), Ausbau
+// (Upgrades §11 und Perks, HL-73) und das Lager (HL-16). Alles passt ohne
+// Rollen auf den Bildschirm, Sold und „In den Graben“ bleiben stehen. Stil:
+// `unterstand-stil.ts`. Gekauft und umgerüstet wird im Spielablauf, die Tafel
+// zeigt nur Texte und Knöpfe.
 import { FUND_NAMEN, INSTAND_MAX, LAGER_PLAETZE } from "../data/funde";
-import { stahlhelm, type Hand, type Platz } from "../data/mann";
 import {
-  enfeldMk3,
-  karabinerM98,
-  NEUE_KURZNAMEN,
-  webbleyMk6,
-} from "../data/neue-waffen";
+  FREI_DURCH,
+  FUND_AUSRUESTUNG,
+  type Hand,
+  type Platz,
+} from "../data/mann";
+import { NEUE_KURZNAMEN } from "../data/neue-waffen";
 import { UPGRADES, type Strang, type UpgradeId } from "../data/upgrades";
+import { faeuste } from "../data/waffen";
 import {
-  grabendolch,
-  faeuste,
-  grabenkeule,
-  grabenspaten,
-  langgewehrM98,
-  nahkampfwaffen,
-  pistoleP08,
-  scharfspaten,
-} from "../data/waffen";
-import {
-  freigeschaltet,
   fundKaufpreis,
   gewicht,
   instandKosten,
@@ -59,11 +44,17 @@ import {
 import type { UnterstandOptik } from "./unterstand-optik";
 import { UNTERSTAND_CSS } from "./unterstand-stil";
 import { upgradeWirkung, zahl } from "./upgradetext";
+import {
+  ausruestungsBild,
+  createWaffenwand,
+  PLATZ_NAME,
+  waffenKarten,
+  type WaffenKarte,
+} from "./waffenwand";
 
 export interface UpgradeZeile {
   id: UpgradeId;
   strang: "Waffe" | "Stellung" | "Mann";
-  ast: "Schütze" | "Grabenkämpfer" | null;
   name: string;
   /** HL-64: „M98: 50 → 56 Schuss je Minute, …“ (`upgradeWirkung`). */
   wirkung: string;
@@ -81,20 +72,10 @@ export interface AusruestungsZeile {
   titel: "Langwaffe" | "Nebenwaffe" | "Nahkampf" | "Kopf";
   /** „Langgewehr M98 · 4,1 kg“ oder „–“ */
   inhalt: string;
-  /**
-   * Zweiter Knopf (HL-43): bei Lang- und Nebenwaffe „Enfeld nehmen“ usw., die
-   * nächste freigeschaltete Waffe reihum (HL-71). Nahkampf: „ablegen“ für Spaten oder Dolch
-   * (dann boxt man mit den Fäusten), bei den Fäusten „Dolch nehmen“, wenn
-   * gekauft. Fehlt oder `null` = keiner.
-   */
-  zweiterKnopf?: { text: string; ziel: string | null } | null;
-  /**
-   * „ablegen“/„mitnehmen“ (Langwaffe; Nebenwaffe nur mit gekaufter P08),
-   * „Dolch nehmen“, „Keule nehmen“ … (Nahkampf: die nächste gekaufte Waffe),
-   * „absetzen“/„aufsetzen“ (Kopf, nur gekauft), sonst `null`. `ziel` ist
-   * die Id für den Platz, `null` leert ihn.
-   */
-  knopf: { text: string; ziel: string | null } | null;
+  /** HL-87: Bild des Getragenen; `null`: Platz leer. */
+  bild: string | null;
+  /** „ablegen“ leert den Platz; `null`: nichts abzulegen oder Lager voll. */
+  knopf: { text: string; ziel: null } | null;
 }
 
 /** HL-16: ein Fund im Lager. */
@@ -106,6 +87,7 @@ export interface LagerZeile {
   instand: { text: string; moeglich: boolean } | null;
   /** „verkaufen +5“ */
   verkauf: string;
+  bild: string;
 }
 
 export interface UnterstandTexte {
@@ -122,7 +104,9 @@ export interface UnterstandTexte {
   hinweise: string[];
   /** HL-74: Knopf und Seite „Sammlung“ (`sammlung.ts`). */
   sammlung: SammlungTexte;
+  /** Ausbau; Waffen und Helm hängen an der Waffenwand (HL-87). */
   upgrades: UpgradeZeile[];
+  waffen: WaffenKarte[];
 }
 
 /** Texte und (HL-69) was die Tafel dazu zeichnet; ohne `optik` nur die Texte. */
@@ -134,14 +118,14 @@ const STRANG_NAME: Record<Strang, UpgradeZeile["strang"]> = {
   mann: "Mann",
 };
 
-const AST_NAME = {
-  schuetze: "Schütze",
-  grabenkaempfer: "Grabenkämpfer",
-} as const;
+/** Was man an der Waffenwand kauft, steht nicht noch einmal unter „Ausbau“. */
+const AN_DER_WAND: ReadonlySet<UpgradeId> = new Set(
+  Object.values(FREI_DURCH).filter((id) => id !== null),
+);
 
-/** Die Upgrade-Zeilen in der Reihenfolge der Daten (§11). */
+/** Die Upgrade-Zeilen in der Reihenfolge der Daten (§11), ohne Waffen. */
 export function upgradeZeilen(f: Readonly<Fortschritt>): UpgradeZeile[] {
-  return UPGRADES.map((def) => {
+  return UPGRADES.filter((def) => !AN_DER_WAND.has(def.id)).map((def) => {
     const stufe = f.upgrades[def.id] ?? 0;
     const preis = naechsterPreis(f, def.id);
     const knopf = !def.imSpiel
@@ -152,7 +136,6 @@ export function upgradeZeilen(f: Readonly<Fortschritt>): UpgradeZeile[] {
     return {
       id: def.id,
       strang: STRANG_NAME[def.strang],
-      ast: def.ast === undefined ? null : AST_NAME[def.ast],
       name: def.name,
       wirkung: upgradeWirkung(f, def.id),
       stufe: `Stufe ${stufe}/${def.preise.length}`,
@@ -200,141 +183,42 @@ export function lagerZeilen(f: Readonly<Fortschritt>): LagerZeile[] {
           ? null
           : { text: `instand ${kosten} Sold`, moeglich: f.sold >= kosten },
       verkauf: `verkaufen +${verkaufErloes(preis, e.zustand)}`,
+      bild: ausruestungsBild(FUND_AUSRUESTUNG[e.art].id),
     };
   });
 }
 
-/** Die vier Plätze in fester Reihenfolge (§9). */
-type Knopf = { text: string; ziel: string | null };
-
-/** Knopftexte zum Anlegen, in der Reihenfolge von `nahkampfwaffen`. */
-const NAHKAMPF_NEHMEN: Readonly<Record<string, string>> = {
-  [grabenspaten.id]: "Spaten nehmen",
-  [grabendolch.id]: "Dolch nehmen",
-  [grabenkeule.id]: "Keule nehmen",
-  [scharfspaten.id]: "Scharfen Spaten nehmen",
-};
-
-/**
- * Knöpfe der Nahkampf-Zeile (HL-12, HL-16, HL-43). Der erste Knopf nimmt die
- * nächste freigeschaltete Waffe, reihum (HL-72); mit nur Spaten und Dolch
- * wechselt er also zwischen beiden.
- */
-function nahkampfKnoepfe(
-  fund: boolean,
-  nahId: string,
-  frei: readonly string[],
-  fundAblegen: Knopf | null,
-): { knopf: Knopf | null; zweiterKnopf: Knopf | null } {
-  if (fund) {
-    return { knopf: fundAblegen, zweiterKnopf: null };
-  }
-  const nimm = (id: string | undefined): Knopf | null =>
-    id === undefined
-      ? null
-      : { text: NAHKAMPF_NEHMEN[id] ?? "nehmen", ziel: id };
-  if (nahId === faeuste.id) {
-    return { knopf: nimm(frei[0]), zweiterKnopf: nimm(frei[1]) };
-  }
-  const weg: Knopf = { text: "ablegen", ziel: null };
-  if (frei.length < 2) {
-    return { knopf: weg, zweiterKnopf: null };
-  }
-  return {
-    knopf: nimm(frei[(frei.indexOf(nahId) + 1) % frei.length]),
-    zweiterKnopf: weg,
-  };
-}
-
-/** Was man im Unterstand zur Wahl hat, in der Reihenfolge des Knopfs (HL-71). */
-const WAHL: Readonly<Record<"langwaffe" | "nebenwaffe", readonly string[]>> = {
-  langwaffe: [langgewehrM98.id, enfeldMk3.id, karabinerM98.id],
-  nebenwaffe: [pistoleP08.id, webbleyMk6.id],
-};
-
-/**
- * Knöpfe für Lang- und Nebenwaffe (HL-71): „ablegen“/„mitnehmen“ wie bisher,
- * dazu die nächste freigeschaltete Waffe. Bei leerem Platz nimmt „mitnehmen“
- * die erste freigeschaltete.
- */
-function wahlKnoepfe(
-  f: Readonly<Fortschritt>,
-  platz: "langwaffe" | "nebenwaffe",
-  jetzt: string | null,
-): Pick<AusruestungsZeile, "knopf" | "zweiterKnopf"> {
-  const frei = WAHL[platz].filter((id) => freigeschaltet(f, id));
-  const erste = frei[0];
-  // Leer: „mitnehmen“ nimmt die erste, der zweite Knopf die nächste.
-  const ab = jetzt === null ? 0 : frei.indexOf(jetzt);
-  const naechste = frei[(ab + 1) % frei.length];
-  const knopf: Knopf | null =
-    jetzt !== null
-      ? { text: "ablegen", ziel: null }
-      : erste === undefined
-        ? null
-        : { text: "mitnehmen", ziel: erste };
-  if (naechste === undefined || naechste === (jetzt ?? erste)) {
-    return { knopf };
-  }
-  const name = KURZNAME[naechste] ?? naechste;
-  return {
-    knopf,
-    zweiterKnopf: { text: `${name} nehmen`, ziel: naechste },
-  };
-}
-
+/** Die vier Plätze in fester Reihenfolge (§9); gewählt wird an der Waffenwand. */
 export function ausruestungsZeilen(
   f: Readonly<Fortschritt>,
 ): AusruestungsZeile[] {
   const a = f.ausruestung;
-  const lang = langwaffeDef(a);
-  const helm = kopfDef(a);
-  const helmGekauft = freigeschaltet(f, stahlhelm.id);
-  const neben = nebenwaffeDef(a);
   const nah = nahkampfDef(a);
-  return [
-    {
-      platz: "langwaffe",
-      titel: "Langwaffe",
-      inhalt: inhalt(lang),
-      ...wahlKnoepfe(f, "langwaffe", lang?.id ?? null),
+  const defs = {
+    langwaffe: langwaffeDef(a),
+    nebenwaffe: nebenwaffeDef(a),
+    nahkampf: nah,
+    kopf: kopfDef(a),
+  };
+  return (["langwaffe", "nebenwaffe", "nahkampf", "kopf"] as const).map(
+    (platz) => {
+      const ref = a[platz];
+      const def = defs[platz];
+      return {
+        platz,
+        titel: PLATZ_NAME[platz],
+        inhalt: inhalt(def, ref),
+        // Leerer Nahkampf-Platz = Fäuste (HL-43): nichts abzulegen.
+        bild: def === null ? null : ausruestungsBild(def.id),
+        knopf:
+          ref === null || (platz === "nahkampf" && nah.id === faeuste.id)
+            ? null
+            : ref.art === "fund"
+              ? ablegen(f)
+              : { text: "ablegen", ziel: null },
+      };
     },
-    {
-      platz: "nebenwaffe",
-      titel: "Nebenwaffe",
-      inhalt: inhalt(neben, a.nebenwaffe),
-      ...(a.nebenwaffe?.art === "fund"
-        ? { knopf: ablegen(f) }
-        : wahlKnoepfe(f, "nebenwaffe", neben?.id ?? null)),
-    },
-    {
-      platz: "nahkampf",
-      titel: "Nahkampf",
-      inhalt: inhalt(nah, a.nahkampf),
-      // Leer gilt als Fäuste (`nahkampfDef`, HL-43); ein Fund wird abgelegt.
-      // Gekauftes lässt sich immer ablegen (→ Fäuste), von den Fäusten
-      // führen „Spaten nehmen“ und die erste gekaufte Waffe zurück.
-      ...nahkampfKnoepfe(
-        a.nahkampf?.art === "fund",
-        nah.id,
-        nahkampfwaffen.map((w) => w.id).filter((id) => freigeschaltet(f, id)),
-        ablegen(f),
-      ),
-    },
-    {
-      platz: "kopf",
-      titel: "Kopf",
-      inhalt: inhalt(helm, a.kopf),
-      knopf:
-        a.kopf?.art === "fund"
-          ? ablegen(f)
-          : helm !== null
-            ? { text: "absetzen", ziel: null }
-            : helmGekauft
-              ? { text: "aufsetzen", ziel: stahlhelm.id }
-              : null,
-    },
-  ];
+  );
 }
 
 /** Kurznamen für die Tempo-Zeile (HL-41); sonst der volle Name. */
@@ -422,8 +306,14 @@ export function unterstandTexte(
     hinweise: hinweise.map(hinweisText),
     sammlung: sammlungTexte(f.sammlung),
     upgrades: upgradeZeilen(f),
+    waffen: waffenKarten(f),
   };
 }
+
+/** Dateinamen der Upgrade-Icons, wo sie nicht wie die Id heißen. */
+const UPGRADE_BILD: Readonly<Record<string, string>> = {
+  leuchtraketen: "leuchtrakete",
+};
 
 const STYLE_ID = "hdl-unterstand-style";
 
@@ -513,35 +403,70 @@ export function createUnterstand(
   const plaetze = el("div", "hdl-unterstand__plaetze");
   const gewichtZeile = el("div", "hdl-unterstand__gewicht");
   const hinweise = el("div", "hdl-unterstand__hinweise");
-  const lagerTitel = el("h3", "hdl-unterstand__abschnitt");
-  const faecher = schmuck("hdl-unterstand__faecher");
+  const links = el("section", "hdl-unterstand__links");
+  links.append(abschnitt, plaetze, gewichtZeile, hinweise);
+
   const lagerListe = el("div", "hdl-unterstand__lager");
   const perks = createPerkListe(doc, aktionen.onPerk);
-  const links = el("div", "hdl-unterstand__links");
-  const ausruestungsBlatt = el("section", "hdl-unterstand__blatt");
-  ausruestungsBlatt.append(abschnitt, plaetze, gewichtZeile, perks.element);
-  links.append(ausruestungsBlatt, hinweise);
-  const lagerBlatt = el(
-    "section",
-    "hdl-unterstand__blatt hdl-unterstand__lagerblatt",
-  );
-  lagerBlatt.append(lagerTitel, faecher, lagerListe);
+  const wand = createWaffenwand(doc, {
+    onKaufen: (id) => aktionen.onKaufen(id),
+    onUmruesten: (platz, id) => aktionen.onUmruesten(platz, id),
+  });
+  const upgradeListe = el("div", "hdl-unterstand__ausbau");
+
+  // Reiter (HL-87): der gewählte bleibt über Käufe und Einsätze hinweg offen.
+  const reiterLeiste = el("div", "hdl-unterstand__reiter");
+  reiterLeiste.setAttribute("role", "tablist");
+  const rechts = el("div", "hdl-unterstand__rechts");
+  rechts.append(reiterLeiste);
+  const reiter = (
+    [
+      ["waffen", wand.element],
+      ["ausbau", upgradeListe],
+      ["lager", lagerListe],
+    ] as const
+  ).map(([id, inhalt]) => {
+    const knopf = el("button", "hdl-unterstand__reiterknopf");
+    knopf.type = "button";
+    knopf.id = `hdl-reiter-${id}`;
+    knopf.setAttribute("role", "tab");
+    const seite = el("div", "hdl-unterstand__seite");
+    seite.dataset.seite = id;
+    seite.setAttribute("role", "tabpanel");
+    seite.setAttribute("aria-labelledby", knopf.id);
+    seite.append(inhalt);
+    knopf.addEventListener("click", () => waehleReiter(id));
+    reiterLeiste.append(knopf);
+    rechts.append(seite);
+    return { id, knopf, seite };
+  });
+  function waehleReiter(id: (typeof reiter)[number]["id"]): void {
+    for (const r of reiter) {
+      const an = r.id === id;
+      r.knopf.setAttribute("aria-selected", String(an));
+      r.seite.hidden = !an;
+    }
+  }
+  waehleReiter("waffen");
+  /** Name und was dort wartet: bezahlbare Käufe bzw. belegte Lagerplätze. */
+  const beschrifte = (t: UnterstandTexte): void => {
+    const kaufbar = (n: number): string => (n > 0 ? ` · ${n} kaufbar` : "");
+    const texte = {
+      waffen: `Waffen${kaufbar(t.waffen.filter((w) => w.status === "kaufbar").length)}`,
+      ausbau: `Ausbau${kaufbar(
+        t.upgrades.filter((u) => u.kaufbar).length +
+          t.perks.zeilen.filter((p) => p.knopf.aktion === "kaufen").length,
+      )}`,
+      lager: t.lagerTitel,
+    };
+    for (const r of reiter) r.knopf.textContent = texte[r.id];
+  };
 
   /** Lager neu bauen (HL-16); ein Klick sperrt alle Lager-Knöpfe bis zum nächsten `zeigen`. */
   const baueLager = (
     liste: readonly LagerZeile[],
     optik: UnterstandOptik | undefined,
   ): void => {
-    faecher.replaceChildren(
-      ...Array.from({ length: optik?.lagerPlaetze ?? 0 }, (_, i) =>
-        el(
-          "span",
-          i < liste.length
-            ? "hdl-unterstand__fach hdl-unterstand__fach--belegt"
-            : "hdl-unterstand__fach",
-        ),
-      ),
-    );
     const knoepfe: HTMLButtonElement[] = [];
     const lagerKnopf = (
       text: string,
@@ -569,111 +494,85 @@ export function createUnterstand(
       knoepfe.push(k);
       return k;
     };
-    lagerListe.replaceChildren(
-      ...(liste.length === 0
-        ? [textEl("div", "hdl-unterstand__lager-leer", "leer")]
-        : liste.map((z, i) => {
-            const zeile = el("div", "hdl-unterstand__lager-zeile");
-            const text = el("span", "hdl-unterstand__lager-text");
-            text.textContent = z.text;
-            const leiste = el("span", "hdl-unterstand__lager-knoepfe");
-            leiste.append(lagerKnopf("anlegen", true, "anlegen", z));
-            if (z.instand !== null) {
-              leiste.append(
-                lagerKnopf(z.instand.text, z.instand.moeglich, "instand", z),
-              );
-            }
-            leiste.append(lagerKnopf(z.verkauf, true, "verkaufen", z));
-            const zustand = optik?.lager[i];
-            if (zustand === undefined) {
-              zeile.append(text, leiste);
-              return zeile;
-            }
-            const balken = schmuck("hdl-unterstand__zustand");
-            const fuellung = el("span", "hdl-unterstand__zustand-fuellung");
-            fuellung.style.width = `${zustand.prozent}%`;
-            fuellung.dataset.note = zustand.note;
-            balken.append(fuellung);
-            zeile.append(text, balken, leiste);
-            return zeile;
-          })),
+    const belegt = liste.map((z, i) => {
+      const fach = el(
+        "div",
+        "hdl-unterstand__fach hdl-unterstand__fach--belegt",
+      );
+      const text = textEl("span", "hdl-unterstand__lager-text", z.text);
+      const knopfzeile = el("span", "hdl-unterstand__lager-knoepfe");
+      knopfzeile.append(lagerKnopf("anlegen", true, "anlegen", z));
+      if (z.instand !== null) {
+        knopfzeile.append(
+          lagerKnopf(z.instand.text, z.instand.moeglich, "instand", z),
+        );
+      }
+      knopfzeile.append(lagerKnopf(z.verkauf, true, "verkaufen", z));
+      const bild = el("img", "hdl-unterstand__bild");
+      bild.src = z.bild;
+      bild.alt = "";
+      fach.append(bild, text);
+      const zustand = optik?.lager[i];
+      if (zustand !== undefined) {
+        const balken = schmuck("hdl-unterstand__zustand");
+        const fuellung = el("span", "hdl-unterstand__zustand-fuellung");
+        fuellung.style.width = `${zustand.prozent}%`;
+        fuellung.dataset.note = zustand.note;
+        balken.append(fuellung);
+        fach.append(balken);
+      }
+      fach.append(knopfzeile);
+      return fach;
+    });
+    const leer = Array.from(
+      { length: Math.max(0, LAGER_PLAETZE - liste.length) },
+      () => textEl("div", "hdl-unterstand__fach", "leer"),
     );
+    lagerListe.replaceChildren(...belegt, ...leer);
   };
 
-  // Je Platz eine feste Zeile (wie die Upgrades): Der Knopf bleibt derselbe,
-  // damit der Klick-Schutz bis zum nächsten `zeigen` hält.
+  // Je Platz eine feste Zeile: Der Knopf bleibt derselbe, damit der
+  // Klick-Schutz bis zum nächsten `zeigen` hält.
   const platzZeilen = new Map<
     Platz,
     {
       zeile: HTMLElement;
-      titel: HTMLElement;
+      bild: HTMLImageElement;
       inhalt: HTMLElement;
       knopf: HTMLButtonElement;
-      ziel: string | null;
-      /** HL-43: zweiter Knopf (nur Nahkampf). */
-      knopf2: HTMLButtonElement;
-      ziel2: string | null;
     }
   >();
-  let platzFolge = "";
   const bauePlaetze = (liste: readonly AusruestungsZeile[]): void => {
-    platzZeilen.clear();
-    plaetze.replaceChildren(
-      ...liste.map((z) => {
-        const zeile = el("div", "hdl-unterstand__platz");
-        zeile.dataset.platz = z.platz;
-        const t = el("span", "hdl-unterstand__platz-titel");
-        const i = el("span", "hdl-unterstand__platz-inhalt");
-        const k = el("button", "hdl-unterstand__kauf");
-        k.type = "button";
-        const k2 = el("button", "hdl-unterstand__kauf");
-        k2.type = "button";
-        const eintrag = {
-          zeile,
-          titel: t,
-          inhalt: i,
-          knopf: k,
-          ziel: null as string | null,
-          knopf2: k2,
-          ziel2: null as string | null,
-        };
-        const platz = z.platz;
-        const verdrahte = (knopf: HTMLButtonElement, zweiter: boolean) => {
-          knopf.addEventListener("click", (ev) => {
-            // Klick-Schutz wie beim Kaufen: sperren vor dem Aufruf, der
-            // zweite Klick eines Doppelklicks zählt nicht, frei erst beim
-            // nächsten `zeigen`. Beide Knöpfe der Zeile sperren zusammen.
-            if (knopf.disabled || ev.detail > 1) {
-              return;
-            }
-            k.disabled = true;
-            k2.disabled = true;
-            aktionen.onUmruesten(platz, zweiter ? eintrag.ziel2 : eintrag.ziel);
-          });
-          knopf.addEventListener("keydown", (ev) => {
-            if (ev.repeat) {
-              ev.preventDefault();
-            }
-          });
-        };
-        verdrahte(k, false);
-        verdrahte(k2, true);
-        const texte = el("div", "hdl-unterstand__platz-text");
-        texte.append(t, i);
-        zeile.append(schmuck("hdl-unterstand__bild"), texte);
-        platzZeilen.set(z.platz, eintrag);
-        return zeile;
-      }),
-    );
+    for (const { platz, titel: name } of liste) {
+      const zeile = el("div", "hdl-unterstand__platz");
+      zeile.dataset.platz = platz;
+      const bild = el("img", "hdl-unterstand__bild");
+      bild.alt = "";
+      const inhalt = el("span", "hdl-unterstand__platz-inhalt");
+      const knopf = el("button", "hdl-unterstand__kauf");
+      knopf.type = "button";
+      knopf.addEventListener("click", (ev) => {
+        // Sperren vor dem Aufruf; der zweite Klick eines Doppelklicks zählt
+        // nicht, frei erst beim nächsten `zeigen`.
+        if (knopf.disabled || ev.detail > 1) return;
+        knopf.disabled = true;
+        aktionen.onUmruesten(platz, null);
+      });
+      knopf.addEventListener("keydown", (ev) => {
+        if (ev.repeat) ev.preventDefault();
+      });
+      zeile.append(
+        textEl("span", "hdl-unterstand__platz-titel", name),
+        bild,
+        inhalt,
+      );
+      plaetze.append(zeile);
+      platzZeilen.set(platz, { zeile, bild, inhalt, knopf });
+    }
   };
 
-  const upgradeTitel = el("h3", "hdl-unterstand__abschnitt");
-  upgradeTitel.textContent = "Upgrades";
-  const upgradeListe = el("div", "hdl-unterstand__upgrades");
-  const rechts = el("section", "hdl-unterstand__blatt hdl-unterstand__rechts");
-  rechts.append(upgradeTitel, upgradeListe);
   const spalten = el("div", "hdl-unterstand__spalten");
-  spalten.append(links, rechts, lagerBlatt);
+  spalten.append(links, rechts);
 
   // Je Upgrade eine feste Zeile; gebaut beim ersten `zeigen`, danach nur
   // aktualisiert, damit ein gesperrter Knopf derselbe bleibt.
@@ -690,26 +589,19 @@ export function createUnterstand(
   let gliederung = "";
   const baueUpgrades = (liste: readonly UpgradeZeile[]): void => {
     zeilen.clear();
-    const kinder: HTMLElement[] = [];
-    let strang: string | null = null;
-    let ast: string | null = null;
+    // Je Strang ein Blatt; die Perks gehören zum Mann.
+    const blaetter = new Map<string, HTMLElement>();
     for (const z of liste) {
-      if (z.strang !== strang) {
-        strang = z.strang;
-        ast = null;
-        const h = el("h4", "hdl-unterstand__strang");
-        h.textContent = z.strang;
-        kinder.push(h);
-      }
-      if (z.ast !== ast) {
-        ast = z.ast;
-        if (z.ast !== null) {
-          const a = el("div", "hdl-unterstand__ast");
-          a.textContent = z.ast;
-          kinder.push(a);
-        }
+      let blatt = blaetter.get(z.strang);
+      if (blatt === undefined) {
+        blatt = el("section", "hdl-unterstand__blatt");
+        blatt.append(textEl("h4", "hdl-unterstand__strang", z.strang));
+        blaetter.set(z.strang, blatt);
       }
       const zeile = el("div", "hdl-unterstand__upgrade");
+      const bild = el("img", "hdl-unterstand__upgrade-bild");
+      bild.src = `assets/icons/${UPGRADE_BILD[z.id] ?? z.id}.webp`;
+      bild.alt = "";
       const name = el("span", "hdl-unterstand__upgrade-name");
       name.textContent = z.name;
       const wirkung = el("span", "hdl-unterstand__upgrade-wirkung");
@@ -741,11 +633,12 @@ export function createUnterstand(
           ev.preventDefault();
         }
       });
-      zeile.append(name, stand, kauf, wirkung);
-      kinder.push(zeile);
+      zeile.append(bild, name, stand, kauf, wirkung);
+      blatt.append(zeile);
       zeilen.set(z.id, { zeile, wirkung, stufe, marken, knopf: kauf });
     }
-    upgradeListe.replaceChildren(...kinder);
+    blaetter.get("Mann")?.append(perks.element);
+    upgradeListe.replaceChildren(...blaetter.values());
   };
 
   const leiste = el("div", "hdl-bildschirm__knoepfe");
@@ -791,41 +684,29 @@ export function createUnterstand(
       sammlungKnopf.textContent = t.sammlung.knopf;
       titel.textContent = t.titel;
       zeigeKopf(t.kopf);
-      const folge = t.ausruestung.map((z) => z.platz).join("|");
-      if (folge !== platzFolge) {
-        platzFolge = folge;
-        bauePlaetze(t.ausruestung);
-      }
+      if (platzZeilen.size === 0) bauePlaetze(t.ausruestung);
       for (const z of t.ausruestung) {
         const p = platzZeilen.get(z.platz);
-        if (p === undefined) {
-          continue;
-        }
-        p.titel.textContent = z.titel;
+        if (p === undefined) continue;
         p.inhalt.textContent = z.inhalt;
+        p.bild.hidden = z.bild === null;
+        if (z.bild !== null) p.bild.src = z.bild;
         if (t.optik !== undefined) {
           p.zeile.dataset.herkunft = t.optik.plaetze[z.platz];
         }
-        p.ziel = z.knopf?.ziel ?? null;
-        p.ziel2 = z.zweiterKnopf?.ziel ?? null;
-        for (const [knopf, daten] of [
-          [p.knopf, z.knopf],
-          [p.knopf2, z.zweiterKnopf ?? null],
-        ] as const) {
-          knopf.disabled = false;
-          if (daten === null) {
-            knopf.remove();
-          } else {
-            knopf.textContent = daten.text;
-            knopf.setAttribute("aria-label", `${z.titel}: ${daten.text}`);
-            // Reihenfolge in der Zeile: erster, dann zweiter Knopf.
-            p.zeile.append(knopf);
-          }
+        p.knopf.disabled = false;
+        if (z.knopf === null) {
+          p.knopf.remove();
+        } else {
+          p.knopf.textContent = z.knopf.text;
+          p.knopf.setAttribute("aria-label", `${z.titel}: ${z.knopf.text}`);
+          p.zeile.append(p.knopf);
         }
       }
+      wand.zeigen(t.waffen);
+      beschrifte(t);
       gewichtZeile.textContent = t.gewicht;
       perks.zeigen(t.perks);
-      lagerTitel.textContent = t.lagerTitel;
       baueLager(t.lager, t.optik);
       hinweise.replaceChildren(
         ...t.hinweise.map((text, i) => {
@@ -842,7 +723,7 @@ export function createUnterstand(
         }),
       );
       const neu = t.upgrades
-        .map((z) => `${z.id}:${z.strang}:${z.ast ?? ""}:${z.name}`)
+        .map((z) => `${z.id}:${z.strang}:${z.name}`)
         .join("|");
       if (neu !== gliederung) {
         gliederung = neu;
