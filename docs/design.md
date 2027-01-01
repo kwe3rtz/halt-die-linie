@@ -461,18 +461,18 @@ Annahmen für einen Durchschnittsspieler (Können 1,0): Trefferquote M98 70 % mi
 
 | Etappe | Gegner | HP-Faktor | Sold | Start: L/D | Dauer Start | Vollausbau: L/D      | Dauer voll |
 | ------ | ------ | --------- | ---- | ---------- | ----------- | -------------------- | ---------- |
-| 1      | 24     | 1,0       | 87   | 1,67       | 2:37        | 7,43 (Schütze)       | 2:25       |
-| 2      | 30     | 1,2       | 110  | 1,56       | 2:42        | 5,94 (Schütze)       | 2:40       |
-| 3      | 36     | 1,4       | 136  | 1,25       | 3:01        | 3,63 (Grabenkämpfer) | 2:55       |
-| 4      | 42     | 1,6       | 169  | 0,84       | –           | 2,88 (Grabenkämpfer) | 3:10       |
-| 5      | 48     | 1,8       | 206  | 0,61       | –           | 2,47 (Schütze)       | 3:25       |
-| 6      | 54     | 2,0       | 251  | 0,53       | –           | 2,11 (Schütze)       | 3:40       |
-| 7      | 60     | 2,2       | 306  | 0,46       | –           | 1,56 (Schütze)       | 3:55       |
-| 8      | 66     | 2,4       | 374  | 0,40       | –           | 1,41 (Schütze)       | 4:10       |
+| 1      | 24     | 1,0       | 87   | 1,67       | 2:37        | 7,11 (Schütze)       | 2:25       |
+| 2      | 30     | 1,2       | 110  | 1,56       | 2:42        | 5,88 (Schütze)       | 2:40       |
+| 3      | 36     | 1,4       | 136  | 1,25       | 3:01        | 4,21 (Grabenkämpfer) | 2:55       |
+| 4      | 42     | 1,6       | 169  | 0,84       | –           | 2,98 (Grabenkämpfer) | 3:10       |
+| 5      | 48     | 1,8       | 206  | 0,61       | –           | 2,41 (Schütze)       | 3:25       |
+| 6      | 54     | 2,0       | 251  | 0,53       | –           | 2,07 (Schütze)       | 3:40       |
+| 7      | 60     | 2,2       | 306  | 0,46       | –           | 1,59 (Schütze)       | 3:55       |
+| 8      | 66     | 2,4       | 374  | 0,40       | –           | 1,37 (Schütze)       | 4:10       |
 | 9      | 72     | 2,6       | 458  | 0,33       | –           | 1,06 (Schütze)       | 4:42       |
 | 10     | 78     | 2,8       | 562  | 0,26       | –           | 0,96 (Schütze)       | –          |
-| 11     | 84     | 3,0       | 690  | 0,24       | –           | 0,89 (Schütze)       | –          |
-| 12     | 90     | 3,2       | 843  | 0,23       | –           | 0,79 (Schütze)       | –          |
+| 11     | 84     | 3,0       | 690  | 0,24       | –           | 0,87 (Schütze)       | –          |
+| 12     | 90     | 3,2       | 843  | 0,23       | –           | 0,80 (Schütze)       | –          |
 
 - **Start** (M98 und Spaten) hält Etappe 1 bis 3. Der Repetierer bleibt zäh, so wie gewollt. **[M]**
 - **Vollausbau** hält etwa Etappe 8 bis 9, das ist der erwartbare Rekord in Version 1.
@@ -488,9 +488,9 @@ Annahmen für einen Durchschnittsspieler (Können 1,0): Trefferquote M98 70 % mi
 
 | Können          | Etappen bis alles gekauft | Spielzeit   | Einsätze | Rekord |
 | --------------- | ------------------------- | ----------- | -------- | ------ |
-| 0,8 (schwächer) | 23                        | ~70 min     | 5        | 7      |
-| **1,0**         | **21**                    | **~63 min** | **4**    | **8**  |
-| 1,2 (stärker)   | 17                        | ~51 min     | 3        | 8      |
+| 0,8 (schwächer) | 23                        | ~75 min     | 5        | 7      |
+| **1,0**         | **21**                    | **~66 min** | **4**    | **8**  |
+| 1,2 (stärker)   | 18                        | ~58 min     | 3        | 8      |
 
 Das liegt im Zielkorridor von 20 bis 25 Etappen. Gute Spieler sind schneller fertig, schwächere brauchen länger, aber nie mehr als 25 Etappen.
 
