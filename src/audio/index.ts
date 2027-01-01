@@ -203,7 +203,8 @@ export function naechsteLaute(
       pan: panFuerPeilung(relPeilung(spieler.pos, spieler.yaw, e.pos)),
     }))
     .sort((a, b) => a.distanz - b.distanz)
-    .slice(0, 4);
+    .filter((e) => e.distanz <= 18)
+    .slice(0, 1);
 }
 
 export interface Audio {
@@ -654,7 +655,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         if (klang === "heulen") {
           const ruf = holeDateien(ac)?.hole("tote-schrei");
           if (ruf) {
-            starteDatei(ac, ruf, bus, 0.85, pan);
+            starteDatei(ac, ruf, bus, 0.62, pan);
             break;
           }
         }
@@ -813,7 +814,7 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
     if (lautstaerke > 0 && !stimmenKulisse) {
       stimmenKulisse = ac.createGain();
       stimmenKulisse.connect(holeBus(ac));
-      stimmenAb = jetzt;
+      stimmenAb = jetzt + 0.8;
     } else if (lautstaerke === 0 && stimmenKulisse) {
       stimmenKulisse.disconnect();
       stimmenKulisse = null;
@@ -939,26 +940,26 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
       );
     }
     if (jetzt >= stimmenAb) {
-      const stimmen = naechsteLaute(state.player, state.enemies).filter(
-        (e) => e.distanz <= 24,
-      );
+      // Keine versetzte Gruppe aus vier Stimmen. Der nächste lebende Tote
+      // gibt die Richtung vor, die Aufnahme kann vollständig ausklingen.
+      const stimmen = naechsteLaute(state.player, state.enemies);
       const ausgang = stimmenKulisse;
-      stimmen.forEach(({ distanz, pan, defId }, i) => {
-        const g = 0.22 / (1 + distanz / 9);
-        const start = i * 0.11;
+      stimmen.forEach(({ distanz, pan, defId }) => {
+        const g = 0.17 / (1 + distanz / 7);
+
         const tempo =
           defId === "brocken" ? 0.82 : defId === "laeufer" ? 1.12 : 1;
-        if (spieleDatei(ac, "tote-stoehnen", g, pan, ausgang, start, tempo))
-          return;
+        if (spieleDatei(ac, "tote-stoehnen", g, pan, ausgang, 0, tempo)) return;
         // Für fehlende MP3 dieselben richtungsabhängigen Platzhalter wie bisher.
         if (defId === "laeufer") {
           for (const t of [0, 0.28])
-            laut(ac, ausgang, "atem", pan, g * 2, 0.24, 1450, start + t);
+            laut(ac, ausgang, "atem", pan, g * 2, 0.24, 1450, t);
         } else if (defId === "brocken")
-          laut(ac, ausgang, "bruellen", pan, g * 1.6, 1.3, 172, start);
-        else laut(ac, ausgang, "stimme", pan, g, 0.95, 285, start);
+          laut(ac, ausgang, "bruellen", pan, g * 1.6, 1.3, 172);
+        else laut(ac, ausgang, "stimme", pan, g, 0.95, 285);
       });
-      stimmenAb = jetzt + (stimmen.length ? 2 + Math.random() * 1.3 : 0.25);
+      stimmenAb =
+        jetzt + (stimmen.length ? 3.2 + stimmen[0]!.distanz * 0.09 : 0.25);
     }
   };
   const onKeyDown = (e: KeyboardEvent): void => {
