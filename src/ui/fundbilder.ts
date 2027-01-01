@@ -1,3 +1,4 @@
+import { ICON_TON } from "./stil";
 import { SAMMELSTUECKE } from "../data/sammlung";
 
 /**
@@ -22,6 +23,7 @@ export function sammelbild(id: string, groesse: number): HTMLImageElement {
   bild.alt = "";
   bild.width = bild.height = groesse;
   bild.style.objectFit = "contain";
+  bild.style.filter = ICON_TON;
   bild.style.verticalAlign = "middle";
   bild.addEventListener(
     "error",

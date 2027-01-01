@@ -1,5 +1,6 @@
 // Einstellungen (#38): das Pause-Menü als DOM-Overlay im Stil des HUD. Das
 // Menü kennt weder Loop noch Pointer-Lock – es meldet nur Änderungen und „Weiter“ (siehe `pause.ts`).
+import { SCHRIFT } from "./stil";
 import { normalisiereEinstellungen } from "../sim";
 import { farbStil, farbwaehler } from "./farbwaehler";
 import { zeichneFadenkreuz } from "./fadenkreuz";
@@ -46,7 +47,7 @@ ${farbStil}
   justify-content: center;
   pointer-events: auto;
   background: rgba(8, 9, 8, 0.78);
-  font: 14px/1.45 "Courier New", Courier, monospace;
+  font: 14px/1.45 ${SCHRIFT};
   color: #e6ece0;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }

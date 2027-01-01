@@ -3,6 +3,8 @@
 // Brettern, der Ausbau auf Papieren von 1916 und das Lager als Kiste mit Fächern.
 // Ergänzt den gemeinsamen Bildschirm-Stil (`stopp.ts`).
 
+import { ICON_TON, ICON_TON_PAPIER, SCHRIFT } from "./stil";
+
 /** Farben der Papiere; Lesbarkeit prüft `unterstand-optik.test.ts`. */
 export const PAPIER = {
   /** Formulare (Ausrüstung, Upgrades, Lager). */
@@ -20,9 +22,6 @@ export const PAPIER = {
   kreide: "#e8dcc0",
 } as const;
 
-const SCHREIBMASCHINE = `"Courier Prime", "Courier New", Courier, monospace`;
-const BUCH = `Georgia, "Times New Roman", serif`;
-
 export const UNTERSTAND_CSS = `
 .hdl-bildschirm.hdl-bildschirm--unterstand {
   z-index: 2147483645;
@@ -34,7 +33,7 @@ export const UNTERSTAND_CSS = `
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
-  font-family: ${BUCH};
+  font-family: ${SCHRIFT};
   color: ${PAPIER.kreide};
   text-shadow: none;
 }
@@ -79,7 +78,7 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
   width: 52px;
   height: 52px;
   margin: -8px 0;
-  font: 700 8px/1.3 ${SCHREIBMASCHINE};
+  font: 700 8px/1.3 ${SCHRIFT};
   letter-spacing: 0.06em;
   text-align: center;
   color: #c9a982;
@@ -96,7 +95,7 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
   flex-wrap: wrap;
   gap: 8px;
   margin: 0 0 0 auto;
-  font: 700 16px/1.2 ${SCHREIBMASCHINE};
+  font: 700 16px/1.2 ${SCHRIFT};
 }
 .hdl-unterstand__kopfkarte {
   display: flex;
@@ -135,7 +134,7 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
 .hdl-unterstand__abschnitt {
   margin: 0 0 8px;
   padding: 7px 0 6px;
-  font: 700 14px/1.2 ${SCHREIBMASCHINE};
+  font: 700 14px/1.2 ${SCHRIFT};
   letter-spacing: 0.1em;
   text-transform: uppercase;
   border-bottom: 1px solid #6d5939;
@@ -143,7 +142,7 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
 .hdl-unterstand__reiter { display: flex; flex: none; gap: 4px; }
 .hdl-unterstand__reiterknopf {
   padding: 8px 18px 7px;
-  font: 700 14px/1.2 ${SCHREIBMASCHINE};
+  font: 700 14px/1.2 ${SCHRIFT};
   color: ${PAPIER.kreide};
   background: rgba(70, 54, 36, 0.75);
   border: 1px solid #54432d;
@@ -183,7 +182,7 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
 .hdl-wand__titel {
   flex: none;
   margin: 0;
-  font: 700 11px/1.2 ${SCHREIBMASCHINE};
+  font: 700 11px/1.2 ${SCHRIFT};
   letter-spacing: 0.08em;
   text-align: center;
   text-transform: uppercase;
@@ -210,35 +209,35 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
   height: 36px;
   object-fit: contain;
   object-position: left center;
-  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.9));
+  filter: ${ICON_TON} drop-shadow(0 4px 3px rgba(0, 0, 0, 0.9));
 }
 .hdl-wand__karte > .hdl-unterstand__kauf { grid-column: 2; grid-row: 1; }
-.hdl-wand__name { grid-column: 1 / -1; overflow: hidden; font-size: 14px; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.hdl-wand__name { grid-column: 1 / -1; overflow: hidden; font-size: 13px; font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .hdl-wand__werte {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: auto minmax(24px, 1fr) auto;
   align-items: center;
   gap: 1px 8px;
-  font: 11px/1.3 ${SCHREIBMASCHINE};
+  font: 11px/1.3 ${SCHRIFT};
   font-variant-numeric: tabular-nums;
 }
 .hdl-wand__balken { height: 5px; background: rgba(232, 220, 192, 0.16); }
 .hdl-wand__balken > i { display: block; height: 100%; background: #cbb98f; }
 .hdl-wand__wert { text-align: right; }
-.hdl-wand__detail { grid-column: 1 / -1; font-size: 12px; line-height: 1.25; color: #cbb98f; }
+.hdl-wand__detail { grid-column: 1 / -1; font-size: 11px; line-height: 1.2; color: #cbb98f; }
 /* Getragen: heller Rahmen. Noch nicht gekauft: nur der Schatten der Waffe. */
-.hdl-wand__karte[data-status="getragen"] { background: rgba(64, 52, 28, 0.8); border-color: #e6c66a; }
-.hdl-wand__karte[data-status="getragen"] .hdl-wand__balken > i { background: #e6c66a; }
-.hdl-wand__karte[data-status="kaufbar"] .hdl-wand__bild { filter: brightness(0.62) drop-shadow(0 4px 3px rgba(0, 0, 0, 0.9)); }
-.hdl-wand__karte[data-status="zu-teuer"] .hdl-wand__bild { filter: brightness(0.34) drop-shadow(0 0 1px rgba(203, 185, 143, 0.5)); }
+.hdl-wand__karte[data-status="getragen"] { background: rgba(74, 62, 46, 0.85); border-color: ${PAPIER.kreide}; }
+.hdl-wand__karte[data-status="getragen"] .hdl-wand__balken > i { background: ${PAPIER.kreide}; }
+.hdl-wand__karte[data-status="kaufbar"] .hdl-wand__bild { filter: ${ICON_TON} brightness(0.62) drop-shadow(0 4px 3px rgba(0, 0, 0, 0.9)); }
+.hdl-wand__karte[data-status="zu-teuer"] .hdl-wand__bild { filter: ${ICON_TON} brightness(0.34) drop-shadow(0 0 1px rgba(203, 185, 143, 0.5)); }
 .hdl-wand__karte .hdl-unterstand__kauf:disabled { color: #cbb98f; border-color: rgba(203, 185, 143, 0.5); }
-.hdl-wand__karte[data-status="getragen"] .hdl-unterstand__kauf:disabled { color: #e6c66a; border: 0; }
+.hdl-wand__karte[data-status="getragen"] .hdl-unterstand__kauf:disabled { color: ${PAPIER.kreide}; border: 0; }
 
 /* Knöpfe auf Papier */
 .hdl-unterstand__kauf {
   padding: 5px 8px;
-  font: 700 12px/1.15 ${SCHREIBMASCHINE};
+  font: 700 12px/1.15 ${SCHRIFT};
   color: ${PAPIER.karte};
   background: #4a4a30;
   border: 1px solid #2f2f1d;
@@ -271,13 +270,13 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
 }
 .hdl-unterstand__platz[data-herkunft="leer"] { border-left-color: rgba(203, 185, 143, 0.3); }
 .hdl-unterstand__platz[data-herkunft="fund"] { border-left-color: #d0654f; }
-.hdl-unterstand__platz-titel { font: 700 11px/1.3 ${SCHREIBMASCHINE}; color: #cbb98f; }
-.hdl-unterstand__bild { object-fit: contain; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.9)); }
+.hdl-unterstand__platz-titel { font: 700 11px/1.3 ${SCHRIFT}; color: #cbb98f; }
+.hdl-unterstand__bild { object-fit: contain; filter: ${ICON_TON} drop-shadow(0 3px 2px rgba(0, 0, 0, 0.9)); }
 .hdl-unterstand__bild[hidden] { display: none; }
 .hdl-unterstand__platz > .hdl-unterstand__bild { grid-row: 2; grid-column: 1; width: 100%; height: 28px; object-position: left center; }
 .hdl-unterstand__platz-inhalt { grid-row: 3; grid-column: 1 / -1; }
 .hdl-unterstand__platz > .hdl-unterstand__kauf { grid-row: 1 / 3; grid-column: 2; }
-.hdl-unterstand__gewicht { margin-top: 3px; font: 12px/1.4 ${SCHREIBMASCHINE}; color: #cbb98f; }
+.hdl-unterstand__gewicht { margin-top: 3px; font: 12px/1.4 ${SCHRIFT}; color: #cbb98f; }
 
 /* Feldpost und Meldungen */
 .hdl-unterstand__hinweise:empty { display: none; }
@@ -285,7 +284,7 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
   position: relative;
   margin-top: 10px;
   padding: 7px 10px 8px;
-  font: 12px/1.4 ${SCHREIBMASCHINE};
+  font: 12px/1.4 ${SCHRIFT};
   color: ${PAPIER.tinte};
   background: ${PAPIER.telegramm};
   border-top: 5px solid ${PAPIER.blass};
@@ -318,7 +317,7 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
 .hdl-unterstand__strang {
   margin: 0 0 2px;
   padding-bottom: 5px;
-  font: 700 14px/1.2 ${SCHREIBMASCHINE};
+  font: 700 14px/1.2 ${SCHRIFT};
   letter-spacing: 0.08em;
   text-transform: uppercase;
   border-bottom: 3px double ${PAPIER.blass};
@@ -336,26 +335,15 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
   font-variant-numeric: tabular-nums;
   border-bottom: 1px dotted rgba(87, 74, 53, 0.7);
 }
-.hdl-unterstand__upgrade-bild { grid-column: 1; grid-row: 1 / 3; align-self: start; width: 40px; height: 40px; object-fit: contain; }
-.hdl-unterstand__upgrade-bild[data-zeichen]::before {
-  content: attr(data-zeichen);
-  display: grid;
-  place-content: center;
-  box-sizing: border-box;
-  height: 38px;
-  font: 700 18px/1 ${SCHREIBMASCHINE};
-  color: ${PAPIER.stempel};
-  border: 2px solid currentColor;
-  border-radius: 50%;
-}
+.hdl-unterstand__upgrade-bild { grid-column: 1; grid-row: 1 / 3; align-self: start; width: 40px; height: 40px; object-fit: contain; filter: ${ICON_TON_PAPIER}; }
 .hdl-unterstand__upgrade-name { font-weight: 700; }
 .hdl-unterstand__upgrade-name { grid-column: 2; grid-row: 1; }
 .hdl-unterstand__upgrade > .hdl-unterstand__kauf { grid-column: 3; grid-row: 1; min-width: 76px; }
 /* HL-64: die Wirkung unter dem Namen, darunter die Stufe. */
-.hdl-unterstand__upgrade-wirkung { grid-column: 2 / 4; grid-row: 2; font-size: 12.5px; color: ${PAPIER.blass}; }
+.hdl-unterstand__upgrade-wirkung { grid-column: 2 / 4; grid-row: 2; font-size: 11.5px; line-height: 1.2; color: ${PAPIER.blass}; }
 .hdl-unterstand__upgrade-stand, .hdl-unterstand__upgrade > .hdl-unterstand__upgrade-stufe { grid-column: 2 / 4; grid-row: 3; }
 .hdl-unterstand__upgrade-stand { display: flex; align-items: center; gap: 7px; }
-.hdl-unterstand__upgrade-stufe { font: 11px/1.2 ${SCHREIBMASCHINE}; color: ${PAPIER.blass}; }
+.hdl-unterstand__upgrade-stufe { font: 11px/1.2 ${SCHRIFT}; color: ${PAPIER.blass}; }
 .hdl-unterstand__marken { display: flex; gap: 3px; }
 .hdl-unterstand__marke {
   box-sizing: border-box;
@@ -413,7 +401,7 @@ body:has(.hdl-bildschirm--unterstand:not([hidden])) .hdl-hud { display: none; }
 .hdl-bildschirm--unterstand .hdl-bildschirm__knoepfe { margin: 10px 0 0; padding-bottom: 10px; }
 .hdl-bildschirm--unterstand .hdl-bildschirm__knopf {
   padding: 10px 12px;
-  font: 700 14px/1.2 ${SCHREIBMASCHINE};
+  font: 700 14px/1.2 ${SCHRIFT};
   color: ${PAPIER.tinte};
   background: ${PAPIER.blatt};
   border: 1px solid ${PAPIER.tinte};

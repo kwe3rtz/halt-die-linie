@@ -1,3 +1,4 @@
+import { ICON_TON, SCHRIFT } from "./stil";
 import { zeigeFundtext } from "./fundbilder";
 import {
   STANDARD_EINSTELLUNGEN,
@@ -258,7 +259,7 @@ const CSS = `
   z-index: 2147483646;
   pointer-events: none;
   user-select: none;
-  font: 13px/1.4 "Courier New", Courier, monospace;
+  font: 13px/1.4 ${SCHRIFT};
   color: var(--hud,#e6ece0);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
@@ -403,9 +404,9 @@ const CSS = `
 .hdl-hud__unten-rechts > [hidden] { display: none; }
 .hdl-hud__haende { display: flex; align-items: flex-end; gap: 14px; font-size: 11px; }
 .hdl-hud__hand { display: grid; grid-template-columns: auto auto; align-items: end; column-gap: 4px; opacity: 0.5; }
-.hdl-hud__hand > img { width: 58px; height: 20px; object-fit: contain; filter: drop-shadow(0 0 2px #000); }
+.hdl-hud__hand > img { width: 58px; height: 20px; object-fit: contain; filter: ${ICON_TON} drop-shadow(0 0 2px #000); }
 .hdl-hud__hand-name { display: none; }
-.hdl-hud__hand--aktiv { opacity: 1; color: #e6c66a; font-weight: 600; }
+.hdl-hud__hand--aktiv { opacity: 1; font-weight: 600; }
 .hdl-hud__hand--aktiv > img { width: 110px; height: 38px; }
 .hdl-hud__hand--aktiv > .hdl-hud__hand-name { display: block; grid-column: 1 / -1; text-align: right; white-space: nowrap; }
 .hdl-hud__ammo { text-align: right; }
