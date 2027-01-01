@@ -9,7 +9,7 @@ it("zeigt einzelne und wiederholte Sammelstücke, ohne den Fundtext zu veränder
     ["Funde: Soldbuch (Sammelstück) · Soldbuch (Sammelstück) · 2/3", 2],
     ["Verloren: alle Funde (Soldbuch (Sammelstück)) · 0 Sold", 1],
     ["Heimgekehrt.\nSoldbuch · 3 Sold\nNeu in der Sammlung: Soldbuch", 1],
-    ["Taschenuhr eingesteckt", 0],
+    ["Goldene Taschenuhr eingesteckt", 1],
   ] as const) {
     zeigeFundtext(ziel, text);
     expect(ziel.textContent).toBe(text);

@@ -145,7 +145,9 @@ describe("hud", () => {
     expect(q(".hdl-hud__lp-zahl")?.textContent).toContain("60 / 100");
     expect(q(".hdl-hud__ammo-count")?.textContent).toBe("5 · 50 · 9 Streifen");
     expect(q(".hdl-hud__wave")?.textContent).toContain("Etappe 1");
-    expect(q(".hdl-hud__wave")?.textContent).toContain("Welle 2/4");
+    expect(q(".hdl-hud__striche")?.getAttribute("aria-label")).toBe(
+      "Welle 2 von 4",
+    );
     expect(q(".hdl-hud__beutel")?.textContent).toContain("Sold 15");
     expect(q(".hdl-hud__wave")?.textContent).not.toContain("Nachschub");
   });
@@ -176,13 +178,20 @@ describe("hud", () => {
     );
   });
 
-  it("Welle: 'Etappe 1 · Welle 2/4' und darunter 'noch 12' (HL-05)", () => {
+  it("Welle 2 von 4 als Striche, ohne Zahl der Toten (#312)", () => {
     hud.update({
       ...base,
       wave: { ...base.wave, welle: 2, verbleibend: 12 },
     });
-    expect(q(".hdl-hud__wave-titel")?.textContent).toBe("Etappe 1 · Welle 2/4");
-    expect(q(".hdl-hud__wave-rest")?.textContent).toBe("noch 12");
+    expect(q(".hdl-hud__wave-titel")?.textContent).toBe("Etappe 1");
+    expect(q(".hdl-hud__striche")?.getAttribute("aria-label")).toBe(
+      "Welle 2 von 4",
+    );
+    const arten = [
+      ...document.querySelectorAll<HTMLElement>(".hdl-hud__striche > i"),
+    ].map((x) => x.dataset.art);
+    expect(arten).toEqual(["vorbei", "jetzt", "kommt", "kommt"]);
+    expect(q(".hdl-hud__wave")?.textContent).not.toContain("12");
   });
 
   it("Banner 'Die Welle bricht' erscheint mit dem Ereignis und bleibt stehen", () => {
@@ -283,24 +292,24 @@ describe("hud", () => {
     expect(q(".hdl-hud__beutel")?.textContent).toContain("Sold 291");
   });
 
-  it("lebende Nachzügler stehen neben dem Rest: „noch 0 · 2 Nachzügler“ (HL-08)", () => {
+  it("Nachzügler werden gemeldet, aber nicht gezählt (HL-08, #312)", () => {
     const rest = () => q(".hdl-hud__wave-rest");
     hud.update({
       ...base,
       wave: { ...base.wave, welle: 4, verbleibend: 0, nachzuegler: 2 },
     });
     expect(rest()?.hidden).toBe(false);
-    expect(rest()?.textContent).toBe("noch 0 · 2 Nachzügler");
+    expect(rest()?.textContent).toBe("Nachzügler im Graben");
 
-    // Im Aufbau ist der Rest verborgen – die Nachzügler bleiben sichtbar.
+    // Auch im Aufbau.
     hud.update({
       ...base,
       wave: { ...base.wave, welle: 0, phase: "aufbau", nachzuegler: 1 },
     });
     expect(rest()?.hidden).toBe(false);
-    expect(rest()?.textContent).toBe("1 Nachzügler");
+    expect(rest()?.textContent).toBe("Nachzügler im Graben");
 
-    // Im Übergang hinter der Restzeit.
+    // Im Übergang zählt die Restzeit.
     hud.update({
       ...base,
       wave: { ...base.wave, welle: 4, phase: "gebrochen", nachzuegler: 3 },
@@ -315,11 +324,11 @@ describe("hud", () => {
         brotbeutel: [],
       },
     });
-    expect(rest()?.textContent).toBe("noch 23 s · 3 Nachzügler");
+    expect(rest()?.textContent).toBe("noch 23 s");
 
-    // Ohne Nachzügler wie bisher.
+    // Ohne Nachzügler steht dort nichts.
     hud.update({ ...base, wave: { ...base.wave, verbleibend: 12 } });
-    expect(rest()?.textContent).toBe("noch 12");
+    expect(rest()?.hidden).toBe(true);
   });
 
   it("zeigt den Magazin-Hinweis mit Kugelzahl und geht dem Depot vor (HL-28)", () => {

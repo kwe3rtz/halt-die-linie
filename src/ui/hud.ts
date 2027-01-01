@@ -353,6 +353,21 @@ const CSS = `
 .hdl-hud__wave, .hdl-hud__bruestung { position: relative; }
 .hdl-hud__wave { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; }
 .hdl-hud__wave-titel { opacity: 0.85; }
+/* Wellen als Kreidestriche: vergangene blass, die laufende rot und größer. */
+.hdl-hud__striche { display: flex; align-items: center; gap: 7px; height: 22px; }
+.hdl-hud__striche[hidden] { display: none; }
+.hdl-hud__striche > i {
+  width: 3px;
+  height: 17px;
+  border-radius: 2px;
+  background: #e8e0c8;
+  box-shadow: 0 0 3px #000;
+  transform: rotate(7deg);
+}
+.hdl-hud__striche > i:nth-child(even) { transform: rotate(3deg) translateY(1px); }
+.hdl-hud__striche > i[data-art="vorbei"] { opacity: 0.55; }
+.hdl-hud__striche > i[data-art="jetzt"] { width: 4px; height: 22px; background: #e2452f; }
+.hdl-hud__striche > i[data-art="kommt"] { opacity: 0.18; }
 /* HL-63: hängt unter Welle und Linie – weg vom Fadenkreuz und von den E-Hinweisen unten. */
 .hdl-hud__hinweis {
   position: static;
@@ -624,7 +639,10 @@ export function createHud(parent: HTMLElement = document.body): Hud {
   const hinweisPanel = el("div", "hdl-hud__panel hdl-hud__hinweis");
   hinweisPanel.hidden = true;
   let hinweisJetzt: HudData["hinweis"] = null;
-  wavePanel.append(waveText, restText);
+  const striche = el("div", "hdl-hud__striche");
+  striche.setAttribute("role", "img");
+  striche.hidden = true;
+  wavePanel.append(waveText, striche, restText);
 
   // Fund-Meldung (HL-15): „Taschenuhr eingesteckt“, kurz über dem Hinweis.
   const fundMeldung = el("div", "hdl-hud__panel hdl-hud__fund");
@@ -918,29 +936,44 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       zeigeHinweis(data.hinweis ?? null);
 
       const w = data.wave;
-      // Lebende Nachzügler (HL-08) zählen nicht in `verbleibend`, halten die
-      // Welle aber offen – also daneben nennen.
-      const nachzuegler =
-        w.nachzuegler > 0 ? `${w.nachzuegler} Nachzügler` : "";
-      const mitNachzueglern = (text: string): string =>
-        [text, nachzuegler].filter((t) => t !== "").join(" · ");
+      // Wie viele Tote noch kommen, bleibt ungesagt (Rückmeldung #312): Man
+      // sieht nur, in welcher Welle man steckt, als Kreidestriche.
       if (data.einsatz?.phase === "uebergang") {
         // Im Übergang gilt der alte Wellen-Stand noch (er wird erst beim
         // Wechsel neu angelegt) – also das Ziel und die Restzeit zeigen.
         waveText.textContent = `Vorrücken · Etappe ${data.einsatz.etappe + 1}`;
         restText.hidden = false;
-        restText.textContent = mitNachzueglern(
-          `noch ${Math.ceil(data.einsatz.uebergangRest)} s`,
-        );
+        restText.textContent = `noch ${Math.ceil(data.einsatz.uebergangRest)} s`;
       } else {
         waveText.textContent =
           w.phase === "aufbau"
             ? `Etappe ${w.etappe} · gleich geht's los`
-            : `Etappe ${w.etappe} · Welle ${w.welle}/${w.wellenAnzahl}`;
-        const ohneRest = w.phase === "aufbau" || w.phase === "gebrochen";
-        restText.hidden = ohneRest && nachzuegler === "";
-        restText.textContent = mitNachzueglern(
-          ohneRest ? "" : `noch ${w.verbleibend}`,
+            : `Etappe ${w.etappe}`;
+        // Nachzügler (HL-08) halten die Etappe offen: sagen, dass es sie gibt.
+        restText.hidden = w.nachzuegler === 0;
+        restText.textContent = w.nachzuegler > 0 ? "Nachzügler im Graben" : "";
+      }
+      const zeigeStriche =
+        data.einsatz?.phase !== "uebergang" && w.phase !== "aufbau";
+      striche.hidden = !zeigeStriche;
+      const stand = `${w.welle}/${w.wellenAnzahl}`;
+      if (zeigeStriche && striche.dataset.stand !== stand) {
+        striche.dataset.stand = stand;
+        striche.setAttribute(
+          "aria-label",
+          `Welle ${w.welle} von ${w.wellenAnzahl}`,
+        );
+        striche.replaceChildren(
+          ...Array.from({ length: w.wellenAnzahl }, (_, i) => {
+            const strich = el("i");
+            strich.dataset.art =
+              i + 1 < w.welle
+                ? "vorbei"
+                : i + 1 === w.welle
+                  ? "jetzt"
+                  : "kommt";
+            return strich;
+          }),
         );
       }
       soldText.textContent = `Sold ${data.sold}`;
