@@ -71,7 +71,9 @@ direkt an der Zeile bzw. Karte:
 
 Claude lässt sich von hier nicht starten: Er holt Freigaben im nächsten Lauf
 ab, sofort geht es mit ⧉ im Claude-Chat. Regel-PRs (Text beginnt mit
-„Regel-PR: merged Maximilian“) stehen bei Maximilian, gemergt wird auf GitHub.
+„Regel-PR: merged Maximilian“) stehen bei Maximilian: „✓ Passt – jetzt mergen“
+mergt sie mit seinem Token (braucht zusätzlich „Contents: Read and write“, sonst
+sagt die Zentrale, wo man auf GitHub klickt), „✗ Nicht ok“ gibt sie an Claude.
 
 **💡 Idee reinkippen** (Kopfleiste): Freitext, erste Zeile wird der Titel;
 Text im Ideenformat wird erkannt. Legt ein Issue nur mit `idee` an.

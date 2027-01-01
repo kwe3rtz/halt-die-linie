@@ -421,6 +421,15 @@ function werText(z: Zustaendig): string {
   return z.text;
 }
 
+/** Was Maximilian tun kann, wenn „Passt“ an einem Regel-PR nicht mergt. */
+export function mergeFehler(text: string): string {
+  if (/antwortet (403|404)/.test(text))
+    return "Dein Token darf nicht mergen. Oben auf „Auf GitHub ↗“ und dort auf „Merge pull request“ klicken.";
+  if (/antwortet (405|409)/.test(text))
+    return "GitHub kann gerade nicht mergen (Konflikt oder Prüfung läuft noch). „✗ Nicht ok“ mit „Konflikt lösen“ gibt es an Claude.";
+  return text || "Fehler beim Mergen";
+}
+
 /** Regel-PRs merged Maximilian selbst (`WORKFLOW.md`, Rollen); sie sagen es im Text. */
 export const istRegelPr = (text: string) =>
   /^\W*Regel-PR: merged Maximilian/i.test(text);
@@ -498,9 +507,12 @@ export function lage(d: Daten, jetzt: number): Lage {
       k.schritt = "baut noch (Entwurf)";
     } else if (istRegelPr(k.text)) {
       k.phase = "wartet-pruefung";
-      k.verantwortlich = "Maximilian";
-      k.schritt = "Regeln lesen, dann auf GitHub selbst mergen";
-      k.wartetAufMax = true;
+      const nach = p.labels.some((l) => l.name === "nacharbeiten");
+      k.verantwortlich = nach ? CLAUDE_MAX : "Maximilian";
+      k.schritt = nach
+        ? "bessert nach deiner Rückmeldung nach"
+        : "Regeln lesen, dann „✓ Passt“ oder „✗ Nicht ok“";
+      k.wartetAufMax = !nach;
     } else if (istGeprueft(p)) {
       k.phase = "geprueft";
       k.verantwortlich = CLAUDE_MAX;

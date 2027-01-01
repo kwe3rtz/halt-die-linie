@@ -4,6 +4,7 @@ import {
   CODEX_AUFTRAG,
   ideeAusText,
   lage,
+  mergeFehler,
   ticketAktionen,
   type GhIssue,
   type GhPull,
@@ -62,6 +63,33 @@ describe("Ampel", () => {
       verantwortlich: "Maximilian",
       dringend: "rot",
     });
+  });
+});
+
+describe("Regel-PR: Passt und Nicht ok", () => {
+  const pr = (labels: string[]) =>
+    ({
+      ...issue(311, labels),
+      body: "Regel-PR: merged Maximilian",
+      draft: false,
+      head: { ref: "regeln" },
+    }) as unknown as GhPull;
+
+  it("nach „Nicht ok“ liegt er bei Claude, nicht mehr bei Maximilian", () => {
+    expect(karten([], [pr([])])[0]?.wartetAufMax).toBe(true);
+    expect(karten([], [pr(["nacharbeiten"])])[0]).toMatchObject({
+      verantwortlich: "Claude (Maximilian)",
+      wartetAufMax: false,
+    });
+  });
+
+  it("sagt ohne Merge-Recht, wo es auf GitHub weitergeht", () => {
+    expect(mergeFehler("GitHub antwortet 403 auf /pulls/311/merge")).toContain(
+      "Auf GitHub",
+    );
+    expect(mergeFehler("GitHub antwortet 409 auf /pulls/311/merge")).toContain(
+      "Konflikt",
+    );
   });
 });
 
