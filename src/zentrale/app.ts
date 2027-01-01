@@ -47,6 +47,7 @@ import {
   istAenderungswunsch,
   ideeAusText,
   istRegelPr,
+  mergeFehler,
   ticketAktionen,
 } from "./logik";
 import { zeigeVersion1 } from "./version1";
@@ -408,7 +409,7 @@ const findeKarte = (nr: number) => alleKarten().find((k) => k.nummer === nr);
 
 /** Freigeben bzw. Anstoßen direkt an der Zeile, ohne Umweg über die Details. */
 function schnellKnopf(k: Karte): HTMLElement | null {
-  if (!token() || login !== MAXIMILIAN) return null;
+  if (!token() || login !== MAXIMILIAN || k.phase === "ruht") return null;
   const aktion = ticketAktionen(k).find(
     (a) => a === "freigeben" || a === "anstossen",
   );
@@ -599,6 +600,7 @@ function zeichne() {
       ["Bereit zum Bauen", nach(sp.offen, "bereit")],
       ["Wartet auf Vorgänger", nach(sp.offen, "wartet-vorgaenger")],
       ["Geplant, noch nicht freigegeben", nach(sp.offen, "geplant")],
+      ["Später – hängt nicht, kommt planmäßig dran", nach(sp.offen, "ruht")],
     ],
     true,
   );
@@ -1183,8 +1185,33 @@ function aktionsFeld(k: Karte): HTMLElement[] {
     b.addEventListener("click", () => sende(art));
     reihe.append(b);
   };
-  if (k.art === "pr" && login === MAXIMILIAN && !istRegelPr(k.text)) {
-    knopf("✓ Passt", "knopf--primaer", "passt");
+  if (k.art === "pr" && login === MAXIMILIAN) {
+    // Regeln bringt nur Maximilian selbst auf main: „Passt“ mergt mit seinem
+    // Token, kein Lauf tut es für ihn.
+    if (istRegelPr(k.text)) {
+      const b = el("button", "knopf knopf--primaer", "✓ Passt – jetzt mergen");
+      b.type = "button";
+      b.addEventListener("click", () => {
+        b.disabled = true;
+        meldung.textContent = "Wird gemergt …";
+        void gh(`/pulls/${k.nummer}/merge`, { method: "PUT", body: "{}" }).then(
+          () => {
+            meldung.textContent = "Gemergt – die Regeln gelten ab jetzt.";
+            reihe.remove();
+            setTimeout(() => void laden(), 1500);
+          },
+          (fehler: unknown) => {
+            b.disabled = false;
+            meldung.textContent = mergeFehler(
+              fehler instanceof Error ? fehler.message : "",
+            );
+          },
+        );
+      });
+      reihe.append(b);
+    } else {
+      knopf("✓ Passt", "knopf--primaer", "passt");
+    }
     knopf("✗ Nicht ok", "knopf--warn", "nein");
   }
   knopf(
