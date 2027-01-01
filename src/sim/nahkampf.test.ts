@@ -11,25 +11,29 @@ import {
 import { createCollisionWorld } from "./collision";
 import {
   ENEMY_RADIUS,
+  NAHKAMPF_REICHWEITE,
   spawnEnemy,
   stosseZurueck,
   updateEnemies,
 } from "./enemies";
 import type { NavGraph } from "./sektor";
 import { schlurfer } from "../data/gegner";
+import { ANGRIFF_UEBER_BRUESTUNG_M } from "../data/wirtschaft";
 import type { NahkampfDef } from "../data/schema";
 import {
   advanceNahkampf,
   createNahkampfState,
+  brichSchlagAb,
   schlage,
-  waehleZiel,
+  trifftJetzt,
+  waehleZiele,
 } from "./nahkampf";
 import {
   faeuste,
   grabendolch,
   grabenkeule,
   grabenspaten,
-  NAHKAMPF_KEGEL_GRAD,
+  nahkampfwaffen,
   pistoleP08,
   scharfspaten,
   WUCHT_DAUER_S,
@@ -107,6 +111,19 @@ function sim(
   return s;
 }
 
+/** Ein Klick, dann warten, bis der Schlag trifft (HL-84); alle Ereignisse. */
+function schlagZu(s: Sim, c: InputCommand = SCHLAG): SimEreignis[] {
+  s.tick(c, DT);
+  const alle = [...s.getState().ereignisse];
+  const start = alle.find((e) => e.art === "schlag");
+  if (start?.art !== "schlag") return alle;
+  for (let i = 0; i < Math.round(start.ausholenS / DT); i += 1) {
+    s.tick(command(), DT);
+    alle.push(...s.getState().ereignisse);
+  }
+  return alle;
+}
+
 const arten = (e: readonly SimEreignis[]) => e.map((x) => x.art);
 
 function abstand(s: Sim, id: number): number {
@@ -116,22 +133,41 @@ function abstand(s: Sim, id: number): number {
   return Math.hypot(g.pos.x - st.player.pos.x, g.pos.z - st.player.pos.z);
 }
 
-describe("Grabenspaten-Daten", () => {
-  it("nutzt die Werte aus src/data", () => {
-    expect(grabenspaten).toMatchObject({
-      id: "grabenspaten",
-      schaden: 70,
-      intervall: 0.8,
-      reichweite: 2.2,
-      wucht: { rueckstoss: 1.5, betaeubung: 0.4 },
-    });
-    expect(NAHKAMPF_KEGEL_GRAD).toBe(40);
+describe("Nahkampf-Daten (HL-84)", () => {
+  it("jede Waffe hat ihre Werte", () => {
+    const werte = (d: NahkampfDef) => [
+      d.schaden,
+      d.intervall,
+      d.ausholenS,
+      d.reichweite,
+      d.faecherGrad,
+      d.zieleMax,
+    ];
+    expect(werte(faeuste)).toEqual([20, 0.5, 0.05, 1.7, 30, 1]);
+    expect(werte(grabendolch)).toEqual([35, 0.32, 0.05, 1.8, 25, 1]);
+    expect(werte(scharfspaten)).toEqual([60, 0.6, 0.1, 2.2, 60, 2]);
+    expect(werte(grabenspaten)).toEqual([70, 0.8, 0.15, 2.4, 40, 1]);
+    expect(werte(grabenkeule)).toEqual([120, 1.2, 0.3, 2.1, 50, 3]);
+    expect(grabenspaten.wucht).toEqual({ rueckstoss: 1.5, betaeubung: 0.4 });
+    expect(grabendolch.wucht).toBeUndefined();
     expect(WUCHT_DAUER_S).toBe(0.2);
   });
+
+  it.each([faeuste, ...nahkampfwaffen])(
+    "$name: reicht weiter als ein Toter und trifft vor dem nächsten Schlag",
+    (d) => {
+      expect(d.reichweite).toBeGreaterThan(NAHKAMPF_REICHWEITE);
+      expect(d.ausholenS).toBeLessThan(d.intervall);
+    },
+  );
 });
 
 describe("nahkampf (rein)", () => {
-  it("schlage setzt cooldown, advanceNahkampf zählt ihn ab", () => {
+  const spieler = { x: 0, y: 0, z: 0 };
+  const alle = () => true;
+  const ids = (z: readonly { id: number }[]) => z.map((x) => x.id);
+
+  it("gehalten: ein Schlag je Takt", () => {
     const st = createNahkampfState();
     expect(schlage(st, grabenspaten, false)).toBe(false);
     expect(schlage(st, grabenspaten, true)).toBe(true);
@@ -141,59 +177,129 @@ describe("nahkampf (rein)", () => {
     expect(schlage(st, grabenspaten, true)).toBe(true);
   });
 
-  it("waehleZiel nimmt den nächsten im Kegel mit freier Sicht", () => {
-    const spieler = { x: 0, y: 0, z: 0 };
+  it("trifft genau einmal, nach dem Ausholen", () => {
+    const st = createNahkampfState();
+    schlage(st, grabenkeule, true);
+    const treffer: number[] = [];
+    for (let i = 1; i < 60; i += 1) {
+      advanceNahkampf(st, DT);
+      if (trifftJetzt(st)) treffer.push(i);
+    }
+    expect(treffer).toEqual([18]); // 0,3 s
+  });
+
+  it("abgebrochen (Waffenwechsel, Tod): kein Treffer", () => {
+    const st = createNahkampfState();
+    schlage(st, grabenkeule, true);
+    brichSchlagAb(st);
+    for (let i = 0; i < 60; i += 1) {
+      advanceNahkampf(st, DT);
+      expect(trifftJetzt(st)).toBe(false);
+    }
+  });
+
+  /** Klick, nach `beiTick` ein zweiter kurzer Klick: Tick des zweiten Schlags. */
+  function zweiterSchlag(beiTick: number): number | null {
+    const st = createNahkampfState();
+    schlage(st, grabenspaten, true);
+    for (let i = 1; i < 120; i += 1) {
+      advanceNahkampf(st, DT);
+      if (schlage(st, grabenspaten, i === beiTick)) return i;
+    }
+    return null;
+  }
+
+  it("ein Klick kurz vor dem Takt zählt, ein viel zu früher nicht", () => {
+    expect(zweiterSchlag(SPATEN_COOLDOWN_TICKS - 8)).toBe(
+      SPATEN_COOLDOWN_TICKS,
+    );
+    expect(zweiterSchlag(SPATEN_COOLDOWN_TICKS - 20)).toBeNull();
+  });
+
+  it("nimmt den nächsten im Fächer mit freier Sicht", () => {
     const ziele = [
       { id: 1, pos: { x: 0, y: 0, z: 1.6 } },
       { id: 2, pos: { x: 0.3, y: 0, z: 1.0 } },
       { id: 3, pos: { x: 1.0, y: 0, z: 0 } }, // seitlich, außerhalb
-      { id: 4, pos: { x: 0, y: 1.5, z: 0.5 } }, // zu hoch
+      { id: 4, pos: { x: 0, y: 2.3, z: 0.5 } }, // zu hoch
     ];
-    const alle = () => true;
-    expect(waehleZiel(spieler, 0, ziele, grabenspaten, alle)?.id).toBe(2);
-    expect(
-      waehleZiel(spieler, 0, ziele, grabenspaten, (z) => z.id !== 2)?.id,
-    ).toBe(1);
-    // Blick nach +X (yaw = 90°): nur noch Ziel 3 im Kegel.
-    expect(
-      waehleZiel(spieler, Math.PI / 2, ziele, grabenspaten, alle)?.id,
-    ).toBe(3);
-    expect(waehleZiel(spieler, Math.PI, ziele, grabenspaten, alle)).toBeNull();
+    const w = (yaw: number, frei: (z: { id: number }) => boolean = alle) =>
+      ids(waehleZiele(spieler, yaw, ziele, grabenspaten, frei));
+    expect(w(0)).toEqual([2]);
+    expect(w(0, (z) => z.id !== 2)).toEqual([1]);
+    expect(w(Math.PI / 2)).toEqual([3]);
+    expect(w(Math.PI)).toEqual([]);
   });
 
-  it("waehleZiel trifft über die Brüstung nach unten (Δy −0,8 m)", () => {
-    const spieler = { x: 0, y: 0.8, z: 0 };
-    const ziele = [{ id: 7, pos: { x: 0, y: 0, z: 1.2 } }];
-    expect(waehleZiel(spieler, 0, ziele, grabenspaten, () => true)?.id).toBe(7);
+  it("Keule trifft bis zu drei, der Geschärfte Spaten zwei, der Dolch einen", () => {
+    const ziele = [1.6, 1.0, 1.2, 1.4].map((z, i) => ({
+      id: i + 1,
+      pos: { x: 0, y: 0, z },
+    }));
+    const n = (d: NahkampfDef) => ids(waehleZiele(spieler, 0, ziele, d, alle));
+    expect(n(grabenkeule)).toEqual([2, 3, 4]);
+    expect(n(scharfspaten)).toEqual([2, 3]);
+    expect(n(grabendolch)).toEqual([2]);
   });
 
-  it("waehleZiel trifft nicht außerhalb des Höhenbands (|Δy| 1,1 m)", () => {
-    const spieler = { x: 0, y: 0, z: 0 };
-    const tief = [{ id: 8, pos: { x: 0, y: -1.1, z: 1.2 } }];
-    const hoch = [{ id: 9, pos: { x: 0, y: 1.1, z: 1.2 } }];
-    expect(waehleZiel(spieler, 0, tief, grabenspaten, () => true)).toBeNull();
-    expect(waehleZiel(spieler, 0, hoch, grabenspaten, () => true)).toBeNull();
+  it("Fächer je Waffe: schräg (45°) trifft der Geschärfte Spaten, der Dolch nicht", () => {
+    const ziele = [{ id: 1, pos: { x: 1, y: 0, z: 1 } }];
+    expect(ids(waehleZiele(spieler, 0, ziele, scharfspaten, alle))).toEqual([
+      1,
+    ]);
+    expect(waehleZiele(spieler, 0, ziele, grabendolch, alle)).toEqual([]);
+  });
+
+  it.each([faeuste, ...nahkampfwaffen])(
+    "$name: Reichweite, und an der Brüstung so weit wie die Toten",
+    (d) => {
+      const n = (z: number, anBruestung: boolean) =>
+        waehleZiele(
+          spieler,
+          0,
+          [{ id: 1, pos: { x: 0, y: 0, z }, anBruestung }],
+          d,
+          alle,
+        ).length;
+      expect(n(d.reichweite - 0.05, false)).toBe(1);
+      expect(n(d.reichweite + 0.05, false)).toBe(0);
+      expect(n(ANGRIFF_UEBER_BRUESTUNG_M, true)).toBe(1);
+    },
+  );
+
+  it("Höhe: wer mich treffen kann (2,2 m), den treffe ich; mehr nicht", () => {
+    const n = (y: number) =>
+      waehleZiele(
+        spieler,
+        0,
+        [{ id: 1, pos: { x: 0, y, z: 1.2 } }],
+        grabenspaten,
+        alle,
+      ).length;
+    expect(n(-2.1)).toBe(1);
+    expect(n(2.1)).toBe(1);
+    expect(n(-2.3)).toBe(0);
+    expect(n(2.3)).toBe(0);
   });
 });
 
 describe("Grabenspaten in der Sim", () => {
-  it("spaten: 70 Schaden, ein Schlag pro 0,8 s, Reichweite 2,2 m (Spieltest 10.12.)", () => {
-    const nah = sim([{ defId: "brocken", z: 2.1 }]);
+  it("70 Schaden nach 0,15 s, ein Schlag pro 0,8 s", () => {
+    const nah = sim([{ defId: "brocken", z: 1.5 }]);
     nah.tick(SCHLAG, DT);
-    const e = nah.getState().ereignisse;
-    expect(arten(e).slice(0, 2)).toEqual(["schlag", "treffer"]);
-    expect(e[0]).toEqual({ art: "schlag", waffe: "grabenspaten" });
-    expect(e[1]).toMatchObject({
+    expect(nah.getState().ereignisse).toEqual([
+      { art: "schlag", waffe: "grabenspaten", ausholenS: 0.15 },
+    ]);
+    for (let i = 0; i < 8; i += 1) nah.tick(command(), DT);
+    expect(nah.getState().enemies[0]?.hp).toBe(180);
+    nah.tick(command(), DT);
+    expect(nah.getState().ereignisse[0]).toMatchObject({
       art: "treffer",
       gegnerId: 1,
       kopf: false,
       schaden: 70,
+      nahkampf: "grabenspaten",
     });
-
-    const fern = sim([{ defId: "brocken", z: 2.3 }]);
-    fern.tick(SCHLAG, DT);
-    expect(arten(fern.getState().ereignisse)).toEqual(["schlag"]);
-    expect(fern.getState().enemies[0]?.hp).toBe(180);
 
     const leer = sim([]);
     const schlagTicks: number[] = [];
@@ -206,12 +312,32 @@ describe("Grabenspaten in der Sim", () => {
     expect(schlagTicks).toEqual([0, SPATEN_COOLDOWN_TICKS]);
   });
 
+  it("waffe weg während des ausholens: kein treffer", () => {
+    const s = sim([{ defId: "brocken", z: 1.5 }]);
+    s.tick(SCHLAG, DT);
+    s.tick(command({ wechsel: "langwaffe" }), DT);
+    for (let i = 0; i < 30; i += 1) s.tick(command(), DT);
+    expect(s.getState().enemies[0]?.hp).toBe(180);
+  });
+
+  it("keule: der zweite bekommt 60 %", () => {
+    const s = sim(
+      [
+        { defId: "brocken", z: 1.2 },
+        { defId: "brocken", x: 0.8, z: 1.2 },
+      ],
+      ebene,
+      { nahkampf: grabenkeule },
+    );
+    const t = schlagZu(s).filter((e) => e.art === "treffer");
+    expect(t.map((e) => e.schaden)).toEqual([120, 72]);
+  });
+
   it("wucht stößt 1,5 m zurück und betäubt 0,4 s", () => {
     const s = sim([{ defId: "brocken", z: 1.2 }]);
     const vorher = abstand(s, 1);
+    const e = schlagZu(s);
     const hpVorher = s.getState().player.hp;
-    s.tick(SCHLAG, DT);
-    const e = s.getState().ereignisse;
     expect(arten(e)).toEqual(["schlag", "treffer", "wucht"]);
     const wucht = e[2];
     if (wucht?.art !== "wucht") throw new Error("keine wucht");
@@ -260,10 +386,10 @@ describe("Grabenspaten in der Sim", () => {
 
   it("nahkampf-kill meldet nahkampf=true", () => {
     const s = sim([{ defId: "laeufer", z: 1.5 }]);
-    s.tick(SCHLAG, DT);
+    const e = schlagZu(s);
     const st = s.getState();
-    expect(arten(st.ereignisse)).toEqual(["schlag", "treffer", "kill"]);
-    expect(st.ereignisse[2]).toMatchObject({
+    expect(arten(e)).toEqual(["schlag", "treffer", "kill"]);
+    expect(e[2]).toMatchObject({
       art: "kill",
       gegnerId: 1,
       kopf: false,
@@ -275,16 +401,14 @@ describe("Grabenspaten in der Sim", () => {
 
   it("kein treffer durch eine wand", () => {
     const s = sim([{ defId: "brocken", z: 1.7 }], mitWand(0.9));
-    s.tick(SCHLAG, DT);
-    expect(arten(s.getState().ereignisse)).toEqual(["schlag"]);
+    expect(arten(schlagZu(s))).toEqual(["schlag"]);
     expect(s.getState().enemies[0]?.hp).toBe(180);
   });
 
   it("rückstoß schiebt nicht durch die wand", () => {
     const wandVorn = 1.2 + 0.5;
     const s = sim([{ defId: "brocken", z: 1.2 }], mitWand(wandVorn, 0.3));
-    s.tick(SCHLAG, DT);
-    expect(arten(s.getState().ereignisse)).toContain("wucht");
+    expect(arten(schlagZu(s))).toContain("wucht");
     for (let i = 0; i < 20; i += 1) {
       s.tick(command(), DT);
       const g = s.getState().enemies[0];
@@ -299,7 +423,7 @@ describe("Grabenspaten in der Sim", () => {
       { defId: "brocken", x: 0.4, z: 1.7 },
     ]);
     const treffer: SimEreignis[] = [];
-    for (let i = 0; i <= SPATEN_COOLDOWN_TICKS; i += 1) {
+    for (let i = 0; i <= SPATEN_COOLDOWN_TICKS + 9; i += 1) {
       s.tick(SCHLAG, DT);
       treffer.push(
         ...s.getState().ereignisse.filter((x) => x.art === "treffer"),
@@ -313,15 +437,13 @@ describe("Grabenspaten in der Sim", () => {
 
   it("außerhalb des kegels kein treffer", () => {
     const s = sim([{ defId: "brocken", x: 1.5, z: 0 }]);
-    s.tick(SCHLAG, DT);
-    expect(arten(s.getState().ereignisse)).toEqual(["schlag"]);
+    expect(arten(schlagZu(s))).toEqual(["schlag"]);
     expect(s.getState().enemies[0]?.hp).toBe(180);
   });
 
   it("linksklick mit dem nahkampf in der hand schlägt", () => {
     const s = sim([{ defId: "brocken", z: 1.7 }]);
-    s.tick(command({ fire: true }), DT);
-    expect(arten(s.getState().ereignisse)).toEqual([
+    expect(arten(schlagZu(s, command({ fire: true })))).toEqual([
       "schlag",
       "treffer",
       "wucht",
@@ -465,23 +587,15 @@ describe("Regeln Nachladen, Sprint, Schlag (Spieltest 10.12.)", () => {
 });
 
 describe("Grabendolch und Nahkampf-Option (HL-12)", () => {
-  it("Dolch: 45 Schaden, ein Stich pro 0,4 s, 1,4 m, 0,3 kg", () => {
+  it("Dolch: 35 Schaden, ein Stich pro 0,32 s, 0,3 kg, keine Wucht", () => {
     expect(grabendolch.gewichtKg).toBe(0.3);
     const DOLCH = { nahkampf: grabendolch };
 
-    const nah = sim([{ defId: "schlurfer", z: 1.3 }], ebene, DOLCH);
-    nah.tick(SCHLAG, DT);
-    const e = nah.getState().ereignisse;
+    const e = schlagZu(sim([{ defId: "schlurfer", z: 1.3 }], ebene, DOLCH));
     expect(arten(e)).toEqual(["schlag", "treffer"]);
-    expect(e[0]).toEqual({ art: "schlag", waffe: "grabendolch" });
-    expect(e[1]).toMatchObject({ art: "treffer", gegnerId: 1, schaden: 45 });
-    expect(arten(e)).not.toContain("wucht");
+    expect(e[1]).toMatchObject({ gegnerId: 1, schaden: 35 });
 
-    const fern = sim([{ defId: "schlurfer", z: 1.5 }], ebene, DOLCH);
-    fern.tick(SCHLAG, DT);
-    expect(arten(fern.getState().ereignisse)).toEqual(["schlag"]);
-
-    // Gehalten: der nächste Stich nach 24 Ticks (0,4 s), nicht nach 23.
+    // Gehalten: der nächste Stich nach 20 Ticks (0,32 s).
     const leer = sim([], ebene, DOLCH);
     const stichTicks: number[] = [];
     for (let i = 0; i < 30; i += 1) {
@@ -490,29 +604,20 @@ describe("Grabendolch und Nahkampf-Option (HL-12)", () => {
         stichTicks.push(i);
       }
     }
-    expect(stichTicks).toEqual([0, 24]);
+    expect(stichTicks).toEqual([0, 20]);
   });
 
   it("ohne option schlägt weiter der spaten", () => {
-    const s = sim([{ defId: "brocken", z: 1.2 }]);
-    s.tick(SCHLAG, DT);
-    const e = s.getState().ereignisse;
+    const e = schlagZu(sim([{ defId: "brocken", z: 1.2 }]));
     expect(arten(e)).toEqual(["schlag", "treffer", "wucht"]);
-    expect(e[0]).toEqual({ art: "schlag", waffe: "grabenspaten" });
+    expect(e[0]).toMatchObject({ art: "schlag", waffe: "grabenspaten" });
     expect(e[1]).toMatchObject({ art: "treffer", schaden: 70 });
   });
 });
 
 describe("Nahkampf nur über Platz 3, sonst Fäuste (HL-43)", () => {
-  it("Fäuste: 15 Schaden, alle 0,6 s, 1,2 m, 0,5 m Rückstoß, kein Gewicht", () => {
-    expect(faeuste).toMatchObject({
-      id: "faeuste",
-      name: "Fäuste",
-      schaden: 15,
-      intervall: 0.6,
-      reichweite: 1.2,
-      gewichtKg: 0,
-    });
+  it("Fäuste: 0,5 m Rückstoß, kein Gewicht", () => {
+    expect(faeuste).toMatchObject({ name: "Fäuste", gewichtKg: 0 });
     expect(faeuste.wucht?.rueckstoss).toBe(0.5);
   });
 
@@ -562,38 +667,31 @@ describe("Nahkampf nur über Platz 3, sonst Fäuste (HL-43)", () => {
       null,
     );
     expect(s.getState().player.hand).toBe("nebenwaffe");
-    s.tick(SCHLAG, DT);
-    const e = s.getState().ereignisse;
-    expect(e[0]).toEqual({ art: "schlag", waffe: "grabendolch" });
-    expect(e[1]).toMatchObject({ art: "treffer", schaden: 45 });
+    const e = schlagZu(s);
+    expect(e[0]).toMatchObject({ art: "schlag", waffe: "grabendolch" });
+    expect(e[1]).toMatchObject({ art: "treffer", schaden: 35 });
   });
 
-  it("fäuste auf taste 3: linksklick 15 schaden, 0,5 m rückstoß, alle 0,6 s", () => {
+  it("fäuste auf taste 3: linksklick 20 schaden, 0,5 m rückstoß, alle 0,5 s", () => {
     const FAUST = { nahkampf: faeuste };
     const s = sim([{ defId: "brocken", z: 1.1 }], ebene, FAUST);
     expect(s.getState().player.hand).toBe("nahkampf");
     const vorher = abstand(s, 1);
-    s.tick(command({ fire: true }), DT);
-    const e = s.getState().ereignisse;
+    const e = schlagZu(s, command({ fire: true }));
     expect(arten(e)).toEqual(["schlag", "treffer", "wucht"]);
-    expect(e[0]).toEqual({ art: "schlag", waffe: "faeuste" });
-    expect(e[1]).toMatchObject({ art: "treffer", schaden: 15 });
+    expect(e[0]).toMatchObject({ art: "schlag", waffe: "faeuste" });
+    expect(e[1]).toMatchObject({ art: "treffer", schaden: 20 });
     for (let i = 0; i < 20; i += 1) s.tick(command(), DT);
     expect(abstand(s, 1)).toBeGreaterThan(vorher + 0.4);
 
-    // Außer Reichweite (1,3 m) ins Leere.
-    const fern = sim([{ defId: "brocken", z: 1.3 }], ebene, FAUST);
-    fern.tick(command({ fire: true }), DT);
-    expect(arten(fern.getState().ereignisse)).toEqual(["schlag"]);
-
-    // Gehalten: der nächste Schlag nach 36 Ticks (0,6 s).
+    // Gehalten: der nächste Schlag nach 30 Ticks (0,5 s).
     const leer = sim([], ebene, FAUST);
     const ticks: number[] = [];
     for (let i = 0; i < 40; i += 1) {
       leer.tick(command({ fire: true }), DT);
       if (arten(leer.getState().ereignisse).includes("schlag")) ticks.push(i);
     }
-    expect(ticks).toEqual([0, 36]);
+    expect(ticks).toEqual([0, 30]);
   });
 });
 
@@ -609,44 +707,33 @@ describe("Grabenkeule und Geschärfter Spaten (HL-72)", () => {
     return ticks;
   }
 
-  it("Takt: Keule alle 1,1 s, Geschärfter Spaten alle 0,6 s", () => {
-    expect(schlagTicks(grabenkeule, 70)).toEqual([0, 66]);
+  it("Takt: Keule alle 1,2 s, Geschärfter Spaten alle 0,6 s", () => {
+    expect(schlagTicks(grabenkeule, 80)).toEqual([0, 72]);
     expect(schlagTicks(scharfspaten, 80)).toEqual([0, 36, 72]);
-  });
-
-  it.each([grabenkeule, scharfspaten])("$name: Reichweite und Schaden", (d) => {
-    const nah = sim([{ defId: "brocken", z: d.reichweite - 0.1 }], ebene, {
-      nahkampf: d,
-    });
-    nah.tick(SCHLAG, DT);
-    expect(nah.getState().enemies[0]?.hp).toBe(180 - d.schaden);
-    const fern = sim([{ defId: "brocken", z: d.reichweite + 0.1 }], ebene, {
-      nahkampf: d,
-    });
-    fern.tick(SCHLAG, DT);
-    expect(arten(fern.getState().ereignisse)).toEqual(["schlag"]);
   });
 
   it("Keule erschlägt einen Schlurfer mit einem Schlag, der Geschärfte Spaten mit zwei", () => {
     const keule = sim([{ defId: "schlurfer", z: 1.2 }], ebene, {
       nahkampf: grabenkeule,
     });
-    keule.tick(SCHLAG, DT);
-    expect(arten(keule.getState().ereignisse)).toContain("kill");
+    expect(arten(schlagZu(keule))).toContain("kill");
     const scharf = sim([{ defId: "schlurfer", z: 1.2 }], ebene, {
       nahkampf: scharfspaten,
     });
-    scharf.tick(SCHLAG, DT);
-    expect(arten(scharf.getState().ereignisse)).not.toContain("kill");
+    expect(arten(schlagZu(scharf))).not.toContain("kill");
     expect(scharfspaten.schaden * 2).toBeGreaterThanOrEqual(schlurfer.hp);
   });
 
   it("Wucht: Keule stößt weiter als der Spaten, der Geschärfte Spaten kaum", () => {
     const weg = (def: NahkampfDef): number => {
       const s = sim([{ defId: "brocken", z: 1.2 }], ebene, { nahkampf: def });
-      const vorher = abstand(s, 1);
+      let vorher = 0;
       s.tick(SCHLAG, DT);
-      expect(arten(s.getState().ereignisse)).toContain("wucht");
+      for (let i = 0; i < 30; i += 1) {
+        vorher = abstand(s, 1);
+        s.tick(command(), DT);
+        if (arten(s.getState().ereignisse).includes("wucht")) break;
+      }
       for (let i = 0; i < 12; i += 1) s.tick(command(), DT);
       return abstand(s, 1) - vorher;
     };

@@ -205,12 +205,23 @@ export const SPATEN_SCHWUNG_MS = 260;
 /** Spitze des Schwungs als Anteil: schnell ausholen, langsamer zurück. */
 const SCHWUNG_SPITZE_ANTEIL = 0.35;
 
-/** Viewmodel-Schwung 0..1..0 über `SPATEN_SCHWUNG_MS` (Sinus-Flanken). */
-export function spatenSchwung(alterMs: number): number {
-  if (alterMs <= 0 || alterMs >= SPATEN_SCHWUNG_MS) {
+/**
+ * Dauer des Schlagbilds zu einer Ausholzeit (HL-84): Die Spitze liegt genau da,
+ * wo die Sim trifft. Gilt für Schwung und Stich (gleicher Anteil).
+ */
+export function schlagbildMs(ausholenS: number): number {
+  return (ausholenS * 1000) / SCHWUNG_SPITZE_ANTEIL;
+}
+
+/** Viewmodel-Schwung 0..1..0 über `dauerMs` (Sinus-Flanken). */
+export function spatenSchwung(
+  alterMs: number,
+  dauerMs: number = SPATEN_SCHWUNG_MS,
+): number {
+  if (alterMs <= 0 || alterMs >= dauerMs) {
     return 0;
   }
-  const u = alterMs / SPATEN_SCHWUNG_MS;
+  const u = alterMs / dauerMs;
   if (u < SCHWUNG_SPITZE_ANTEIL) {
     return Math.sin((Math.PI / 2) * (u / SCHWUNG_SPITZE_ANTEIL));
   }
@@ -263,14 +274,17 @@ export function ziehenVersatz(alterMs: number, dauerMs: number): number {
 
 export const DOLCH_STICH_MS = 160;
 /** Spitze des Stichs als Anteil: schnell vor, etwas langsamer zurück. */
-const STICH_SPITZE_ANTEIL = 0.35;
+const STICH_SPITZE_ANTEIL = SCHWUNG_SPITZE_ANTEIL;
 
-/** Dolchstich nach vorn 0..1..0 über `DOLCH_STICH_MS` (wie `spatenSchwung`). */
-export function dolchStich(alterMs: number): number {
-  if (alterMs <= 0 || alterMs >= DOLCH_STICH_MS) {
+/** Dolchstich nach vorn 0..1..0 über `dauerMs` (wie `spatenSchwung`). */
+export function dolchStich(
+  alterMs: number,
+  dauerMs: number = DOLCH_STICH_MS,
+): number {
+  if (alterMs <= 0 || alterMs >= dauerMs) {
     return 0;
   }
-  const u = alterMs / DOLCH_STICH_MS;
+  const u = alterMs / dauerMs;
   if (u < STICH_SPITZE_ANTEIL) {
     return Math.sin((Math.PI / 2) * (u / STICH_SPITZE_ANTEIL));
   }
