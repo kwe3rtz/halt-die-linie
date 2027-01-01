@@ -199,7 +199,7 @@ Version 1 hat drei Typen von Toten. Sie übernehmen die Werte der drei bestehend
 | **Fäuste** (Platz leer)                        | Nahkampf   | 20      | 1 Schlag / 0,5 s, 1,7 m           | –                               | –       | Notbehelf: stößt den Gegner 0,5 m zurück, ohne Betäubung; kein Gewicht (HL-43) **[C]**                                                        |
 
 - Werte des M98 wie in `data/waffen.ts`. Andere Zahlen sind Startwerte. **[C]**
-- **Neue Waffen für Version 1** **[C]** (HL-71, Auftrag 25.12.2026): Enfeld, Karabiner und Webbley sind Waffen zur Wahl, kein Ausbau: Jede belegt denselben Platz wie M98 bzw. P08 und liegt im Rechenmodell im Schnitt höchstens 5 % darüber und 12 % darunter. Der Kauf legt die Waffe gleich in den Platz (ein getragener Fund bleibt); im Unterstand wechselt ein zweiter Knopf reihum durch die gekauften. Ziehzeit und Hand-Faktor gelten je Platz, der Karabiner hat eigene Werte. Schusslärm: Gewehre 40 m, Webbley 30 m. **[C]** (HL-71b): Enfeld, Karabiner und Webbley haben eigene facettierte Modelle mit eigenen Händen, ohne Änderung ihrer Spielwerte. Beim Webbley klappt der Lauf mit der Trommel ab und die linke Hand führt pro Ladeblock eine Patrone zu.
+- **Neue Waffen für Version 1** **[C]** (HL-71, Auftrag 25.12.2026): Enfeld, Karabiner und Webbley sind Waffen zur Wahl, kein Ausbau: Jede belegt denselben Platz wie M98 bzw. P08 und liegt im Rechenmodell im Schnitt höchstens 5 % darüber und 12 % darunter. Der Kauf legt die Waffe gleich in den Platz (ein getragener Fund bleibt); im Unterstand nimmt man sie direkt von der Waffenwand (HL-87). Ziehzeit und Hand-Faktor gelten je Platz, der Karabiner hat eigene Werte. Schusslärm: Gewehre 40 m, Webbley 30 m. **[C]** (HL-71b): Enfeld, Karabiner und Webbley haben eigene facettierte Modelle mit eigenen Händen, ohne Änderung ihrer Spielwerte. Beim Webbley klappt der Lauf mit der Trommel ab und die linke Hand führt pro Ladeblock eine Patrone zu.
 - Die Sturm-MP 18 bleibt als Testwaffe nur im Debug-Pfad. Als Wandwaffe kommt sie in Version 2. **[C]**
 - **Streng drei Plätze** **[M]** (Wunsch 22.12.2026, HL-60): Taste 1 = Langwaffe, Taste 2 = Nebenwaffe (Pistole), Taste 3 = Nahkampf (Dolch, Keule, Spaten oder Fäuste). Auf Taste 2 liegt nur die Nebenwaffe (P08 oder Webbley), auch mit Dolch im Gepäck: Der Rechtsklick zielt über Kimme und Korn wie beim M98, es gibt keinen Stich und keinen Dolch in der linken Hand.
 - **Nahkampf nur über Platz 3** **[M]** (Wunsch 18.12.2026, HL-43): Mit M98 oder P08 in der Hand gibt es keinen Nahkampf; die Taste V entfällt, und Rechtsklick mit Schusswaffe zielt (HL-39). Auf Taste 3 nimmt man Spaten oder Dolch und schlägt mit Links- oder Rechtsklick. Ist der Nahkampf-Platz leer, boxt man mit den Fäusten. Die frühere Ausnahme für P08 mit Dolch entfällt mit HL-60. **[C]** Gestartet wird mit dem Spaten im Platz.
@@ -366,16 +366,19 @@ Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand
 **[M]** (HL-58, #198): Hinter dem Papiermenü aus HL-69 ist die ausgewählte Erdnische (#247) als fester Raumhintergrund zu sehen. Kein begehbarer Raum; Aufbau und Bedienung des Menüs bleiben. **[C]** Das Bild füllt den Bildschirm ohne Verzerrung, die dunkle Tafel und die Papiere halten die Schrift lesbar.
 
 ```
-┌ UNTERSTAND ────────────────────── Sold 340 · Rekord: Etappe 6 ┐
-│ AUSRÜSTUNG          │ UPGRADES                 │ LAGER (5/12)   │
-│ Langwaffe: M98      │ Waffe  ▸ Spitzgeschoss II │ P08 (62 %)     │
-│ Neben:     P08      │          120 Sold [Kaufen]│ Helm (48 %)    │
-│ Nahkampf:  Dolch    │ Stellung ▸ …              │ [Instand: 18]  │
-│ Kopf:      –        │ Mann   ▸ …                │ [Verkaufen: 6] │
-│ Gewicht 5,3 kg  Tempo mit Dolch 1,02 / P08 0,94 / M98 0,87      │
-│                    [ IN DEN GRABEN ]                            │
-└─────────────────────────────────────────────────────────────────┘
+┌ UNTERSTAND ───────────────────── Sold 340 · Rekord: Etappe 6 ┐
+│ AUSRÜSTUNG     │[Waffen · 2 kaufbar][Ausbau · 3 kaufbar][Lager 5/12]
+│ Langwaffe  M98 │ je Waffe eine Karte an der Bretterwand:      │
+│ Nebenwaffe P08 │ Bild, Schaden, Tempo, Magazin bzw. Reichweite,│
+│ Nahkampf Dolch │ Gewicht, Knopf „nehmen“ oder „110 Sold“      │
+│ Kopf       –   │                                              │
+│ Gewicht, Tempo │                                              │
+│ Feldpost       │                                              │
+│ [Einstellungen] [Sammlung 3/12] [       IN DEN GRABEN       ]│
+└──────────────────────────────────────────────────────────────┘
 ```
+
+**Geordneter Unterstand** **[M]** (Auftrag 1.1.2027, HL-87: nicht karg, nicht unorganisiert). **[C]** Alles passt ab etwa 1190 × 600 ohne Rollen auf den Bildschirm. Links steht immer, was man trägt. **Waffen**: jede Waffe und der Helm als Karte, noch nicht Gekauftes hängt als Schatten an der Wand; die Werte zählen gekaufte Upgrades mit, die Balken vergleichen im selben Platz. Kaufen und Nehmen geht direkt an der Karte, das Durchschalten reihum (HL-71, HL-72) entfällt. **Ausbau**: die sieben Upgrades nach Waffe, Stellung, Mann, die Perks beim Mann. **Lager**: zwölf Fächer. Der Reiter sagt, wie viel man sich dort gerade leisten kann, und bleibt nach einem Kauf offen.
 
 **Hauptmenü und Einstellungen** **[M]** (Wunsch 15.12.2026): Ein richtiges Hauptmenü vor dem Unterstand (Spielen, Einstellungen, Was ist neu). Eine Einstellungsseite, in der man alles Mögliche einstellt, mindestens: Fadenkreuz (Form, Größe, Farbe, Dicke, Abstand, Punkt in der Mitte), Farben der Oberfläche, Größe der Oberfläche (Skalierung), dazu die bestehenden Werte (Empfindlichkeit, Y-Achse, Lautstärke, Sichtfeld). Einstellungen gelten sofort und bleiben gespeichert. **[M]** Für Fadenkreuz, Akzent und HUD gibt es einen eingebauten Farbwähler mit Farbfeld, Farbtonregler und Hex-Eingabe (HL-37). Die Vorschau folgt jeder gültigen Änderung direkt. **[M]** Escape öffnet ein Spielmenü mit Grafik, Fadenkreuz und weiteren Einstellungen; Tab bleibt dem Inventar. **[C]** Pause-Startseite: Weiterspielen, Einstellungen, Steuerung und Einsatz verlassen (mit Rückfrage nach der Abbruch-Regel). Hauptmenü und Pause teilen die Reiter Grafik (Auflösungsstufen 50/75/100 %, Standard 100 %, und Sichtfeld), Fadenkreuz, Oberfläche, Ton und Maus. Die Auflösung betrifft nur den Renderer; HUD und Menüs bleiben scharf.
 

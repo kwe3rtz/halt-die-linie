@@ -149,10 +149,7 @@ export function createPerkListe(
     return node;
   };
   const element = el("div", "hdl-unterstand__perks");
-  const titel = el(
-    "h3",
-    "hdl-unterstand__abschnitt hdl-unterstand__lager-titel",
-  );
+  const titel = el("h4", "hdl-unterstand__strang");
   const liste = el("div", "hdl-unterstand__perk-liste");
   const hinweis = el("div", "hdl-unterstand__lager-leer");
   element.append(titel, liste, hinweis);
@@ -161,6 +158,10 @@ export function createPerkListe(
   // dieselben bleiben.
   const zeilen = PERKS.map(({ id, name: perkName }) => {
     const zeile = el("div", "hdl-unterstand__upgrade");
+    // Bis Codex Icons liefert: der Anfangsbuchstabe als Abzeichen.
+    const abzeichen = el("span", "hdl-unterstand__upgrade-bild");
+    abzeichen.setAttribute("aria-hidden", "true");
+    abzeichen.dataset.zeichen = perkName.slice(0, 1);
     const name = el("span", "hdl-unterstand__upgrade-name");
     name.textContent = perkName;
     const stand = el("span", "hdl-unterstand__upgrade-stufe");
@@ -193,7 +194,7 @@ export function createPerkListe(
         ev.preventDefault();
       }
     });
-    zeile.append(name, stand, knopf, wirkung);
+    zeile.append(abzeichen, name, stand, knopf, wirkung);
     liste.append(zeile);
     return eintrag;
   });
