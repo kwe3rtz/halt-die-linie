@@ -21,7 +21,7 @@ Die alte, pausierte Automation (Auslöser „PR mit Titel `ChatGPT:`“) lösche
 Du bist Codex im Projekt „Halt die Linie“ (Repo kwe3rtz/halt-die-linie, Branch main).
 Lies zuerst AGENTS.md (Abschnitt „Wenn du Codex bist“) und halte dich genau daran.
 
-Arbeite in dieser Reihenfolge, höchstens 2 Sachen pro Lauf:
+Arbeite in dieser Reihenfolge, eine Sache nach der anderen, bis nichts mehr offen ist:
 1. Nacharbeit: Offene PRs von dir (Zweig codex/…) mit Label „nacharbeiten“ oder mit
    einem Kommentar eines Menschen nach deinem letzten Commit. Kommentare, die mit
    „Zweitmeinung“ beginnen, sind nur Hinweise: überspringen, auch wenn sie von kwe3rtz
@@ -29,7 +29,8 @@ Arbeite in dieser Reihenfolge, höchstens 2 Sachen pro Lauf:
    1–2 Sätzen sagen, was geändert ist, dann das Label „nacharbeiten“ entfernen.
 2. Neue Aufträge: Offene Issues mit den Labels „bereit“ UND „codex“, zu denen es noch
    keinen offenen PR gibt (PR-Texte nach „Closes #<nr>“ durchsuchen). Issues mit
-   „frage“ oder „in-arbeit“ überspringen. Niedrigste Nummer zuerst.
+   „frage“ oder „in-arbeit“ überspringen. Zuerst die, auf die andere Tickets warten
+   („Abhängig von“), sonst die niedrigste Nummer.
    - Code: nach AGENTS.md, WORKFLOW.md und TECHNIK.md; nichts in src/sim/** außer das
      Issue verlangt es ausdrücklich; npm run fix und npm run check müssen grün sein.
    - Bilder (zusätzlich Label „chatgpt“): Bilder erzeugen und als PNG in eingang/
@@ -60,7 +61,7 @@ reicht ein kurzer Prompt. Zur Kontrolle hier der Wortlaut:
 - **Prüf-Lauf (19:43):** „Prüf-Lauf … .claude/commands/bauen.md mit dem Argument
   „pruefen“ lesen und genau befolgen: Freigaben (auch Label „freigegeben“ aus der
   Zentrale) mergen, Rückmeldungen (Label „nacharbeiten“) einarbeiten, Codex-PRs
-  prüfen und ab 3 geprüften PRs ein Bündel schnüren. Kein neues Paket bauen. Gibt
+  prüfen und Bündel nach WORKFLOW.md schnüren. Kein neues Paket bauen. Gibt
   es nichts davon: still enden. Sonst Abschlussbericht laut CLAUDE.md als
   Push-Nachricht.“
 

@@ -34,6 +34,8 @@ export interface StoppTexte {
   titel: string;
   sold: string;
   gesamt: string;
+  /** HL-79d: „Linie gehalten: 3 von 4 · +12 Sold“; leer ohne Segmente. */
+  linie: string;
   lp: string;
   /** „Funde: Taschenuhr · P08 (55 %) · Brotbeutel 2/4“ (HL-15). */
   funde: string;
@@ -111,6 +113,33 @@ export function fundeZeile(
   return `Funde: ${brotbeutel.map(fundText).join(" · ")} · ${belegung}`;
 }
 
+/**
+ * HL-79d: die Linie als kleines Urteil statt einer Zahlenzeile: Balken je
+ * Segment (▰ gehalten, ▱ durchbrochen), ein Satz dazu und der Sold.
+ */
+export function linieText(l: {
+  gehalten: number;
+  gesamt: number;
+  sold: number;
+}): string {
+  if (l.gesamt <= 0) {
+    return "";
+  }
+  const balken = "▰".repeat(l.gehalten) + "▱".repeat(l.gesamt - l.gehalten);
+  const anteil = l.gehalten / l.gesamt;
+  const urteil =
+    anteil >= 1
+      ? "Keine Lücke, die Linie stand"
+      : anteil >= 0.75
+        ? "Fast makellos, nur eine Stelle gab nach"
+        : anteil >= 0.5
+          ? "Die Linie hat gewackelt"
+          : anteil > 0
+            ? "Die Linie war durchlöchert"
+            : "Die Linie ist überall gebrochen";
+  return `${balken}  ${urteil} · ${l.gehalten} von ${l.gesamt} · +${l.sold} Sold`;
+}
+
 export function stoppTexte(
   e: SimState["einsatz"],
   rekord: number,
@@ -130,6 +159,7 @@ export function stoppTexte(
     titel: `Etappe ${e.etappe} gehalten`,
     sold: `Sold dieser Etappe +${e.etappenSold}`,
     gesamt: `Einsatz gesamt ${e.einsatzSold}`,
+    linie: e.linie ? linieText(e.linie) : "",
     lp,
     funde: fundeZeile(e.brotbeutel),
     wertsachen:
@@ -425,6 +455,7 @@ export function createStoppBildschirm(
     zusatz: (doc) => umruestTeil(doc, aktionen.onAnlegen),
     zeilen: [
       { feld: "sold", art: "gross" },
+      { feld: "linie" },
       { feld: "gesamt" },
       { feld: "lp" },
       { feld: "funde" },

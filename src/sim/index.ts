@@ -209,6 +209,7 @@ import {
   legeFundstellen,
   munitionsFund,
   pluenderSchritt,
+  wuerfleFund,
   type Fund,
   type PluenderStatus,
 } from "./funde";
@@ -502,6 +503,12 @@ export interface SimState {
     atempause: { vorher: number; nachher: number } | null;
     /** Sekunden bis zur nächsten Etappe, > 0 nur in `uebergang`. */
     uebergangRest: number;
+    /** HL-79d: „Linie gehalten“ der eben beendeten Etappe (nur im Stopp belegt). */
+    linie?: {
+      readonly gehalten: number;
+      readonly gesamt: number;
+      readonly sold: number;
+    };
     /** Funde dieses Einsatzes (HL-15), höchstens 4. */
     brotbeutel: readonly Fund[];
   };
@@ -1039,6 +1046,12 @@ export function createSim(
   const wave: WaveState = createEtappenWellen(options.etappe ?? 1);
   // Ids der von den Wellen gespawnten Gegner (für `wave.verbleibend`).
   const wellenGegner = new Set<number>();
+  // HL-79d: Segmente, die in dieser Etappe nie offen waren („Linie gehalten“).
+  let segmentNieOffen: boolean[] = [];
+  // HL-79d: Lebende der Welle 3 mit letzter Position; der Letzte lässt einen Fund.
+  const welle3Lebend = new Map<number, Vec3>();
+  let welle3Vergeben = false;
+  let welle3LetztePos: Vec3 | null = null;
   const waveRng = createRng((seed ^ 0x5a5a5a5a) >>> 0);
   // Individuelle Tempo-/Spur-Streuung je Gegner (AP5-04) aus einem eigenen
   // Strom, damit die Spawnpunkt-Wahl (`waveRng`) nicht verschoben wird.
@@ -1335,6 +1348,8 @@ export function createSim(
     // Die Leichen der Etappe verschwinden mit dem Wechsel des Abschnitts.
     enemies = [];
     wellenGegner.clear();
+    welle3Lebend.clear();
+    welle3LetztePos = null;
     if (abschnittWurf !== null && abschnittDef) {
       abschnittWurf = friereWurfEin(
         wuerfleAbschnitt(abschnittDef, abschnittWurf.nummer + 1, abschnittRng),
@@ -1950,6 +1965,9 @@ export function createSim(
     // Gegner bewegen / angreifen / auf die Brüstung schlagen; verwehte
     // Leichen fallen raus.
     const warOffen = segmente.map((sg) => sg.offen);
+    if (segmentNieOffen.length !== segmente.length) {
+      segmentNieOffen = segmente.map(() => true);
+    }
     const hpVorher = segmente.map((sg) => sg.hp);
     const amSegmentVorher = combat.tot
       ? -1
@@ -2150,6 +2168,9 @@ export function createSim(
             truppNische = enemies.at(-1)?.nische ?? truppNische;
             if (nextEnemyId !== id) {
               wellenGegner.add(id);
+              if (wave.welle === 3) {
+                welle3Lebend.set(id, { ...pos });
+              }
             }
           },
           melde: (e) => {
@@ -2238,6 +2259,52 @@ export function createSim(
       }
     }
 
+    // HL-79d: Segmente merken, die offen waren; Flicken gibt nichts zurück.
+    segmente.forEach((sg, i) => {
+      if (sg.offen) {
+        segmentNieOffen[i] = false;
+      }
+    });
+    // HL-79d „Fund des Letzten“: Stirbt der Letzte der Welle 3 (auch erst in der
+    // Krise), bleibt an seiner Stelle ein Fund wie bei einem Gefallenen liegen.
+    if (welle3Lebend.size > 0 && !welle3Vergeben) {
+      for (const [id, pos] of [...welle3Lebend]) {
+        const g = enemies.find((e) => e.id === id);
+        if (g && g.zustand !== "tot") {
+          pos.x = g.pos.x;
+          pos.y = g.pos.y;
+          pos.z = g.pos.z;
+        } else {
+          welle3Lebend.delete(id);
+          welle3LetztePos = pos;
+        }
+      }
+      const w3Fertig =
+        wave.welle > 3 ||
+        (wave.welle === 3 &&
+          wave.warteschlange.length === 0 &&
+          wave.plan.length === 0);
+      if (welle3Lebend.size === 0 && welle3LetztePos !== null && w3Fertig) {
+        welle3Vergeben = true;
+        einsatzState.fundstellen.push({
+          id: `l${einsatzState.etappe}`,
+          art: "leiche",
+          pos: {
+            x: welle3LetztePos.x,
+            y: welle3LetztePos.y,
+            z: welle3LetztePos.z,
+          },
+          fund: wuerfleFund(
+            fundeRng,
+            einsatzState.etappe,
+            "leiche",
+            schusswaffen().length > 0,
+          ),
+          zeit: 0,
+        });
+      }
+    }
+
     // Einsatz (HL-08): Welle gebrochen → stopp (Grundsold); Tod → gefallen.
     // Kein Respawn: tot bleibt tot.
     const phaseVorher = einsatzState.phase;
@@ -2246,6 +2313,10 @@ export function createSim(
       spielerTot: combat.tot,
       dt,
       spawneNachzuegler,
+      linie: {
+        gehalten: segmentNieOffen.filter(Boolean).length,
+        gesamt: segmente.length,
+      },
     });
     // Cast: TS hält die Verengung vom Stopp-Return oben über den Aufruf hinweg.
     const phaseNachher = einsatzState.phase as EinsatzPhase;
@@ -2259,6 +2330,10 @@ export function createSim(
       // in `wave.verbleibend`.
       Object.assign(wave, createEtappenWellen(einsatzState.etappe));
       wellenGegner.clear();
+      welle3Lebend.clear();
+      welle3LetztePos = null;
+      welle3Vergeben = false;
+      segmentNieOffen = segmente.map(() => true);
       fuelleBruestung(segmente);
       fuelleRaketen(leucht);
       sperreNeueEtappe(sperren, einsatzState.etappe);
@@ -2454,6 +2529,7 @@ export function createSim(
             ? null
             : Object.freeze({ ...einsatzState.atempause }),
         uebergangRest: einsatzState.uebergangRest,
+        linie: Object.freeze({ ...einsatzState.linie }),
         brotbeutel: Object.freeze(
           einsatzState.brotbeutel.map((f) => Object.freeze({ ...f })),
         ),

@@ -1,5 +1,5 @@
 ---
-description: Ein Bau-Lauf – Freigaben, Rückmeldungen, dann genau ein Paket bauen
+description: Ein Bau-Lauf – Freigaben, Rückmeldungen, dann Pakete bauen, bis nichts mehr hängt
 argument-hint: "[Issue-Nummer] [klein|pruefen]"
 ---
 
@@ -26,9 +26,15 @@ muss ein Paket zuweisen“) und **ende sofort**, ohne weitere Dateien zu lesen.
 Kommentare eines PRs nur bei Bedarf holen, gefiltert:
 `gh api repos/kwe3rtz/halt-die-linie/issues/<nr>/comments --jq '.[-5:][] | {u: .user.login, d: .created_at, b: .body}'`
 
-## 2. Genau eine Sache, in dieser Reihenfolge
+## 2. Durcharbeiten, bis nichts mehr hängt
 
-1. **Freigaben mergen** → Ablauf `freigabe.md`. Zählt nicht als die eine Sache.
+Nach jeder erledigten Sache die Liste aus Schritt 1 neu holen und wieder oben
+anfangen. Ein Lauf endet erst, wenn für `$ICH` nichts mehr frei ist, die
+Obergrenze (Regel 5) erreicht ist oder das Kontingent nicht mehr für ein ganzes
+Paket reicht. Dann im Bericht sagen, was als Nächstes dran ist und warum hier
+Schluss war. Immer nur ein Paket zugleich; das vorige ist geprüft und gepusht.
+
+1. **Freigaben mergen** → Ablauf `freigabe.md`. Geht immer vor.
 2. **Rückmeldung** in einem eigenen PR einarbeiten (Label `nacharbeiten` oder
    neuer Kommentar eines Menschen nach dem letzten Commit, außer er beginnt mit
    „Zweitmeinung“: der ist nur ein Hinweis; danach Label
@@ -36,14 +42,16 @@ Kommentare eines PRs nur bei Bedarf holen, gefiltert:
    mit `nacharbeiten` und „nein zu #x“ → `WORKFLOW.md` „Bündel“ Punkt 3.
    Nur `kwe3rtz`: danach
    Codex-PRs ohne `geprueft` prüfen und, wenn fällig, ein Bündel schnüren
-   (`WORKFLOW.md` „Bündel“). Zählt beides nicht als die eine Sache.
+   (`WORKFLOW.md` „Bündel“).
 3. **Eigenes angefangenes Paket** (`in-arbeit`) fortsetzen.
 4. **Eigener Fehler** (`bug` + `bereit`), Zweig `fix-<nr>-<kurzname>`.
-5. **Nächstes Paket:** das erste passende `bereit`-Issue in der Reihenfolge
+5. **Nächstes Paket:** zuerst das, auf das andere Tickets warten („Abhängig
+   von“), sonst das erste passende `bereit`-Issue in der Reihenfolge
    der Zeile von `$ICH` unter „Arbeitsteilung“ in `STATUS.md` (nur diese Zeile
    lesen, z. B. `grep "@$ICH" STATUS.md`); steht dort keins, das niedrigste, Abhängigkeiten auf
    `main`, Obergrenzen (Regel 5) eingehalten. Übernehmen nach Regel 2.
-   Kleiner Lauf: nur Größe S. Prüf-Lauf: Punkt 3–5 entfallen. Nie Issues
+   Kleiner Lauf: nur Größe S. Prüf-Lauf: Punkt 3–5 entfallen, dafür alle
+   Codex-PRs prüfen, auch die, die während des Laufs dazukommen. Nie Issues
    mit Label `codex`.
 
 ## 3. Bauen

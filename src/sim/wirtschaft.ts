@@ -10,6 +10,8 @@ import {
 } from "../data/funde";
 import {
   FUNDSTELLEN_JE_ETAPPE,
+  LINIE_ANTEIL,
+  MODELL_LINIE_GEHALTEN,
   GRUNDSOLD_BASIS,
   GRUNDSOLD_WACHSTUM,
   KILL_SOLD,
@@ -32,6 +34,16 @@ function grundsoldRoh(etappe: number): number {
 /** Grundsold der Etappe, gerundet. */
 export function etappenGrundsold(etappe: number): number {
   return Math.round(grundsoldRoh(etappe));
+}
+
+/**
+ * HL-79d „Linie gehalten“: jedes Segment, das in der Etappe nie offen war,
+ * zahlt 10 % des Etappen-Grundsolds (gerundet je Segment).
+ */
+export function liniensold(etappe: number, gehalten: number): number {
+  return (
+    Math.max(0, gehalten) * Math.round(grundsoldRoh(etappe) * LINIE_ANTEIL)
+  );
 }
 
 /**
@@ -108,5 +120,7 @@ export function etappenSoldModell(etappe: number): number {
     wertsachenJeFundstelle() *
     ((spanne.min + spanne.max) / 2) *
     s;
-  return Math.round(s + kills + wertsachen);
+  return Math.round(
+    s + kills + wertsachen + liniensold(etappe, MODELL_LINIE_GEHALTEN),
+  );
 }
