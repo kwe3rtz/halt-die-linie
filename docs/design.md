@@ -361,6 +361,8 @@ Beide liegen im Modell nur eine Etappe auseinander. Ab etwa einer Etappe Abstand
 
 ## 14. Bildschirme
 
+**Einheitlicher Look** **[M]** (1.1.2027, HL-89): Alle Anzeigen nutzen dieselbe Schrift, alle Icons denselben Farbton wie die Waffenbilder. Farbe steht nur, wo sie etwas bedeutet (Blut, Warnung, Zustand, eine verbesserte Waffe), nie weil ein einzelnes Bild bunt ist. Was getragen wird, hat einen hellen Rahmen. **[C]** Schreibmaschine als Schrift, Knochenton für Icons; beides steht in `src/ui/stil.ts`, neue Bilder werden beim Anzeigen angepasst.
+
 **Unterstand** (Menü) **[M]**
 
 **[M]** (HL-58, #198): Hinter dem Papiermenü aus HL-69 ist die ausgewählte Erdnische (#247) als fester Raumhintergrund zu sehen. Kein begehbarer Raum; Aufbau und Bedienung des Menüs bleiben. **[C]** Das Bild füllt den Bildschirm ohne Verzerrung, die dunkle Tafel und die Papiere halten die Schrift lesbar.
