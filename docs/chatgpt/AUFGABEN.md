@@ -33,7 +33,7 @@ Abgeholt am 16.12.2026 aus #107, liegt unter `public/assets/icons/*.webp`.
 
 ### A5 · Hintergrund Hauptmenü · #96 · für HL-29 Hauptmenü
 
-Abgeholt am 16.12.2026 aus #108, liegt unter `public/assets/hintergruende/hauptmenue.webp`.
+Abgeholt am 16.12.2026 aus #108, liegt unter `docs/archiv/bilder-ungenutzt/hauptmenue.webp` (seit HL-19 nicht mehr ausgeliefert).
 
 ### A6 · Blut- und Schlammspuren (Decals) · #97 · für HL-17 Atmosphäre
 
