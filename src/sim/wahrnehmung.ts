@@ -21,6 +21,8 @@ import {
 export interface Laerm {
   pos: Vec3;
   radius: number;
+  /** HL-90: ein Schuss; er lockt auch aus der Ferne an. */
+  schuss?: boolean;
 }
 
 /**
@@ -88,6 +90,8 @@ export interface Bemerkt {
    * direkt daneben, 1 = gerade noch gehört). Bei Sicht und Geruch 0.
    */
   anteil: number;
+  /** Nur bei Lärm (HL-90): Es war ein Schuss. */
+  schuss?: boolean;
 }
 
 /**
@@ -122,13 +126,24 @@ export function bemerkt(
   let anteil = 1;
   for (const l of k.laerm) {
     const ld = Math.hypot(l.pos.x - pos.x, l.pos.z - pos.z);
-    if (ld <= l.radius * fs && ld < naechsteD) {
+    if (
+      ld <= l.radius * fs &&
+      // Gleich weit weg (Schritt und Schuss): Der Schuss übertönt alles.
+      (ld < naechsteD || (ld === naechsteD && l.schuss === true))
+    ) {
       naechstes = l;
       naechsteD = ld;
       anteil = l.radius * fs > 0 ? ld / (l.radius * fs) : 0;
     }
   }
-  return naechstes ? { art: "laerm", ort: { ...naechstes.pos }, anteil } : null;
+  return naechstes
+    ? {
+        art: "laerm",
+        ort: { ...naechstes.pos },
+        anteil,
+        schuss: naechstes.schuss === true,
+      }
+    : null;
 }
 
 function siehtSpieler(

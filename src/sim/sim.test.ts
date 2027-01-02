@@ -664,8 +664,13 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // BEWUSST anders: Der erste Trupp steht nach 1 s Aufbau schon im Feld
     // (z 44, Seite vom Rng), und sein erstes Ziel ist die seitlich nächste
     // Nische statt einer gewürfelten (`seitlichNaechsteNische`).
-    expect(nach.map((e) => e.nische)).toEqual([3, 3, 3]);
-    expect(nach.map((e) => e.zielKnoten)).toEqual(["vor-4", "vor-4", "vor-4"]);
+    //
+    // HL-90 (Neubaseline, begründet): **Regelabhängig** und BEWUSST anders:
+    // Schüsse locken auch aus der Ferne. Der zweite des Trupps ist beim Schuss
+    // noch über 20 m vor seinem Grabenteil und geht zu dem am Spieler. Er
+    // stutzt kurz und steht daher 0,8 m weiter hinten (z 53,05 → 53,84).
+    expect(nach.map((e) => e.nische)).toEqual([3, 2, 3]);
+    expect(nach.map((e) => e.zielKnoten)).toEqual(["vor-4", "vor-3", "vor-4"]);
     // HL-79a: Der erste Tote steht nach 10 s schon an der Brüstung (Start im
     // Feld bei z 44), die beiden Nachfolger des Trupps sind noch unterwegs.
     expect(nach.map((e) => e.zustand)).toEqual([
@@ -689,8 +694,8 @@ describe("golden replay — Sektor-Nav-Graph", () => {
     // steht an der Brüstung, die anderen kommen nach.
     expect(nach[0]?.pos.x).toBeCloseTo(21.49, 1);
     expect(nach[0]?.pos.z).toBeCloseTo(27.58, 1);
-    expect(nach[1]?.pos.x).toBeCloseTo(18.3, 1);
-    expect(nach[1]?.pos.z).toBeCloseTo(53.05, 1);
+    expect(nach[1]?.pos.x).toBeCloseTo(18.433, 1);
+    expect(nach[1]?.pos.z).toBeCloseTo(53.84, 1);
 
     // HL-79a: Der erste Tote schlägt schon seit gut einer Sekunde auf das
     // Segment seiner Seite (nische-4: 20 je Sekunde).
@@ -700,8 +705,9 @@ describe("golden replay — Sektor-Nav-Graph", () => {
       ["nische-3", 300, false],
       ["nische-4", 300, false],
     ]);
+    // HL-90: Er stockt vorher kurz, daher 0,8 s später (279 → 295).
     expect(s.bruestung.map((b) => Math.round(b.hp))).toEqual([
-      300, 300, 300, 279,
+      300, 300, 300, 295,
     ]);
     expect(s.einsatz.phase).toBe("etappe");
   });

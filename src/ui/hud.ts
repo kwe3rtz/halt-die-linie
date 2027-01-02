@@ -428,6 +428,9 @@ const CSS = `
 .hdl-hud__bruestung-titel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .hdl-hud__linie { display: flex; gap: 7px; }
 .hdl-hud__segment { position: relative; width: 62px; color: #cdbf93; opacity: 0.6; transition: opacity 250ms; }
+@keyframes hdl-schlag { from {box-shadow:0 0 0 2px #ffc268; filter:brightness(1.9);} to {box-shadow:none; filter:none;} }
+.hdl-hud__segment--schlag { opacity: 1; }
+.hdl-hud__segment--schlag > .hdl-hud__bar { animation: hdl-schlag 340ms ease-out 2; }
 .hdl-hud__segment[hidden] { display: none; }
 .hdl-hud__segment > .hdl-hud__bar { height: 12px; margin: 0; border-radius: 0; background: rgba(0, 0, 0, 0.45); }
 .hdl-hud__segment > .hdl-hud__bar > span {
@@ -933,6 +936,19 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       }
 
       zeigeBruestung(data.bruestung ?? [], data.standort ?? null);
+      for (const e of data.ereignisse) {
+        if (e.art !== "segmentSchlag") continue;
+        const i = data.bruestung?.findIndex((s) => s.id === e.segment) ?? -1;
+        const zeile = segmentZeilen[i]?.zeile;
+        if (!zeile || zeile.classList.contains("hdl-hud__segment--schlag"))
+          continue;
+        zeile.classList.add("hdl-hud__segment--schlag");
+        zeile.addEventListener(
+          "animationend",
+          () => zeile.classList.remove("hdl-hud__segment--schlag"),
+          { once: true },
+        );
+      }
       zeigeFlicken(data.flicken, data.pluendern);
       zeigeHinweis(data.hinweis ?? null);
 
