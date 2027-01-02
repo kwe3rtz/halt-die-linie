@@ -1,3 +1,4 @@
+import { inZone } from "../sim/stellung";
 // HL-47: nur beobachtbare Zustandswechsel und zurückgelegte Strecke. Keine
 // Änderung an der Sim, keine vermuteten Angriffs- oder Aufprallzeitpunkte.
 import type { SimState } from "../sim";
@@ -37,6 +38,7 @@ const AUSATMEN = { ab: 0.95, dauer: 1.3 };
 const AUSATMEN_AB_TICKS = 30;
 
 export function erzeugeSzenenklang(zufall = Math.random) {
+  const drahtAb = new Map<number, number>();
   let vorher: Readonly<SimState> | null = null;
   let spielerWeg = 0;
   let luftSeit: number | null = null;
@@ -47,6 +49,7 @@ export function erzeugeSzenenklang(zufall = Math.random) {
   const gegnerSchritt = new Map<number, number>();
   const gegnerWeg = new Map<number, number>();
   function zuruecksetzen() {
+    drahtAb.clear();
     vorher = null;
     spielerWeg = 0;
     gegnerWeg.clear();
@@ -62,6 +65,7 @@ export function erzeugeSzenenklang(zufall = Math.random) {
       const alt = vorher;
       vorher = state;
       if (!alt || state.tick < alt.tick || state.tick - alt.tick > 30) {
+        drahtAb.clear();
         spielerWeg = 0;
         gegnerWeg.clear();
         gegnerSchritt.clear();
@@ -120,6 +124,21 @@ export function erzeugeSzenenklang(zufall = Math.random) {
         luftSeit = null;
       }
 
+      state.stellung.drahtZonen.forEach((zone, i) => {
+        const gegner = state.enemies.find(
+          (e) => e.zustand !== "tot" && !e.drinnen && inZone(zone, e.pos),
+        );
+        if (!gegner) drahtAb.delete(i);
+        else if (state.tick >= (drahtAb.get(i) ?? 0)) {
+          aus.push({
+            gruppe: "stacheldraht",
+            pegel: 0.46,
+            pos: gegner.pos,
+            ausschnitt: { ab: 0, dauer: 0.95 },
+          });
+          drahtAb.set(i, state.tick + 60);
+        }
+      });
       const altGegner = new Map(alt.enemies.map((e) => [e.id, e]));
       const nahe = state.enemies
         .filter((e) => e.zustand !== "tot" && dist(s.pos, e.pos) <= NAH_M)
@@ -135,8 +154,7 @@ export function erzeugeSzenenklang(zufall = Math.random) {
         const a = altGegner.get(e.id);
         if (!a || a.zustand === "tot") continue;
         const pegel = 0.42 / (1 + dist(s.pos, e.pos) / 7);
-        if (e.ki === "jagen" && a.ki !== "jagen")
-          aus.push({ gruppe: "tote-schrei", pegel, pos: e.pos });
+
         if (e.zustand === "klettern" && a.zustand !== "klettern")
           aus.push({ gruppe: "tote-klettern", pegel, pos: e.pos });
         if (e.zustand === "angriff" && a.zustand !== "angriff")

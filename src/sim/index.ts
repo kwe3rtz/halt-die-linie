@@ -111,6 +111,7 @@ import {
   SCHLEICH_TEMPO,
   STREIF_GEDULD_S,
   STREIF_SPUR_S,
+  STUR_ANTEIL,
 } from "../data/wahrnehmung";
 import { ortVon, type TraversenKontext } from "./traverse";
 import { LEUCHTRAKETE_DAUER_S, LEUCHTRAKETE_VORAUS_M } from "../data/upgrades";
@@ -1090,6 +1091,9 @@ export function createSim(
   const flankenSpawnPunkte = level.flankenSpawnPoints ?? [];
   // Nische des zuletzt gespawnten Trupp-Anführers (HL-40).
   let truppNische: number | undefined;
+  /** HL-90: Ist der zuletzt gespawnte Trupp stur gegen ferne Schüsse? */
+  let truppStur = false;
+  const sturRng = createRng((seed ^ 0x53545552) >>> 0);
   // HL-79a: Sekunden, bis ein Segment wieder „Schläge“ melden darf.
   const schlagUhr: number[] = [];
 
@@ -1703,6 +1707,7 @@ export function createSim(
         tickLaerm.push({
           pos: { ...player.pos },
           radius: schussLaerm(weaponDef.id),
+          schuss: true,
         });
         neu({
           art: "schuss",
@@ -2166,6 +2171,13 @@ export function createSim(
               folgt ? truppNische : seitlichNaechsteNische(nischen, pos.x),
             );
             truppNische = enemies.at(-1)?.nische ?? truppNische;
+            if (!folgt) {
+              truppStur = sturRng.next() < STUR_ANTEIL;
+            }
+            const neuer = enemies.at(-1);
+            if (neuer && nextEnemyId !== id) {
+              neuer.stur = truppStur;
+            }
             if (nextEnemyId !== id) {
               wellenGegner.add(id);
               if (wave.welle === 3) {
@@ -2607,7 +2619,11 @@ export function createSim(
       ) {
         const p = enemySpawnPunkte[i % enemySpawnPunkte.length];
         const art = arten[i % arten.length];
-        if (p && art) spawnEnemyById(art, p);
+        if (p && art) {
+          spawnEnemyById(art, p);
+          const neuer = enemies.at(-1);
+          if (neuer) neuer.stur = sturRng.next() < STUR_ANTEIL;
+        }
         i += 1;
       }
     },

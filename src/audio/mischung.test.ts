@@ -49,3 +49,20 @@ describe("Nacharbeit HL-47: Pegel und Ausklingen", () => {
     expect(mischePcm([new Float32Array(20)], 100, "m98-schuss")).toBe(false);
   });
 });
+
+it("gleicht die Stimmen an und blendet Draht und Rufe weich aus", () => {
+  for (const gruppe of [
+    "tote-stoehnen",
+    "tote-schrei",
+    "tote-angriff",
+    "tote-sterben",
+    "stacheldraht",
+  ] as const) {
+    const pcm = new Float32Array(3000).fill(1);
+    expect(mischePcm([pcm], 1000, gruppe)).toBe(true);
+    expect(pcm[100]).toBeLessThan(0.8);
+    const ende = Math.floor(dateiMischung(gruppe)!.dauer * 1000);
+    expect(pcm[ende - 50]).toBeLessThan(pcm[100]!);
+    expect(pcm[ende - 1]).toBe(0);
+  }
+});

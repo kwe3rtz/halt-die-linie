@@ -194,6 +194,8 @@ export interface EnemyEntity {
   ki: KiZustand;
   /** Sekunden, die ein Schlurfer noch stehen bleibt (HL-40). */
   pauseRest: number;
+  /** HL-90: Ferne Schüsse locken ihn nicht von seinem Weg (je Trupp). */
+  stur: boolean;
   /** Geplanter oder laufender Aufstieg auf eine Traverse (HL-50). */
   aufstieg: Aufstieg | null;
   /** Steht oben auf Traverse `n` (HL-50); −1 = nicht. */
@@ -392,6 +394,7 @@ export function spawnEnemy(
     panzerung,
     ki: "schlurfen",
     pauseRest: 0,
+    stur: false,
     aufstieg: null,
     traverse: -1,
     wohin: "graben",

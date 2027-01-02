@@ -67,6 +67,14 @@ it("HL-78: leeres und volles Inventar, Fundzustand, Perks und vorhandene Sammel-
   expect(root.textContent).toContain("55 %");
   expect(root.textContent).toContain("Bandelier");
   expect(root.textContent).not.toContain("Schnelllader");
+  // Bilder für Waffen, Wertsachen und Perks.
+  for (const datei of [
+    "waffen/langgewehr-m98.png",
+    "waffen/pistole-p08.png",
+    "taschenuhr.webp",
+    "bandelier.webp",
+  ])
+    expect(root.querySelector(`img[src$="/${datei}"]`), datei).toBeTruthy();
   expect(root.querySelector('img[src$="/erkennungsmarke.webp"]')).toBeTruthy();
   expect(root.querySelector("button")).toBeNull();
   const kind = root.querySelector(".hdl-inventar__fund");

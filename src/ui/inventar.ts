@@ -8,17 +8,21 @@ import type { Fortschritt } from "../sim/fortschritt";
 import type { Fund } from "../sim/funde";
 import type { Hand } from "../data/mann";
 import { wertsachenBild } from "./fundbilder";
+import { ICON_TON, SCHRIFT } from "./stil";
+import { waffenbild } from "./waffenbild";
 
 export interface InventarDaten {
   waffen: {
     taste: string;
     platz: string;
     name: string;
+    /** Waffenbild (HL-83); `null`: Platz leer. */
+    bild: string | null;
     aktiv: boolean;
     munition: string | null;
   }[];
   funde: readonly Fund[];
-  perks: string[];
+  perks: { id: string; name: string }[];
 }
 
 const PLAETZE: readonly [Hand, string, string][] = [
@@ -50,20 +54,22 @@ export function inventarDaten(
         taste,
         platz,
         name: w ? waffenName(w.defId) : "Leer",
+        bild: w ? waffenbild(w.defId) : null,
         aktiv: w !== undefined && state.player.hand === hand,
         munition: m ? munitionText(m) : null,
       };
     }),
     funde: state.einsatz.brotbeutel,
-    perks: f.perks.angelegt.map(
-      (id) => PERKS.find((p) => p.id === id)?.name ?? id,
-    ),
+    perks: f.perks.angelegt.map((id) => ({
+      id,
+      name: PERKS.find((p) => p.id === id)?.name ?? id,
+    })),
   };
 }
 
 const CSS = `
 .hdl-inventar { position:fixed; inset:0; z-index:2147483646; display:grid; place-items:center;
-  pointer-events:none; user-select:none; background:#0a08054d; font:14px/1.35 "Courier New",Courier,monospace; color:#e7ddc4; }
+  pointer-events:none; user-select:none; background:#0a08054d; font:14px/1.35 ${SCHRIFT}; color:#e7ddc4; }
 .hdl-inventar[hidden] { display:none; }
 .hdl-inventar__tafel { width:min(840px,calc(100% - 36px)); box-sizing:border-box; max-height:calc(100% - 30px); overflow:hidden;
   padding:18px 22px; background:linear-gradient(125deg,#473923ee,#211b14fa 56%); border:1px solid #a68e58;
@@ -74,14 +80,17 @@ const CSS = `
 .hdl-inventar__raster { display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-top:12px; }
 .hdl-inventar h3 { margin:0 0 7px; color:#d5bb87; font-size:13px; letter-spacing:.07em; text-transform:uppercase; }
 .hdl-inventar__waffe, .hdl-inventar__fund, .hdl-inventar__perk, .hdl-inventar__stueck { border:1px solid #806c466b; background:#19150da6; padding:7px 9px; min-width:0; box-sizing:border-box; }
-.hdl-inventar__waffe { margin-bottom:5px; }
+.hdl-inventar__waffe { position:relative; margin-bottom:5px; padding-right:112px; }
+.hdl-inventar .hdl-inventar__waffenbild { position:absolute; right:9px; top:50%; width:96px; height:36px; object-fit:contain; transform:translateY(-50%); filter:${ICON_TON} drop-shadow(0 2px 2px #000); }
+.hdl-inventar__perk { display:flex; align-items:center; gap:6px; }
+.hdl-inventar__perk img { width:32px; height:32px; }
 .hdl-inventar__waffe[data-aktiv=true] { border-color:#c3a76a; background:#5a4528aa; }
 .hdl-inventar__platz { font-size:11px; color:#bbaa81; text-transform:uppercase; }
 .hdl-inventar__name { font-weight:bold; overflow-wrap:anywhere; }
 .hdl-inventar__detail { font-size:12px; color:#d2c3a0; overflow-wrap:anywhere; }
 .hdl-inventar__funde { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
 .hdl-inventar__fund { display:flex; align-items:center; gap:6px; min-height:57px; }
-.hdl-inventar img { width:40px; height:40px; object-fit:contain; flex:none; }
+.hdl-inventar img { width:40px; height:40px; object-fit:contain; flex:none; filter:${ICON_TON}; }
 .hdl-inventar__leer { color:#ad9e7d; border-style:dashed; }
 .hdl-inventar__liste { display:flex; gap:5px; flex-wrap:wrap; }
 .hdl-inventar__stueck { display:flex; align-items:center; gap:5px; font-size:12px; }
@@ -166,6 +175,13 @@ export function createInventar(parent: HTMLElement) {
       );
       if (w.munition)
         zeile.append(el("div", "hdl-inventar__detail", w.munition));
+      if (w.bild !== null) {
+        const bild = doc.createElement("img");
+        bild.className = "hdl-inventar__waffenbild";
+        bild.src = w.bild;
+        bild.alt = "";
+        zeile.append(bild);
+      }
       waffen.append(zeile);
     }
     const beutel = el("div", "hdl-inventar__funde");
@@ -217,7 +233,11 @@ export function createInventar(parent: HTMLElement) {
       stuecke.append(el("div", "hdl-inventar__detail", "Keine Sammelstücke"));
     const perks = el("div", "hdl-inventar__liste");
     if (d.perks.length)
-      for (const p of d.perks) perks.append(el("div", "hdl-inventar__perk", p));
+      for (const p of d.perks) {
+        const perk = el("div", "hdl-inventar__perk");
+        perk.append(icon(p.id), el("span", "", p.name));
+        perks.append(perk);
+      }
     else perks.append(el("div", "hdl-inventar__detail", "Keine angelegt"));
     raster.replaceChildren(
       abschnitt("Waffenplätze & Munition", waffen),

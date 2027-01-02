@@ -1,3 +1,4 @@
+import { ICON_TON, SCHRIFT } from "./stil";
 import { zeigeFundtext } from "./fundbilder";
 import {
   STANDARD_EINSTELLUNGEN,
@@ -258,7 +259,7 @@ const CSS = `
   z-index: 2147483646;
   pointer-events: none;
   user-select: none;
-  font: 13px/1.4 "Courier New", Courier, monospace;
+  font: 13px/1.4 ${SCHRIFT};
   color: var(--hud,#e6ece0);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
@@ -403,9 +404,9 @@ const CSS = `
 .hdl-hud__unten-rechts > [hidden] { display: none; }
 .hdl-hud__haende { display: flex; align-items: flex-end; gap: 14px; font-size: 11px; }
 .hdl-hud__hand { display: grid; grid-template-columns: auto auto; align-items: end; column-gap: 4px; opacity: 0.5; }
-.hdl-hud__hand > img { width: 58px; height: 20px; object-fit: contain; filter: drop-shadow(0 0 2px #000); }
+.hdl-hud__hand > img { width: 58px; height: 20px; object-fit: contain; filter: ${ICON_TON} drop-shadow(0 0 2px #000); }
 .hdl-hud__hand-name { display: none; }
-.hdl-hud__hand--aktiv { opacity: 1; color: #e6c66a; font-weight: 600; }
+.hdl-hud__hand--aktiv { opacity: 1; font-weight: 600; }
 .hdl-hud__hand--aktiv > img { width: 110px; height: 38px; }
 .hdl-hud__hand--aktiv > .hdl-hud__hand-name { display: block; grid-column: 1 / -1; text-align: right; white-space: nowrap; }
 .hdl-hud__ammo { text-align: right; }
@@ -427,6 +428,9 @@ const CSS = `
 .hdl-hud__bruestung-titel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .hdl-hud__linie { display: flex; gap: 7px; }
 .hdl-hud__segment { position: relative; width: 62px; color: #cdbf93; opacity: 0.6; transition: opacity 250ms; }
+@keyframes hdl-schlag { from {box-shadow:0 0 0 2px #ffc268; filter:brightness(1.9);} to {box-shadow:none; filter:none;} }
+.hdl-hud__segment--schlag { opacity: 1; }
+.hdl-hud__segment--schlag > .hdl-hud__bar { animation: hdl-schlag 340ms ease-out 2; }
 .hdl-hud__segment[hidden] { display: none; }
 .hdl-hud__segment > .hdl-hud__bar { height: 12px; margin: 0; border-radius: 0; background: rgba(0, 0, 0, 0.45); }
 .hdl-hud__segment > .hdl-hud__bar > span {
@@ -932,6 +936,19 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       }
 
       zeigeBruestung(data.bruestung ?? [], data.standort ?? null);
+      for (const e of data.ereignisse) {
+        if (e.art !== "segmentSchlag") continue;
+        const i = data.bruestung?.findIndex((s) => s.id === e.segment) ?? -1;
+        const zeile = segmentZeilen[i]?.zeile;
+        if (!zeile || zeile.classList.contains("hdl-hud__segment--schlag"))
+          continue;
+        zeile.classList.add("hdl-hud__segment--schlag");
+        zeile.addEventListener(
+          "animationend",
+          () => zeile.classList.remove("hdl-hud__segment--schlag"),
+          { once: true },
+        );
+      }
       zeigeFlicken(data.flicken, data.pluendern);
       zeigeHinweis(data.hinweis ?? null);
 

@@ -158,10 +158,10 @@ export function createPerkListe(
   // dieselben bleiben.
   const zeilen = PERKS.map(({ id, name: perkName }) => {
     const zeile = el("div", "hdl-unterstand__upgrade");
-    // Bis Codex Icons liefert: der Anfangsbuchstabe als Abzeichen.
-    const abzeichen = el("span", "hdl-unterstand__upgrade-bild");
-    abzeichen.setAttribute("aria-hidden", "true");
-    abzeichen.dataset.zeichen = perkName.slice(0, 1);
+    const abzeichen = doc.createElement("img");
+    abzeichen.src = `assets/icons/${id}.webp`;
+    abzeichen.className = "hdl-unterstand__upgrade-bild";
+    abzeichen.alt = "";
     const name = el("span", "hdl-unterstand__upgrade-name");
     name.textContent = perkName;
     const stand = el("span", "hdl-unterstand__upgrade-stufe");

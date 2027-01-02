@@ -128,9 +128,24 @@ export const SCHLURF_PAUSE_MAX_S = 2.5;
 /** Wer den Spieler sieht, ruft die anderen in diesem Umkreis (m) mit. **[C]** */
 export const RUF_M = 10;
 /**
- * HL-49 (Test S4MW): Nur wer in diesem Anteil der Hörweite steht, kommt zur
- * Stelle des Geräuschs. Wer weiter weg ist, wird nur aufmerksam (zügig, ohne
- * Pausen) und behält seinen Weg. Beim M98 (40 m) also 20 m. **[C]**
+ * HL-90: So viele Trupps sind stur. Ein Schuss aus der Ferne macht sie nur
+ * zügig, sie behalten ihren Weg. Alle anderen gehen zur Schussstelle. Gilt je
+ * Trupp für immer, sonst lockte Dauerfeuer am Ende doch alle an. **[C]**
+ */
+export const STUR_ANTEIL = 1 / 3;
+/**
+ * HL-90: Wer schon so nah (m) an seinem Grabenteil ist, lässt sich von einem
+ * fernen Schuss nicht mehr weglocken. Ohne diese Grenze lohnte sich das
+ * Stehenbleiben fast so sehr wie das Laufen (gemessen mit `tools/duell.ts`). **[C]**
+ */
+export const LOCK_AB_M = 20;
+/** HL-90: So lange (s) stockt einer, der plötzlich einen Schuss hört. **[C]** */
+export const STUTZEN_MIN_S = 0.4;
+export const STUTZEN_MAX_S = 0.9;
+/**
+ * Aus diesem Anteil der Hörweite kommt auch ein Sturer zum Schuss, beim M98
+ * (40 m) also bis 20 m. Für leise Geräusche (Schritte, Nahkampf) gilt das bei
+ * allen (HL-49). **[C]**
  */
 export const HOER_KOMMT_ANTEIL = 0.5;
 /** Ab dieser Etappe zählen die Flanken als eigene Seiten des Drehbuchs. **[C]** */

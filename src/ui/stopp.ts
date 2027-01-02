@@ -1,3 +1,4 @@
+import { SCHRIFT } from "./stil";
 import { zeigeFundtext } from "./fundbilder";
 // Stopp-Bildschirm (HL-08, design.md §4/§14): Nach „Die Welle bricht“ hält
 // der Einsatz an. Die Tafel zeigt Sold, Atempause, die nächste Etappe und den
@@ -209,7 +210,7 @@ const CSS = `
   justify-content: center;
   pointer-events: auto;
   background: rgba(8, 9, 8, 0.45);
-  font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 13px/1.4 ${SCHRIFT};
   color: #e6ece0;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }

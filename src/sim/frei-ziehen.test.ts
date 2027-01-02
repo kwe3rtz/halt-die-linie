@@ -74,8 +74,9 @@ describe("Freies Ziehen über eine Etappe (HL-49)", () => {
           ) < 5,
       ).length;
       expect(draussen.length).toBeGreaterThan(10);
-      // Höchstens die Hälfte hält auf den Grabenteil am Spieler zu.
-      expect(amSpieler).toBeLessThanOrEqual(draussen.length / 2);
+      // HL-90 (Maximilian, 2.1.2027): Schüsse locken jetzt bewusst an. Vorher
+      // höchstens die Hälfte, jetzt höchstens 60 %; der Rest greift woanders an.
+      expect(amSpieler).toBeLessThanOrEqual(draussen.length * 0.6);
       expect(
         new Set(draussen.map((e) => e.nische)).size,
       ).toBeGreaterThanOrEqual(3);

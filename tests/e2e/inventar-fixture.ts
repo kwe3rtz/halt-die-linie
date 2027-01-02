@@ -1,5 +1,6 @@
 // Reine Darstellungsprobe für den vollen Brotbeutel; keine Änderung an der Sim
 // und kein Teil des Produktionsbundles.
+import { waffenbild } from "../../src/ui/waffenbild";
 import { createInventar } from "../../src/ui/inventar";
 
 createInventar(document.body).zeigen({
@@ -8,6 +9,7 @@ createInventar(document.body).zeigen({
       taste: "1",
       platz: "Langwaffe",
       name: "Langgewehr M98",
+      bild: waffenbild("langgewehr-m98"),
       aktiv: true,
       munition: "3 geladen · 30 Schuss Reserve · 6 Ladestreifen",
     },
@@ -15,6 +17,7 @@ createInventar(document.body).zeigen({
       taste: "2",
       platz: "Nebenwaffe",
       name: "Pistole P08",
+      bild: waffenbild("pistole-p08"),
       aktiv: false,
       munition: "8 geladen · 24 Schuss Reserve · 3 Magazine",
     },
@@ -22,6 +25,7 @@ createInventar(document.body).zeigen({
       taste: "3",
       platz: "Nahkampf",
       name: "Grabenspaten",
+      bild: waffenbild("grabenspaten"),
       aktiv: false,
       munition: null,
     },
@@ -44,5 +48,8 @@ createInventar(document.body).zeigen({
     { art: "pistole", name: "P08", zustand: 0.55, wertSold: null },
     { art: "grabendolch", name: "Grabendolch", zustand: 0.62, wertSold: null },
   ],
-  perks: ["Bandelier", "Ruhiger Atem"],
+  perks: [
+    { id: "bandelier", name: "Bandelier" },
+    { id: "ruhigerAtem", name: "Ruhiger Atem" },
+  ],
 });
