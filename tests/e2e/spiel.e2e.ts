@@ -211,9 +211,9 @@ test("startet, schießt, lädt nach und bleibt unter Last spielbar", async ({
       // Die Kaufaktion auch per Tastatur auslösen: das Cheat-Panel kann
       // auf kleinen Viewports den Kaufknopf überdecken.
       await page.locator('button[data-upgrade="pistole"]').press("Enter");
-      await expect(page.locator('[data-platz="nebenwaffe"]')).toContainText(
-        "Pistole P08",
-      );
+      await expect(
+        page.locator('.hdl-unterstand__platz[data-platz="nebenwaffe"]'),
+      ).toContainText("Pistole P08");
       await page
         .getByRole("button", { name: "In den Graben", exact: true })
         .click();
