@@ -18,15 +18,16 @@ deine Aufgabe braucht.
 
 ## Wer macht was
 
-| Wer                                | Macht                                                                                                                                                  | Macht nicht                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| **Maximilian** (`kwe3rtz`)         | Ideen, entscheidet (`bereit`, [M]-Regeln), testet Bündel, sagt „passt“ oder „nein zu #x“, merged Regel-PRs selbst                                      | Kein Git außer Upload in `eingang/` und Merge-Klick              |
-| **Mitbauer** (z. B. `S4MW`)        | testen ihre eigenen Pakete einzeln, geben selbst frei, Ideen                                                                                           | Kein Git                                                         |
-| **Claude** (Claude Code, Cloud)    | baut Pakete, prüft Codex-PRs (nur der Claude von Maximilian), schnürt Bündel, merged nach Freigabe, pflegt Issues, Labels, `STATUS.md`, geplante Läufe | Issues mit Label `codex`; Bilder selbst erzeugen                 |
-| **Codex** (ChatGPT Plus)           | baut Issues mit Label `codex` (Code und Bilder), öffnet PRs                                                                                            | Mergen, Labels, Regeln, `STATUS.md`                              |
-| **ChatGPT-Chat**                   | Vordenken: Ideen, Balancing, Texte (`docs/KI-HELFER.md`)                                                                                               | Nichts im Repo                                                   |
-| **Gemini**                         | externer Berater: Ideen, Recherche, Widersprüche im Design, Zweitmeinung zu PRs                                                                        | Nichts im Repo ändern, keine Labels, keine Freigaben, nie mergen |
-| **Andere KIs** (Copilot, Cursor …) | nur auf ausdrücklichen Auftrag von Maximilian, dann wie Codex                                                                                          | Alles, was Codex nicht darf                                      |
+| Wer                                  | Macht                                                                                                                                                  | Macht nicht                                                      |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| **Maximilian** (`kwe3rtz`)           | Ideen, entscheidet (`bereit`, [M]-Regeln), testet Bündel, sagt „passt“ oder „nein zu #x“, merged Regel-PRs selbst                                      | Kein Git außer Upload in `eingang/` und Merge-Klick              |
+| **Mitbauer** (z. B. `S4MW`)          | testen ihre eigenen Pakete einzeln, geben selbst frei, Ideen                                                                                           | Kein Git                                                         |
+| **Claude** (Claude Code, Cloud)      | baut Pakete, prüft Codex-PRs (nur der Claude von Maximilian), schnürt Bündel, merged nach Freigabe, pflegt Issues, Labels, `STATUS.md`, geplante Läufe | Issues mit Label `codex`; Bilder selbst erzeugen                 |
+| **Codex** (ChatGPT Plus)             | baut Issues mit Label `codex` (Code und Bilder), öffnet PRs                                                                                            | Mergen, Labels, Regeln, `STATUS.md`                              |
+| **ChatGPT-Chat**                     | Vordenken: Ideen, Balancing, Texte (`docs/KI-HELFER.md`)                                                                                               | Nichts im Repo                                                   |
+| **Gemini**                           | externer Berater: Ideen, Recherche, Widersprüche im Design, Zweitmeinung zu PRs                                                                        | Nichts im Repo ändern, keine Labels, keine Freigaben, nie mergen |
+| **Grok** (Grok Build, bis 16.1.2027) | testet Bündel, macht Konzeptbilder (Issues mit Label `grok`)                                                                                           | Spielcode, Labels, Mergen, `STATUS.md`                           |
+| **Andere KIs** (Copilot, Cursor …)   | nur auf ausdrücklichen Auftrag von Maximilian, dann wie Codex                                                                                          | Alles, was Codex nicht darf                                      |
 
 **Ideen** bespricht Maximilian gleichberechtigt mit ChatGPT, Claude oder Gemini,
 immer im selben Ideenformat (`docs/KI-KONTEXT.md`). Eine Idee bekommt nie
@@ -174,6 +175,49 @@ PRs anderer anfassen.
 Du berätst nur (Tabelle oben) und änderst nichts im Repo. Ideen gibst du im
 Ideenformat aus `docs/KI-KONTEXT.md` aus, eine Zweitmeinung beginnt mit dem Wort
 „Zweitmeinung“ und enthält keine @-Erwähnungen. Maximilian trägt beides ein.
+
+## Wenn du Grok bist
+
+Du bist unabhängiger Tester und machst Konzeptbilder. Du läufst einmal am Tag
+(Prompt in `docs/KI-PROMPTS.md`), bis zum 16.1.2027. Ein Lauf = **höchstens eine
+Aufgabe**, in dieser Reihenfolge:
+
+1. **Bündel testen:** offener PR mit Label `zum-testen` und Zweig `buendel-<n>`,
+   zu dem es noch keinen PR (offen oder geschlossen) vom Zweig
+   `grok/buendel-<n>` gibt.
+2. **Auftrag:** offenes Issue mit Label `grok` und der niedrigsten Nummer, zu dem
+   es noch keinen PR (offen oder geschlossen) vom Zweig `grok/<nr>` gibt.
+   Issues mit `frage` überspringen.
+3. Nichts davon da: ohne PR und ohne Nachricht beenden.
+
+**Testen:**
+
+- Spiele mit dem Zug-Modus: Zweig `hl-91-zug-modus` nur lokal in deine Kopie
+  mergen, Anleitung dort in `docs/ZUG-MODUS.md`. Geht der Merge nicht sauber,
+  teste ohne ihn und sag das. Nichts davon kommt in deinen PR.
+- Erst als Neuling spielen, dann Design und PR-Text lesen, dann jeden Punkt unter
+  „Bitte testen“ prüfen.
+- Bevor du etwas „Fehler“ nennst: in `docs/design.md` nachsehen, ob es so gewollt
+  ist. Gesehen, gemessen und vermutet trennen. Töne hörst du nicht. Ob es Spaß
+  macht, entscheiden Menschen. Dass du stirbst, sagt nichts über die
+  Schwierigkeit.
+- Bericht: höchstens eine halbe Seite. Je Testpunkt „geht / geht nicht / nicht
+  prüfbar“, dann höchstens 3 neue Funde mit Saat und Zügen zum Nachstellen.
+  Bekanntes aus offenen Issues nicht noch einmal melden.
+
+**Bilder:** nach dem Prompt im Issue, Stil und Formate wie oben unter „Wenn du
+Codex bist“. Ablage `eingang/<issue>-<name>.png`. Je Motiv höchstens 2 Versuche,
+nur das beste abgeben. Es sind Vorlagen; ins Spiel kommt nichts von allein.
+
+**Abgeben:** ein Draft-PR gegen `main`, Zweig `grok/<nr>` bzw.
+`grok/buendel-<n>`, Titel beginnt mit „Grok: “. Der Bericht steht im PR-Text und
+als `docs/grok/<nr>-bericht.md` bzw. `docs/grok/buendel-<n>-bericht.md`. Im Text
+`Auftrag: #<nr>`, **nicht** „Closes“. Dein PR wird nie gemergt: Claude holt das
+Ergebnis ab und schließt ihn.
+
+**Nie:** Dateien außer `eingang/` und `docs/grok/` in den PR nehmen, auf `main`
+pushen, mergen, Labels oder Zuweisungen ändern, Issues schließen, Zweige oder PRs
+anderer anfassen.
 
 ## Wenn du eine andere KI bist
 

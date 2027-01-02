@@ -92,6 +92,7 @@ describe("fortschritt", () => {
 describe("zustaendig", () => {
   it("ordnet Codex, Claude, S4MW, andere und frei zu", () => {
     expect(zustaendig(L("codex"), U("kwe3rtz")).text).toBe("Codex");
+    expect(zustaendig(L("grok"), U("kwe3rtz")).text).toBe("Grok");
     expect(zustaendig([], U("kwe3rtz")).text).toBe("Claude");
     expect(zustaendig([], U("S4MW")).text).toBe("@S4MW");
     expect(zustaendig([], U("freund2")).text).toBe("@freund2");
@@ -430,6 +431,42 @@ describe("Schreiben", () => {
     ).toMatchObject({
       labels: ["bereit"],
       assignees: ["kwe3rtz"],
+    });
+  });
+});
+
+describe("Grok", () => {
+  it("Auftrag liegt bei Grok, sein Entwurf wartet auf Claudes Abholung", () => {
+    const l = lage(
+      {
+        issues: [
+          issue({
+            number: 60,
+            labels: L("grok"),
+            assignees: U("kwe3rtz"),
+          }),
+        ],
+        pulls: [
+          pr({
+            number: 130,
+            title: "Grok: Gegner",
+            body: "Auftrag: #59",
+            draft: true,
+            head: { ref: "grok/59" },
+          }),
+        ],
+        kommentare: [],
+      },
+      JETZT,
+    );
+    const alle = Object.values(l.spalten).flat();
+    expect(alle.find((k) => k.nummer === 60)).toMatchObject({
+      verantwortlich: "Grok",
+      phase: "baut",
+    });
+    expect(l.spalten.pruefung.find((k) => k.nummer === 130)).toMatchObject({
+      phase: "wartet-pruefung",
+      verantwortlich: expect.stringMatching(/^Claude/) as string,
     });
   });
 });

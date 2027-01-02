@@ -19,7 +19,8 @@ gh api "repos/kwe3rtz/halt-die-linie/issues?state=open&per_page=100" \
 ```
 
 Daraus ablesen: eigene PRs (Freigabe? Rückmeldung?), eigene `in-arbeit`,
-eigene oder (nur `kwe3rtz`) freie `bereit`-Issues und `bug`s. Ist nichts davon
+eigene oder (nur `kwe3rtz`) freie `bereit`-Issues und `bug`s, nur `kwe3rtz` auch offene PRs „Grok: …“.
+Issues mit Label `grok` sind nie für Claude. Ist nichts davon
 für `$ICH` da → Abschlussbericht „Nichts frei“ (Grund, und bei Mitbauern: „Maximilian
 muss ein Paket zuweisen“) und **ende sofort**, ohne weitere Dateien zu lesen.
 
@@ -42,7 +43,8 @@ Schluss war. Immer nur ein Paket zugleich; das vorige ist geprüft und gepusht.
    mit `nacharbeiten` und „nein zu #x“ → `WORKFLOW.md` „Bündel“ Punkt 3.
    Nur `kwe3rtz`: danach
    Codex-PRs ohne `geprueft` prüfen und, wenn fällig, ein Bündel schnüren
-   (`WORKFLOW.md` „Bündel“).
+   (`WORKFLOW.md` „Bündel“). Offene PRs „Grok: …“ abholen und ohne Merge
+   schließen (`WORKFLOW.md` „Grok“).
 3. **Eigenes angefangenes Paket** (`in-arbeit`) fortsetzen.
 4. **Eigener Fehler** (`bug` + `bereit`), Zweig `fix-<nr>-<kurzname>`.
 5. **Nächstes Paket:** zuerst das, auf das andere Tickets warten („Abhängig
@@ -52,7 +54,7 @@ Schluss war. Immer nur ein Paket zugleich; das vorige ist geprüft und gepusht.
    `main`, Obergrenzen (Regel 5) eingehalten. Übernehmen nach Regel 2.
    Kleiner Lauf: nur Größe S. Prüf-Lauf: Punkt 3–5 entfallen, dafür alle
    Codex-PRs prüfen, auch die, die während des Laufs dazukommen. Nie Issues
-   mit Label `codex`.
+   mit Label `codex` oder `grok`.
 
 ## 3. Bauen
 

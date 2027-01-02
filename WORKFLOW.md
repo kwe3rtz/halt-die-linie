@@ -50,6 +50,7 @@ Gemini als Berater, Zweitmeinungen).
 | `zum-testen` | Bündel-PR bzw. Mitbauer-PR wartet auf den Tester | Claude |
 | `geprueft` | PR von Claude geprüft, wartet aufs nächste Bündel | Claude |
 | `codex` | Baut Codex, nicht Claude | Maximilian oder Claude |
+| `grok` | Auftrag für Grok (Test oder Bilder). Nie zusammen mit `bereit`, `paket` oder `codex` | Claude |
 | `aufgabe-maximilian` | Maximilian muss selbst etwas tun | Claude |
 | `größe-S/M/L` | Ein, zwei, drei und mehr Läufe | Claude |
 | `bug` | Fehler | Jeder (Formular „Fehler melden“) |
@@ -180,6 +181,26 @@ arbeitet, wenn ein Issue oder PR `@codex` ruft. Regeln für Codex: `AGENTS.md`.
   zuständige Claude, Darstellung Codex, „Abhängig von“ setzen. Gilt auch nach
   dem Tages-Sprint.
 
+## Grok (Tester und Bilder, bis 16.1.2027)
+
+Grok läuft täglich über Maximilians Grok Build. Regeln für Grok: `AGENTS.md`
+„Wenn du Grok bist“.
+
+- **Auftrag geben (Claude):** Issue „Grok: …“, nur Label `grok`, zugewiesen an
+  `kwe3rtz`. Offen heißt beauftragt. `bereit` bekommt es nie, sonst greift ein
+  Bau-Lauf zu. Bündel testet Grok ohne eigenes Issue.
+- **Abholen (Claude von Maximilian, Bau- oder Prüf-Lauf):** offene PRs vom Zweig
+  `grok/…`:
+  - **Test:** jeden Fund gegen Code und `docs/design.md` prüfen. Echter, neuer
+    Fehler → Issue mit `bug`, ohne `bereit`. Gewollt oder nicht nachstellbar →
+    ein Satz im PR. Höchstens 3 Funde je Bericht.
+  - **Bilder:** brauchbare als WebP nach `docs/konzept/`, Herkunft in
+    `CREDITS.md` („erzeugt mit Grok für das Projekt“), Maximilian zeigen. Ins
+    Spiel kommen sie nur über ein eigenes Paket.
+  - Danach den PR **ohne Merge** schließen und das Auftrags-Issue schließen.
+- Groks PRs bekommen nie `geprueft` und kommen nie in ein Bündel. Ein Bündel
+  wartet nicht auf Groks Bericht.
+
 ## Aufgaben für ChatGPT
 
 > **Ruht seit 19.12.2026:** Bilder-Aufträge macht Codex (Issue mit
@@ -239,6 +260,7 @@ GitHub; die KIs holen es sich zu festen Zeiten ab. Prompts für alle KIs:
 | 09:15 · 13:15 · 18:15 | Codex-Automation | eigene PRs mit `nacharbeiten`, dann neue `bereit`+`codex`-Issues |
 | 13:43 | Claude Bau-Lauf | Freigaben, Nacharbeit, dann Pakete, bis nichts mehr frei ist |
 | 19:43 | Claude Prüf-Lauf | Freigaben, Nacharbeit, alle Codex-PRs prüfen, Bündel schnüren |
+| 21:10 | Grok (bis 16.1.) | testet ein neues Bündel, sonst einen Auftrag mit Label `grok` |
 | nach eigenem Plan | Claude der Mitbauer | Abläufe wie der Bau-Lauf, nur eigene Tickets |
 
 Ein Lauf ohne Arbeit endet nach dem ersten Abruf. **Im Fluss** [M]
