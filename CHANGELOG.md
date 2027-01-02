@@ -6,6 +6,7 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-88** · #326 · **Stopp-Bildschirm neu:** Feldbericht in zwei bis drei Sätzen statt Zahlenliste, darunter die Wahl „Heimkehren oder vorrücken?“ mit Gewinn und Risiko. Auf `main` am 2.1.2027.
 - **HL-90 / HL-89 / HL-86 / HL-79b** · #322 (Bündel 20) · **Die Toten reagieren auf Schüsse und lassen sich weglocken (#324), Bilder im Inventar, ein Farbton für alle Icons und eine Schrift (#321), Icons für Uhren, Orden und Perks (#318, Codex), Warntöne mit Richtung (#303, Codex).** Auf `main` am 2.1.2027.
 - **HL-87 / HL-83 / HL-84 / HL-79c / HL-79d / HL-85** · #319 (Bündel 19) · **Unterstand mit Waffenwand, Ausbau und Lager ohne Rollen (#316), HUD ohne Kästen mit Kreidestrichen und Waffenbildern (#312), neuer Nahkampf (#309), Nebel in der Krise und leichter Dunst (#304), Urteil „Linie gehalten“ (#305), Zentrale mit „Passt“ an Regel-PRs (#310).** Auf `main` am 1.1.2027.
 - **HL-80 / HL-79a / Sammelstück-Icons** · #302 (Bündel 17) · **Fester Link `/v1/` mit eigenem Spielstand (#301, Probe unter `/v1-test/`), Drehbuch der Wellen mit Stößen, Stille und Krise (#298), Sammelstück-Bilder in Sammlung, Fundmeldung, Etappenstopp und Heimkehr (#296, Codex).** Auf `main` am 31.12.2026.
