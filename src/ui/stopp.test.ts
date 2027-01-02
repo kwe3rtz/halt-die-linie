@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { neuerFortschritt, type SimState } from "../sim";
 import { kampfwerte, traegtGekauftes } from "../sim/upgrades";
 import {
-  createStoppBildschirm,
   linieText,
   stoppTexte,
   upgradeKurzname,
   type Bildschirm,
   type StoppTexte,
 } from "./stopp";
+import { createStoppBildschirm } from "./stoppansicht";
 
 /** Startausrüstung: keine Upgrades, Langgewehr M98. */
 const START = kampfwerte(neuerFortschritt(), neuerFortschritt().ausruestung);
@@ -53,6 +53,18 @@ describe("stoppTexte", () => {
   it("Etappe 3 gehalten, +118, 291, LP 64 → 94, Nächste Etappe 4 · neu: Brocken · ~169 Sold, Rekord Etappe 3", () => {
     // Mit dem kaufbaren Vollausbau ist Etappe 4 haltbar: kein Hinweis.
     expect(stoppTexte(einsatz(), 0, STARK)).toEqual({
+      bericht: "",
+      wahl: {
+        soldVorher: 173,
+        sold: 291,
+        wertsachen: 0,
+        funde: [],
+        etappe: 4,
+        neu: ["Brocken"],
+        soldNaechste: 169,
+        verlust: 146,
+        lp: 94,
+      },
       titel: "Etappe 3 gehalten",
       sold: "Sold dieser Etappe +118",
       linie: "",
@@ -295,6 +307,57 @@ describe("createStoppBildschirm", () => {
     expect(document.activeElement).toBe(vor);
     b.verbergen();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it("HL-88: stellt beide Seiten der Wahl gegenüber, mit Bild je Fund", () => {
+    b = createStoppBildschirm(document.body, {
+      onVorruecken: vi.fn(),
+      onHeimkehren: vi.fn(),
+    });
+    b.zeigen(
+      stoppTexte(
+        einsatz({
+          brotbeutel: [
+            { art: "wertsache", name: "Orden", zustand: null, wertSold: 9 },
+          ],
+        }),
+        0,
+        START,
+      ),
+    );
+    const [heim, vor] = [...document.querySelectorAll(".hdl-stopp__seite")];
+    expect(heim?.textContent).toContain("291 Sold");
+    expect(heim?.textContent).toContain("+118 in dieser Etappe");
+    expect(heim?.textContent).toContain("+9 für Wertsachen");
+    expect(heim?.querySelector('img[src$="/orden.webp"]')).toBeTruthy();
+    expect(vor?.textContent).toContain("Etappe 4");
+    expect(vor?.textContent).toContain("Neu: Brocken");
+    expect(vor?.textContent).toContain(
+      "Wenn du fällst, sind 146 Sold und alle Funde weg.",
+    );
+  });
+
+  it("HL-88: der Sold zählt hoch, eine Taste überspringt es, Umrüsten wiederholt es nicht", () => {
+    const alt = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({ matches: false }) as MediaQueryList);
+    try {
+      b = createStoppBildschirm(document.body, {
+        onVorruecken: vi.fn(),
+        onHeimkehren: vi.fn(),
+      });
+      const t = stoppTexte(einsatz(), 0, START);
+      b.zeigen(t);
+      const sold = document.querySelector(".hdl-stopp__gross");
+      expect(sold?.textContent).toBe("173 Sold");
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: " ", bubbles: true }),
+      );
+      expect(sold?.textContent).toBe("291 Sold");
+      b.zeigen(t);
+      expect(sold?.textContent).toBe("291 Sold");
+    } finally {
+      window.matchMedia = alt;
+    }
   });
 
   it("dispose nimmt den Bildschirm aus dem DOM", () => {
