@@ -59,6 +59,7 @@ import { unterstandOptik } from "./ui/unterstand-optik";
 import { createAudio } from "./audio";
 import { startSaat } from "./saat";
 import { startwaffe } from "./startwaffe";
+import { starteZugModus, type ZugApi } from "./zug/modus";
 
 /** Die Segmente der Brüstung, West → Ost (für „hier stehst du“ im HUD). */
 const LINIEN = sektorGreybox.meta.nischen.map((n) => n.bruestungsLinie);
@@ -69,6 +70,8 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // über `?mp18` (Testwaffe, AP6-06) geht vor. `standardWaffe` bleibt
   // Sim-Default → Golden-Anker unberührt.
   const params = new URLSearchParams(window.location.search);
+  const zugModus = params.get("zug") === "1";
+  let zug: ZugApi | null = null;
   // HL-20 (nur zum Testen): gilt für jede Sim, auch für neu gebaute; muss vor
   // `starteSpielablauf` stehen, weil `neueSim` dort schon läuft.
   let unverwundbar = false;
@@ -265,6 +268,11 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       frischeCheats();
       unterstand.verbergen();
       pause?.weiter();
+      if (zugModus) {
+        menue.verbergen();
+        loop.pause();
+        zug?.bereit();
+      }
     },
     onEinstellungen: () => {
       menue.zeigen("Zurück");
@@ -488,8 +496,8 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // (Menü, Stopp, Unterstand) wird Tab nicht abgefangen.
   const inventar = createInventar(document.body);
   const inventarAktiv = (state?: Readonly<SimState>) => {
-    if (document.pointerLockElement !== el || ablauf.ort() !== "einsatz")
-      return false;
+    const bedienbar = zugModus || document.pointerLockElement === el;
+    if (!bedienbar || ablauf.ort() !== "einsatz") return false;
     const s = state ?? ablauf.sim().getState();
     return (
       !s.player.tot &&
@@ -557,7 +565,9 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
   // weiterhin direkt (Input-Layer), das Menü folgt dem Lock-Wechsel. Über
   // einem Bildschirm (Stopp, Gefallen, Unterstand) öffnet Esc kein Menü.
   pause = verbindePause({
-    istGesperrt: () => document.pointerLockElement === el,
+    istGesperrt: () =>
+      (zugModus && ablauf.ort() === "einsatz") ||
+      document.pointerLockElement === el,
     sperren: () => el.requestPointerLock(),
     aufSperrwechsel: (cb) => {
       const wechsel = () => {
@@ -572,7 +582,8 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       document.addEventListener("pointerlockerror", cb);
       return () => document.removeEventListener("pointerlockerror", cb);
     },
-    loop,
+    // Zug-Modus: Ein gefangener Mauszeiger darf die Zeit nicht wieder starten.
+    loop: zugModus ? { ...loop, resume: () => undefined } : loop,
     menue,
     bildschirmOffen: () =>
       imHauptmenue || stopp.offen() || gefallen.offen() || unterstand.offen(),
@@ -581,6 +592,27 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     imHauptmenue = false;
     zeigeUnterstand();
   });
+
+  if (zugModus) {
+    zug = starteZugModus({
+      tick: (cmd, dt) => ablauf.sim().tick(cmd, dt),
+      getState: () => ablauf.sim().getState(),
+      bereit: () => {
+        menue.verbergen();
+        loop.pause();
+        const state = ablauf.sim().getState();
+        renderer.sync(state, 1, []);
+        zeigeHud(state, []);
+      },
+      nachTicks: (state, ereignisse) => {
+        ablauf.beobachte();
+        beobachtePhase(state.einsatz.phase);
+        renderer.sync(state, 1, ereignisse);
+        zeigeHud(state, ereignisse);
+        audio.ereignisse(ereignisse, state.player);
+      },
+    });
+  }
 
   // Nur aufräumen: Gespeichert ist an den Speicherpunkten, der zuletzt
   // gesicherte laufende Einsatz ist die Abbruch-Grundlage (§4).
