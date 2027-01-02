@@ -7,8 +7,10 @@ import { schlurfer } from "../data/gegner";
 import { sektorGreybox } from "../data/sektor";
 import {
   GEDAECHTNIS_S,
+  LOCK_AB_M,
   SCHLURF_PAUSE_MIN_S,
   SCHLURF_TEMPO,
+  STUTZEN_MAX_S,
 } from "../data/wahrnehmung";
 import type { Laerm } from "./wahrnehmung";
 
@@ -145,22 +147,72 @@ describe("Zombie-KI draußen (HL-40)", () => {
     expect(fern.nische).toBe(0);
   });
 
-  it("wer den schuss nur von weit her hört, wird zügig, behält aber seinen weg (test S4MW)", () => {
-    const e = toter(-20, 40);
-    e.nische = 0;
-    const schuss = { x: 21, y: 0, z: 25 };
-    // 43,7 m bei 45 m Hörweite: gehört, aber im äußeren Ring.
-    denkeDraussen(
-      [e],
-      { x: 200, y: 0, z: 0 },
-      true,
-      world,
-      kontext([{ pos: schuss, radius: 45 }]),
-      DT,
-    );
-    expect(e.ki).toBe("aufmerksam");
-    expect(kiTempo(e)).toBe(1);
-    expect(e.nische).toBe(0);
+  describe("Schüsse locken an (HL-90)", () => {
+    const FERN = { x: 200, y: 0, z: 0 };
+    const knall = { x: 21, y: 0, z: 25 };
+    // 51 m bei 60 m Hörweite: gehört, aber im äußeren Ring.
+    const schuss: Laerm = { pos: knall, radius: 60, schuss: true };
+    const denke = (e: EnemyEntity, laerm: Laerm[] = []) =>
+      denkeDraussen([e], FERN, true, world, kontext(laerm), DT);
+
+    it("wer den schuss hört, stockt kurz, dreht sich hin und geht zur schussstelle", () => {
+      const e = toter(-20, 56);
+      e.nische = 0;
+      denke(e, [schuss]);
+      expect(e.ki).toBe("aufmerksam");
+      expect(e.nische).toBe(naechsteNische(nischen, knall));
+      expect(e.pauseRest).toBeGreaterThan(0);
+      expect(e.blick.x).toBeCloseTo(41 / Math.hypot(41, 31), 6);
+      for (let t = 0; t < STUTZEN_MAX_S + 0.1; t += DT) denke(e);
+      expect(e.pauseRest).toBe(0);
+      expect(e.ki).toBe("aufmerksam");
+    });
+
+    it("dauerfeuer hält niemanden fest: er stockt nur beim ersten schuss", () => {
+      const e = toter(-20, 56);
+      denke(e, [schuss]);
+      for (let t = 0; t < STUTZEN_MAX_S + 0.1; t += DT) denke(e, [schuss]);
+      expect(e.pauseRest).toBe(0);
+    });
+
+    it("er bleibt dabei, auch wenn er den schuss vergessen hat", () => {
+      const e = toter(-20, 56);
+      e.nische = 0;
+      denke(e, [schuss]);
+      for (let t = 0; t < GEDAECHTNIS_S * 1.5; t += DT) denke(e);
+      expect(e.ki).toBe("schlurfen");
+      expect(e.nische).toBe(naechsteNische(nischen, knall));
+    });
+
+    it("ein sturer wird nur zügig und behält seinen weg, aus der nähe kommt auch er", () => {
+      const e = toter(-20, 56);
+      e.nische = 0;
+      e.stur = true;
+      denke(e, [schuss]);
+      expect(e.ki).toBe("aufmerksam");
+      expect(e.nische).toBe(0);
+      const nah = toter(20, 40);
+      nah.nische = 0;
+      nah.stur = true;
+      denke(nah, [schuss]);
+      expect(nah.nische).toBe(naechsteNische(nischen, knall));
+    });
+
+    it("wer schon fast an seinem grabenteil ist, lässt sich nicht weglocken", () => {
+      const l = nischen[0]!.angriffsLinie;
+      const e = toter((l.a.x + l.b.x) / 2, (l.a.z + l.b.z) / 2 + LOCK_AB_M - 2);
+      e.nische = 0;
+      denke(e, [{ pos: { x: 21, y: 0, z: 0 }, radius: 80, schuss: true }]);
+      expect(e.ki).toBe("aufmerksam");
+      expect(e.nische).toBe(0);
+    });
+
+    it("schritte an derselben stelle überdecken den schuss nicht", () => {
+      const e = toter(-20, 56);
+      e.nische = 0;
+      denke(e, [{ pos: knall, radius: 60 }, schuss]);
+      expect(e.nische).toBe(naechsteNische(nischen, knall));
+    });
   });
 
   it("tote im graben und nachzügler bleiben außen vor", () => {
