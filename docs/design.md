@@ -29,7 +29,7 @@ Version 1 ist ein **Einzelspieler-Spiel, das man von vorn bis hinten spielen kan
 - Bis alles aus Version 1 gekauft ist, vergehen **20 bis 25 gehaltene Etappen** **[M]** (Tempo, am 8. Dezember bestätigt). Laut Modell sind das rund 60 bis 75 Minuten reine Spielzeit (Abschnitt 16). Den ersten Kauf gibt es nach dem ersten Einsatz.
 - **Waffengefühl** mit Gegnerreaktion trägt schon auf Kapseln (Reihenfolge der Lebendigkeit, Abschnitt 13). **[M]**
 - Läuft mit **60 Bildern pro Sekunde** in Chrome oder Edge auf einem Büro-Laptop mit integrierter Grafik. **[M]**
-- Spielstand bleibt erhalten: als Gast lokal, mit Konto über alle Rechner. **[M]**
+- Spielstand bleibt erhalten: lokal im Browser. Das Konto über alle Rechner kommt in Version 2 (§22). **[M]**
 
 **Nicht-Ziele Version 1** (kommen später oder nie)
 
@@ -421,8 +421,8 @@ Ausdauer, Munition (Magazin/Reserve), Etappe und Welle („Etappe 3 · Welle 2/4
 ## 15. Spielstand und Konto
 
 - **Gast** spielt sofort, sein Fortschritt liegt lokal im Browser. **[M]**
-- **Konto** speichert den Fortschritt über alle Rechner. Anmeldung per Klick über Google, Discord oder GitHub über einen fertigen Dienst (Vorschlag: Supabase, kostenlose Stufe). Es gibt keine eigenen Passwörter. Beim Anlegen des Kontos wird der Gast-Fortschritt übernommen. **[M]**
-- Der Spielstand liegt **von Anfang an hinter einer Schnittstelle** `SpielstandSpeicher` (laden, speichern). Erst kommt die lokale Umsetzung, das Konto ist ein spätes Paket in Version 1. **[M]**
+- **Konto:** kommt in Version 2 (§22, Entscheidung Maximilian 29.12.2026). Vorschlag dann: Anmeldung per Klick über Google, Discord oder GitHub über einen fertigen Dienst (Supabase, kostenlose Stufe), keine eigenen Passwörter, der Gast-Fortschritt wird beim Anlegen übernommen. **[M]**
+- Der Spielstand liegt **von Anfang an hinter einer Schnittstelle** `SpielstandSpeicher` (laden, speichern). Version 1 hat nur die lokale Umsetzung, das Konto folgt in Version 2. **[M]**
 - **Inhalt** (nur das Nötigste) **[C]**: Formatversion, Sold, Upgrade-Stufen, Perks (gekauft und angelegt, HL-73), Lager mit Zustand, Rekord, Einstellungen und, solange ein Einsatz läuft, der Einsatzstand (für die Abbruch-Regel).
 - Gespeichert wird beim Betreten des Unterstands, beim Kauf, beim Start eines Einsatzes und an **jedem Stopp-Bildschirm**. Dort wird der Einsatzstand gesichert: Etappe, Einsatz-Sold, Brotbeutel und getragene Funde. Während einer Etappe wird nichts gespeichert. **[C]**
 - Bevor jemand außer Maximilian und eingeladenen Testern spielt, braucht es **Datenschutzerklärung und Impressum**. **[M]**
@@ -560,13 +560,13 @@ Die Sortierung wurde am 8. Dezember freigegeben. **[M]**
 3. Beide Spielweisen sind spielbar und fühlen sich verschieden an. Maximilian bestätigt das im Spieltest.
 4. Der Rechenmodell-Test ist grün (Abschnitt 16.4).
 5. 60 Bilder pro Sekunde auf dem Referenz-Laptop bei 30 Gegnern.
-6. Der Spielstand übersteht Neuladen. Mit Konto folgt er auf einen zweiten Rechner, und der Gast-Fortschritt wird übernommen.
+6. Der Spielstand übersteht Neuladen (lokal im Browser). Das Konto mit Rechnerwechsel kommt in Version 2.
 7. Kapseln sind durch animierte Mid-Poly-Zombies ersetzt, Waffengefühl und Ton nach Abschnitt 8 und 13 sind vorhanden.
 8. Tor aus Teil 1: Tester spielen es freiwillig ein zweites Mal.
 
 ## 20. Dem Bauenden überlassen
 
-- Paketschnitt und Reihenfolge der Arbeit (Plan). Vorgabe: jedes Paket ein sichtbarer Sprung, Reihenfolge der Lebendigkeit beachten, Spielstand-Schnittstelle früh, Konto spät.
+- Paketschnitt und Reihenfolge der Arbeit (Plan). Vorgabe: jedes Paket ein sichtbarer Sprung, Reihenfolge der Lebendigkeit beachten, Spielstand-Schnittstelle früh.
 - Struktur von Modulen und Typen innerhalb der goldenen Regel, Tastenbelegung außer E (Interagieren) und G (Leuchtrakete), UI-Gestaltung im Rahmen der Skizzen.
 - Wahl der Asset-Quellen innerhalb der Lizenzregeln und konkrete Effekt-Umsetzung.
 - Feinwerte (Partikel, Kamerastoß, Lautstärken).
@@ -575,11 +575,11 @@ Die Sortierung wurde am 8. Dezember freigegeben. **[M]**
 
 - Tester für Version 1 benennen. **[M]** offen
 - Referenz-Laptop festlegen. Bis dahin gilt ein Laptop mit integrierter Intel- oder AMD-Grafik aus den Jahren 2020 bis 2022, in Chrome. **[C]**
-- Konto-Dienst endgültig wählen (Supabase oder Alternative) mit Datenschutz und Impressum, vor dem ersten öffentlichen Link.
+- Vor dem ersten öffentlichen Link: Datenschutzerklärung und Impressum (§15). Der Konto-Dienst wird erst mit Version 2 gewählt.
 - Schreibzugriff für Claude auf das Repo und `WORKFLOW.md` für den Cloud-Ablauf (Fahrplan Schritt 4).
 
 ## 22. Später (Version 2 und danach)
 
 **Kern von Version 2: die größere Welt** **[M]** (Entscheidung 14.12.2026): Statt eines Abschnitts eine größere Karte mit prozedural erzeugten Gräben und Gebieten, durch die man weiter vorrückt, mit Dörfern oder einer Stadt, Händler, Gasthaus und Gebieten zum Plündern. Das Vorrücken aus §5 ist das Gerüst. Version 1 bleibt kompakt.
 
-Koop · weitere Abschnitte mit eigener Geometrie und Sprungpunkten · feindliche Soldaten · Gas-Tote, Gasgranate und Gasmaske · Grabenpanzer (Platz „Körper“) · Wandwaffen (Sturm-MP 18 u. a.) · Schrotflinte und Granaten als weitere Spielweisen · Skins als Rekord-Belohnung · begehbarer Unterstand · Bot-Simulation fürs Balancing · Konzept v0.3 als eigener Modus.
+Konto (Anmeldung, Spielstand auf jedem Rechner) · Koop · weitere Abschnitte mit eigener Geometrie und Sprungpunkten · feindliche Soldaten · Gas-Tote, Gasgranate und Gasmaske · Grabenpanzer (Platz „Körper“) · Wandwaffen (Sturm-MP 18 u. a.) · Schrotflinte und Granaten als weitere Spielweisen · Skins als Rekord-Belohnung · begehbarer Unterstand · Bot-Simulation fürs Balancing · Konzept v0.3 als eigener Modus.
