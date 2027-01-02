@@ -1,6 +1,8 @@
 // Einstellungen (#38): das Pause-Menü als DOM-Overlay im Stil des HUD. Das
 // Menü kennt weder Loop noch Pointer-Lock – es meldet nur Änderungen und „Weiter“ (siehe `pause.ts`).
 import { SCHRIFT } from "./stil";
+import { HAUPTMENUE_CSS } from "./hauptmenue";
+import { NEUIGKEITEN } from "../data/neuigkeiten";
 import { normalisiereEinstellungen } from "../sim";
 import { farbStil, farbwaehler } from "./farbwaehler";
 import { zeichneFadenkreuz } from "./fadenkreuz";
@@ -24,7 +26,8 @@ import {
 type ZahlFeld = keyof typeof GRENZEN;
 
 export interface Menue {
-  hauptmenue(onSpielen: () => void): void;
+  /** `stand`: Zeile zum Spielstand, z. B. „Rekord: Etappe 3“; fehlt am Anfang. */
+  hauptmenue(onSpielen: () => void, stand?: string): void;
   /** Ohne Text: Pause-Start; „Zurück“ öffnet die Einstellungen des Unterstands. */
   zeigen(knopfText?: string): void;
   verbergen(): void;
@@ -106,7 +109,7 @@ ${farbStil}
 .hdl-steuerung dt { font-weight:600; color:#e6c66a; white-space:nowrap; }
 .hdl-steuerung dd { margin:0; }
 .hdl-menue__tasten { margin-top: 10px; font-size: 11px; opacity: 0.65; text-align: center; }
-`;
+${HAUPTMENUE_CSS}`;
 
 function ensureStyle(doc: Document): void {
   if (doc.getElementById(STYLE_ID)) {
@@ -476,9 +479,12 @@ export function createMenue(
   pauseStart.append(tasten);
   const start = el("div");
   const neu = el("div");
-  const meldung = el("p");
-  meldung.textContent =
-    "Gestalte dein Fadenkreuz und passe Farben und Größe der Oberfläche an. Auch in der Pause kannst du alles ändern.";
+  const meldung = el("ul", "hdl-haupt__neu");
+  for (const text of NEUIGKEITEN) {
+    const punkt = el("li");
+    punkt.textContent = text;
+    meldung.append(punkt);
+  }
   neu.append(
     meldung,
     taste("Zurück", () => startseite()),
@@ -524,6 +530,7 @@ export function createMenue(
     hinweisStatus.textContent = "";
     anzeigen("Steuerung", steuerung);
   }
+  let imHauptmenue = false;
   let spielen: () => void;
   let zurueckVonOptionen = () => {};
   function anzeigen(name: string, inhalt: HTMLElement) {
@@ -539,6 +546,9 @@ export function createMenue(
     );
     for (const teil of [start, neu, pauseStart, optionen, steuerung, abbruch])
       teil.hidden = teil !== inhalt;
+    // HL-92: Auch Einstellungen und Steuerung liegen hier auf dem Bild.
+    root.classList.toggle("hdl-menue--haupt", imHauptmenue);
+    root.classList.toggle("hdl-menue--start", inhalt === start);
     root.hidden = false;
     panel.scrollTop = 0;
     titel.focus();
@@ -570,17 +580,43 @@ export function createMenue(
   };
   const win = doc.defaultView ?? window;
   win.addEventListener("keydown", beiEsc);
-  start.append(
-    taste("Spielen", () => {
-      verbergen();
-      spielen();
-    }),
+  const unterzeile = el("p", "hdl-haupt__unter");
+  unterzeile.textContent = "Westfront 1916. Die Toten stehen wieder auf.";
+  const startSpielen = taste("Spielen", () => {
+    verbergen();
+    spielen();
+  });
+  startSpielen.classList.add("hdl-haupt__spielen");
+  const liste = el("nav", "hdl-haupt__liste");
+  liste.setAttribute("aria-label", "Hauptmenü");
+  liste.append(
+    startSpielen,
     taste("Einstellungen", () => {
       zeigeOptionen(startseite);
     }),
     startSteuerung,
     taste("Was ist neu", () => anzeigen("Was ist neu", neu)),
   );
+  // Pfeiltasten wandern durch die Liste, Enter wählt (Knopf).
+  start.addEventListener("keydown", (e) => pfeil(e));
+  titel.addEventListener("keydown", (e) => {
+    if (!start.hidden) pfeil(e);
+  });
+  function pfeil(e: KeyboardEvent): void {
+    const schritt =
+      e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : undefined;
+    if (schritt === undefined) return;
+    e.preventDefault();
+    const knoepfe = [...liste.querySelectorAll("button")];
+    const jetzt = knoepfe.findIndex((k) => k === doc.activeElement);
+    const ziel =
+      jetzt < 0 && schritt < 0
+        ? knoepfe.length - 1
+        : (jetzt + schritt + knoepfe.length) % knoepfe.length;
+    knoepfe[ziel]?.focus();
+  }
+  const standZeile = el("div", "hdl-haupt__stand");
+  start.append(unterzeile, liste, standZeile);
   const tonQuelle = el("div", "hdl-menue__tasten");
   tonQuelle.textContent = "Geräusche: erzeugt mit ElevenLabs";
   start.append(tonQuelle);
@@ -601,7 +637,7 @@ export function createMenue(
     abbruch,
     hinweisZeile,
   );
-  root.append(panel);
+  root.append(el("div", "hdl-menue__bild"), panel);
   parent.appendChild(root);
   aktualisieren();
   function hinweis(text: string | null) {
@@ -616,11 +652,14 @@ export function createMenue(
     hinweis(null);
   }
   return {
-    hauptmenue(onSpielen) {
+    hauptmenue(onSpielen, stand) {
       spielen = onSpielen;
+      standZeile.textContent = stand ?? "";
+      imHauptmenue = true;
       startseite();
     },
     zeigen(knopfText) {
+      imHauptmenue = false;
       if (knopfText) zeigeOptionen(aufrufe.onWeiter);
       else pauseSeite();
     },

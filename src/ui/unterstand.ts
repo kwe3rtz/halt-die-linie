@@ -333,6 +333,8 @@ export function createUnterstand(
   aktionen: {
     onInDenGraben(): void;
     onEinstellungen(): void;
+    /** HL-92: zurück ins Hauptmenü. Fehlt: kein Knopf. */
+    onHauptmenue?(): void;
     onKaufen(id: UpgradeId): void;
     onUmruesten(platz: Platz, id: string | null): void;
     /** HL-16: Lager-Eintrag `index` anlegen, instand setzen oder verkaufen. */
@@ -657,6 +659,9 @@ export function createUnterstand(
     leiste.append(k);
     return k;
   };
+  if (aktionen.onHauptmenue) {
+    knopf("Hauptmenü", false, () => aktionen.onHauptmenue?.());
+  }
   knopf("Einstellungen", false, () => aktionen.onEinstellungen());
   // HL-74: eigene Seite über der Tafel; solange sie offen ist, ruht diese.
   let sammlungDaten: SammlungTexte | null = null;

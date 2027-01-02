@@ -347,9 +347,11 @@ describe("createUnterstand", () => {
   it("Knöpfe rufen onInDenGraben/onEinstellungen genau einmal je Klick", () => {
     const onInDenGraben = vi.fn();
     const onEinstellungen = vi.fn();
+    const onHauptmenue = vi.fn();
     b = createUnterstand(document.body, {
       onInDenGraben,
       onEinstellungen,
+      onHauptmenue,
       onKaufen: vi.fn(),
       onUmruesten: vi.fn(),
     });
@@ -360,6 +362,8 @@ describe("createUnterstand", () => {
     knopf("Einstellungen").click();
     expect(onEinstellungen).toHaveBeenCalledTimes(1);
     expect(onInDenGraben).toHaveBeenCalledTimes(1);
+    knopf("Hauptmenü").click();
+    expect(onHauptmenue).toHaveBeenCalledTimes(1);
     // „In den Graben“ ist der Hauptknopf.
     expect(knopf("In den Graben").classList).toContain(
       "hdl-bildschirm__knopf--haupt",
