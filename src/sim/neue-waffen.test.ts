@@ -48,8 +48,8 @@ function gekauft(f: Fortschritt, id: UpgradeId): Fortschritt {
 const reich = (): Fortschritt => ({ ...neuerFortschritt(), sold: 1000 });
 
 describe("Neue Waffen: Kauf und Ausrüstung (HL-71)", () => {
-  it("höchstens drei, alle als Schusswaffe mit Id bekannt", () => {
-    expect(Object.keys(WAHLWAFFEN)).toHaveLength(3);
+  it("drei aus HL-71 und die Flinte (HL-93), alle als Schusswaffe mit Id bekannt", () => {
+    expect(Object.keys(WAHLWAFFEN)).toHaveLength(4);
     expect(UPGRADES.filter((u) => u.wahl).map((u) => u.id)).toEqual(
       Object.keys(WAHLWAFFEN),
     );

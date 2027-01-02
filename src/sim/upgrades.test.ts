@@ -117,8 +117,8 @@ describe("kaufe", () => {
     expect(stufen({ ladedrill: 1 }).ladedrill).toBe(1);
     expect(stufen({}).stahlhelm).toBe(0);
     const v = vollausbau();
-    // 20 Stufen und die drei Wahlwaffen (HL-71).
-    expect(Object.values(v).reduce((s, n) => s + n, 0)).toBe(23);
+    // 20 Stufen und die vier Wahlwaffen (HL-71, HL-93).
+    expect(Object.values(v).reduce((s, n) => s + n, 0)).toBe(24);
     expect(v.spitzgeschoss).toBe(3);
   });
 });

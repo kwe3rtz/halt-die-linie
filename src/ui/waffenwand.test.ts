@@ -41,7 +41,14 @@ describe("waffenKarten (HL-87)", () => {
   it("Werte zählen Upgrades mit und messen sich am Besten im Platz", () => {
     const schaden = (f: Fortschritt) =>
       karte(f, "langgewehr-m98").werte.find((w) => w.name === "Schaden")!;
-    expect(schaden(stand())).toMatchObject({ text: "85", anteil: 1 });
+    expect(schaden(stand())).toMatchObject({ text: "85" });
+    // Am meisten richtet die Flinte an: alle Schrote zusammen (HL-93).
+    expect(schaden(stand())?.anteil).toBeCloseTo(85 / 144);
+    expect(
+      karte(stand(), "grabenflinte-m97").werte.find(
+        (w) => w.name === "Schaden",
+      ),
+    ).toMatchObject({ text: "9 × 16", anteil: 1 });
     expect(schaden(stand({ upgrades: { spitzgeschoss: 1 } })).text).toBe("98");
     const keule = karte(stand(), "grabenkeule");
     expect(keule.werte.map((w) => w.text)).toEqual(["120", "0,8/s", "2,1 m"]);

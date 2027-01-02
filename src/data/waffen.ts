@@ -1,7 +1,12 @@
 // v1-Waffen — echte, spielbare Defs (im Gegensatz zu den Typ-Stubs in
 // `beispiele.ts`). Alle Zahlen sind PLATZHALTER für den ersten Kampf-Loop
 // (AP2), Balancing kommt später. Orientierung: WAFFEN.md „v1-Arsenal".
-import { enfeldMk3, karabinerM98, webbleyMk6 } from "./neue-waffen";
+import {
+  enfeldMk3,
+  grabenflinteM97,
+  karabinerM98,
+  webbleyMk6,
+} from "./neue-waffen";
 import { SCHLAG_HOEHE_M } from "./gegner";
 import type { NachladeArt, NahkampfDef, WeaponDef } from "./schema";
 
@@ -181,6 +186,7 @@ export const schusswaffen: readonly WeaponDef[] = [
   tankgewehrM1918,
   enfeldMk3,
   karabinerM98,
+  grabenflinteM97,
 ];
 
 /**
@@ -253,7 +259,7 @@ const BAUART: Readonly<Record<string, Bauart>> = {
 /**
  * HL-71: „gewehr“ = Repetierer mit Ladestreifen wie das M98 (auch
  * Spitzgeschoss und Ladedrill gelten dafür). Die Testwaffen MP 18 und
- * Tankgewehr sowie Unbekanntes → `null`.
+ * Tankgewehr, die Flinte (bis HL-94) sowie Unbekanntes → `null`.
  */
 export function bauart(id: string | undefined): Bauart | null {
   return id !== undefined && Object.hasOwn(BAUART, id)

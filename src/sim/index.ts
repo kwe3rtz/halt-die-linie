@@ -60,6 +60,7 @@ import {
   seitlicherAbstand,
   zoneDesTreffers,
 } from "./durchschlag";
+import { buendle, type EinzelTreffer } from "./schrot";
 import { koerperVon } from "./trefferkoerper";
 import { neuesBild, schreibeBild, type KoerperBild } from "./koerperbild";
 import { GLIED_ZONE, type Glied } from "../data/trefferkoerper-typen";
@@ -137,6 +138,7 @@ import {
   createWeaponState,
   fire,
   fuelleReserve,
+  verfolge,
   hebeMagazinAuf,
   reload,
   reserveEinheit,
@@ -921,6 +923,8 @@ export function createSim(
   let zielModus: ZielModus = options.zielModus ?? "halten";
   const streuRng = createRng((seed ^ 0x39393939) >>> 0);
   const mitStreuung = options.streuung === true;
+  // HL-93: Schrote streuen immer, aus einem eigenen Strom (übrige unverändert).
+  const schrotRng = createRng((seed ^ 0x93939393) >>> 0);
   // HL-46: Schwanken mit eigenem Zufallsstrom.
   const schwanken = createSchwankenState();
   const schwankenRng = createRng((seed ^ 0x46464646) >>> 0);
@@ -1554,7 +1558,7 @@ export function createSim(
         gewechselt = true;
         const alt = aktiv();
         if (alt !== null) {
-          brichNachladenAb(alt.state);
+          brichNachladenAb(alt.state, alt.def);
         }
         hand = neueHand;
         brichSchlagAb(nahkampf);
@@ -1593,7 +1597,7 @@ export function createSim(
       const weapon = inHand.state;
       const weaponDef = inHand.def;
       if (sprintet && weapon.reloading) {
-        brichNachladenAb(weapon);
+        brichNachladenAb(weapon, weaponDef);
       }
       if (!sprintet && cmd.buttons.reload && reload(weapon, weaponDef)) {
         sprintNachLaden = ziel.zielt && cmd.buttons.sprint;
@@ -1696,13 +1700,25 @@ export function createSim(
       if (shot.schuss) {
         for (const e of ausweicher) weicheAus(e, player.pos, veteranRng);
         const reichweite = weaponDef.handling.reichweiteMax;
-        const nach: Vec3 = shot.treffer
-          ? shot.treffer.punkt
-          : {
-              x: eye.x + dir.x * reichweite,
-              y: eye.y + dir.y * reichweite - abfall(weaponDef, reichweite),
-              z: eye.z + dir.z * reichweite,
-            };
+        // HL-93: Die Flinte schickt weitere Schrote um die Zielmitte herum.
+        const bahnen = [
+          { dir, treffer: shot.treffer, ziele: shot.gegnerTreffer },
+        ];
+        const schrote = weaponDef.schrote;
+        for (let i = 1; i < (schrote?.zahl ?? 1); i++) {
+          const d = streueRichtung(dir, schrote!.kegelRad, schrotRng);
+          const b = verfolge(world, eye, d, weaponDef, ziele);
+          bahnen.push({ dir: d, treffer: b.treffer, ziele: b.gegnerTreffer });
+        }
+        const enden = bahnen.map((b): Vec3 =>
+          b.treffer
+            ? { ...b.treffer.punkt }
+            : {
+                x: eye.x + b.dir.x * reichweite,
+                y: eye.y + b.dir.y * reichweite - abfall(weaponDef, reichweite),
+                z: eye.z + b.dir.z * reichweite,
+              },
+        );
         // Der Schuss lockt an, je nach Waffe (HL-25).
         tickLaerm.push({
           pos: { ...player.pos },
@@ -1714,59 +1730,74 @@ export function createSim(
           waffe: weaponDef.id,
           pos: { ...eye },
           richtung: { ...dir },
-          nach: { ...nach },
+          nach: { ...enden[0]! },
+          ...(schrote ? { schrote: enden } : {}),
         });
         // HL-26: Durchschlagskette. Die Treffer (nach Entfernung sortiert, bis
         // zur Level-Geometrie, Leichen sind kein Ziel) verbrauchen die
         // Durchschlagskraft der Waffe zonenweise; der Schaden sinkt mit der
         // Restkraft.
-        const kandidaten: {
-          distanz: number;
-          enemyId: number;
-          punkt: Vec3;
-          zone: Zone;
-          panzer?: ZonenSchutz | undefined;
-          glied?: Glied | undefined;
-        }[] = [];
-        for (const t of shot.gegnerTreffer ?? []) {
-          const g =
-            t.enemyId !== undefined
-              ? enemies.find((e) => e.id === t.enemyId)
-              : undefined;
-          if (!g) continue;
-          // HL-33: Zone = getroffener Körperteil des Trefferkörpers.
-          const zone = t.glied
-            ? GLIED_ZONE[t.glied]
-            : zoneDesTreffers(
-                t.punkt.y,
-                g.pos.y,
-                seitlicherAbstand(eye, dir, g.pos),
-              );
-          kandidaten.push({
-            distanz: t.distanz,
-            enemyId: g.id,
-            punkt: t.punkt,
-            zone,
-            panzer: g.panzerung?.schutz[zone],
-            glied: t.glied,
-          });
+        const einzeln: EinzelTreffer[] = [];
+        for (const bahn of bahnen) {
+          const kandidaten: {
+            distanz: number;
+            enemyId: number;
+            punkt: Vec3;
+            zone: Zone;
+            panzer?: ZonenSchutz | undefined;
+            glied?: Glied | undefined;
+          }[] = [];
+          for (const t of bahn.ziele ?? []) {
+            const g =
+              t.enemyId !== undefined
+                ? enemies.find((e) => e.id === t.enemyId)
+                : undefined;
+            if (!g) continue;
+            // HL-33: Zone = getroffener Körperteil des Trefferkörpers.
+            const zone = t.glied
+              ? GLIED_ZONE[t.glied]
+              : zoneDesTreffers(
+                  t.punkt.y,
+                  g.pos.y,
+                  seitlicherAbstand(eye, bahn.dir, g.pos),
+                );
+            kandidaten.push({
+              distanz: t.distanz,
+              enemyId: g.id,
+              punkt: t.punkt,
+              zone,
+              panzer: g.panzerung?.schutz[zone],
+              glied: t.glied,
+            });
+          }
+          // Die Kette liefert ihre Treffer in derselben Reihenfolge.
+          durchschlagsKette(weaponDef, kandidaten).forEach((k, i) =>
+            einzeln.push({
+              enemyId: k.enemyId,
+              kopf: k.zone === "kopf",
+              schaden: k.schaden,
+              punkt: k.punkt,
+              glied: kandidaten[i]?.glied,
+            }),
+          );
         }
-        // Die Kette liefert ihre Treffer in derselben Reihenfolge.
-        const kette = durchschlagsKette(weaponDef, kandidaten);
-        kette.forEach((k, i) => {
-          const getroffen = enemies.find((e) => e.id === k.enemyId);
-          if (!getroffen) return;
-          const kopf = k.zone === "kopf";
-          const toedlich = damageEnemy(getroffen, k.schaden, tickCount);
+        for (const w of buendle(einzeln)) {
+          const getroffen = enemies.find((e) => e.id === w.enemyId);
+          if (!getroffen) continue;
+          const { kopf } = w;
+          const toedlich = damageEnemy(getroffen, w.schaden, tickCount);
           // HL-34: Arme und Beine lassen sich abschießen.
-          const glied = kandidaten[i]?.glied;
-          if (!toedlich && glied) trifftGlied(getroffen, glied, k.schaden);
+          if (!toedlich) {
+            for (const [glied, menge] of w.glieder) {
+              trifftGlied(getroffen, glied, menge);
+            }
+          }
           neu({
             art: "treffer",
             gegnerId: getroffen.id,
             kopf,
-            pos: { ...k.punkt },
-            schaden: k.schaden,
+            pos: { ...w.punkt },
+            schaden: w.schaden,
           });
           if (toedlich) {
             schreibeKillGut(einsatzState, kopf ? "kopf" : "koerper");
@@ -1779,7 +1810,7 @@ export function createSim(
               pos: { ...getroffen.pos },
             });
           }
-        });
+        }
       }
     } else {
       // Ohne Schusswaffe in der Hand (oder im Tod) kein Zielen.

@@ -4,6 +4,7 @@
 // beim Start bekommt. Hier stehen nur Wörter und Rundung.
 import { stahlhelm, WAHLWAFFEN, type Platz } from "../data/mann";
 import { NEUE_KURZNAMEN } from "../data/neue-waffen";
+import type { WeaponDef } from "../data/schema";
 import { ZONEN } from "../data/treffer";
 import { LEUCHTRAKETE_DAUER_S, type UpgradeId } from "../data/upgrades";
 import {
@@ -39,6 +40,14 @@ const ganz = (x: number): string => zahl(x, 0);
 const zehntel = (x: number): string => zahl(x, 1);
 /** Schlagabstand: bis zu zwei Stellen, ohne Nullen am Ende („0,8“, „0,35“). */
 const knapp = (x: number): string => zahl(x, 2).replace(/,?0+$/, "");
+
+/** „85“, bei der Flinte je Schrot: „9 × 16“ (HL-93). */
+export function schadenText(
+  def: Pick<WeaponDef, "basisSchaden" | "schrote">,
+): string {
+  const je = ganz(def.basisSchaden);
+  return def.schrote ? `${def.schrote.zahl} × ${je}` : je;
+}
 
 /** Kurzname der Waffe im Nahkampf-Platz. */
 const NAHKAMPF_NAME: Readonly<Record<string, string>> = {
@@ -138,7 +147,8 @@ export function upgradeWirkung(
     }
     case "enfeld":
     case "karabiner":
-    case "webbley": {
+    case "webbley":
+    case "flinte": {
       // HL-71: mit den Upgrades, die auch für diese Waffe gelten.
       const { platz, id: waffe } = WAHLWAFFEN[id]!;
       const w = werte(f, id, 1, { [platz]: waffe });
@@ -147,7 +157,7 @@ export function upgradeWirkung(
           ? [w.weapon, w.langNachladenS, 1]
           : [w.nebenwaffe, w.nebenNachladenS, 2];
       if (def === null) return "";
-      return `Taste ${taste}: ${ganz(def.basisSchaden)} Schaden, ${def.magazin} Schuss, ${ganz(def.kadenz)}/min, lädt ${zehntel(nachladen)} s, ${zehntel(def.gewichtKg)} kg`;
+      return `Taste ${taste}: ${schadenText(def)} Schaden, ${def.magazin} Schuss, ${ganz(def.kadenz)}/min, lädt ${zehntel(nachladen)} s, ${zehntel(def.gewichtKg)} kg`;
     }
     case "grabendolch":
     case "grabenkeule":

@@ -74,7 +74,7 @@ describe("unterstandTexte", () => {
   it("der Ausbau zeigt sieben Upgrades in drei Strängen, Waffen hängen an der Wand", () => {
     const t = unterstandTexte(fortschritt({ sold: 60 }), []);
     expect(t.upgrades).toHaveLength(7);
-    expect(t.waffen).toHaveLength(10);
+    expect(t.waffen).toHaveLength(11);
     expect(new Set(t.upgrades.map((z) => z.strang))).toEqual(
       new Set(["Waffe", "Stellung", "Mann"]),
     );

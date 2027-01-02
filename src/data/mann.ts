@@ -2,7 +2,12 @@
 // Tempo-Faktor, dazu der Stahlhelm und die vier Ausrüstungsplätze (§9).
 // Logik und UI lesen nur; alle Zahlen stehen hier.
 import type { AusruestungsArt } from "./funde";
-import { enfeldMk3, karabinerM98, webbleyMk6 } from "./neue-waffen";
+import {
+  enfeldMk3,
+  grabenflinteM97,
+  karabinerM98,
+  webbleyMk6,
+} from "./neue-waffen";
 import type { NahkampfDef, WeaponDef } from "./schema";
 import type { UpgradeId } from "./upgrades";
 import {
@@ -119,6 +124,7 @@ export const FREI_DURCH: Readonly<Record<string, UpgradeId | null>> = {
   [enfeldMk3.id]: "enfeld",
   [karabinerM98.id]: "karabiner",
   [webbleyMk6.id]: "webbley",
+  [grabenflinteM97.id]: "flinte",
   [grabendolch.id]: "grabendolch",
   [grabenkeule.id]: "grabenkeule",
   [scharfspaten.id]: "scharfspaten",
@@ -135,6 +141,7 @@ export const WAHLWAFFEN: Readonly<
   enfeld: { platz: "langwaffe", id: enfeldMk3.id },
   karabiner: { platz: "langwaffe", id: karabinerM98.id },
   webbley: { platz: "nebenwaffe", id: webbleyMk6.id },
+  flinte: { platz: "langwaffe", id: grabenflinteM97.id },
 };
 
 /** Gefundene Ausrüstung (HL-16, §10): in welchen Platz sie gehört und als was. */

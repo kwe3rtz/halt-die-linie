@@ -338,9 +338,7 @@ export function fire(
     // Vormerkung bleibt stehen und löst im nächsten Tick aus; allein bricht
     // sie nie ab.
     if (echt && istUnterbrechbar(def.nachladeArt)) {
-      state.reloading = false;
-      state.reloadRest = 0;
-      state.verwerfen = false;
+      brichNachladenAb(state, def);
     }
     return { schuss: false };
   }
@@ -366,6 +364,20 @@ export function fire(
   // auch bei gehaltenem Abzug.
   state.leerGemeldet = false;
 
+  return { schuss: true, ...verfolge(world, origin, richtung, def, ziele) };
+}
+
+/**
+ * Die Bahn einer Kugel (oder eines Schrots, HL-93) gegen Level und Ziele, ohne
+ * die Waffe zu verändern.
+ */
+export function verfolge(
+  world: CollisionWorld,
+  origin: Vec3,
+  richtung: Vec3,
+  def: WeaponDef,
+  ziele: readonly AimTarget[],
+): Pick<FireResult, "treffer" | "gegnerTreffer"> {
   const maxD = def.handling.reichweiteMax;
   // Die Level-Boxen abschnittsweise prüfen. Der Strahlparameter bleibt
   // die Entfernung entlang der ursprünglichen Blickrichtung.
@@ -433,10 +445,8 @@ export function fire(
     treffer = naechster;
   }
 
-  if (!treffer) return { schuss: true };
-  return gegnerTreffer.length > 0
-    ? { schuss: true, treffer, gegnerTreffer }
-    : { schuss: true, treffer };
+  if (!treffer) return {};
+  return gegnerTreffer.length > 0 ? { treffer, gegnerTreffer } : { treffer };
 }
 
 /**
@@ -472,9 +482,15 @@ function wirfAltesAb(state: WeaponState, def: WeaponDef): void {
 
 /**
  * Bricht ein laufendes Nachladen ab (Sprint, Spieltest 10.12.). Schon fertig
- * geladene Blöcke bleiben, der angefangene Block ist verloren. Mutiert `state`.
+ * geladene Blöcke bleiben, der angefangene Block ist verloren. Mit `def` fällt
+ * bei Waffen mit `abbruchVerliertPatrone` (HL-93) die Patrone aus der Hand zu
+ * Boden. Mutiert `state`.
  */
-export function brichNachladenAb(state: WeaponState): void {
+export function brichNachladenAb(state: WeaponState, def?: WeaponDef): void {
+  if (state.reloading && def?.abbruchVerliertPatrone && state.reserve > 0) {
+    state.reserve -= 1;
+    state.abwurf.push(1);
+  }
   state.reloading = false;
   state.reloadRest = 0;
   state.verwerfen = false;

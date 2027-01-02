@@ -84,6 +84,10 @@ export function durchschlagsKette(
       ),
     );
     const entfernungFaktor = 1 - anteil * (1 - schadenAbfallMin);
+    // HL-93: Weiches Schrot prallt an Panzerung ab, je dicker, desto mehr.
+    const prall = def.schrote
+      ? def.durchschlag / (def.durchschlag + (t.panzer?.dicke ?? 0))
+      : 1;
     ergebnis.push({
       enemyId: t.enemyId,
       zone: t.zone,
@@ -92,7 +96,8 @@ export function durchschlagsKette(
         z.faktor *
         entfernungFaktor *
         (rest / def.durchschlag) *
-        (1 - (t.panzer?.schluck ?? 0)),
+        (1 - (t.panzer?.schluck ?? 0)) *
+        prall,
       punkt: t.punkt,
     });
     rest -= z.dicke + (t.panzer?.dicke ?? 0);
