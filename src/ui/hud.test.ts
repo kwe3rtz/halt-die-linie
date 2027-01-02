@@ -340,6 +340,12 @@ describe("hud", () => {
     expect(q(".hdl-hud__depot")?.textContent).toBe(
       "E · Magazin aufheben (2 Schuss)",
     );
+    // HL-93: Die Flinte lädt einzeln, da liegt kein Magazin.
+    hud.update({
+      ...base,
+      magazinInReichweite: { id: 1, waffe: "grabenflinte-m97", kugeln: 1 },
+    });
+    expect(q(".hdl-hud__depot")?.textContent).toBe("E · Patrone aufheben");
     hud.update({ ...base, depotInReichweite: null, magazinInReichweite: null });
     expect(q(".hdl-hud__depot")?.hidden).toBe(true);
   });

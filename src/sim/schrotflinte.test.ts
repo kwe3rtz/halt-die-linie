@@ -11,10 +11,16 @@ import {
   type LevelData,
   type Sim,
 } from "./index";
-import { neuerFortschritt, startAusruestung } from "./fortschritt";
+import { migriere, neuerFortschritt, startAusruestung } from "./fortschritt";
 import { bewerteEtappe, tiefsteHaltbareEtappe } from "./rechenmodell";
 import { buendle } from "./schrot";
 import { kampfwerte, kaufe, simOptionen, vollausbau } from "./upgrades";
+import {
+  brichNachladenAb,
+  createWeaponState,
+  hebeMagazinAuf,
+  reload,
+} from "./weapon";
 
 const DT = 1 / 60;
 const ebene: LevelData = {
@@ -51,8 +57,15 @@ function flinte(seed = 1): Sim {
  * Ein Schuss geradeaus auf einen Schlurfer in `abstand` m.
  * Liefert den Zustand nach dem Schuss.
  */
-function schuss(seed: number, abstand: number) {
+function schuss(seed: number, abstand: number, brust = false) {
   const s = flinte(seed);
+  if (brust) {
+    // Blick vom Auge auf die Brust senken; die Empfindlichkeit wird gemessen.
+    const blick = (dy: number) => s.tick({ ...cmd(), look: { dx: 0, dy } }, DT);
+    blick(1);
+    const jeEinheit = s.getState().player.pitch;
+    blick(-Math.atan(0.35 / abstand) / jeEinheit - 1);
+  }
   const p = s.getState().player;
   const fuss = {
     x: p.pos.x + Math.sin(p.yaw) * abstand,
@@ -75,6 +88,19 @@ describe("Grabenflinte: ein Schuss (HL-93)", () => {
       // Neun Schrote, aber ein Treffer je Totem.
       expect(st.ereignisse.filter((e) => e.art === "treffer")).toHaveLength(1);
     }
+  });
+
+  it("auch auf die Brust gezielt, nur Panzerung rettet", () => {
+    let ungepanzert = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const st = schuss(seed, 3, true);
+      expect(st.player.pitch).toBeCloseTo(-Math.atan(0.35 / 3));
+      if (st.enemies[0]!.panzerung !== null) continue;
+      ungepanzert += 1;
+      const kill = st.ereignisse.find((e) => e.art === "kill");
+      expect(kill, `Saat ${seed}`).toMatchObject({ kopf: false });
+    }
+    expect(ungepanzert).toBeGreaterThan(40);
   });
 
   it("auf 20 m nicht, und weiter als 24 m reicht sie gar nicht", () => {
@@ -172,6 +198,7 @@ describe("Grabenflinte: Patrone für Patrone (HL-93)", () => {
   it.each([
     ["Feuern", cmd({ fire: true })],
     ["Waffenwechsel", cmd({}, "nahkampf")],
+    ["Sprint", { ...cmd({ sprint: true }), move: { x: 0, y: 1 } }],
   ])("Abbruch durch %s: die Patrone in der Hand fällt", (_, abbruch) => {
     const s = flinte();
     leere(s, 3);
@@ -185,6 +212,16 @@ describe("Grabenflinte: Patrone für Patrone (HL-93)", () => {
       [grabenflinteM97.id, 1],
     ]);
   });
+
+  it("Aufheben bringt sie zurück; die letzte Patrone fällt genau einmal", () => {
+    const st = { ...createWeaponState(grabenflinteM97), imLauf: 0, reserve: 1 };
+    expect(reload(st, grabenflinteM97)).toBe(true);
+    brichNachladenAb(st, grabenflinteM97);
+    brichNachladenAb(st, grabenflinteM97);
+    expect([st.reserve, st.abwurf]).toEqual([0, [1]]);
+    hebeMagazinAuf(st, grabenflinteM97, 1);
+    expect(st.reserve).toBe(1);
+  });
 });
 
 describe("Grabenflinte: Kauf und Gleichgewicht (HL-93)", () => {
@@ -195,6 +232,10 @@ describe("Grabenflinte: Kauf und Gleichgewicht (HL-93)", () => {
     if (!r.ok) throw new Error(r.grund);
     expect(r.f.sold).toBe(0);
     expect(r.f.ausruestung.langwaffe).toEqual(ref(grabenflinteM97.id));
+    // Übersteht Speichern und Laden.
+    expect(migriere(JSON.parse(JSON.stringify(r.f)))?.ausruestung).toEqual(
+      r.f.ausruestung,
+    );
     expect(simOptionen(kampfwerte(r.f, r.f.ausruestung)).weapon).toEqual(
       grabenflinteM97,
     );
