@@ -6,6 +6,7 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-93** · #336 · **Grabenflinte M97:** neue Langwaffe im Unterstand (100 Sold), neun Schrote je Schuss, nah verheerend, auf Distanz schwach, lädt Patrone für Patrone. Aussehen und Ton folgen mit HL-94. Auf `main` am 2.1.2027.
 - **HL-19** · #325 · **Aufräumen:** Das Konto steht jetzt unter Version 2, ungenutzte Bilder werden nicht mehr ausgeliefert. Auf `main` am 2.1.2027.
 - **HL-88** · #326 · **Stopp-Bildschirm neu:** Feldbericht in zwei bis drei Sätzen statt Zahlenliste, darunter die Wahl „Heimkehren oder vorrücken?“ mit Gewinn und Risiko. Auf `main` am 2.1.2027.
 - **HL-90 / HL-89 / HL-86 / HL-79b** · #322 (Bündel 20) · **Die Toten reagieren auf Schüsse und lassen sich weglocken (#324), Bilder im Inventar, ein Farbton für alle Icons und eine Schrift (#321), Icons für Uhren, Orden und Perks (#318, Codex), Warntöne mit Richtung (#303, Codex).** Auf `main` am 2.1.2027.
