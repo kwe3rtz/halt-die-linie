@@ -1,4 +1,4 @@
-/* global window, document, console, process, setTimeout */
+/* global console, process, setTimeout */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,13 +10,6 @@ const cmds = process.argv.slice(2);
 if (cmds.length === 0) {
   console.error("keine Befehle");
   process.exit(1);
-}
-
-function warteFrei() {
-  const start = Date.now();
-  while (existsSync(befehlDatei)) {
-    if (Date.now() - start > 20000) throw new Error("befehl.txt blieb liegen");
-  }
 }
 
 for (const cmd of cmds) {

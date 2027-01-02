@@ -1,4 +1,4 @@
-/* global window, document, console, process, setTimeout */
+/* global window, console, process, setTimeout */
 // Hält eine Zug-Modus-Sitzung offen. Befehle kommen aus tools/zug/ausgabe/befehl.txt.
 import { chromium } from "@playwright/test";
 import {
