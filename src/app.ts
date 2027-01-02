@@ -44,6 +44,7 @@ import { createEinsatzHinweise } from "./ui/einsatz-hinweise";
 import { streuPixel } from "./ui/fadenkreuz";
 import { zielSichtfeld } from "./render/sichtfeld";
 import { createMenue } from "./ui/einstellungen";
+import { standText } from "./ui/hauptmenue";
 import { createFeedback, feedbackKontext } from "./ui/feedback";
 import { verbindePause, type PauseSteuerung } from "./ui/pause";
 import {
@@ -269,6 +270,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     onEinstellungen: () => {
       menue.zeigen("Zurück");
     },
+    onHauptmenue: () => zeigeHauptmenue(),
     // Der Ablauf bucht, speichert und baut den vorbereiteten Einsatz neu;
     // `zeigeUnterstand` gibt die Knöpfe frei und springt zur neuen Sim.
     onKaufen: (id) => {
@@ -577,10 +579,15 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     bildschirmOffen: () =>
       imHauptmenue || stopp.offen() || gefallen.offen() || unterstand.offen(),
   });
-  menue.hauptmenue(() => {
-    imHauptmenue = false;
-    zeigeUnterstand();
-  });
+  const zeigeHauptmenue = (): void => {
+    imHauptmenue = true;
+    unterstand.verbergen();
+    menue.hauptmenue(() => {
+      imHauptmenue = false;
+      zeigeUnterstand();
+    }, standText(ablauf.fortschritt()));
+  };
+  zeigeHauptmenue();
 
   // Nur aufräumen: Gespeichert ist an den Speicherpunkten, der zuletzt
   // gesicherte laufende Einsatz ist die Abbruch-Grundlage (§4).
