@@ -48,6 +48,11 @@ export const LAEUFE: readonly Lauf[] = [
     wer: "Claude · Prüf-Lauf",
     was: "Codex-PRs prüfen, Freigaben mergen, ab 3 geprüften PRs ein Test-Bündel für dich schnüren.",
   },
+  {
+    zeit: "21:10",
+    wer: "Grok",
+    was: "Ein neues Bündel testen, sonst einen Auftrag mit Label „grok“ (Test oder Bilder). Nur bis 16.1.",
+  },
 ];
 
 export const PAKET_WEG: readonly string[] = [

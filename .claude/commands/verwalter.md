@@ -80,6 +80,10 @@ geändert und keine Erinnerung fällig (Punkt 4) → **still beenden**.
 9. **Ende von ChatGPT Plus:** Ab dem 24.01.2027 einmal alle offenen
    `codex`-Issues mit Größe auflisten und Maximilian fragen, ob er das Abo
    verlängert (`WORKFLOW.md` Regel 15). Danach diesen Punkt per PR entfernen.
+10. **Grok:** Issues mit Label `grok` nie verteilen, kein `bereit`, kein `paket`.
+    Ab dem 17.01.2027 einmal: offene `grok`-Issues auflisten und Maximilian
+    fragen, ob Codex sie übernimmt oder sie geschlossen werden. Danach Grok aus
+    Regeln, Prompts und Zeitplan per PR entfernen.
 
 ## 2. Abschluss
 

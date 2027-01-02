@@ -59,7 +59,7 @@ export interface Daten {
   kommentare: GhKommentar[];
 }
 
-export type Wer = "claude" | "codex" | "s4mw" | "andere" | "frei";
+export type Wer = "claude" | "codex" | "grok" | "s4mw" | "andere" | "frei";
 export interface Zustaendig {
   wer: Wer;
   text: string;
@@ -172,6 +172,7 @@ export function fortschritt(issues: GhIssue[]): Lage["fortschritt"] {
 export function zustaendig(labels: GhLabel[], assignees: GhUser[]): Zustaendig {
   const logins = assignees.map((a) => a.login);
   if (hat(labels, "codex")) return { wer: "codex", text: "Codex", login: null };
+  if (hat(labels, "grok")) return { wer: "grok", text: "Grok", login: null };
   const fremd = logins.find((l) => l !== MAXIMILIAN);
   if (fremd === "S4MW") return { wer: "s4mw", text: "@S4MW", login: fremd };
   if (fremd) return { wer: "andere", text: `@${fremd}`, login: fremd };
@@ -393,9 +394,11 @@ function karteAusPr(p: GhPull, issues: GhIssue[]): Karte {
   const issue = issueZuPr(p, issues);
   const z = issue
     ? zustaendig(issue.labels, issue.assignees)
-    : /^codex\//.test(p.head.ref)
-      ? zustaendig([{ name: "codex" }], [])
-      : zustaendig(p.labels, p.user ? [p.user] : []);
+    : /^grok\//.test(p.head.ref)
+      ? zustaendig([{ name: "grok" }], [])
+      : /^codex\//.test(p.head.ref)
+        ? zustaendig([{ name: "codex" }], [])
+        : zustaendig(p.labels, p.user ? [p.user] : []);
   return {
     ...basisKarte(),
     nummer: p.number,
@@ -501,6 +504,11 @@ export function lage(d: Daten, jetzt: number): Lage {
       k.imBuendel = buendel?.number ?? null;
       k.verantwortlich = "Maximilian";
       k.schritt = `steckt in Bündel ${offenNr ?? ""} – kommt mit dessen Freigabe auf main`;
+    } else if (/^grok\//.test(p.head.ref)) {
+      k.phase = "wartet-pruefung";
+      k.verantwortlich = CLAUDE_MAX;
+      k.schritt =
+        "Groks Ergebnis abholen (PR wird danach ohne Merge geschlossen)";
     } else if (p.draft === true) {
       k.phase = "baut";
       k.verantwortlich = werText(k.zustaendig);
@@ -598,6 +606,10 @@ export function lage(d: Daten, jetzt: number): Lage {
       k.phase = "baut";
       k.verantwortlich = werText(z);
       k.schritt = "wird gerade gebaut";
+    } else if (z.wer === "grok") {
+      k.phase = "baut";
+      k.verantwortlich = "Grok";
+      k.schritt = "Grok hat den Auftrag – Ergebnis kommt als PR";
     } else if (hat(i.labels, "bereit") && z.wer === "codex") {
       k.phase = "baut";
       k.verantwortlich = "Codex";
