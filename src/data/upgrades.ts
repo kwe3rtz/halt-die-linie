@@ -15,6 +15,7 @@ export type UpgradeId =
   | "enfeld"
   | "karabiner"
   | "webbley"
+  | "flinte"
   | "bruestung"
   | "stacheldraht"
   | "leuchtraketen"
@@ -132,6 +133,16 @@ export const UPGRADES: readonly UpgradeDef[] = [
     imSpiel: true,
     wahl: true,
     preise: [80],
+  },
+  {
+    id: "flinte",
+    strang: "waffe",
+    ast: "grabenkaempfer",
+    name: "Grabenflinte M97",
+    kurz: "Flinte",
+    imSpiel: true,
+    wahl: true,
+    preise: [100],
   },
   {
     id: "bruestung",

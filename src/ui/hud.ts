@@ -15,7 +15,7 @@ import { verletzungsStufe } from "../data/verletzung";
 // für sich, damit er auch mit dem Nahkampf in der Hand erscheint.
 import type { Hand } from "../data/mann";
 import { BROTBEUTEL_PLAETZE, FUNDSTELLEN_NAMEN } from "../data/funde";
-import { waffenName } from "../data/waffen";
+import { alleSchusswaffen, waffenName } from "../data/waffen";
 import { waffenbild } from "./waffenbild";
 import type { TastenText } from "../input/steuerung";
 import type { SimEreignis, SimState } from "../sim";
@@ -925,7 +925,11 @@ export function createHud(parent: HTMLElement = document.body): Hud {
       depotHinweis.hidden =
         depot === null && magazin === null && telefon === null;
       if (magazin !== null) {
-        depotHinweis.textContent = `E · Magazin aufheben (${magazin.kugeln} Schuss)`;
+        depotHinweis.textContent =
+          alleSchusswaffen.find((w) => w.id === magazin.waffe)?.nachladeArt ===
+          "einzeln"
+            ? "E · Patrone aufheben"
+            : `E · Magazin aufheben (${magazin.kugeln} Schuss)`;
       } else if (depot !== null) {
         depotHinweis.textContent = kistenText(
           data.munitionskiste ?? "bereit",

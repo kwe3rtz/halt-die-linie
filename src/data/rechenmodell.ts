@@ -1,6 +1,11 @@
 // Annahmen des Rechenmodells (design.md §16.2, Kalibrier-Entwurf). Grob mit
 // Absicht; nach jedem Spieltest wird Können kalibriert, nicht das Modell.
-import { enfeldMk3, karabinerM98, webbleyMk6 } from "./neue-waffen";
+import {
+  enfeldMk3,
+  grabenflinteM97,
+  karabinerM98,
+  webbleyMk6,
+} from "./neue-waffen";
 import type { UpgradeId } from "./upgrades";
 import { langgewehrM98, pistoleP08 } from "./waffen";
 
@@ -29,7 +34,15 @@ export const MODELL_SCHUSS: Readonly<Record<string, ModellSchuss>> = {
   [enfeldMk3.id]: { treffer: 0.69, kopf: 0.24 },
   [karabinerM98.id]: { treffer: 0.67, kopf: 0.23 },
   [webbleyMk6.id]: { treffer: 0.58, kopf: 0.2 },
+  // HL-93 (Setzung): trifft wie das M98, aber selten sauber den Kopf.
+  [grabenflinteM97.id]: { treffer: 0.7, kopf: 0.1 },
 };
+
+/**
+ * HL-93 (Setzung): So viel der Schrotladung kommt im Mittel an. Gemessen auf die
+ * Brust: auf 5 m fast alles, auf 8 m rund die Hälfte; geschossen wird meist nah.
+ */
+export const MODELL_SCHROT_ANTEIL = 0.7;
 
 /** Trefferquote im Nahkampf. */
 export const NAHKAMPF_TREFFER = 0.85;

@@ -11,6 +11,7 @@ import {
   KNAPP_SCHWELLE,
   LICHT_BONUS,
   MAX_EINSAETZE,
+  MODELL_SCHROT_ANTEIL,
   MODELL_SCHUSS,
   NACHLADE_VERLUST_ANTEIL,
   NAHKAMPF_RISIKO,
@@ -141,12 +142,15 @@ function killsProSSchuss(
 ): number {
   const { def } = w;
   const m = modellSchuss(def.id);
+  const schaden = def.schrote
+    ? Math.round(def.basisSchaden * def.schrote.zahl * MODELL_SCHROT_ANTEIL)
+    : def.basisSchaden;
   const schussRate = schussProS(def, w.nachladeS, NACHLADE_VERLUST_ANTEIL);
   return mix.reduce(
     (s, g) =>
       s +
       (g.anteil * schussRate * m.treffer) /
-        trefferBisKill(g.hp, def.basisSchaden, m.kopf, KOPFTREFFER_FAKTOR),
+        trefferBisKill(g.hp, schaden, m.kopf, KOPFTREFFER_FAKTOR),
     0,
   );
 }

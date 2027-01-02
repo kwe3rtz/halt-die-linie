@@ -1,4 +1,9 @@
-import { enfeldMk3, karabinerM98, webbleyMk6 } from "../data/neue-waffen";
+import {
+  enfeldMk3,
+  grabenflinteM97,
+  karabinerM98,
+  webbleyMk6,
+} from "../data/neue-waffen";
 import { describe, expect, it } from "vitest";
 import {
   GRENZEN,
@@ -495,6 +500,7 @@ describe("fortschritt — langwaffeDef", () => {
       tankgewehrM1918,
       enfeldMk3,
       karabinerM98,
+      grabenflinteM97,
     ]);
     expect(PLATZ_DEFS.nebenwaffe).toEqual([pistoleP08, webbleyMk6]);
     expect(PLATZ_DEFS.nahkampf).toEqual([

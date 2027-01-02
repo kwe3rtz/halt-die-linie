@@ -16,6 +16,8 @@ export type SimEreignis =
       richtung: Vec3;
       /** Trefferpunkt bzw. Reichweitenende (für den Tracer). */
       nach: Vec3;
+      /** HL-93: Endpunkte aller Schrote (nur Flinte), der erste ist `nach`. */
+      schrote?: readonly Vec3[];
     }
   | {
       art: "treffer";

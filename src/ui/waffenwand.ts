@@ -3,7 +3,12 @@
 // Upgrade-Liste und wechselte sie reihum mit einem Knopf. Alle Zahlen kommen
 // aus `kampfwerte`, also mit den gekauften Upgrades.
 import { FREI_DURCH, stahlhelm, type Platz } from "../data/mann";
-import { enfeldMk3, karabinerM98, webbleyMk6 } from "../data/neue-waffen";
+import {
+  enfeldMk3,
+  grabenflinteM97,
+  karabinerM98,
+  webbleyMk6,
+} from "../data/neue-waffen";
 import type { UpgradeId } from "../data/upgrades";
 import {
   langgewehrM98,
@@ -17,7 +22,7 @@ import {
   naechsterPreis,
   type Fortschritt,
 } from "../sim";
-import { upgradeWirkung, zahl } from "./upgradetext";
+import { schadenText, upgradeWirkung, zahl } from "./upgradetext";
 import { waffenbild } from "./waffenbild";
 
 export interface WaffenKarte {
@@ -47,7 +52,10 @@ export const PLATZ_NAME: Readonly<
 
 /** Was an der Wand hängt, je Platz in fester Reihenfolge. */
 const WAND: readonly (readonly [Platz, readonly string[]])[] = [
-  ["langwaffe", [langgewehrM98.id, enfeldMk3.id, karabinerM98.id]],
+  [
+    "langwaffe",
+    [langgewehrM98.id, enfeldMk3.id, karabinerM98.id, grabenflinteM97.id],
+  ],
   ["nebenwaffe", [pistoleP08.id, webbleyMk6.id]],
   ["nahkampf", nahkampfwaffen.map((w) => w.id)],
   ["kopf", [stahlhelm.id]],
@@ -114,7 +122,11 @@ function rohwerte(
   const d = schuss.def;
   return {
     werte: [
-      { name: "Schaden", wert: d.basisSchaden, text: zahl(d.basisSchaden, 0) },
+      {
+        name: "Schaden",
+        wert: d.basisSchaden * (d.schrote?.zahl ?? 1),
+        text: schadenText(d),
+      },
       { name: "Tempo", wert: d.kadenz, text: `${zahl(d.kadenz, 0)}/min` },
       { name: "Magazin", wert: d.magazin, text: `${d.magazin}` },
     ],

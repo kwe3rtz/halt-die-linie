@@ -133,9 +133,56 @@ export const webbleyMk6: WeaponDef = {
   gewichtKg: 1.1,
 };
 
+/**
+ * Grabenflinte M97 (HL-93, WAFFEN.md „Sturmtruppler-Arsenal“): zerlegt im
+ * Graben alles, taugt auf Distanz nichts. Neun Schrote zu je 16: Auf 3 m fällt
+ * ein Schlurfer mit einem Schuss, auf 20 m kommen nur noch einzelne, matte
+ * Schrote an. Blei ist weich – Panzerung hält es gut aus (`durchschlag`).
+ */
+export const grabenflinteM97: WeaponDef = {
+  id: "grabenflinte-m97",
+  name: "Grabenflinte M97",
+  category: "grabenflinte",
+  feuerModus: "pump",
+  basisSchaden: 16,
+  durchschlag: 40,
+  durchschlagZiele: 1,
+  kadenz: 60,
+  magazin: 5,
+  reserve: 25,
+  nachladeArt: "einzeln",
+  nachladeS: 0.6,
+  schrote: { zahl: 9, kegelRad: 0.055 },
+  abbruchVerliertPatrone: true,
+  handling: {
+    reichweiteOptimal: 4,
+    muendungsV: 200,
+    schadenAbfallMin: 0.15,
+    reichweiteMax: 24,
+    streuung: 0.05,
+    rueckstoss: 0.9, // ALT/UNGENUTZT – maßgeblich ist gefuehl.rueckstoss
+  },
+  nation: "neutral",
+  wandwaffe: false,
+  feelTags: ["hoher-schaden", "kurze-reichweite", "hoher-rueckstoss"],
+  gefuehl: {
+    rueckstoss: {
+      rad: 0.075,
+      dauerMs: 280,
+      seit: 0.35,
+      streuung: 0.3,
+      klettern: 0.006,
+      kletternAbklingMs: 600,
+    },
+    muendung: 1.3,
+  },
+  gewichtKg: 3.3,
+};
+
 /** Kurznamen für enge Zeilen im Unterstand („Enfeld nehmen“). */
 export const NEUE_KURZNAMEN: Readonly<Record<string, string>> = {
   [enfeldMk3.id]: "Enfeld",
   [karabinerM98.id]: "Karabiner",
   [webbleyMk6.id]: "Webbley",
+  [grabenflinteM97.id]: "Flinte",
 };

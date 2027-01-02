@@ -136,6 +136,17 @@ export interface WeaponDef {
   gefuehl: WaffenGefuehl;
   /** Gewicht in kg (design.md §7, HL-11). */
   gewichtKg: number;
+  /**
+   * HL-93: Schrotladung. Ein Schuss sind `zahl` Schrote, `basisSchaden` gilt je
+   * Schrot. Einer fliegt genau auf die Zielmitte, der Rest streut in einem Kegel
+   * mit dem halben Öffnungswinkel `kegelRad`.
+   */
+  schrote?: { zahl: number; kegelRad: number };
+  /**
+   * HL-93: Wer das Einzelladen abbricht, lässt die Patrone fallen, die er
+   * gerade in der Hand hat (sie liegt am Boden und lässt sich aufheben).
+   */
+  abbruchVerliertPatrone?: true;
   /** HL-71: eigener Hand-Faktor aufs Tempo statt `HAND_TEMPO` des Platzes. */
   handTempo?: number;
   /** HL-71: eigene Ziehzeit in s statt `ZIEHEN_S` des Platzes. */

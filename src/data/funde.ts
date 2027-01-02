@@ -58,6 +58,7 @@ export const FUND_MUNITION_PACKUNGEN: Readonly<Record<string, number>> = {
   "enfeld-mk3": 2,
   "karabiner-m98": 2,
   "webbley-mk6": 8,
+  "grabenflinte-m97": 5,
 };
 
 /** HL-53: Munitionsfund für alle übrigen Schusswaffen, Anteil der Reserve. */

@@ -57,6 +57,7 @@ const WERTE: Record<UpgradeId, (f: Fortschritt) => number[]> = {
   enfeld: () => [],
   karabiner: () => [],
   webbley: () => [],
+  flinte: () => [],
   grabendolch: () => [],
   grabenkeule: () => [],
   scharfspaten: () => [],
@@ -94,6 +95,9 @@ describe("upgradeWirkung", () => {
     );
     expect(upgradeWirkung(f, "webbley")).toBe(
       "Taste 2: 58 Schaden, 6 Schuss, 130/min, lädt 3,0 s, 1,1 kg",
+    );
+    expect(upgradeWirkung(f, "flinte")).toBe(
+      "Taste 1: 9 × 16 Schaden, 5 Schuss, 60/min, lädt 3,0 s, 3,3 kg",
     );
     f.upgrades = { enfeld: 1, webbley: 1 };
     f.ausruestung.langwaffe = { art: "gekauft", id: "enfeld-mk3" };
