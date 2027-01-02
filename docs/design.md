@@ -393,19 +393,28 @@ Ausdauer, Munition (Magazin/Reserve), Etappe und Welle („Etappe 3 · Welle 2/4
 
 **Aufgeräumtes HUD** **[M]** (Wunsch 31.12.2026, HL-83: weniger Bildfläche, bessere Brüstungsanzeige, dramatischere Verletzung mit Blut statt brauner Flecken, unterscheidbare Waffen). **[C]** Keine Kästen um Daueranzeigen. Oben die Etappe und je Welle ein Kreidestrich (vorbei blass, laufend rot); wie viele Tote noch kommen, sagt das Spiel nicht **[M]** (Rückmeldung #312, 1.1.2027). Darunter die Linie: vier Reihen Sandsäcke von West nach Ost, die mit dem Schaden verschwinden (ab 60 % gelb, ab 30 % rot, offen rot leuchtend), ▲ zeigt, vor welchem Segment man steht. Unten links Sold und Brotbeutel, die Ausdauer nur, wenn sie nicht voll ist. Unten rechts die Waffen als Bild, der Name nur bei der in der Hand, die Kugeln im Lauf groß. Die Waffenbilder rechnet `tools/waffenbilder.ts` aus den 3D-Modellen. Jeder Treffer schlägt am Rand kurz rot aus; bei jeder Verletzungsstufe kommen Blutspritzer dazu, unter 20 LP rückt der Rand näher und pulsiert.
 
-**Stopp-Bildschirm** nach „Die Welle bricht“ **[M]** (Inhalt **[C]**):
+**Stopp-Bildschirm** nach „Die Welle bricht“ **[M]** (neu mit HL-88, Rückmeldung 1.1.2027: „sehr statische Fakten … wie soll das den Spielspaß fördern“; Inhalt **[C]**):
 
 ```
-┌ ETAPPE 3 GEHALTEN ──────────────────────────────┐
-│ Sold dieser Etappe  +118   Einsatz gesamt  291    │
-│ Linie gehalten: 3 von 4   +19                     │
-│ Funde: Taschenuhr · P08 (55 %)   Brotbeutel 2/4   │
-│ LP 64 → 94 (Atempause)                            │
-│ Nächste: Etappe 4 · neu: Brocken · ~143 Sold      │
-│ ⚠ empfohlen: Brüstung II                          │
-│ [Umrüsten]  [ZURÜCK IN DEN UNTERSTAND] [VORRÜCKEN]│
-└───────────────────────────────────────────────────┘
+┌ ETAPPE 3 GEHALTEN ────────────────── Rekord: Etappe 3 ┐
+│ Links der Mitte gab die Brüstung in der dritten Welle  │
+│ nach. Jetzt liegen dort neue Säcke. 36 Tote liegen     │
+│ jetzt still.                                           │
+│               Heimkehren oder vorrücken?               │
+│ ┌ SICHER ───────────────┐ ┌ WARTET AUF DICH ─────────┐ │
+│ │ 291 Sold              │ │ Etappe 4                 │ │
+│ │ +118 in dieser Etappe │ │ Neu: Brocken · ~169 Sold │ │
+│ │ [Orden] [P08 (55 %)]  │ │ Wenn du fällst, sind     │ │
+│ │                       │ │ 146 Sold und Funde weg.  │ │
+│ │ [ZUM UNTERSTAND]      │ │ [VORRÜCKEN]              │ │
+│ └───────────────────────┘ └──────────────────────────┘ │
+│ Umrüsten: P08 (55 %) [Anlegen]      ▸ Einzelheiten     │
+└────────────────────────────────────────────────────────┘
 ```
+
+- **Feldbericht:** zwei bis drei Sätze, mehrere Fassungen je Lage. Er nennt nur, was die Sim als Ereignis gemeldet hat (Durchbruch mit Ort und Welle, Flicken, Nahkampf, Kopftreffer, Artillerie), dazu knappes Überleben bis 35 LP. Gleiche Etappe, gleicher Text.
+- **Abrechnung:** Der Sold zählt hoch, die Funde erscheinen nacheinander. Jede Taste und jeder Klick überspringt das. Umrüsten wiederholt es nicht.
+- Alle bisherigen Zahlen stehen unter „Einzelheiten“.
 
 **Gefallen-Bildschirm:** Was verloren ging (Funde, halber Sold), was bleibt (alle Upgrades), erreichte Etappe und Rekord. **[C]**
 

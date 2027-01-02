@@ -1,5 +1,6 @@
 import { ICON_TON } from "./stil";
-import { SAMMELSTUECKE } from "../data/sammlung";
+import type { Fund } from "../sim";
+import { SAMMELSTUECKE, sammelstueck } from "../data/sammlung";
 
 /**
  * Bilder der Wertsachen (Rückmeldung #312), `public/assets/icons/<id>.webp`.
@@ -15,6 +16,15 @@ const WERTSACHEN_BILDER: Readonly<Record<string, string>> = {
 /** Bild-Id zum Namen eines Funds ohne Zustand; `null`: keins. */
 export function wertsachenBild(name: string): string | null {
   return WERTSACHEN_BILDER[name] ?? null;
+}
+
+/** Bild-Id eines Funds (Sammelstück, Ausrüstung, Wertsache); `null`: keins. */
+export function fundBild(f: Fund): string | null {
+  const s = sammelstueck(f.sammelstueck);
+  if (s) return s.id;
+  if (f.art === "pistole") return "p08";
+  if (f.art === "grabendolch" || f.art === "stahlhelm") return f.art;
+  return wertsachenBild(f.name);
 }
 
 export function sammelbild(id: string, groesse: number): HTMLImageElement {

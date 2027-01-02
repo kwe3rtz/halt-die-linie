@@ -49,9 +49,10 @@ import { verbindePause, type PauseSteuerung } from "./ui/pause";
 import {
   GEFALLEN_VERZOEGERUNG_MS,
   STOPP_VERZOEGERUNG_MS,
-  createStoppBildschirm,
   stoppTexte,
 } from "./ui/stopp";
+import { createStoppBildschirm } from "./ui/stoppansicht";
+import { createBerichtsammler } from "./ui/feldbericht";
 import { createGefallenBildschirm, gefallenTexte } from "./ui/gefallen";
 import { createUnterstand, unterstandTexte } from "./ui/unterstand";
 import { unterstandOptik } from "./ui/unterstand-optik";
@@ -311,6 +312,8 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
       bildschirmTimer = undefined;
     }
   };
+  // HL-88: sammelt je Etappe, was passiert, für den Feldbericht.
+  const bericht = createBerichtsammler();
   const zeigeStopp = (): void => {
     const f = ablauf.fortschritt();
     stopp.zeigen(
@@ -318,6 +321,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
         ablauf.sim().getState().einsatz,
         f.rekord,
         kampfwerte(f, f.ausruestung),
+        bericht.stand(),
       ),
     );
   };
@@ -512,6 +516,7 @@ export async function starteApp(el: HTMLCanvasElement): Promise<void> {
     onFrame: (frame) => {
       // Zuerst der Ablauf: speichert am Stopp, bucht den Tod.
       ablauf.beobachte();
+      bericht.aufnehmen(frame.ereignisse);
       const state = ablauf.sim().getState();
       beobachtePhase(state.einsatz.phase);
       if (inventar.offen()) {

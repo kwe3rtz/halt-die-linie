@@ -7,7 +7,7 @@ import type { SimState, WaffenMunition } from "../sim";
 import type { Fortschritt } from "../sim/fortschritt";
 import type { Fund } from "../sim/funde";
 import type { Hand } from "../data/mann";
-import { wertsachenBild } from "./fundbilder";
+import { fundBild } from "./fundbilder";
 import { ICON_TON, SCHRIFT } from "./stil";
 import { waffenbild } from "./waffenbild";
 
@@ -194,13 +194,7 @@ export function createInventar(parent: HTMLElement) {
         zeile.textContent = "Leer";
       } else {
         const s = sammelstueck(f.sammelstueck);
-        const bildId =
-          s?.id ??
-          (f.art === "pistole"
-            ? "p08"
-            : f.art === "grabendolch" || f.art === "stahlhelm"
-              ? f.art
-              : wertsachenBild(f.name));
+        const bildId = fundBild(f);
         if (bildId) zeile.append(icon(bildId));
         const text = el("div");
         text.append(el("div", "hdl-inventar__name", f.name));

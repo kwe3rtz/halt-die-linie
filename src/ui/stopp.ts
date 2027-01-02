@@ -1,9 +1,10 @@
 import { SCHRIFT } from "./stil";
-import { zeigeFundtext } from "./fundbilder";
+import { fundBild, zeigeFundtext } from "./fundbilder";
+import { feldbericht, type BerichtStand } from "./feldbericht";
 // Stopp-Bildschirm (HL-08, design.md §4/§14): Nach „Die Welle bricht“ hält
-// der Einsatz an. Die Tafel zeigt Sold, Atempause, die nächste Etappe und den
-// Rekord; der Spieler kehrt in den Unterstand zurück oder rückt vor. Reines
-// DOM im Stil des Pause-Menüs; Lock und Loop verdrahtet `app.ts`.
+// der Einsatz an. Hier stehen die Texte und der gemeinsame Bildschirm-Stil;
+// die Tafel mit Feldbericht und Wahl baut `stoppansicht.ts` (HL-88). Lock und
+// Loop verdrahtet `app.ts`.
 // HL-10: Ist die nächste Etappe laut Rechenmodell nicht zu halten, warnt eine
 // gelbe Zeile „⚠ empfohlen: …“ (design.md §11, §14).
 // HL-16: „Umrüsten“ – gefundene Ausrüstung aus dem Brotbeutel anlegen (§9),
@@ -19,6 +20,8 @@ import {
   fundText,
   gegnerMischung,
   upgradeDef,
+  todesVerlust,
+  type Fund,
   type Kampfwerte,
   type SimState,
   wertsachenSold,
@@ -32,6 +35,26 @@ export const GEFALLEN_VERZOEGERUNG_MS = 1500;
 
 export interface StoppTexte {
   titel: string;
+  /** HL-88: Feldbericht in zwei bis drei Sätzen (`feldbericht.ts`). */
+  bericht: string;
+  /** HL-88: die Wahl – was sicher ist und was auf dem Spiel steht. */
+  wahl: {
+    /** Einsatz-Sold vor dieser Etappe und jetzt (zählt sichtbar hoch). */
+    soldVorher: number;
+    sold: number;
+    /** Sold für Wertsachen, den es erst daheim gibt. */
+    wertsachen: number;
+    funde: { name: string; bild: string | null }[];
+    etappe: number;
+    /** Gegner, die neu dazukommen. */
+    neu: string[];
+    /** Geschätzter Sold der nächsten Etappe. */
+    soldNaechste: number;
+    /** Sold, der beim Fallen verloren geht. */
+    verlust: number;
+    /** LP, mit denen es weitergeht. */
+    lp: number | null;
+  };
   sold: string;
   gesamt: string;
   /** HL-79d: „Linie gehalten: 3 von 4 · +12 Sold“; leer ohne Segmente. */
@@ -144,6 +167,7 @@ export function stoppTexte(
   e: SimState["einsatz"],
   rekord: number,
   k: Kampfwerte,
+  bericht: Readonly<BerichtStand> | null = null,
 ): StoppTexte {
   const naechste = e.etappe + 1;
   const neu = neueKlassen(naechste);
@@ -157,6 +181,27 @@ export function stoppTexte(
     : "";
   return {
     titel: `Etappe ${e.etappe} gehalten`,
+    bericht:
+      bericht === null
+        ? ""
+        : feldbericht(bericht, e.etappe, e.atempause?.vorher ?? null),
+    wahl: {
+      soldVorher: Math.max(0, e.einsatzSold - e.etappenSold),
+      sold: e.einsatzSold,
+      wertsachen: wertsachenSold(e.brotbeutel),
+      funde: [
+        ...e.brotbeutel.map((f) => ({ name: fundText(f), bild: fundBild(f) })),
+        ...getrageneFunde(k).map((f) => ({
+          name: `${fundText(f)} (getragen)`,
+          bild: fundBild(f),
+        })),
+      ],
+      etappe: naechste,
+      neu,
+      soldNaechste: etappenSoldModell(naechste),
+      verlust: todesVerlust(e.einsatzSold),
+      lp: e.atempause ? Math.ceil(e.atempause.nachher) : null,
+    },
     sold: `Sold dieser Etappe +${e.etappenSold}`,
     gesamt: `Einsatz gesamt ${e.einsatzSold}`,
     linie: e.linie ? linieText(e.linie) : "",
@@ -183,15 +228,27 @@ export function stoppTexte(
   };
 }
 
-/** Getragene Funde (HL-16) mit Wirkung; leer, wenn keiner getragen wird. */
-function getragenText(k: Kampfwerte): string {
+/** Gefundene Ausrüstung, die der Mann gerade trägt (HL-16). */
+function getrageneFunde(k: Kampfwerte): (Fund & { zustand: number })[] {
   const a = k.ausruestung;
-  const teile = [a.langwaffe, a.nebenwaffe, a.nahkampf, a.kopf].flatMap((r) =>
+  return [a.langwaffe, a.nebenwaffe, a.nahkampf, a.kopf].flatMap((r) =>
     r !== null && r.art === "fund"
       ? [
-          `${fundText({ art: r.fund.art, name: FUND_NAMEN[r.fund.art], zustand: r.fund.zustand, wertSold: null })} · ${wirkungText(r.fund.art, r.fund.zustand)}`,
+          {
+            art: r.fund.art,
+            name: FUND_NAMEN[r.fund.art],
+            zustand: r.fund.zustand,
+            wertSold: null,
+          },
         ]
       : [],
+  );
+}
+
+/** Getragene Funde mit Wirkung; leer, wenn keiner getragen wird. */
+function getragenText(k: Kampfwerte): string {
+  const teile = getrageneFunde(k).map(
+    (f) => `${fundText(f)} · ${wirkungText(f.art, f.zustand)}`,
   );
   return teile.length === 0 ? "" : `Getragen: ${teile.join(" · ")}`;
 }
@@ -289,11 +346,6 @@ export function baueBildschirm<T extends object>(
     zeilen: readonly { feld: Exclude<keyof T, "titel">; art?: ZeilenArt }[];
     knoepfe: readonly { text: string; onKlick(): void }[];
     feedback?: FeedbackZugang;
-    /** HL-16: eigener Teil vor den Knöpfen, bei jedem `zeigen` gefüllt. */
-    zusatz?: (doc: Document) => {
-      node: HTMLElement;
-      zeigen(daten: T): void;
-    };
   },
 ): Bildschirm<T & { titel: string }> {
   const doc = parent.ownerDocument;
@@ -322,11 +374,6 @@ export function baueBildschirm<T extends object>(
     panel.append(node);
     return { feld: z.feld, node };
   });
-
-  const zusatz = aufbau.zusatz?.(doc) ?? null;
-  if (zusatz !== null) {
-    panel.append(zusatz.node);
-  }
 
   const leiste = doc.createElement("div");
   leiste.className = "hdl-bildschirm__knoepfe";
@@ -365,11 +412,9 @@ export function baueBildschirm<T extends object>(
       titel.textContent = daten.titel;
       for (const z of zeilen) {
         const text = String(daten[z.feld]);
-        if (z.feld === "funde" || z.feld === "verloren")
-          zeigeFundtext(z.node, text);
+        if (z.feld === "verloren") zeigeFundtext(z.node, text);
         else z.node.textContent = text;
       }
-      zusatz?.zeigen(daten);
       root.hidden = false;
       // Bewusst kein Autofokus (HL-08): Wer beim Erscheinen gerade springt,
       // löste sonst mit der Leertaste sofort den Hauptknopf aus.
@@ -389,85 +434,4 @@ export function baueBildschirm<T extends object>(
       root.remove();
     },
   };
-}
-
-/**
- * HL-16: „Umrüsten“ – je anlegbarem Fund eine Zeile mit Knopf „Anlegen“.
- * Ein Klick sperrt alle Knöpfe bis zum nächsten `zeigen`.
- */
-function umruestTeil(
-  doc: Document,
-  onAnlegen: ((index: number) => void) | undefined,
-): { node: HTMLElement; zeigen(t: StoppTexte): void } {
-  const node = doc.createElement("div");
-  node.className = "hdl-bildschirm__umruesten";
-  return {
-    node,
-    zeigen: (t) => {
-      const liste = onAnlegen === undefined ? [] : t.umruesten;
-      if (liste.length === 0) {
-        node.replaceChildren();
-        return;
-      }
-      const titel = doc.createElement("div");
-      titel.className = "hdl-bildschirm__zeile hdl-bildschirm__zeile--leise";
-      titel.textContent = "Umrüsten";
-      const knoepfe: HTMLButtonElement[] = [];
-      const zeilen = liste.map((u) => {
-        const zeile = doc.createElement("div");
-        zeile.className = "hdl-bildschirm__fund";
-        const text = doc.createElement("span");
-        text.textContent = u.text;
-        const k = doc.createElement("button");
-        k.type = "button";
-        k.className = "hdl-bildschirm__knopf hdl-bildschirm__knopf--klein";
-        k.textContent = "Anlegen";
-        k.setAttribute("aria-label", `${u.text}: anlegen`);
-        k.addEventListener("click", (ev) => {
-          if (k.disabled || ev.detail > 1) {
-            return;
-          }
-          for (const x of knoepfe) x.disabled = true;
-          onAnlegen?.(u.index);
-        });
-        knoepfe.push(k);
-        zeile.append(text, k);
-        return zeile;
-      });
-      node.replaceChildren(titel, ...zeilen);
-    },
-  };
-}
-
-export function createStoppBildschirm(
-  parent: HTMLElement,
-  aktionen: {
-    onVorruecken(): void;
-    onHeimkehren(): void;
-    /** HL-16: Fund `index` aus dem Brotbeutel anlegen. */
-    onAnlegen?(index: number): void;
-    feedback?: FeedbackZugang;
-  },
-): Bildschirm<StoppTexte> {
-  return baueBildschirm<StoppTexte>(parent, {
-    name: "Stopp",
-    ...(aktionen.feedback ? { feedback: aktionen.feedback } : {}),
-    zusatz: (doc) => umruestTeil(doc, aktionen.onAnlegen),
-    zeilen: [
-      { feld: "sold", art: "gross" },
-      { feld: "linie" },
-      { feld: "gesamt" },
-      { feld: "lp" },
-      { feld: "funde" },
-      { feld: "wertsachen", art: "leise" },
-      { feld: "getragen", art: "leise" },
-      { feld: "naechste" },
-      { feld: "warnung", art: "warnung" },
-      { feld: "rekord", art: "leise" },
-    ],
-    knoepfe: [
-      { text: "Zurück in den Unterstand", onKlick: aktionen.onHeimkehren },
-      { text: "Vorrücken", onKlick: aktionen.onVorruecken },
-    ],
-  });
 }
