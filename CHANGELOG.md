@@ -6,6 +6,7 @@ liegen in `tickets/erledigt/`.
 
 ## Version 1
 
+- **HL-87 / HL-83 / HL-84 / HL-79c / HL-79d / HL-85** · #319 (Bündel 19) · **Unterstand mit Waffenwand, Ausbau und Lager ohne Rollen (#316), HUD ohne Kästen mit Kreidestrichen und Waffenbildern (#312), neuer Nahkampf (#309), Nebel in der Krise und leichter Dunst (#304), Urteil „Linie gehalten“ (#305), Zentrale mit „Passt“ an Regel-PRs (#310).** Auf `main` am 1.1.2027.
 - **HL-80 / HL-79a / Sammelstück-Icons** · #302 (Bündel 17) · **Fester Link `/v1/` mit eigenem Spielstand (#301, Probe unter `/v1-test/`), Drehbuch der Wellen mit Stößen, Stille und Krise (#298), Sammelstück-Bilder in Sammlung, Fundmeldung, Etappenstopp und Heimkehr (#296, Codex).** Auf `main` am 31.12.2026.
 - **HL-52 / HL-77 / HL-78** · #297 (Bündel 16) · **Grabenlayout mit ruhigeren Wänden und Boden (#273), Escape-Menü mit Grafik-Einstellungen (#286), Inventar als Tab im Stil des Ersten Weltkriegs (#290).** Auf `main` am 30.12.2026.
 - **HL-58 / HL-67 / HL-71b / HL-72** · #287 (Bündel 15) · **Erdnische hinter dem Unterstand-Menü (#283), Uniformstoff und Fell im Spiel (#275), eigene Modelle für Enfeld, Karabiner und Webbley (#284), Modelle für Grabenkeule und Spaten (#274).** Spielwerte unverändert. Auf `main` am 30.12.2026.
