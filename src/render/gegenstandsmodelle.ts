@@ -1,3 +1,4 @@
+import { grabenflinteM97 } from "../data/neue-waffen";
 // HL-66: Die Gegenstände selbst, reine Formen ohne Material und Ort. Ursprung
 // auf dem Boden (beim Feldtelefon an der Wand), Vorderseite nach +z, Meter.
 import { bauart } from "../data/waffen";
@@ -1529,7 +1530,22 @@ export function liegendesMagazin(b: Bau, waffe: string, kugeln: number) {
         7,
       );
   };
-  if (bauart(waffe) === "gewehr") {
+  if (waffe === grabenflinteM97.id) {
+    b.rund(
+      "metall",
+      (j) => (j < 2 ? F.messing : "#993B25"),
+      "z",
+      [0, 0, -0.036],
+      [
+        [0, 0.016],
+        [0.003, 0.016],
+        [0.014, 0.015],
+        [0.067, 0.015],
+        [0.072, 0.013],
+      ],
+      10,
+    );
+  } else if (bauart(waffe) === "gewehr") {
     b.brett("metall", F.stahl, [0, 0, -0.002], [0.034, 0.102, 0.003], 0.001);
     for (const s of [-1, 1])
       b.brett(

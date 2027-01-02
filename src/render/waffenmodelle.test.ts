@@ -1,3 +1,4 @@
+import { erzeugeSchussEffekt } from "./effekte-szene";
 import { it, expect } from "vitest";
 import {
   Matrix,
@@ -517,3 +518,58 @@ it.each([langgewehrM98, pistoleP08, enfeldMk3, karabinerM98, webbleyMk6])(
     }
   },
 );
+
+it("HL-94: M97 pumpt mit Auswurf, lädt genau eine Patrone und richtet das Korn aus", () => {
+  const scene = new Scene(new NullEngine());
+  const m = baueWaffen(scene, new TransformNode("Kamera", scene), 1);
+  const id = "grabenflinte-m97";
+  m.zeige(id, 0, Infinity, 0, 1);
+  const wurzel = scene.getTransformNodeByName("M97")!;
+  expect(wurzel.isEnabled()).toBe(true);
+  const pump = scene.getTransformNodeByName("M97-Pumpgriff")!;
+  const patrone = scene.getTransformNodeByName("M97-Patrone")!;
+  expect(patrone.isEnabled()).toBe(false);
+  expect(pump.position.z).toBeCloseTo(0);
+  expect(m.auswurfPunkt(id)).not.toBeNull();
+  const korn = wurzel.getChildMeshes().find((x) => x.name === "Korn")!;
+  korn.computeWorldMatrix(true);
+  expect(korn.getBoundingInfo().boundingBox.maximumWorld.y).toBeCloseTo(0, 5);
+  m.zeige(id, 0, 370, 0);
+  expect(pump.position.z).toBeLessThan(-0.06);
+  m.zeige(id, 0, 950, 0.5);
+  expect(pump.position.z).toBeCloseTo(0);
+  expect(patrone.isEnabled()).toBe(true);
+  expect(m.magazinAuswurfPunkt(id)).not.toBeNull();
+  m.zeige(id, 0, 1000, 0);
+  expect(patrone.isEnabled()).toBe(false);
+  m.dispose();
+  scene.dispose();
+});
+
+it("M97: neun Schrote nutzen einen Blitz und einen gemeinsamen Satz Leuchtspuren", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const effekt = erzeugeSchussEffekt(scene, 1);
+  const schrote = Array.from({ length: 9 }, (_, i) => ({
+    x: i / 10,
+    y: 0,
+    z: 10,
+  }));
+  effekt.ausloesen(
+    {
+      art: "schuss",
+      waffe: "grabenflinte-m97",
+      pos: Vector3.Zero(),
+      richtung: Vector3.Forward(),
+      nach: schrote[0]!,
+      schrote,
+    },
+    0,
+  );
+  expect(scene.getMeshByName("tracer")?.getTotalVertices()).toBe(18);
+  expect(scene.getMeshByName("muzzleFlash")?.isVisible).toBe(true);
+  effekt.aktualisieren(500);
+  expect(scene.getMeshByName("tracer")).toBeNull();
+  effekt.dispose();
+  engine.dispose();
+});

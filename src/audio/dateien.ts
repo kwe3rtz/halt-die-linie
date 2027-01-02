@@ -1,6 +1,11 @@
 // HL-47: nur Dateinamen, keine Audiodaten oder ElevenLabs-Prompts im Bundle.
 // Die Tabelle entspricht tools/geraeusche/liste.json (Test prüft Gleichheit).
-import { enfeldMk3, karabinerM98, webbleyMk6 } from "../data/neue-waffen";
+import {
+  grabenflinteM97,
+  enfeldMk3,
+  karabinerM98,
+  webbleyMk6,
+} from "../data/neue-waffen";
 import {
   alleSchusswaffen,
   bauart,
@@ -99,6 +104,11 @@ export function dateiKlaenge(
   switch (e.art) {
     case "schuss":
       // HL-71: dieselben Aufnahmen je Bauart, in eigener Tonhöhe.
+      if (e.waffe === grabenflinteM97.id)
+        return [
+          klang("m98-schuss", 0.93, 0, 0.74),
+          klang("m98-repetieren", 0.47, 0.16, 1.65),
+        ];
       switch (bauart(e.waffe)) {
         case "gewehr":
           return [
@@ -114,6 +124,8 @@ export function dateiKlaenge(
     case "nachladen": {
       // Mit Drill lädt der Mann schneller: das Geräusch hält Schritt, sonst
       // klickte der Streifen erst nach dem fertigen Nachladen.
+      if (e.waffe === grabenflinteM97.id)
+        return [klang("leer", 0.37, 0.13, 0.8)];
       const art = bauart(e.waffe);
       const def = alleSchusswaffen.find((w) => w.id === e.waffe);
       if (!def || art === null) return [];
@@ -130,6 +142,7 @@ export function dateiKlaenge(
       ];
     }
     case "leer":
+      if (e.waffe === grabenflinteM97.id) return [klang("leer", 0.43, 0, 0.63)];
       return [klang("leer", 0.4)];
     case "treffer":
       if (nahkampf === grabendolch.id) return [klang("dolch-stich", 0.52)];

@@ -196,3 +196,19 @@ describe("HL-38: Hülsen", () => {
     engine.dispose();
   });
 });
+
+it("M97: beim Zurückziehen fliegt genau eine Hülse aus", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const h = erzeugeHuelsen(scene, [boden]);
+  const id = "grabenflinte-m97";
+  h.schuss(id, 0);
+  for (const t of [369, 370, 700]) {
+    h.aktualisieren(t, id, () => new Vector3(0, 1, 0), 0, 0);
+    expect(scene.meshes.filter((m) => m.isEnabled())).toHaveLength(
+      t < 370 ? 0 : 1,
+    );
+  }
+  h.dispose();
+  engine.dispose();
+});

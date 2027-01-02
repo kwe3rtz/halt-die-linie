@@ -14,7 +14,12 @@
 // Stummschaltbar (Taste `T`), getrennte Effekt- und Umgebungslautstärke.
 // Echte VO / Funk / Musik (mit einer Callout-Grammatik über die realen Linien-
 // und Zonennamen) ist ein späteres Paket (AP7).
-import { enfeldMk3, karabinerM98, webbleyMk6 } from "../data/neue-waffen";
+import {
+  grabenflinteM97,
+  enfeldMk3,
+  karabinerM98,
+  webbleyMk6,
+} from "../data/neue-waffen";
 import { bauart, grabendolch, pistoleP08 } from "../data/waffen";
 import { TON_TASTE } from "../input";
 import type { SimState, SimEreignis } from "../sim";
@@ -147,6 +152,13 @@ const SCHUSS_M98: SchussKlang = {
 };
 const SCHUSS_KLANG: Record<string, SchussKlang> = {
   "langgewehr-m98": SCHUSS_M98,
+  [grabenflinteM97.id]: {
+    ...SCHUSS_M98,
+    knallFreq: 78,
+    knallDauer: 0.24,
+    rauschFreq: 1250,
+    rauschDauer: 0.17,
+  },
   "sturm-mp-18": {
     rauschDauer: 0.05,
     rauschFreq: 3200,
@@ -606,6 +618,10 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         break;
       }
       case "nachladen": {
+        if (waffe === grabenflinteM97.id) {
+          rauschen(ac, "bandpass", 1800, 0.08, 0.2, 0.13);
+          break;
+        }
         // Zwei metallische Klicks (Verschluss auf, zu).
         rauschen(ac, "highpass", 4500, 0.03, 0.14);
         // Zweiter Klick auf der Audio-Uhr, kein Timer.
@@ -613,7 +629,13 @@ export function createAudio(parent: HTMLElement = document.body): Audio {
         break;
       }
       case "leer":
-        rauschen(ac, "highpass", 5000, 0.025, 0.12);
+        rauschen(
+          ac,
+          "highpass",
+          waffe === grabenflinteM97.id ? 3100 : 5000,
+          0.025,
+          0.12,
+        );
         break;
       case "treffer":
         schlag(ac, 150, 0.08, 0.2);

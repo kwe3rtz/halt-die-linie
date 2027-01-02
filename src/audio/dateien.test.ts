@@ -240,3 +240,15 @@ describe("HL-47: echte Dateien", () => {
     expect(spitze).toBe(4);
   });
 });
+
+it("M97: ein tiefer Schuss mit Pumpen, kurzer Ladeklick und eigener Leerklick", () => {
+  const waffe = "grabenflinte-m97";
+  const [knall, pumpe] = dateiKlaenge(schuss(waffe));
+  expect(knall?.tempo).toBeLessThan(1);
+  expect(pumpe?.gruppe).toBe("m98-repetieren");
+  expect(pumpe?.versatz).toBeGreaterThan(0);
+  expect(dateiKlaenge({ art: "nachladen", waffe, dauerS: 0.6 })).toHaveLength(
+    1,
+  );
+  expect(dateiKlaenge({ art: "leer", waffe })[0]?.tempo).toBeLessThan(1);
+});
