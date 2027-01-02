@@ -6,6 +6,7 @@ const MIT_BILD: ReadonlySet<string> = new Set([
   "langgewehr-m98",
   "enfeld-mk3",
   "karabiner-m98",
+  "grabenflinte-m97",
   "pistole-p08",
   "webbley-mk6",
   ...nahkampfwaffen.map((w) => w.id),

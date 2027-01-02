@@ -245,3 +245,16 @@ describe("HL-45: Abwurf am Ende des echten Nachladeblocks", () => {
     ende();
   });
 });
+
+it("M97: Beim Abbruch fällt eine einzelne Patrone aus der Hand", () => {
+  const { magazine, scene, ende } = probe();
+  const m = { id: 1, waffe: "grabenflinte-m97", kugeln: 1, pos: nullV };
+  magazine.sync([m], 0, () => start, 0, nullV, kamera);
+  expect(magazine.flugAnzahl()).toBe(1);
+  expect(
+    scene.meshes[0]!.getBoundingInfo().boundingBox.extendSize.z,
+  ).toBeCloseTo(0.036, 3);
+  magazine.sync([], 100, () => null, 0, nullV, kamera);
+  expect(magazine.flugAnzahl()).toBe(0);
+  ende();
+});

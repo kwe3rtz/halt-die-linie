@@ -1,3 +1,4 @@
+import { grabenflinteM97 } from "../data/neue-waffen";
 // HL-45: Die Sim besitzt jedes Magazin und die Aufhebe-Position. Neu
 // angelegte Einträge fliegen optisch und behalten den tatsächlichen Landepunkt.
 import {
@@ -24,6 +25,8 @@ const EPS = 0.0002;
 
 type Form = { width: number; height: number; depth: number };
 function form(waffe: string): Form {
+  if (waffe === grabenflinteM97.id)
+    return { width: 0.032, height: 0.032, depth: 0.072 };
   if (bauart(waffe) === "gewehr")
     return { width: 0.038, height: 0.102, depth: 0.008 };
   if (bauart(waffe) === "pistole")
@@ -74,7 +77,7 @@ export function erzeugeMagazine(
     mesh.material = m.kugeln > 0 ? mat : leer;
     mesh.isPickable = false;
     mesh.renderingGroupId = 0;
-    const bewegt = bauart(m.waffe) !== null;
+    const bewegt = m.waffe === grabenflinteM97.id || bauart(m.waffe) !== null;
     const bild: Bild = {
       mesh,
       ziel: {
@@ -197,7 +200,7 @@ export function erzeugeMagazine(
     for (const m of magazine) {
       if (bilder.has(m.id)) continue;
       const bild = neuesBild(m);
-      if (bauart(m.waffe) === null) continue;
+      if (bauart(m.waffe) === null && m.waffe !== grabenflinteM97.id) continue;
       const start = punkt(m.waffe);
       if (start) wirf(bild, m, start, yaw, spieler, kamera);
     }

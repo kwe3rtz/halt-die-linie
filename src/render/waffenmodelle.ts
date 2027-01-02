@@ -11,7 +11,7 @@ import {
   type Node,
   type Mesh,
 } from "@babylonjs/core";
-import { enfeldMk3, karabinerM98 } from "../data/neue-waffen";
+import { grabenflinteM97, enfeldMk3, karabinerM98 } from "../data/neue-waffen";
 import {
   bauart,
   grabenkeule,
@@ -23,6 +23,7 @@ import { viewmodelMass } from "./effekte";
 import { weich } from "./sichtfeld";
 import { baueSpielerarm, type Wippen } from "./spielerarme";
 import {
+  flintenForm,
   gewehrForm,
   pistoleForm,
   dolchForm,
@@ -55,6 +56,7 @@ function rampe(t: number, a: number, b: number) {
   return x * x * (3 - 2 * x);
 }
 // HL-38: Die Hülse verlässt den Verschluss am Ende des Rücklaufs.
+export const AUSWURF_M97_MS = 370;
 export const AUSWURF_M98_MS = 480;
 export function bewegung(ms: number, laden: number) {
   const ladung = rampe(laden, 0, 0.32) - rampe(laden, 0.72, 1);
@@ -168,6 +170,16 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   );
   const szene = { scene, gruppe };
   const farben = { holz, griff, stahl, kante, dunkel, messing, korn };
+  const flinte = knoten("M97");
+  const pumpgriff = knoten("M97-Pumpgriff", flinte);
+  flintenForm(szene, flinte, pumpgriff, farben, kornOben(KORN_GEWEHR));
+  const patrone = knoten("M97-Patrone", flinte);
+  const pappe = material("Patronenpappe", "#993B25", 0.08);
+  rund("M97-Hülse", patrone, pappe, [0, 0, 0.005], 0.032, 0.063).rotation.x =
+    Math.PI / 2;
+  rund("M97-Boden", patrone, messing, [0, 0, -0.03], 0.035, 0.014).rotation.x =
+    Math.PI / 2;
+  patrone.setEnabled(false);
   gewehrForm(szene, gewehr, farben, KORN_GEWEHR);
   kurzgewehrForm(szene, enfeld, farben, KORN_GEWEHR, "enfeld");
   kurzgewehrForm(szene, karabiner, farben, KORN_GEWEHR, "karabiner");
@@ -279,7 +291,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
   const arm = (p: TransformNode, name: string, seite: -1 | 1, weite = 1) =>
     baueSpielerarm(scene, p, name, seite, haut, tuch, gruppe, weite);
   const gewehrArme = new Map(
-    [gewehr, enfeld, karabiner].map((p) => [
+    [gewehr, enfeld, karabiner, flinte].map((p) => [
       p,
       {
         rechts: arm(p, p.name + " rechts", 1),
@@ -299,8 +311,17 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     [0, 0, 0],
     [-0.15, -0.17, 0],
   );
-  const modelle = [gewehr, enfeld, karabiner, pistole, revolver, ersatz];
+  const modelle = [
+    gewehr,
+    enfeld,
+    karabiner,
+    flinte,
+    pistole,
+    revolver,
+    ersatz,
+  ];
   const modellFuer = (id: string) => {
+    if (id === grabenflinteM97.id) return flinte;
     if (id === enfeldMk3.id) return enfeld;
     if (id === karabinerM98.id) return karabiner;
     switch (bauart(id)) {
@@ -343,7 +364,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     const visier =
       aktiv === pistole
         ? -kornOben(KORN_PISTOLE)
-        : repetierer.has(aktiv)
+        : aktiv === flinte || repetierer.has(aktiv)
           ? -kornOben(KORN_GEWEHR)
           : aktiv === revolver
             ? -kornOben(KORN_REVOLVER)
@@ -403,6 +424,33 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
       arme.links.pose(
         [0, -0.041, aktiv === karabiner ? 0.115 : 0.15],
         [Math.PI / 2, 0, 0],
+        [-0.23, -0.23, -0.72],
+      );
+    } else if (aktiv === flinte) {
+      const arme = gewehrArme.get(flinte)!;
+      const pump = rampe(alter, 160, AUSWURF_M97_MS) - rampe(alter, 410, 660);
+      pumpgriff.position.z = -0.085 * pump;
+      const kick = rampe(alter, 0, 45) - rampe(alter, 45, 190);
+      flinte.position.z -= 0.067 * kick;
+      flinte.rotation.x = -0.07 * kick;
+      flinte.rotation.z += 0.58 * ladung;
+      flinte.position.y += 0.105 * ladung;
+      const druck = rampe(laden, 0.21, 0.76);
+      patrone.setEnabled(laden > 0.1 && laden < 0.78);
+      patrone.position.set(
+        -0.084 * (1 - druck),
+        -0.133 + 0.095 * druck,
+        -0.16 + 0.098 * druck,
+      );
+      arme.rechts.pose([0, -0.066, -0.31], [0.15, 0, 0], [0.19, -0.25, -0.77]);
+      const griffZ = 0.164 + pumpgriff.position.z;
+      arme.links.pose(
+        [
+          ladung * (patrone.position.x - 0.024),
+          -0.048 + ladung * (patrone.position.y + 0.017),
+          griffZ + ladung * (patrone.position.z - 0.026 - griffZ),
+        ],
+        [Math.PI / 2, 0, -0.6 * ladung],
         [-0.23, -0.23, -0.72],
       );
     } else if (aktiv === pistole) {
@@ -476,10 +524,13 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
       // Der Revolver behält seine Hülsen in der Trommel.
       const art = bauart(id);
       const modell =
-        (art === "gewehr" || art === "pistole") && id ? modellFuer(id) : null;
+        (id === grabenflinteM97.id || art === "gewehr" || art === "pistole") &&
+        id
+          ? modellFuer(id)
+          : null;
       if (!modell?.isEnabled()) return null;
       const lokal =
-        art === "gewehr"
+        art === "gewehr" || modell === flinte
           ? new Vector3(0.032, 0.038, -0.105)
           : new Vector3(0.029, 0.045, 0.018);
       return Vector3.TransformCoordinates(
@@ -489,6 +540,8 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
     },
     /** Position am Ende der Ladebewegung, bevor das neue Magazin erscheint. */
     magazinAuswurfPunkt(id: string) {
+      if (id === grabenflinteM97.id && flinte.isEnabled())
+        return patrone.computeWorldMatrix(true).getTranslation();
       if (bauart(id) === "pistole" && pistole.isEnabled())
         return Vector3.TransformCoordinates(
           new Vector3(0, -0.22, 0),
@@ -513,6 +566,7 @@ export function baueWaffen(scene: Scene, kamera: Node, gruppe: number) {
         kante,
         korn,
         messing,
+        pappe,
         haut,
         tuch,
       ])

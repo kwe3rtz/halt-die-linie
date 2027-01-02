@@ -105,6 +105,7 @@ export function erzeugeSchussEffekt(
       letzterSchuss = now;
       muendung = muendungFuer(schuss.waffe);
       licht.range = MUENDUNGSLICHT_REICHWEITE * muendung;
+      blitz.scaling.setAll(schuss.schrote ? muendung : 1);
       // Je Schuss ein eigener Stoß aus den Werten der Waffe; Zufall nur im
       // Client (Darstellung), die Sim bleibt deterministisch.
       const gefuehl = rueckstossFuer(schuss.waffe);
@@ -136,11 +137,14 @@ export function erzeugeSchussEffekt(
 
       tracerWeg();
       if (gesamt > 0.2) {
-        tracer = MeshBuilder.CreateLines(
+        // Ein gemeinsamer Blitz, je Schrot nur die Strecke bis zum Sim-Treffer.
+        const enden = schuss.schrote?.length ? schuss.schrote : [nach];
+        tracer = MeshBuilder.CreateLineSystem(
           "tracer",
-          { points: [start, nach] },
+          { lines: enden.map((p) => [start, new Vector3(p.x, p.y, p.z)]) },
           scene,
         );
+        tracer.alpha = schuss.schrote?.length ? 0.32 : 1;
         tracer.color = new Color3(1, 0.9, 0.65);
         tracer.isPickable = false;
       }

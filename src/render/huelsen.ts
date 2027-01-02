@@ -1,3 +1,4 @@
+import { grabenflinteM97 } from "../data/neue-waffen";
 // HL-38: rein optische Hülsen in Weltkoordinaten, ohne Einfluss auf die Sim.
 import {
   Color3,
@@ -9,7 +10,7 @@ import {
 import { bauart } from "../data/waffen";
 import { aabbFromBox, type Aabb, type LevelBox } from "../sim/collision";
 import { add, dot, scale, sub, type Vec3 } from "../sim/math";
-import { AUSWURF_M98_MS } from "./waffenmodelle";
+import { AUSWURF_M97_MS, AUSWURF_M98_MS } from "./waffenmodelle";
 
 const SCHWERKRAFT = 9.81;
 const RADIUS = 0.012;
@@ -317,6 +318,9 @@ export function erzeugeHuelsen(
   boxen: readonly LevelBox[],
   zufall = Math.random,
 ) {
+  const pappe = new StandardMaterial("M97-Hülsenpapier", scene);
+  pappe.diffuseColor = Color3.FromHexString("#A74229");
+  pappe.emissiveColor = pappe.diffuseColor.scale(0.28);
   const messing = new StandardMaterial("Hülsenmessing", scene);
   messing.diffuseColor = Color3.FromHexString("#B28946");
   messing.specularColor = new Color3(0.35, 0.32, 0.22);
@@ -341,10 +345,20 @@ export function erzeugeHuelsen(
     schuss(waffe: string, now: number) {
       // Der Revolver (HL-71) wirft beim Schuss nichts aus.
       const art = bauart(waffe);
-      if (art === "gewehr" || art === "pistole") {
+      if (
+        waffe === grabenflinteM97.id ||
+        art === "gewehr" ||
+        art === "pistole"
+      ) {
         ausstehend.push({
           waffe,
-          zeit: now + (art === "gewehr" ? AUSWURF_M98_MS : 0),
+          zeit:
+            now +
+            (waffe === grabenflinteM97.id
+              ? AUSWURF_M97_MS
+              : art === "gewehr"
+                ? AUSWURF_M98_MS
+                : 0),
         });
       }
     },
@@ -442,6 +456,7 @@ export function erzeugeHuelsen(
           nahOrt: { ...pos },
         };
         h.koerper = koerper;
+        h.mesh.material = a.waffe === grabenflinteM97.id ? pappe : messing;
         h.mesh.scaling.y = pistole ? 0.6 : 1;
         h.mesh.position.set(pos.x, pos.y, pos.z);
         h.mesh.rotation.set(0, koerper.yaw, koerper.roll);
@@ -461,6 +476,7 @@ export function erzeugeHuelsen(
     },
     dispose() {
       for (const h of vorrat) h.mesh.dispose();
+      pappe.dispose();
       messing.dispose();
     },
   };
