@@ -12,19 +12,19 @@ die alten Dokumente liegen ab HL-01 unter `docs/archiv/`.
 
 - **Bündel 20 auf `main`** (2.1., #322, von Maximilian über die Zentrale freigegeben): HL-90 Schüsse locken die Toten an (#324), HL-89 einheitliche Icons und Schrift (#321), HL-86 Icons (#318), HL-79b Warntöne (#303). HL-89 und HL-90 sind von Maximilian beauftragte Ausnahmen vom Feature-Stopp [M].
 - **HL-88 auf `main`** (2.1., #326, von Maximilian im Chat freigegeben): Stopp-Bildschirm mit Feldbericht und klarer Wahl. Ebenso Aufräumen (#325).
-- **Wartet auf Maximilians Test:** HL-92 Hauptmenü mit Bild (#331, `geprueft`, von ihm beauftragte Ausnahme vom Feature-Stopp [M]).
+- **Wartet auf Maximilians Test:** HL-92 Hauptmenü mit Bild (#331, `geprueft`, von ihm beauftragte Ausnahme vom Feature-Stopp [M]) und HL-93 Grabenflinte, Spielregeln (#336, `geprueft`, Aussehen und Ton folgen mit HL-94). Ein Bündel ist ab drei geprüften PRs fällig oder auf „Bündel bauen“.
 - **Browser-Test repariert** (2.1.): Er scheiterte seit Bündel 19 schon beim Pistolenkauf (Nebenwaffe im neuen Unterstand doppelt gefunden), nicht an der Bildrate. Bei rotem „Browser-Smoke und FPS“ immer das Log lesen: Nur „Leistungs- und Speichergrenzen“ ist das bekannte Messrauschen.
 - **Bündel 19 auf `main`** (1.1., #319, von Maximilian über die Zentrale freigegeben): HL-87 (#316), HL-83 (#312), HL-79c (#304), HL-79d (#305), HL-84 (#309), HL-85 (#310). Regel-PR #311 ist ebenfalls gemergt.
 - **Stopp für neue Features in Version 1** (Maximilian, 29.12.2026): v1 wird ein stabiler Startpunkt für uns, Checkliste in #32. Es kommt nur noch: offene PRs, #277, #281, #282, HL-79 Wellen und Spielgefühl (#288), HL-75 Tempo (#271, Zahlen erst nach #288), HL-80 Link /v1/ (#289), Fehlerbehebungen. Neue Ideen bekommen den Meilenstein „Version 1.1“ oder „Version 2“. **#288 ist entschieden** (29.12., Drehbuch mit Stille und Krise im Nebel, `docs/konzept/hl-79-drehbuch.md`) und in #291 bis #294 geteilt. **Alle vier sind seit 30.12. `bereit`** [M]: zuerst #291 (Claude), darauf im **Stapel-Modus** #292 und #293 (Codex, sobald der PR zu #291 kein Entwurf mehr ist), alle drei in ein Bündel. #294 erst, wenn #291 auf `main` ist.
 - **Abnahme Version 1 (#32)** wartet auf Maximilian. Danach werden #299 und #300 (Codex, Zentrale) und #327 (HL-91 Zug-Modus) `bereit`.
-- **Angenommen** (2.1., Maximilian „ja“): Schrotflinte (#329) als HL-93 (#332, `bereit`) und HL-94 (#333, Codex, nach HL-93); Handgranaten (#328) als HL-95 (#334) und HL-96 (#335, Codex), beide erst nach der Abnahme.
+- **Angenommen** (2.1., Maximilian „ja“): Schrotflinte (#329) als HL-93 (#332, gebaut in #336) und HL-94 (#333, Codex, nach HL-93); Handgranaten (#328) als HL-95 (#334) und HL-96 (#335, Codex), beide erst nach der Abnahme.
 - **Ältere Einträge** (Bündel 1 bis 17, Zentrale, HL-51/53/55a/68): `docs/archiv/STATUS-2026-12.md`.
 - **Wartet auf Test durch S4MW:** –
 - **Aufgabe für Maximilian:** Zweige `hl-79-drehbuch-konzept`, `hl-79-konzept`, `claude/compassionate-sagan-1akkn7`, `hl-04-grabenspaten`, `einstellungen-menue`, `hl-05-etappe`, `hl-11-gewicht` und `hl-12-grabenkaempfer`, `hl-20-cheats`, `hl-21-hardcore-nachladen`, `hl-22-nahkampf-sold`, `claude/cool-dirac-ruaq2w`, `chore/token-effizienz`, `hl-14-stacheldraht`, `hl-16-lager`, `hl-31-wertsachen`, `hl-30-zentrale`, `codex/66-projektuebersicht`, `buendel-1`, `buendel-16`, `buendel-17`, `buendel-19`, `buendel-20`, `hl-88-stopp`, `hl-89-einheitlich`, `hl-90-schuss-lockt`, `hl-83-hud`, `hl-84-nahkampf`, `hl-87-unterstand`, `hl-80-link-v1`, `hl-79a-drehbuch`, `codex/277-sammelstueck-icons`, `codex/192-grabenboden`, `codex/281-escape-menue`, `codex/282-inventar`, `buendel-15`, `hl-67-stoff-und-fell`, `codex/256-nahkampfmodelle`, `codex/198-unterstand-hintergrund`, `codex/257-waffenmodelle`, `hl-28-magazine-fallen`, `hl-07-zombie-koerper`, `codex/hl-23`, `codex/hl-29`, `codex/93-distanz`, `codex/102-etappendauer`, `claude/stoic-fermi-gzvdg4`, `hl-13-klettern-zucken`, `claude/cool-pasteur-er4lg5`, `claude/blissful-darwin-0ar6cr`, `claude/awesome-gauss-b4g4jh`, `buendel-4`, `werkzeug-geraeusche`, `geraeusche-fehler`, `geraeusche-2`, `geraeusche-waffen-zurueck`, `zentrale-zeitplan`, `hl-138-sperren`, `hl-137-artillerie`, `buendel-5` bis `buendel-8`, `hl-46-zielen-schwanken`, `zentrale-buendel-feedback`, `codex/171-magazin-flug`, `codex/173-geraeusche`, `codex/206-waffenmodelle`, `fix-182-zeitmess-test`, `hl-60-waffenplaetze`, `fix-173-ton-nachbesserung`, `fix-spiellogik`, `claude/wizardly-hopper-4tr9lk` auf GitHub löschen (Seite „Branches“).
 - **Offene Fragen an Maximilian:** –. Bestandsaufnahme zur Abnahme steht in #32.
 - **Zu tun für Maximilian:** Prompt der Codex-Automation ersetzen (`docs/KI-PROMPTS.md`), `docs/KI-KONTEXT.md` neu in ChatGPT und Gemini einfügen, Token in der Zentrale hinterlegen. Zweige `regeln-ki-zusammenarbeit`, `zentrale-steuern-ampel`, `zentrale-aktionen` löschen. Die FPS-Lastprobe auf dem Mac ist erledigt (120 FPS, siehe #190), offen ist der Büro-Laptop. Nicht dringend: neuer ElevenLabs-Zugang.
 - **Zum Testen (Maximilian):** –
-- **Als Nächstes:** Maximilian: Abnahme #32. Claude für @kwe3rtz: HL-93 Schrotflinte (#332). Codex: danach HL-94 (#333); #299, #300 und #327 starten nach der Abnahme. @S4MW: #271 wartet auf Spieleinsätze (Zahlen erst nach dem Wellen-Umbau #288).
+- **Als Nächstes:** Maximilian: Abnahme #32, Test von #331 und #336. Claude für @kwe3rtz: nichts `bereit`. Codex: HL-94 (#333), sobald #336 auf `main` ist; #299, #300 und #327 starten nach der Abnahme. @S4MW: #271 wartet auf Spieleinsätze (Zahlen erst nach dem Wellen-Umbau #288).
 
 ## Arbeitsteilung (ab 14.12.2026)
 
@@ -92,17 +92,18 @@ Wer was baut, steht am Issue unter „Assignees“ (siehe `WORKFLOW.md` „Mitba
 | #38 | Einstellungen-Menü (Wunsch 10.12.) | auf `main` (#40) |
 | HL-69 bis HL-90 | Unterstand, Waffen, Wellen, HUD, Icons u. a. | alle auf `main` (Bündel 12 bis 20), Einzelheiten in den geschlossenen Issues |
 | HL-75 | Tempo der Kampagne (#271) | offen, bei @S4MW |
+| HL-93 | Grabenflinte, Spielregeln (#332) | `geprueft` (#336) |
 | HL-91 | Zug-Modus, KIs spielen selbst (#327) | nach der Abnahme |
 
 ## Letzte Läufe
 
 | Datum | Was |
 | --- | --- |
+| 2027-01-02 | Chat Maximilian: Aufräumen für die Abnahme (#325, HL-19), HL-93 Grabenflinte (#336) gebaut und geprüft |
 | 2027-01-02 | Verwalter (Chat Maximilian): Ideen #328 Handgranaten und #329 Schrotflinte angelegt, `STATUS.md` aufgeräumt (alte Einträge nach `docs/archiv/STATUS-2026-12.md`); Ideen #328 und #329 von Maximilian angenommen, Pakete HL-93 bis HL-96 (#332 bis #335) angelegt |
 | 2027-01-01 | Chat Maximilian: Unterstand HL-87 (#316) gebaut, #312 nachgearbeitet, #304 geprüft, „Passt“ an Regel-PRs (#310), #314 und #317 angelegt, Bündel 19 (#319) geschnürt |
 | 2027-01-01 | Verwalter: nichts Neues außer #271 – Erinnerung an S4MW (drei Tage ohne Zweig/PR); keine `idee`-, `ablauf`- oder `chatgpt`-Issues offen |
 | 2026-12-31 | Chat Maximilian: #303 und #304 geprüft, HL-83 bis HL-85 (#306 bis #308) gebaut, Bündel 18 (#313) geschnürt, Regel-PR #311 geöffnet |
-| 2026-12-30 | Chat Maximilian: HL-81 (#299) bleibt bis zur Abnahme gesperrt; HL-80 (#289) gebaut als #301 (`geprueft`), Probelauf nach `v1-test` erfolgreich |
 
 Ältere Läufe: `docs/archiv/LAEUFE-2026-12.md`.
 
